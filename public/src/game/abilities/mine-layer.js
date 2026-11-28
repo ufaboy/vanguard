@@ -44,18 +44,32 @@ export const mineLayer = Object.freeze({
     // With an active brain the minelayer role picks chokepoints; on patrol only the player's trail.
     const wantsMine = brainActive ? tank.brain?.wantMine : game.isOnPlayerTrail(tank);
     if (!wantsMine) return 0;
-    const activeSapperMines = game.mines.filter((m) => !m.mapMine).length;
-    if (activeSapperMines < MINE_LAYER.MAP_LIMIT) {
-      tank.minesRemaining--;
-      tank.minesPlaced = (tank.minesPlaced || 0) + 1;
-      const planned = {
-        x: tank.x - Math.sin(tank.hullAngle) * MINE_LAYER.DROP_OFFSET,
-        z: tank.z - Math.cos(tank.hullAngle) * MINE_LAYER.DROP_OFFSET,
-      };
-      const drop = rollTankSpecial(tank, 'set_mine') ? planned : misplacedDrop(game, tank, planned);
-      game.plantMineAt(drop.x, drop.z);
-      notifyBrainMined(tank.brain);
-    }
+    dropMine(tank, game, { sure: false });
     return MINE_LAYER.COOLDOWN + Math.random() * MINE_LAYER.COOLDOWN_JITTER;
   },
+
+  /** Scenario command: `set_mine` drops a mine right behind the hull (no luck roll). */
+  perform(tank, game, actionId) {
+    if (actionId !== 'set_mine' || !(tank.minesRemaining > 0)) return false;
+    return dropMine(tank, game, { sure: true });
+  },
 });
+
+/**
+ * Drops one mine behind the hull while the map limit allows it. Unless `sure`, the
+ * `set_mine` luck roll decides whether it lands on the planned spot.
+ */
+function dropMine(tank, game, { sure }) {
+  const activeSapperMines = game.mines.filter((m) => !m.mapMine).length;
+  if (activeSapperMines >= MINE_LAYER.MAP_LIMIT) return false;
+  tank.minesRemaining--;
+  tank.minesPlaced = (tank.minesPlaced || 0) + 1;
+  const planned = {
+    x: tank.x - Math.sin(tank.hullAngle) * MINE_LAYER.DROP_OFFSET,
+    z: tank.z - Math.cos(tank.hullAngle) * MINE_LAYER.DROP_OFFSET,
+  };
+  const drop = sure || rollTankSpecial(tank, 'set_mine') ? planned : misplacedDrop(game, tank, planned);
+  game.plantMineAt(drop.x, drop.z);
+  notifyBrainMined(tank.brain);
+  return true;
+}

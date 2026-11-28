@@ -20,6 +20,11 @@ export function buildShowcaseMapDefinition() {
       disableVictory: true,
     },
     completionReward: { credits: 0 },
+    // No sandbags: two of the mission's sandbag walls sit on the scene 1 convoy avenue (row 18).
+    terrain: {
+      ...berlinMap.terrain,
+      sandbags: [],
+    },
     enemies: {
       ...berlinMap.enemies,
       totalCount: 0,

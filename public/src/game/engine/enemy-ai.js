@@ -31,11 +31,13 @@ import {
   createSquadDirector,
   findPath,
   findTacticalCells,
+  isAutonomous,
   isBossHardSolid,
   randomCellAround,
   randomCellInOtherZone,
   randomCellInZone,
   resetBrain,
+  resolveBehaviorMode,
   rollLuck,
   selectAction,
   stepBrain,
@@ -713,6 +715,8 @@ export class EnemyAiController {
     const slotUnits = [];
     const candidates = [];
     for (const e of engine.enemies) {
+      // Scenario actors make no decisions: no bearing slot, no attack token.
+      if (!isAutonomous(e)) continue;
       const role = e.brain?.role;
       if (e.brain && e.brain.tactic !== 'idle' && !['artillery', 'ewar', 'support', 'sniper'].includes(role)) {
         slotUnits.push(e);
@@ -1035,19 +1039,16 @@ export class EnemyAiController {
         e.rig.radarDish.rotation.y = elapsed * 3.5;
       }
 
-      if (e.scripted) {
-        const distToPlayer = Math.hypot(engine.playerX - e.x, engine.playerZ - e.z);
-        this.syncEnemyVisibility(e, dt, distToPlayer);
-        const enemyHoverY = e.stats.canHover
-          ? 0.05 + Math.sin(elapsed * 4.0 + e.id) * 0.012
-          : 0;
-        e.rig.root.position.set(e.x, enemyHoverY, e.z);
-        e.rig.hull.rotation.y = e.hullAngle;
-        engine.driveGear?.(e.rig, e, e.x, e.z, e.hullAngle);
-        engine.syncEnemyTurretVisuals?.(e, dt);
-        if (e.rig.hpBarFill) {
-          e.rig.hpBarFill.scale.x = Math.max(0.01, e.hp / e.maxHp);
-        }
+      // Scenario actor (sim/behavior/modes.js): the director moves, aims and fires it; only the
+      // passive world runs here. Damage, phase gates, mines and fire reach it like any tank.
+      if (!isAutonomous(e)) {
+        const actorDistToPlayer = Math.hypot(engine.playerX - e.x, engine.playerZ - e.z);
+        this.syncEnemyVisibility(e, dt, actorDistToPlayer);
+        if (inContactRange(e, actorDistToPlayer) && engine.enemyCombat.spendContactEnemy(e)) continue;
+        if (e.hp <= 0 || e._removed) continue;
+        this.applyActorGroundContact(e);
+        if (e.hp <= 0 || e._removed) continue;
+        this.syncEnemyRig(e, dt, elapsed);
         continue;
       }
 
@@ -1413,32 +1414,7 @@ export class EnemyAiController {
       });
       if (e.hp <= 0 || e._removed) continue;
 
-      const enemyHoverY = e.stats.canHover
-        ? 0.05 + Math.sin(elapsed * 4.0 + e.id) * 0.012
-        : TANK_RIDE_HEIGHT;
-      e.rig.root.position.set(e.x, enemyHoverY, e.z);
-      e.rig.hull.rotation.y = e.hullAngle;
-      engine.driveGear?.(e.rig, e, e.x, e.z, e.hullAngle);
-      engine.syncEnemyTurretVisuals?.(e, dt);
-
-      const enemyDmgTier = getTankDamageTier(e.hp, e.maxHp);
-      syncTankDamageMaterials(e.rig, enemyDmgTier);
-      if (e.rig.root.visible !== false) {
-        stepTankDamageParticles(engine.fx, e, dt, {
-          x: e.x,
-          y: enemyHoverY,
-          z: e.z,
-          hullAngle: e.hullAngle,
-          tier: enemyDmgTier,
-          scale: e.isBoss ? 1.45 : 1.0,
-          subsystems: e.subsystems,
-        });
-      }
-
-      if (e.rig.hpBarFill) {
-        const ratio = Math.max(0.01, e.hp / e.maxHp);
-        e.rig.hpBarFill.scale.x = ratio;
-      }
+      this.syncEnemyRig(e, dt, elapsed);
     }
 
     engine.resolveEnemyCollisions?.();
@@ -1450,6 +1426,104 @@ export class EnemyAiController {
     }
 
     engine.updateAiDebugOverlay?.();
+  }
+
+  /** Moves the enemy model to the simulated tank and updates damage FX and the HP bar. */
+  syncEnemyRig(e, dt, elapsed) {
+    const engine = this.engine;
+    const enemyHoverY = e.stats.canHover
+      ? 0.05 + Math.sin(elapsed * 4.0 + e.id) * 0.012
+      : TANK_RIDE_HEIGHT;
+    e.rig.root.position.set(e.x, enemyHoverY, e.z);
+    e.rig.hull.rotation.y = e.hullAngle;
+    engine.driveGear?.(e.rig, e, e.x, e.z, e.hullAngle);
+    engine.syncEnemyTurretVisuals?.(e, dt);
+
+    const enemyDmgTier = getTankDamageTier(e.hp, e.maxHp);
+    syncTankDamageMaterials(e.rig, enemyDmgTier);
+    if (e.rig.root.visible !== false) {
+      stepTankDamageParticles(engine.fx, e, dt, {
+        x: e.x,
+        y: enemyHoverY,
+        z: e.z,
+        hullAngle: e.hullAngle,
+        tier: enemyDmgTier,
+        scale: e.isBoss ? 1.45 : 1.0,
+        subsystems: e.subsystems,
+      });
+    }
+
+    if (e.rig.hpBarFill) {
+      e.rig.hpBarFill.scale.x = Math.max(0.01, e.hp / e.maxHp);
+    }
+  }
+
+  /**
+   * Ground a scenario actor was moved onto: it crushes props, sandbags and rubble the way a
+   * driving tank does (sandbags need a boss or a dozer blade, rubble a dozer blade).
+   */
+  applyActorGroundContact(e) {
+    const engine = this.engine;
+    const moved = e.actorLastX === undefined || Math.hypot(e.x - e.actorLastX, e.z - e.actorLastZ) > 0.001;
+    e.actorLastX = e.x;
+    e.actorLastZ = e.z;
+    if (!moved) return;
+    const { row, col } = engine.worldToGrid(e.x, e.z);
+    const cell = engine.grid?.[row]?.[col];
+    const hasDozer = Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
+    if (cell?.type === TileType.RUBBLE && hasDozer) engine.terrainDestruction?.clearRubbleCell?.(cell);
+    if (cell?.type === TileType.SANDBAGS && (e.isBoss || hasDozer)) {
+      engine.terrainDestruction?.crushSandbagsCell?.(cell);
+    }
+    engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25);
+  }
+
+  /**
+   * Switches an enemy's behavior mode (sim/behavior/modes.js). Clears its movement order,
+   * brain and Gunner. With `aware` (default) the tank starts with the player's current
+   * position known and engages once it runs its own AI; without it, it starts unaware.
+   */
+  setBehavior(e, mode, { aware = true } = {}) {
+    const engine = this.engine;
+    if (!e || e.hp <= 0 || e._removed) return;
+    e.behaviorMode = resolveBehaviorMode(mode);
+    e.movePlan = null;
+    e.indirectAim = null;
+    e.breachTarget = null;
+    e.entryTarget = null;
+    e.brainHolding = false;
+    e.brainCharging = false;
+    e.stuckTimer = 0;
+    e.yieldTimer = 0;
+    e.aiTimer = 0;
+    e.targetDirX = 0;
+    e.targetDirZ = 0;
+    resetBrain(e.brain);
+    const gunners = new Set([e.gunner, ...(e.turrets ?? []).map((t) => t.gunner)].filter(Boolean));
+    for (const gunner of gunners) {
+      gunner.contactTime = 0;
+      gunner.lostTime = 999;
+      gunner.targetKey = null;
+      gunner.shot = null;
+    }
+    if (aware) {
+      const known = { x: engine.playerX, z: engine.playerZ };
+      e.hasDetectedPlayer = true;
+      e.alertTarget = { ...known };
+      e.alertTimer = ENEMY_VISIBILITY.MEMORY_DURATION_SEC;
+      if (e.ai) {
+        e.ai.state = 'engage';
+        e.ai.lastKnownTargetPos = { ...known };
+      }
+    } else {
+      e.hasDetectedPlayer = false;
+      e.alertTarget = null;
+      e.alertTimer = 0;
+      if (e.ai) {
+        e.ai.state = 'patrol';
+        e.ai.lastKnownTargetPos = null;
+      }
+    }
   }
 }
 

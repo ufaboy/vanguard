@@ -1,16 +1,18 @@
-import { stepAngleTowards } from '../public/src/sim/ai.js';
-import { TILE_SIZE } from '../public/src/game/levels.js';
+import { MAMMOTH } from '../public/src/game/constants.js';
+import { ScenarioDirector } from '../public/src/game/scenario/director.js';
 import { EnemyClass, GameStatus } from '../public/src/game/types.js';
 
 /**
  * Interactive highlight director for the promo showcase reel on Berlin: Brandenburg Gate (Map 16).
  * - The player controls VANGUARD directly (WASD, mouse aim/fire, Space/Right-Click ATGM, 1..5 abilities, C/V camera & FPV).
- * - Enemy formations follow scripted routes and return fire when they have line-of-sight.
+ * - Enemy tanks are scenario actors (ScenarioDirector): they follow scripted routes and return fire
+ *   when they have line-of-sight; some are handed to their own AI mid-scene.
+ * - Showcase-only rules: player HP never drops below 35%, cannon ammo refills, credits are maxed.
  * - Transitions to the next highlight 3.0 seconds after the last enemy tank in the scene is destroyed.
  */
-export class ShowcaseDirector {
+export class ShowcaseDirector extends ScenarioDirector {
   constructor(engine, sectorIndex, { onFade, initialScene = 0, lockScene = false } = {}) {
-    this.engine = engine;
+    super(engine);
     this.sectorIndex = sectorIndex;
     this.onFade = onFade || (() => {});
     this.sceneIndex = Math.max(0, initialScene);
@@ -21,8 +23,6 @@ export class ShowcaseDirector {
     this.fadeState = 'idle'; // 'idle' | 'fading_out' | 'fading_in'
     this.fadeTimer = 0;
     this.fadeDuration = 0.35;
-    this.eventsFired = new Set();
-    this.actors = {};
     this.scenes = this.buildScenes();
     if (this.sceneIndex >= this.scenes.length) {
       this.sceneIndex = 0;
@@ -34,16 +34,6 @@ export class ShowcaseDirector {
     this.fadeState = 'fading_in';
     this.fadeTimer = this.fadeDuration;
     this.onFade(1);
-  }
-
-  once(key, fn) {
-    if (this.eventsFired.has(key)) return;
-    this.eventsFired.add(key);
-    fn();
-  }
-
-  cellToWorld(row, col) {
-    return this.engine.gridToWorld(row, col);
   }
 
   configureLoadout({ cannon, chassis, frame, engine: eng, armor, aps = 0, missiles = 0, reconDrone = false, missileFpv = false }) {
@@ -64,97 +54,13 @@ export class ShowcaseDirector {
     engine.emitHudUpdate?.();
   }
 
-  placePlayer(row, col, hullAngle = 0, turretAngle = hullAngle) {
+  /** Sets the scene camera at once (no turn animation from the previous scene's angle). */
+  frameCamera(azimuth, frustumSize) {
     const { engine } = this;
-    const pos = this.cellToWorld(row, col);
-    engine.playerX = pos.x;
-    engine.playerZ = pos.z;
-    engine.playerVx = 0;
-    engine.playerVz = 0;
-    engine.touchMoveX = 0;
-    engine.touchMoveY = 0;
-    engine.playerHullAngle = hullAngle;
-    engine.playerTurretAngle = turretAngle;
-    engine.camCurrentLook.set(pos.x, 0, pos.z);
-    engine.aimWorld.set(pos.x + Math.sin(turretAngle) * 12, 0, pos.z + Math.cos(turretAngle) * 12);
-    if (engine.playerRig) {
-      engine.playerRig.root.position.set(pos.x, 0, pos.z);
-      engine.playerRig.hull.rotation.y = hullAngle;
-      engine.playerRig.turret.rotation.y = turretAngle;
-    }
-  }
-
-  spawnActor(key, enemyClass, row, col, { hullAngle = 0, turretAngle = hullAngle, hp = null, isBoss = false, fireDelay = 1.0, worldSpeed = null } = {}) {
-    const { engine } = this;
-    const pos = this.cellToWorld(row, col);
-    const enemy = engine.createEnemyAt(enemyClass, pos.x, pos.z, isBoss);
-    if (!enemy) return null;
-    enemy.scripted = true;
-    enemy.scriptedFireTimer = fireDelay;
-    enemy.scriptedRouteIdx = 0;
-    enemy.scriptedWorldSpeed = worldSpeed;
-    enemy.hullAngle = hullAngle;
-    enemy.turretAngle = turretAngle;
-    if (hp !== null) {
-      enemy.hp = hp;
-      enemy.maxHp = hp;
-    }
-    if (isBoss) {
-      engine.bossActive = true;
-      engine.bossUnit = enemy;
-    }
-    this.actors[key] = enemy;
-    return enemy;
-  }
-
-  steerActor(actor, targetRow, targetCol, dt, speedScale = 1.0) {
-    if (!actor || actor.hp <= 0 || actor._removed) return false;
-    const target = this.cellToWorld(targetRow, targetCol);
-    const dx = target.x - actor.x;
-    const dz = target.z - actor.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.25) return true;
-    const desiredHull = Math.atan2(dx, dz);
-    actor.hullAngle = stepAngleTowards(actor.hullAngle, desiredHull, 4.0 * dt);
-    const moveSpeed = actor.scriptedWorldSpeed ?? ((actor.stats?.moveSpeed ?? 2.2) * TILE_SIZE * speedScale);
-    const step = Math.min(dist, moveSpeed * dt);
-    actor.x += (dx / dist) * step;
-    actor.z += (dz / dist) * step;
-    return false;
-  }
-
-  followActorRoute(actor, waypoints, dt, speedScale = 1.0) {
-    if (!actor || actor.hp <= 0 || actor._removed || !waypoints?.length) return false;
-    const idx = Math.min(actor.scriptedRouteIdx || 0, waypoints.length - 1);
-    const [r, c] = waypoints[idx];
-    const reached = this.steerActor(actor, r, c, dt, speedScale);
-    if (reached && idx < waypoints.length - 1) {
-      actor.scriptedRouteIdx = idx + 1;
-    }
-    return reached && idx === waypoints.length - 1;
-  }
-
-  aimAndAutoFireActor(actor, intervalSec, dt, { homing = false, spread = 0.5 } = {}) {
-    if (!actor || actor.hp <= 0 || actor._removed) return;
-    const { engine } = this;
-    const canSeePlayer =
-      !engine.inSmoke &&
-      (!engine.inForest || Math.hypot(engine.playerX - actor.x, engine.playerZ - actor.z) <= 8.5) &&
-      engine.hasLineOfSight(actor.x, actor.z, engine.playerX, engine.playerZ);
-
-    const desired = canSeePlayer
-      ? Math.atan2(engine.playerX - actor.x, engine.playerZ - actor.z)
-      : actor.hullAngle;
-    actor.turretAngle = stepAngleTowards(actor.turretAngle, desired, 3.6 * dt);
-    actor.scriptedFireTimer = (actor.scriptedFireTimer ?? intervalSec) - dt;
-    if (actor.scriptedFireTimer <= 0) {
-      actor.scriptedFireTimer = intervalSec;
-      if (!canSeePlayer) return;
-      const offsetAngle = (Math.random() - 0.5) * spread * 0.2;
-      actor.turretAngle = desired + offsetAngle;
-      actor.fireCooldown = 0;
-      engine.enemyCombat.fireEnemyWeapon(actor, { homing });
-    }
+    engine.cameraAzimuth = azimuth;
+    engine.targetCameraAzimuth = azimuth;
+    engine.frustumSize = frustumSize;
+    engine.updateCameraProjection?.();
   }
 
   loadScene(index) {
@@ -162,8 +68,7 @@ export class ShowcaseDirector {
     this.sceneIndex = index % this.scenes.length;
     this.sceneElapsed = 0;
     this.clearTimer = 0;
-    this.eventsFired.clear();
-    this.actors = {};
+    this.resetScenario();
 
     engine.keys = {};
     engine.touchMoveX = 0;
@@ -241,9 +146,9 @@ export class ShowcaseDirector {
         this.configureLoadout({ cannon: 3, chassis: 3, frame: 3, engine: 3, armor: 3, missiles: 4 });
         // Player concealed in Tiergarten forest (row 16, col 8) overlooking the east-west avenue
         this.placePlayer(16, 8, 0, 0);
-        engine.cameraAzimuth = Math.PI * 0.25;
-        engine.frustumSize = 25;
-        engine.updateCameraProjection?.();
+        // Looking from the north-west: the default south-east view puts the apartment block
+        // south of the avenue between the camera and the convoy.
+        this.frameCamera(-Math.PI * 0.75, 25);
 
         const convoySpeed = 2.7;
         this.spawnActor('c1', EnemyClass.SCOUT, 18, 16, { hullAngle: -Math.PI / 2, turretAngle: -Math.PI / 2, worldSpeed: convoySpeed, fireDelay: 0.9 });
@@ -252,12 +157,26 @@ export class ShowcaseDirector {
         this.spawnActor('c4', EnemyClass.ARMOR, 18, 25, { hullAngle: -Math.PI / 2, turretAngle: -Math.PI / 2, worldSpeed: convoySpeed, fireDelay: 1.5 });
         engine.setStatusBanner('HIGHLIGHT 01 // TIERGARTEN CONVOY AMBUSH', 2.6);
       },
-      update: (_t, dt) => {
+      update: (t, dt) => {
         const { c1, c2, c3, c4 } = this.actors;
-        this.followActorRoute(c1, [[18, 2], [17, 16]], dt);
-        this.followActorRoute(c2, [[18, 4], [17, 18]], dt);
-        this.followActorRoute(c3, [[18, 6], [17, 20]], dt);
-        this.followActorRoute(c4, [[18, 8], [17, 22]], dt);
+        const routes = [
+          [c1, [[18, 2], [17, 16]]],
+          [c2, [[18, 4], [17, 18]]],
+          [c3, [[18, 6], [17, 20]]],
+          [c4, [[18, 8], [17, 22]]],
+        ];
+        // The ambush is sprung once any convoy tank is hit or destroyed: the whole convoy breaks
+        // formation and fights on with its own AI (cover, flanking), aware of the player.
+        const convoy = [c1, c2, c3, c4];
+        const ambushed = convoy.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
+        if (ambushed) {
+          this.once('ambush_sprung', () => convoy.forEach((tank) => this.setBehavior(tank, 'default')));
+        }
+        // Otherwise each tank keeps marching and joins the fight when its route ends.
+        for (const [tank, route] of routes) {
+          if (this.followActorRoute(tank, route, dt)) this.setBehavior(tank, 'default');
+        }
+        if (t > 2.5) this.once('c3_mine', () => this.special(c3, 'set_mine'));
 
         this.aimAndAutoFireActor(c1, 1.5, dt);
         this.aimAndAutoFireActor(c2, 1.6, dt);
@@ -271,18 +190,16 @@ export class ShowcaseDirector {
       setup: () => {
         this.configureLoadout({ cannon: 4, chassis: 3, frame: 3, engine: 4, armor: 3, aps: 6, missiles: 3 });
         this.placePlayer(23, 25, Math.PI / 2, Math.PI / 2);
-        engine.cameraAzimuth = Math.PI * 0.25;
-        engine.frustumSize = 25;
-        engine.updateCameraProjection?.();
+        this.frameCamera(Math.PI * 0.25, 25);
         this.spawnActor('std', EnemyClass.STANDARD, 22, 29, { hullAngle: -Math.PI / 2, fireDelay: 0.8 });
         this.spawnActor('sapper', EnemyClass.SAPPER, 23, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
-        this.spawnActor('armor', EnemyClass.ARMOR, 22, 32, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
+        this.spawnActor('armor', EnemyClass.ARMOR, 23, 35, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
         this.spawnActor('striker', EnemyClass.STRIKER, 25, 31, { hullAngle: -Math.PI / 2, fireDelay: 1.4 });
         engine.setStatusBanner('HIGHLIGHT 02 // URBAN CORNER PEEK & BREACH', 2.6);
       },
       update: (_t, dt) => {
         const { std, sapper, armor, striker } = this.actors;
-        this.followActorRoute(armor, [[22, 29]], dt, 0.55);
+        this.followActorRoute(armor, [[23, 32]], dt, 0.55);
         this.followActorRoute(striker, [[25, 27]], dt, 0.6);
 
         this.aimAndAutoFireActor(std, 1.5, dt);
@@ -297,9 +214,7 @@ export class ShowcaseDirector {
       setup: () => {
         this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 4 });
         this.placePlayer(14, 7, Math.PI, Math.PI);
-        engine.cameraAzimuth = Math.PI * 0.25;
-        engine.frustumSize = 26;
-        engine.updateCameraProjection?.();
+        this.frameCamera(Math.PI * 0.25, 26);
         this.spawnActor('scout', EnemyClass.SCOUT, 9, 9, { hullAngle: Math.PI, fireDelay: 0.8 });
         this.spawnActor('flame', EnemyClass.FLAMETHROWER, 7, 10, { hullAngle: Math.PI, fireDelay: 0.9 });
         this.spawnActor('armor', EnemyClass.ARMOR, 6, 12, { hullAngle: -Math.PI / 2, fireDelay: 1.1 });
@@ -315,16 +230,8 @@ export class ShowcaseDirector {
         this.aimAndAutoFireActor(flame, 1.0, dt);
         this.aimAndAutoFireActor(armor, 1.7, dt);
 
-        if (t > 1.5 && howie && howie.hp > 0) {
-          this.once('howie_barrage_1', () => {
-            engine.enemyCombat.triggerEnemyArtilleryBarrage(howie, this.cellToWorld(11, 7));
-          });
-        }
-        if (t > 5.5 && howie && howie.hp > 0) {
-          this.once('howie_barrage_2', () => {
-            engine.enemyCombat.triggerEnemyArtilleryBarrage(howie, this.cellToWorld(9, 7));
-          });
-        }
+        if (t > 1.5) this.once('howie_barrage_1', () => this.barrage(howie, 11, 7));
+        if (t > 5.5) this.once('howie_barrage_2', () => this.barrage(howie, 9, 7));
       },
     };
 
@@ -333,9 +240,7 @@ export class ShowcaseDirector {
       setup: () => {
         this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 8, missileFpv: true });
         this.placePlayer(17, 10, Math.PI / 2, Math.PI / 2);
-        engine.cameraAzimuth = Math.PI * 0.25;
-        engine.frustumSize = 27;
-        engine.updateCameraProjection?.();
+        this.frameCamera(Math.PI * 0.25, 27);
         this.spawnActor('target', EnemyClass.ARMOR, 17, 25, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
         this.spawnActor('striker', EnemyClass.STRIKER, 18, 28, { hullAngle: -Math.PI / 2, fireDelay: 1.3 });
         this.spawnActor('std', EnemyClass.STANDARD, 17, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.5 });
@@ -358,9 +263,7 @@ export class ShowcaseDirector {
       setup: () => {
         this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 6, reconDrone: true });
         this.placePlayer(17, 23, Math.PI * 0.35, Math.PI * 0.35);
-        engine.cameraAzimuth = Math.PI * 0.25;
-        engine.frustumSize = 28;
-        engine.updateCameraProjection?.();
+        this.frameCamera(Math.PI * 0.25, 28);
         this.spawnActor('e1', EnemyClass.STANDARD, 14, 30, { hullAngle: Math.PI, fireDelay: 0.9 });
         this.spawnActor('e2', EnemyClass.SAPPER, 15, 32, { hullAngle: -Math.PI / 2, fireDelay: 1.1 });
         this.spawnActor('e3', EnemyClass.HOWITZER, 14, 35, { hullAngle: -Math.PI / 2, fireDelay: 1.3 });
@@ -391,9 +294,7 @@ export class ShowcaseDirector {
           reconDrone: true,
         });
         this.placePlayer(25, 11, Math.PI / 2, Math.PI / 2);
-        engine.cameraAzimuth = Math.PI * 0.25;
-        engine.frustumSize = 27;
-        engine.updateCameraProjection?.();
+        this.frameCamera(Math.PI * 0.25, 27);
         this.spawnActor('escort1', EnemyClass.STANDARD, 25, 21, { hullAngle: -Math.PI / 2, fireDelay: 0.8 });
         this.spawnActor('escort2', EnemyClass.STRIKER, 26, 23, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
         this.spawnActor('boss', EnemyClass.BOSS_MAMMOTH, 26, 28, {
@@ -412,25 +313,12 @@ export class ShowcaseDirector {
         this.aimAndAutoFireActor(escort1, 1.5, dt);
         this.aimAndAutoFireActor(escort2, 2.0, dt, { homing: true });
 
-        if (boss && boss.hp > 0) {
-          this.followActorRoute(boss, [[26, 20]], dt, 0.45);
-          this.aimAndAutoFireActor(boss, 1.7, dt);
-
-          if (t > 3.5) {
-            this.once('boss_missile_1', () => {
-              engine.enemyCombat.fireBossMissileSalvo(boss, 2, { x: engine.playerX, z: engine.playerZ });
-            });
-          }
-          if (boss.hp <= boss.maxHp * 0.5 && !boss.phaseShieldTriggered) {
-            boss.phaseShieldTriggered = true;
-            engine.bossCombat.triggerPhaseTransition(boss, 'shield');
-          }
-          if (t > 9.0) {
-            this.once('boss_missile_2', () => {
-              engine.enemyCombat.fireBossMissileSalvo(boss, 2, { x: engine.playerX, z: engine.playerZ });
-            });
-          }
-        }
+        // The 50% phase shield and its escort come from the engine's boss phase gates.
+        this.followActorRoute(boss, [[26, 20]], dt, 0.45);
+        this.aimAndAutoFireActor(boss, 1.7, dt);
+        const salvo = { count: MAMMOTH.MISSILE_SALVO, spreadRad: MAMMOTH.MISSILE_SPREAD_RAD };
+        if (t > 3.5) this.once('boss_missile_1', () => this.missileSalvo(boss, salvo));
+        if (t > 9.0) this.once('boss_missile_2', () => this.missileSalvo(boss, salvo));
       },
     };
 

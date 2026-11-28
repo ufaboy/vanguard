@@ -14,6 +14,10 @@
  *                               reload in seconds when it fired, or 0 to hold fire.
  *                               ctx = { target: 'player' | 'base' | 'breach' | 'terrain',
  *                                       distToPlayer, aimReady, token }
+ *   perform(tank, game, actionId)
+ *                               scenario command (sim/behavior/modes.js `actor`): carry out a
+ *                               special action (`set_mine`, `build_brick`, `repair_ally`) now,
+ *                               without a luck roll; returns true when it acted
  *   unarmed: true               the tank has no gun at all (no aiming, no attack token)
  *   contactRange + onContact(tank, game)
  *                               fires when the tank touches the player; returning true
@@ -86,6 +90,17 @@ export function fireAbilityWeapon(tank, game, ctx) {
   const reload = tank.weaponAbility.fire(tank, game, ctx);
   if (reload > 0) tank.fireCooldown = reload;
   return reload > 0 ? reload : 0;
+}
+
+/**
+ * Scenario command: the first ability of the tank that knows `actionId` carries it out now.
+ * @returns {boolean} true when an ability acted
+ */
+export function performAbilitySpecial(tank, game, actionId) {
+  for (const ability of tank.abilities ?? []) {
+    if (ability.perform?.(tank, game, actionId)) return true;
+  }
+  return false;
 }
 
 /** True when the tank's contact ability triggers at this distance to the player. */

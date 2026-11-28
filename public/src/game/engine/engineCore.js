@@ -907,8 +907,14 @@ export class TankGameEngine {
     return this.enemySpawner.getEnemyLoadoutStats(enemyClass);
   }
 
-  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null) {
-    this.enemySpawner.createEnemyAt(enemyClass, x, z, isBoss, entryTarget);
+  /** Spawns an enemy and returns it; `options.behavior` picks its behavior mode (default AI). */
+  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null, options = {}) {
+    return this.enemySpawner.createEnemyAt(enemyClass, x, z, isBoss, entryTarget, options);
+  }
+
+  /** Switches an enemy between its own AI and scenario control (sim/behavior/modes.js). */
+  setEnemyBehavior(tank, mode, options) {
+    this.enemyAi.setBehavior(tank, mode, options);
   }
 
   /** Persists RM-1 Field Repair Kit charges to playerSave outside Survival sessions. */
