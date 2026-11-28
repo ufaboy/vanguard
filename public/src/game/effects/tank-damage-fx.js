@@ -145,19 +145,43 @@ function shouldSkipDamageTint(obj, rig) {
   return false;
 }
 
-function ensureDamageMaterialClone(mat) {
-  if (!mat || typeof mat.clone !== 'function') return mat;
-  if (mat.userData?._damageCloned) return mat;
-  const cloned = markMaterialOwned(mat.clone());
-  cloned.userData = {
-    ...(mat.userData || {}),
+function snapshotDamageBase(target) {
+  target.userData = {
+    ...(target.userData || {}),
     _damageCloned: true,
-    _baseColor: cloned.color ? cloned.color.clone() : null,
-    _baseRoughness: typeof cloned.roughness === 'number' ? cloned.roughness : null,
-    _baseEmissive: cloned.emissive ? cloned.emissive.clone() : null,
+    _baseColor: target.color ? target.color.clone() : null,
+    _baseRoughness: typeof target.roughness === 'number' ? target.roughness : null,
+    _baseEmissive: target.emissive ? target.emissive.clone() : null,
     _baseEmissiveIntensity:
-      typeof cloned.emissiveIntensity === 'number' ? cloned.emissiveIntensity : 0,
+      typeof target.emissiveIntensity === 'number' ? target.emissiveIntensity : 0,
   };
+  return target;
+}
+
+function prepareDamageMaterial(mat, replacedMap) {
+  if (!mat) return mat;
+  if (mat.userData?._damageCloned) return mat;
+
+  // Per-rig owned materials (e.g. GLB tanks) are already unique to this rig:
+  // mutate in place so fadeMaterials/stealthMaterials references and shader hooks stay intact.
+  if (mat.userData?.owned === true) {
+    return snapshotDamageBase(mat);
+  }
+
+  if (typeof mat.clone !== 'function') return mat;
+  const existing = replacedMap?.get(mat);
+  if (existing) return existing;
+
+  const cloned = markMaterialOwned(mat.clone());
+  const proto = Object.getPrototypeOf(mat);
+  if (mat.onBeforeCompile && mat.onBeforeCompile !== proto?.onBeforeCompile) {
+    cloned.onBeforeCompile = mat.onBeforeCompile;
+  }
+  if (mat.customProgramCacheKey && mat.customProgramCacheKey !== proto?.customProgramCacheKey) {
+    cloned.customProgramCacheKey = mat.customProgramCacheKey;
+  }
+  snapshotDamageBase(cloned);
+  replacedMap?.set(mat, cloned);
   return cloned;
 }
 
@@ -199,20 +223,33 @@ export function syncTankDamageMaterials(rig, tier) {
   if (prevTier === DAMAGE_TIER.INTACT && tier === DAMAGE_TIER.INTACT) return;
 
   const spec = TIER_VISUALS[tier] || TIER_VISUALS[DAMAGE_TIER.INTACT];
+  const replaced = new Map();
   rig.root.traverse((obj) => {
     if (shouldSkipDamageTint(obj, rig)) return;
     if (Array.isArray(obj.material)) {
       obj.material = obj.material.map((m) => {
-        const cloned = ensureDamageMaterialClone(m);
-        applyTierToMaterial(cloned, spec);
-        return cloned;
+        const prepared = prepareDamageMaterial(m, replaced);
+        applyTierToMaterial(prepared, spec);
+        return prepared;
       });
     } else if (obj.material) {
-      const cloned = ensureDamageMaterialClone(obj.material);
-      applyTierToMaterial(cloned, spec);
-      obj.material = cloned;
+      const prepared = prepareDamageMaterial(obj.material, replaced);
+      applyTierToMaterial(prepared, spec);
+      obj.material = prepared;
     }
   });
+
+  if (replaced.size > 0) {
+    const remapMaterialList = (list) => {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i++) {
+        const next = replaced.get(list[i]);
+        if (next) list[i] = next;
+      }
+    };
+    remapMaterialList(rig.fadeMaterials);
+    remapMaterialList(rig.stealthMaterials);
+  }
 }
 
 function emitShortCircuitSparks(fx, x, y, z, count, scale, warm) {

@@ -1019,6 +1019,7 @@ export class ModelFactory extends TextureGenerator {
       rig.missileMounts = null;
       rig.clearanceSources = [];
       rig.fadeMaterials = fadeMaterials;
+      if (rig.root.userData) delete rig.root.userData.damageTier;
       return;
     }
 
@@ -1042,6 +1043,7 @@ export class ModelFactory extends TextureGenerator {
       }
     }
     rig.fadeMaterials = fadeMaterials;
+    if (rig.root.userData) delete rig.root.userData.damageTier;
     rig.muzzleDist = cfg.muzzleX * s;
     rig.missileMounts = cfg.missileMounts
       ? cfg.missileMounts.map(([fwd, left]) => ({ forward: fwd * s, left: left * s }))

@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.20.2 // VISUAL FIX")}</span>
+            <strong>{t("Damaged Enemy Tank Visibility & Material Sync Fix")}</strong>
+            <p>{t("Fixed a bug where enemy tanks damaged while out of line of sight or cloaked became permanently invisible (leaving only smoke and fire visible) once they entered the player's view. Per-rig tank materials now update damage charring in place without detaching visibility fade/stealth references or dropping track and glow shader hooks, and async GLB swaps immediately resync damage and opacity.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.20.1 // STABILITY FIX")}</span>
             <strong>{t("Battlefield Module Preload & Import Map Ordering Fix")}</strong>
             <p>{t("Injected Battlefield modulepreload links synchronously after the Three.js import map is registered instead of declaring static modulepreload tags in HTML, preventing Chromium's preload scanner from intermittently failing to resolve \"three\" on page reload.")}</p>

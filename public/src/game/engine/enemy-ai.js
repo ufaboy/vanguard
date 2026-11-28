@@ -933,11 +933,14 @@ export class EnemyAiController {
         : 1.0;
       e.visibilityOpacity = nextOpacity;
       const lastApplied = e._lastAppliedOpacity ?? 1.0;
+      const materialsSwapped = e._lastFadeMaterials !== e.rig.fadeMaterials;
       const needsMatUpdate =
+        materialsSwapped ||
         Math.abs(lastApplied - nextOpacity) > 0.004 ||
         (engine.hardMode && !e._hardModeFadeInit && nextOpacity < 0.99);
       if (needsMatUpdate) {
         e._lastAppliedOpacity = nextOpacity;
+        e._lastFadeMaterials = e.rig.fadeMaterials;
         const enableTransparent = engine.hardMode && (e._hardModeFadeInit || nextOpacity < 0.99);
         if (enableTransparent) e._hardModeFadeInit = true;
         for (const mat of e.rig.fadeMaterials) {
