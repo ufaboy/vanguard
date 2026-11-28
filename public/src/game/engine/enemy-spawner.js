@@ -770,7 +770,7 @@ export class EnemySpawnerController {
       if (engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
         if (engine.activeMapRules?.spawnSectorBossOnClear !== false && !engine.bossSpawned) {
           engine.spawnSectorBoss();
-        } else if (engine.activeMapRules.victoryOnAllEnemiesDestroyed) {
+        } else if (engine.activeMapRules.victoryOnAllEnemiesDestroyed && !engine.activeMapRules.disableVictory) {
           const totalHostiles =
             sector.enemyPool.length +
             (engine.activeMapRules?.spawnSectorBossOnClear !== false ? 1 : 0);

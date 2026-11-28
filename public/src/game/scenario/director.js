@@ -1,6 +1,7 @@
 import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
 import { isAutonomous } from '../../sim/behavior/index.js';
 import { fireAbilityWeapon, performAbilitySpecial } from '../abilities/index.js';
+import { ENEMY_VISIBILITY, TANK_RIDE_HEIGHT } from '../constants.js';
 import { TILE_SIZE } from '../levels.js';
 
 /**
@@ -67,7 +68,7 @@ export class ScenarioDirector {
     engine.camCurrentLook.set(pos.x, 0, pos.z);
     engine.aimWorld.set(pos.x + Math.sin(turretAngle) * 12, 0, pos.z + Math.cos(turretAngle) * 12);
     if (engine.playerRig) {
-      engine.playerRig.root.position.set(pos.x, 0, pos.z);
+      engine.playerRig.root.position.set(pos.x, TANK_RIDE_HEIGHT, pos.z);
       engine.playerRig.hull.rotation.y = hullAngle;
       engine.playerRig.turret.rotation.y = turretAngle;
     }
@@ -164,7 +165,8 @@ export class ScenarioDirector {
     const { engine } = this;
     return (
       !engine.inSmoke &&
-      (!engine.inForest || Math.hypot(engine.playerX - tank.x, engine.playerZ - tank.z) <= 8.5) &&
+      (!engine.inForest ||
+        Math.hypot(engine.playerX - tank.x, engine.playerZ - tank.z) <= ENEMY_VISIBILITY.FOREST_SIGHT_RADIUS) &&
       engine.hasLineOfSight(tank.x, tank.z, engine.playerX, engine.playerZ)
     );
   }

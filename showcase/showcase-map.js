@@ -15,9 +15,11 @@ export function buildShowcaseMapDefinition() {
     subtitle: 'SHOWCASE // FULL ARSENAL DEMONSTRATION',
     objective: 'Demonstrate all tactical systems',
     gameMode: 'extermination',
+    // The director moves on to the next scene; the mission itself never ends (mapRules.js).
     rules: {
       spawnSectorBossOnClear: false,
       disableVictory: true,
+      disableDefeat: true,
     },
     completionReward: { credits: 0 },
     // No sandbags: two of the mission's sandbag walls sit on the scene 1 convoy avenue (row 18).

@@ -8,7 +8,7 @@ import { EnemyClass, GameStatus, TileType } from '../public/src/game/types.js';
  * - The player controls VANGUARD directly (WASD, mouse aim/fire, Space/Right-Click ATGM, 1..5 abilities, C/V camera & FPV).
  * - Enemy tanks are scenario actors (ScenarioDirector): they follow scripted routes and return fire
  *   when they have line-of-sight; some are handed to their own AI mid-scene.
- * - Showcase-only rules: player HP never drops below 35%, cannon ammo refills, every air support is
+ * - Showcase-only rules: player HP never drops below 30%, cannon ammo refills, every air support is
  *   unlocked (top rank, recon drone owned) and battle credits never run out.
  * - Transitions to the next highlight 3.0 seconds after the last enemy tank in the scene is destroyed.
  */
@@ -20,8 +20,9 @@ export class ShowcaseDirector extends ScenarioDirector {
     super(engine);
     // Hard Mode (?hard=1): fog of war and the other Hard Mode rules stay on in every scene.
     this.hardMode = hardMode;
-    // The player can be hurt but never destroyed (a death would also settle the real save).
-    engine.playerHpFloorRatio = 0.35;
+    // The player can be hurt but never destroyed. 30% keeps the tank above the low-HP slowdown
+    // (DURABILITY.LOW_RATIO) and below the repair kit trigger (REPAIR_KIT.TRIGGER_RATIO).
+    engine.playerHpFloorRatio = 0.3;
     // Top rank: every air strike variant (bombs, thermobaric, AC-130, air mines) is unlocked.
     engine.playerRankOverride = RANK_LADDER.at(-1).id;
     this.sectorIndex = sectorIndex;
