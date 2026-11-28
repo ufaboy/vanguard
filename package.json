@@ -5,9 +5,8 @@
   "packageManager": "pnpm@12.21.0",
   "type": "module",
   "scripts": {
-    "dev": "pnpm run build:site && pnpm dlx serve dist/site -l 3000",
-    "editor": "pnpm dlx serve . -l 3002",
-    "codex": "pnpm dlx serve . -l 3001",
+    "dev": "astro dev --root site --port 4321",
+    "producer": "pnpm dlx serve . -l 3001",
     "start": "pnpm run build:site && pnpm dlx serve dist/site -l 3000",
     "build": "pnpm run lint && pnpm run build:site",
     "build:itch": "node scripts/build-itch.mjs",
@@ -18,16 +17,10 @@
     "bake:maps": "node scripts/bake-map.mjs",
     "check:maps": "node scripts/bake-map.mjs --check",
     "test": "node --test \"tests/*.test.js\"",
-    "pack-bricks": "node scripts/pack-bricks.mjs",
-    "pack-concrete": "node scripts/pack-bricks.mjs concrete",
-    "benchmark:bricks": "node scripts/browser-smoke.mjs bricks",
     "smoke": "node scripts/browser-smoke.mjs",
     "deploy": "node scripts/deploy.mjs",
-    "deploy:preview": "node scripts/deploy.mjs --preview",
     "pages:dev": "pnpm run build:site && pnpm exec wrangler pages dev dist/site",
-    "test:garage": "node scripts/browser-smoke.mjs garage",
     "prepare": "git config core.hooksPath .githooks",
-    "dev:site": "astro dev --root site --port 4321",
     "build:site": "astro build --root site"
   },
   "dependencies": {
