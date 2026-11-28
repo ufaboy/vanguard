@@ -81,6 +81,14 @@ export class TankGameEngine {
     this.quality = QUALITY_PRESETS[options.quality] ? options.quality : 'high';
     this.fpsCap = options.fpsCap ?? 60;
     this.onHudUpdate = onHudUpdate;
+    this.scriptedMode = Boolean(options.scriptedMode);
+    /** False (showcase): nothing is read from or written to localStorage / sessionStorage. */
+    this.persistence = options.persistence !== false;
+    /** Scenario safety net (showcase): damage never takes the player below this share of max HP; 0 = off. */
+    this.playerHpFloorRatio = 0;
+    /** Scenario override (showcase): rank id used instead of the saved rank, e.g. to unlock every air strike. */
+    this.playerRankOverride = null;
+    this.onBeforeStep = typeof options.onBeforeStep === 'function' ? options.onBeforeStep : null;
     this.frameId = 0;
     this.isDisposed = false;
     this.perfMonitor = new PerfMonitor(options);
@@ -123,15 +131,15 @@ export class TankGameEngine {
 
     this.campaignSaveRepo = new SaveRepository(
       'battle_tank_player_save',
-      getSafeStorage('local')
+      this.getStorage('local')
     );
     this.survivalSaveRepo = new SaveRepository(
       'battle_tank_survival_save',
-      getSafeStorage('session')
+      this.getStorage('session')
     );
     this.contractSaveRepo = new SaveRepository(
       'battle_tank_contract_save',
-      getSafeStorage('session')
+      this.getStorage('session')
     );
     this.profileMode = 'campaign';
     this.saveRepo = this.campaignSaveRepo;
@@ -383,6 +391,11 @@ export class TankGameEngine {
 
   get profileSave() {
     return (this._profileSave ||= new ProfileSaveController(this));
+  }
+
+  /** Browser storage for saves ('local' | 'session'), or null when persistence is off. */
+  getStorage(kind) {
+    return this.persistence ? getSafeStorage(kind) : null;
   }
 
   saveProgress() {
@@ -905,8 +918,14 @@ export class TankGameEngine {
     return this.enemySpawner.getEnemyLoadoutStats(enemyClass);
   }
 
-  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null) {
-    this.enemySpawner.createEnemyAt(enemyClass, x, z, isBoss, entryTarget);
+  /** Spawns an enemy and returns it; `options.behavior` picks its behavior mode (default AI). */
+  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null, options = {}) {
+    return this.enemySpawner.createEnemyAt(enemyClass, x, z, isBoss, entryTarget, options);
+  }
+
+  /** Switches an enemy between its own AI and scenario control (sim/behavior/modes.js). */
+  setEnemyBehavior(tank, mode, options) {
+    this.enemyAi.setBehavior(tank, mode, options);
   }
 
   /** Persists RM-1 Field Repair Kit charges to playerSave outside Survival sessions. */
@@ -1375,6 +1394,7 @@ export class TankGameEngine {
     try {
       if (this.status === GameStatus.PLAYING) {
         let t = perf ? performance.now() : 0;
+        this.onBeforeStep?.(dt, elapsed);
         this.componentDamageCooldown = Math.max(0, this.componentDamageCooldown - dt);
         this.updatePlayer(dt, elapsed);
         this.playerController.updateBaseMaintenance(dt);

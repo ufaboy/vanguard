@@ -39,12 +39,12 @@ function hasDamagedSubsystems(ally) {
   );
 }
 
-function repairAlly(tank, game) {
+function repairAlly(tank, game, { sure = false } = {}) {
   for (const ally of game.enemies) {
     if (ally.id === tank.id) continue;
     if (ally.hp >= ally.maxHp && !hasDamagedSubsystems(ally)) continue;
     if (Math.hypot(ally.x - tank.x, ally.z - tank.z) > ENGINEER_SUPPORT.REPAIR_RANGE) continue;
-    if (!rollTankSpecial(tank, 'repair_ally')) {
+    if (!sure && !rollTankSpecial(tank, 'repair_ally')) {
       // Failed roll: the weld is wasted
       game.spawnSparks(ally.x, 0.9, ally.z, FAIL_COLOR, 4);
       return true;
@@ -58,8 +58,8 @@ function repairAlly(tank, game) {
   return false;
 }
 
-function fortify(tank, game) {
-  if (!rollTankSpecial(tank, 'build_brick')) {
+function fortify(tank, game, { sure = false } = {}) {
+  if (!sure && !rollTankSpecial(tank, 'build_brick')) {
     // Failed roll: the build cycle is wasted
     game.spawnSparks(tank.x, 0.8, tank.z, FAIL_COLOR, 4);
     return false;
@@ -114,5 +114,12 @@ export const engineerSupport = Object.freeze({
     // The cycle is spent even when there is nothing to do, as before.
     if (!repairAlly(tank, game)) fortify(tank, game);
     return ENGINEER_SUPPORT.COOLDOWN;
+  },
+
+  /** Scenario command: `repair_ally` welds the nearest damaged ally, `build_brick` fortifies (no luck roll). */
+  perform(tank, game, actionId) {
+    if (actionId === 'repair_ally') return repairAlly(tank, game, { sure: true });
+    if (actionId === 'build_brick') return fortify(tank, game, { sure: true });
+    return false;
   },
 });

@@ -152,6 +152,7 @@ html, body {
 .overflow-hidden { overflow: hidden; }
 .overflow-y-auto { overflow-y: auto; }
 .pointer-events-none { pointer-events: none; }
+.pointer-events-auto { pointer-events: auto; }
 .cursor-pointer { cursor: pointer; }
 .cursor-crosshair { cursor: crosshair; }
 .cursor-not-allowed { cursor: not-allowed; }

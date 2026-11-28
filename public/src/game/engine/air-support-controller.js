@@ -263,6 +263,7 @@ export class AirSupportController {
   }
 
   getPlayerRankId() {
+    if (this.engine.playerRankOverride) return this.engine.playerRankOverride;
     const save = this.engine.campaignSaveRepo?.loadPlayerSave?.();
     return getRankProgress(save).currentRank.id;
   }

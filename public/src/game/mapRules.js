@@ -267,12 +267,16 @@ export function resolveMapRules(rawMapOrMode = {}) {
     fortifyEnemyBasePerimeter: Boolean(
       enemyBaseCfg.fortifyPerimeter ?? true
     ),
+    // Staged maps (the showcase reel) never end: the scenario decides when a scene is over.
+    disableVictory: Boolean(rawRules.disableVictory),
+    disableDefeat: Boolean(rawRules.disableDefeat),
   });
 }
 
 /** Evaluates whether the active map's victory condition has been met. */
 export function checkMapVictory(rules, state) {
   const activeRules = rules || MAP_MODE_CONFIGS[MAP_MODES.EXTERMINATION];
+  if (activeRules.disableVictory) return { isVictory: false, reason: null, banner: null };
   if (
     activeRules.victoryOnContractExtraction &&
     state.contractExtracted
@@ -317,6 +321,7 @@ export function checkMapVictory(rules, state) {
 /** Evaluates whether the active map's defeat condition has been met. */
 export function checkMapDefeat(rules, state) {
   const activeRules = rules || MAP_MODE_CONFIGS[MAP_MODES.EXTERMINATION];
+  if (activeRules.disableDefeat) return { isDefeat: false, reason: null, banner: null };
   if (state.playerHp <= 0) {
     return {
       isDefeat: true,

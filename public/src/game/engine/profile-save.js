@@ -1,6 +1,5 @@
 import { COMPONENT_TRACKS, normalizeComponentDamage } from '../../sim/component-damage.js';
 import { CONTRACT_CONFIG } from '../../sim/contract.js';
-import { getSafeStorage } from '../../sim/garage.js';
 import { createDefaultHqTree, normalizeHqTree } from '../../sim/hq-tree.js';
 import { createRepairKitState } from '../../sim/subsystems.js';
 import { SURVIVAL_CONFIG } from '../../sim/survival.js';
@@ -17,18 +16,18 @@ export class ProfileSaveController {
     const { engine } = this;
     if (engine.profileMode === 'survival') {
       return {
-        storage: getSafeStorage('session'),
+        storage: engine.getStorage('session'),
         key: 'battle_tank_survival_tank_config',
       };
     }
     if (engine.profileMode === 'contract') {
       return {
-        storage: getSafeStorage('session'),
+        storage: engine.getStorage('session'),
         key: 'battle_tank_contract_tank_config',
       };
     }
     return {
-      storage: getSafeStorage('local'),
+      storage: engine.getStorage('local'),
       key: 'battle_tank_tank_config',
     };
   }

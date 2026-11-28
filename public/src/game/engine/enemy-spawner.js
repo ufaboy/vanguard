@@ -5,6 +5,7 @@ import {
   createBrain,
   createGunnerState,
   resolveBehaviorActions,
+  resolveBehaviorMode,
 } from '../../sim/behavior/index.js';
 import { ARMOR_PANEL_CATALOG, HULL_CATALOG, TURRET_CATALOG } from '../../sim/catalog.js';
 import { SeededRng } from '../../sim/rng.js';
@@ -470,8 +471,9 @@ export class EnemySpawnerController {
     return computeTankStats(fallback.loadout, fallback.base);
   }
 
-  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null) {
+  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null, { behavior = 'default' } = {}) {
     const { engine } = this;
+    const behaviorMode = resolveBehaviorMode(behavior);
     const rig = engine.modelFactory.createEnemyTank(enemyClass);
     rig.root.position.set(x, TANK_RIDE_HEIGHT, z);
     if (rig.hpBarBg) rig.hpBarBg.visible = engine.aiDebugMode;
@@ -534,6 +536,7 @@ export class EnemySpawnerController {
 
     engine.enemies.push({
       id: engine.nextEnemyId++,
+      behaviorMode,
       actions,
       movePlan: null,
       lastSpecial: null,
@@ -639,6 +642,7 @@ export class EnemySpawnerController {
     const created = engine.enemies[engine.enemies.length - 1];
     engine.syncEnemyTurretVisuals(created, 0);
     equipAbilities(created, cfg?.abilities, engine);
+    return created;
   }
 
   spawnEncounterEnemy(enemyClass, group) {
@@ -683,6 +687,9 @@ export class EnemySpawnerController {
 
   updateSpawnerLogic(dt) {
     const { engine } = this;
+    if (engine.scriptedMode) {
+      return;
+    }
     if (engine.contractState) {
       return;
     }
@@ -763,7 +770,7 @@ export class EnemySpawnerController {
       if (engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
         if (engine.activeMapRules?.spawnSectorBossOnClear !== false && !engine.bossSpawned) {
           engine.spawnSectorBoss();
-        } else if (engine.activeMapRules.victoryOnAllEnemiesDestroyed) {
+        } else if (engine.activeMapRules.victoryOnAllEnemiesDestroyed && !engine.activeMapRules.disableVictory) {
           const totalHostiles =
             sector.enemyPool.length +
             (engine.activeMapRules?.spawnSectorBossOnClear !== false ? 1 : 0);

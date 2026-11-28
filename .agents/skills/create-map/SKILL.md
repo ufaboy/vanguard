@@ -104,8 +104,8 @@ All three must report no errors / issues. `tactics-check` measures the tactical 
 
 ### 9. Verify visually in the editor (required)
 
-1. Start the dev map editor: `pnpm run editor` serves the repository root on port 3002 (add a `.claude/launch.json` entry `npx --yes serve . -l 3002` if `preview_start` needs one).
-2. Open `http://localhost:3002/editor/?map=/<map-json-path>` in the built-in browser — the `?map=` parameter loads any JSON under the repository root.
+1. Start the dev map editor: `pnpm run producer` serves the repository root on port 3001 (add a `.claude/launch.json` entry `npx --yes serve . -l 3001` if `preview_start` needs one).
+2. Open `http://localhost:3001/editor/?map=/<map-json-path>` in the built-in browser — the `?map=` parameter loads any JSON under the repository root.
 3. Take screenshots from the top view and the isometric 3D view. Check: does it read as the intended place? Are roads continuous, buildings plausible, water banks natural, vegetation organic, the dominant landmark visible? Are firing lanes, entrances and the base readable?
 4. Fix what looks wrong in the JSON, reload, repeat. Show the final screenshots to the user.
 

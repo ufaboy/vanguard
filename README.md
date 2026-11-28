@@ -27,7 +27,9 @@ A 3D isometric tactical tank assault game inspired by *Battle City*, built with 
 ├── public/              # Game and assets served as written (battlefield.html, src/, maps/, models/, vendor/)
 ├── site/                # Astro sources of the static pages (layout, footer, pages, i18n helpers)
 ├── i18n/pages/          # Translations of the static pages
-├── codex/               # Standalone 3D Codex studio (pnpm run codex -> http://localhost:3001/codex)
+├── codex/               # Standalone 3D Codex studio (pnpm run producer -> http://localhost:3001/codex/)
+├── editor/              # Dev-only 3D map editor (pnpm run producer -> http://localhost:3001/editor/)
+├── showcase/            # Dev-only promo reel (pnpm run producer -> http://localhost:3001/showcase/)
 ├── tests/               # Node.js test runner suites (node --test)
 ├── scripts/             # Linter, Three.js vendor sync, GLB optimizer, itch.io packager, Cloudflare Pages deploy
 ├── assets/blender/      # Source Blender scripts for 3D models
@@ -46,17 +48,16 @@ A 3D isometric tactical tank assault game inspired by *Battle City*, built with 
    ```
 2. Build the site and start the local static server:
    ```bash
-   pnpm run dev
+   pnpm start
    ```
-   *(or `pnpm start`)*
 3. Open [http://localhost:3000](http://localhost:3000) in your browser.
-4. *(Optional)* Start the standalone **3D Codex** studio:
+4. *(Optional)* Serve the repository root for the dev tools:
    ```bash
-   pnpm run codex
+   pnpm run producer
    ```
-   and open [http://localhost:3001/codex](http://localhost:3001/codex).
+   and open [http://localhost:3001/codex/](http://localhost:3001/codex/) (3D Codex), [http://localhost:3001/editor/](http://localhost:3001/editor/) (map editor) or [http://localhost:3001/showcase/](http://localhost:3001/showcase/) (promo reel; `?scene=N&lock=1&hard=1`).
 
-The game needs no build step: the browser loads its ES modules directly. `pnpm run dev` only renders the static pages with Astro (`pnpm run build:site`) and serves `dist/site`; use `pnpm run dev:site` for the Astro dev server with live reload while editing pages.
+The game needs no build step: the browser loads its ES modules directly. `pnpm start` only renders the static pages with Astro (`pnpm run build:site`) and serves `dist/site`; use `pnpm run dev` for the Astro dev server with live reload while editing pages (port 4321).
 
 ## Development & Testing
 
@@ -94,7 +95,7 @@ The project includes a deployment script for Cloudflare Pages (`scripts/deploy.m
 2. Deploy to production or preview:
    ```bash
    pnpm run deploy
-   pnpm run deploy:preview
+   node scripts/deploy.mjs --preview
    ```
 3. Or test locally with Wrangler Pages:
    ```bash
