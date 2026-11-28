@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const { pageUrl, battlefieldUrl, resolveLegacyHashRedirect } = await import('../public/src/app/routes.js');
 
@@ -45,4 +47,16 @@ test('itch.io build keeps .html links', () => {
     assert.equal(pageUrl('campaign'), './campaign.html');
     assert.equal(battlefieldUrl('m1'), './battlefield.html?mission=m1');
   });
+});
+
+test('battlefield.html registers importmap without static modulepreload links', () => {
+  const html = fs.readFileSync(path.resolve('public/battlefield.html'), 'utf8');
+  const importMapMatch = html.match(/<script\s+type="importmap">\s*([\s\S]*?)\s*<\/script>/);
+  assert.ok(importMapMatch, 'battlefield.html must define an importmap');
+  const importMap = JSON.parse(importMapMatch[1]);
+  assert.equal(importMap.imports?.three, './vendor/three/build/three.module.js');
+  assert.doesNotMatch(html, /<link\b[^>]*rel=["']modulepreload["']/i);
+  const mainMatches = html.match(/\.\/src\/main\.js/g) || [];
+  assert.equal(mainMatches.length, 1, 'battlefield.html must reference ./src/main.js once for browser-smoke replacement');
+  assert.match(html, /<script\s+type="module"\s+src="\.\/src\/main\.js"><\/script>/);
 });

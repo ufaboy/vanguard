@@ -17,6 +17,27 @@
       }
     </script>
     <script>
+      // Inject modulepreload links synchronously after the import map is registered so
+      // Chromium's HTML preload scanner cannot resolve bare "three" specifiers ahead of it.
+      [
+        './vendor/three/build/three.module.js',
+        './vendor/three/examples/jsm/loaders/GLTFLoader.js',
+        './vendor/three/examples/jsm/loaders/DRACOLoader.js',
+        './vendor/three/examples/jsm/loaders/KTX2Loader.js',
+        './vendor/three/examples/jsm/utils/BufferGeometryUtils.js',
+        './src/game/engine/engineCore.js',
+        './src/game/render/models.js',
+        './src/game/render/gltf-loader.js',
+        './src/game/render/texture-gen.js',
+        './src/game/levels.js',
+      ].forEach(function (href) {
+        var link = document.createElement('link');
+        link.rel = 'modulepreload';
+        link.href = href;
+        document.head.appendChild(link);
+      });
+    </script>
+    <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
@@ -53,17 +74,6 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./src/index.css" />
-    <link rel="modulepreload" href="./vendor/three/build/three.module.js" />
-    <link rel="modulepreload" href="./vendor/three/examples/jsm/loaders/GLTFLoader.js" />
-    <link rel="modulepreload" href="./vendor/three/examples/jsm/loaders/DRACOLoader.js" />
-    <link rel="modulepreload" href="./vendor/three/examples/jsm/loaders/KTX2Loader.js" />
-    <link rel="modulepreload" href="./vendor/three/examples/jsm/utils/BufferGeometryUtils.js" />
-    <link rel="modulepreload" href="./src/main.js" />
-    <link rel="modulepreload" href="./src/game/engine/engineCore.js" />
-    <link rel="modulepreload" href="./src/game/render/models.js" />
-    <link rel="modulepreload" href="./src/game/render/gltf-loader.js" />
-    <link rel="modulepreload" href="./src/game/render/texture-gen.js" />
-    <link rel="modulepreload" href="./src/game/levels.js" />
   </head>
   <body data-page="battlefield" class="text-slate-100 overflow-hidden">
     <div id="root"><!-- prerender:start -->
