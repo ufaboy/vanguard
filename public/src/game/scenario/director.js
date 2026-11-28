@@ -1,4 +1,4 @@
-import { stepAngleTowards } from '../../sim/ai.js';
+import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
 import { isAutonomous } from '../../sim/behavior/index.js';
 import { fireAbilityWeapon, performAbilitySpecial } from '../abilities/index.js';
 import { TILE_SIZE } from '../levels.js';
@@ -114,9 +114,10 @@ export class ScenarioDirector {
   }
 
   /**
-   * Drives an actor straight towards a cell. Walls, water (unless it can cross it) and sandbags
-   * (unless it can crush them) stop it, sliding along the free axis like a driving tank; a
-   * blocked route is the scene's to fix.
+   * Drives an actor straight towards a cell (fractional rows / columns are fine, e.g. to run a
+   * boss between two rows). Like a driving tank it crushes boxes and barrels in its way (a boss
+   * also bricks), and walls, water (unless it can cross it) and sandbags (unless it can crush
+   * them) stop it, sliding along the free axis; a blocked route is the scene's to fix.
    * @returns {boolean} true once it is there
    */
   steerActor(actor, targetRow, targetCol, dt, speedScale = 1.0) {
@@ -134,10 +135,15 @@ export class ScenarioDirector {
     const radius = actor.isBoss ? 1.12 : 0.72;
     const canCrossWater = Boolean(actor.stats?.canCrossWater);
     const canCrushSandbags = Boolean(actor.isBoss || actor.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
-    const blocked = (x, z) => engine.checkTankWallCollision(x, z, radius, canCrossWater, canCrushSandbags);
+    const blocked = (x, z) => {
+      engine.enemyCombat.crushBoxObstacles(x, z, radius, false);
+      if (actor.isBoss) engine.crushBossObstacles(x, z, radius);
+      return engine.checkTankWallCollision(x, z, radius, canCrossWater, canCrushSandbags);
+    };
     const nextX = actor.x + (dx / dist) * step;
     const nextZ = actor.z + (dz / dist) * step;
     if (!blocked(nextX, actor.z)) actor.x = nextX;
+    if (!this.isLive(actor)) return false;
     if (!blocked(actor.x, nextZ)) actor.z = nextZ;
     return false;
   }
@@ -184,6 +190,32 @@ export class ScenarioDirector {
   }
 
   /**
+   * Turns an actor's turret towards a cell and, once lined up, fires at it every `intervalSec`
+   * (a wall to breach, a forest to torch with a flamethrower).
+   * @returns {boolean} true on the frame a shot left the barrel
+   */
+  fireAtCell(actor, row, col, intervalSec, dt) {
+    if (!this.isPuppet(actor)) return false;
+    const target = this.cellToWorld(row, col);
+    const desired = Math.atan2(target.x - actor.x, target.z - actor.z);
+    actor.turretAngle = stepAngleTowards(actor.turretAngle, desired, 3.6 * dt);
+    actor.scenario.fireTimer = (actor.scenario.fireTimer ?? intervalSec) - dt;
+    if (actor.scenario.fireTimer > 0) return false;
+    if (Math.abs(normalizeAngleSigned(desired - actor.turretAngle)) > 0.12) return false;
+    actor.scenario.fireTimer = intervalSec;
+    return this.fire(actor, { target: 'terrain' });
+  }
+
+  /**
+   * Sets the forest within `radiusCells` of a cell on fire. The fire then spreads to the
+   * neighbouring trees, burns tanks standing in it and leaves scorched ground (terrains/forest-fire.js).
+   */
+  igniteForest(row, col, radiusCells = 1) {
+    const pos = this.cellToWorld(row, col);
+    this.engine.forestFire.igniteAt(pos.x, pos.z, radiusCells * TILE_SIZE);
+  }
+
+  /**
    * Fires the tank's main weapon along its current turret angle: an ability weapon (e.g. the
    * flamethrower's stream) through its ability, otherwise the standard gun or missile.
    * `target` tells an ability weapon what it is shooting at ('player' or 'terrain').
@@ -207,7 +239,7 @@ export class ScenarioDirector {
     return performAbilitySpecial(tank, this.engine, actionId);
   }
 
-  /** Indirect-fire barrage from the tank onto a cell. */
+  /** Indirect-fire barrage from the tank onto a cell (the shell flies, then hits the splash area). */
   barrage(tank, row, col) {
     if (!this.isLive(tank)) return;
     this.engine.enemyCombat.triggerEnemyArtilleryBarrage(tank, this.cellToWorld(row, col));

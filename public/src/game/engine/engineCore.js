@@ -82,6 +82,12 @@ export class TankGameEngine {
     this.fpsCap = options.fpsCap ?? 60;
     this.onHudUpdate = onHudUpdate;
     this.scriptedMode = Boolean(options.scriptedMode);
+    /** False (showcase): nothing is read from or written to localStorage / sessionStorage. */
+    this.persistence = options.persistence !== false;
+    /** Scenario safety net (showcase): damage never takes the player below this share of max HP; 0 = off. */
+    this.playerHpFloorRatio = 0;
+    /** Scenario override (showcase): rank id used instead of the saved rank, e.g. to unlock every air strike. */
+    this.playerRankOverride = null;
     this.onBeforeStep = typeof options.onBeforeStep === 'function' ? options.onBeforeStep : null;
     this.frameId = 0;
     this.isDisposed = false;
@@ -125,15 +131,15 @@ export class TankGameEngine {
 
     this.campaignSaveRepo = new SaveRepository(
       'battle_tank_player_save',
-      getSafeStorage('local')
+      this.getStorage('local')
     );
     this.survivalSaveRepo = new SaveRepository(
       'battle_tank_survival_save',
-      getSafeStorage('session')
+      this.getStorage('session')
     );
     this.contractSaveRepo = new SaveRepository(
       'battle_tank_contract_save',
-      getSafeStorage('session')
+      this.getStorage('session')
     );
     this.profileMode = 'campaign';
     this.saveRepo = this.campaignSaveRepo;
@@ -385,6 +391,11 @@ export class TankGameEngine {
 
   get profileSave() {
     return (this._profileSave ||= new ProfileSaveController(this));
+  }
+
+  /** Browser storage for saves ('local' | 'session'), or null when persistence is off. */
+  getStorage(kind) {
+    return this.persistence ? getSafeStorage(kind) : null;
   }
 
   saveProgress() {

@@ -1175,6 +1175,9 @@ export class PlayerController {
     const engine = this.engine;
     if (!(dmg > 0) || engine.playerHp <= 0) return;
     engine.playerHp -= dmg;
+    if (engine.playerHpFloorRatio > 0) {
+      engine.playerHp = Math.max(engine.playerHp, engine.playerMaxHp * engine.playerHpFloorRatio);
+    }
     engine.medalTracker?.recordPlayerDamage({ amount: dmg, sourceWeapon });
     if (componentHit) engine.tryDamageComponent(dmg, componentHit);
     if (sourceWeapon !== 'fire') {

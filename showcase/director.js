@@ -1,18 +1,29 @@
 import { MAMMOTH } from '../public/src/game/constants.js';
 import { ScenarioDirector } from '../public/src/game/scenario/director.js';
-import { EnemyClass, GameStatus } from '../public/src/game/types.js';
+import { RANK_LADDER } from '../public/src/sim/medals.js';
+import { EnemyClass, GameStatus, TileType } from '../public/src/game/types.js';
 
 /**
  * Interactive highlight director for the promo showcase reel on Berlin: Brandenburg Gate (Map 16).
  * - The player controls VANGUARD directly (WASD, mouse aim/fire, Space/Right-Click ATGM, 1..5 abilities, C/V camera & FPV).
  * - Enemy tanks are scenario actors (ScenarioDirector): they follow scripted routes and return fire
  *   when they have line-of-sight; some are handed to their own AI mid-scene.
- * - Showcase-only rules: player HP never drops below 35%, cannon ammo refills, credits are maxed.
+ * - Showcase-only rules: player HP never drops below 35%, cannon ammo refills, every air support is
+ *   unlocked (top rank, recon drone owned) and battle credits never run out.
  * - Transitions to the next highlight 3.0 seconds after the last enemy tank in the scene is destroyed.
  */
+/** Battle credits for the reel: enough to call every kind of air support again and again. */
+const SHOWCASE_CREDITS = 1_000_000;
+
 export class ShowcaseDirector extends ScenarioDirector {
-  constructor(engine, sectorIndex, { onFade, initialScene = 0, lockScene = false } = {}) {
+  constructor(engine, sectorIndex, { onFade, initialScene = 0, lockScene = false, hardMode = false } = {}) {
     super(engine);
+    // Hard Mode (?hard=1): fog of war and the other Hard Mode rules stay on in every scene.
+    this.hardMode = hardMode;
+    // The player can be hurt but never destroyed (a death would also settle the real save).
+    engine.playerHpFloorRatio = 0.35;
+    // Top rank: every air strike variant (bombs, thermobaric, AC-130, air mines) is unlocked.
+    engine.playerRankOverride = RANK_LADDER.at(-1).id;
     this.sectorIndex = sectorIndex;
     this.onFade = onFade || (() => {});
     this.sceneIndex = Math.max(0, initialScene);
@@ -36,9 +47,9 @@ export class ShowcaseDirector extends ScenarioDirector {
     this.onFade(1);
   }
 
-  configureLoadout({ cannon, chassis, frame, engine: eng, armor, aps = 0, missiles = 0, reconDrone = false, missileFpv = false }) {
+  configureLoadout({ cannon, chassis, frame, engine: eng, armor, aps = 0, missiles = 0, reconDrone = true, missileFpv = false }) {
     const { engine } = this;
-    engine.setHardMode(false);
+    engine.setHardMode(this.hardMode);
     engine.setMissileFpvEnabled(Boolean(missileFpv));
     engine.missileAmmo = missiles;
     engine.apsAmmo = [0, 0, 0, 0];
@@ -46,7 +57,7 @@ export class ShowcaseDirector extends ScenarioDirector {
     engine.reconDroneOwned = reconDrone;
     engine.reconDroneCooldown = 0;
     engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
-    engine.credits = 9999;
+    engine.temporaryCredits = SHOWCASE_CREDITS;
     engine.applyUpgrades({ cannon, chassis, frame, engine: eng, armor });
     engine.recomputePlayerStats(false);
     engine.playerHp = engine.playerMaxHp;
@@ -74,7 +85,7 @@ export class ShowcaseDirector extends ScenarioDirector {
     engine.touchMoveX = 0;
     engine.touchMoveY = 0;
     engine.isMouseDown = false;
-    engine.setHardMode(false);
+    engine.setHardMode(this.hardMode);
     engine.loadSector(this.sectorIndex, true);
     engine.status = GameStatus.PLAYING;
     engine.bossActive = false;
@@ -91,8 +102,8 @@ export class ShowcaseDirector extends ScenarioDirector {
     if (engine.status !== GameStatus.PLAYING && !engine.airSupportTargeting) {
       engine.status = GameStatus.PLAYING;
     }
-    if (engine.playerHp < engine.playerMaxHp * 0.35) {
-      engine.playerHp = engine.playerMaxHp * 0.35;
+    if ((engine.temporaryCredits ?? 0) < SHOWCASE_CREDITS / 2) {
+      engine.temporaryCredits = SHOWCASE_CREDITS;
     }
     if ((engine.cannonAmmo ?? 0) < 10) {
       engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
@@ -185,98 +196,158 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    // 2. Urban Corner-Peek & Brick Breach (East of Brandenburg Gate, brick wall at col 27)
-    const urbanCorner = {
+    // 2. Urban Advance & Brick Breach (east of the Brandenburg Gate, brick wall at col 27)
+    // Two pairs close in on the player: ARMOR breaches the wall from the east while a STANDARD
+    // covers it; a STRIKER and a SAPPER sweep up the avenue from the south and mine it. Once the
+    // wall is breached or any of them is hit, they all fight on with their own AI.
+    const urbanBreach = {
       setup: () => {
         this.configureLoadout({ cannon: 4, chassis: 3, frame: 3, engine: 4, armor: 3, aps: 6, missiles: 3 });
-        this.placePlayer(23, 25, Math.PI / 2, Math.PI / 2);
+        // Lane west of the brick wall at col 27 (col 25 is a house).
+        this.placePlayer(23, 26, Math.PI / 2, Math.PI / 2);
         this.frameCamera(Math.PI * 0.25, 25);
-        this.spawnActor('std', EnemyClass.STANDARD, 22, 29, { hullAngle: -Math.PI / 2, fireDelay: 0.8 });
-        this.spawnActor('sapper', EnemyClass.SAPPER, 23, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
-        this.spawnActor('armor', EnemyClass.ARMOR, 23, 35, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
-        this.spawnActor('striker', EnemyClass.STRIKER, 25, 31, { hullAngle: -Math.PI / 2, fireDelay: 1.4 });
-        engine.setStatusBanner('HIGHLIGHT 02 // URBAN CORNER PEEK & BREACH', 2.6);
-      },
-      update: (_t, dt) => {
-        const { std, sapper, armor, striker } = this.actors;
-        this.followActorRoute(armor, [[23, 32]], dt, 0.55);
-        this.followActorRoute(striker, [[25, 27]], dt, 0.6);
-
-        this.aimAndAutoFireActor(std, 1.5, dt);
-        this.aimAndAutoFireActor(sapper, 1.6, dt);
-        this.aimAndAutoFireActor(armor, 1.7, dt);
-        this.aimAndAutoFireActor(striker, 2.2, dt, { homing: true });
-      },
-    };
-
-    // 3. All-Terrain Lake Assault (Tiergarten Lake rows 8..12, cols 5..9)
-    const riverCrossing = {
-      setup: () => {
-        this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 4 });
-        this.placePlayer(14, 7, Math.PI, Math.PI);
-        this.frameCamera(Math.PI * 0.25, 26);
-        this.spawnActor('scout', EnemyClass.SCOUT, 9, 9, { hullAngle: Math.PI, fireDelay: 0.8 });
-        this.spawnActor('flame', EnemyClass.FLAMETHROWER, 7, 10, { hullAngle: Math.PI, fireDelay: 0.9 });
-        this.spawnActor('armor', EnemyClass.ARMOR, 6, 12, { hullAngle: -Math.PI / 2, fireDelay: 1.1 });
-        this.spawnActor('howie', EnemyClass.HOWITZER, 6, 14, { hullAngle: -Math.PI * 0.25, fireDelay: 1.4 });
-        engine.setStatusBanner('HIGHLIGHT 03 // ALL-TERRAIN LAKE ASSAULT', 2.6);
+        this.spawnActor('armor', EnemyClass.ARMOR, 23, 36, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
+        this.spawnActor('std', EnemyClass.STANDARD, 23, 37, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
+        this.spawnActor('striker', EnemyClass.STRIKER, 26, 36, { hullAngle: -Math.PI / 2, fireDelay: 1.4 });
+        this.spawnActor('sapper', EnemyClass.SAPPER, 25, 37, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
+        engine.setStatusBanner('HIGHLIGHT 02 // URBAN ADVANCE & BRICK BREACH', 2.6);
       },
       update: (t, dt) => {
-        const { scout, flame, armor, howie } = this.actors;
-        this.followActorRoute(flame, [[8, 9]], dt, 0.5);
-        this.followActorRoute(armor, [[6, 10]], dt, 0.55);
+        const { armor, std, striker, sapper } = this.actors;
+        const squad = [armor, std, striker, sapper];
+        const wallStanding = engine.grid[23]?.[27]?.type === TileType.BRICK;
+        const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
+        if (contact || (!wallStanding && t > 1)) {
+          this.once('urban_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
+        }
 
-        this.aimAndAutoFireActor(scout, 1.5, dt);
-        this.aimAndAutoFireActor(flame, 1.0, dt);
-        this.aimAndAutoFireActor(armor, 1.7, dt);
+        // East pair: ARMOR drives up to the wall and shells it; STANDARD takes the side lane.
+        if (this.followActorRoute(armor, [[23, 30]], dt, 0.6) && wallStanding) {
+          this.fireAtCell(armor, 23, 27, 0.9, dt);
+        } else {
+          this.aimAndAutoFireActor(armor, 1.7, dt);
+        }
+        this.followActorRoute(std, [[23, 34], [24, 32]], dt, 0.6);
+        this.aimAndAutoFireActor(std, 1.5, dt);
 
-        if (t > 1.5) this.once('howie_barrage_1', () => this.barrage(howie, 11, 7));
-        if (t > 5.5) this.once('howie_barrage_2', () => this.barrage(howie, 9, 7));
-      },
-    };
-
-    // 4. ATGM + Missile FPV (Open Boulevard row 17..18 past Brandenburg Gate)
-    const atgmFpv = {
-      setup: () => {
-        this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 8, missileFpv: true });
-        this.placePlayer(17, 10, Math.PI / 2, Math.PI / 2);
-        this.frameCamera(Math.PI * 0.25, 27);
-        this.spawnActor('target', EnemyClass.ARMOR, 17, 25, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
-        this.spawnActor('striker', EnemyClass.STRIKER, 18, 28, { hullAngle: -Math.PI / 2, fireDelay: 1.3 });
-        this.spawnActor('std', EnemyClass.STANDARD, 17, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.5 });
-        engine.setStatusBanner('HIGHLIGHT 04 // ATGM MISSILE FPV [RIGHT CLICK / SPACE]', 3.0);
-      },
-      update: (_t, dt) => {
-        const { target, striker, std } = this.actors;
-        this.followActorRoute(target, [[17, 19]], dt, 0.55);
-        this.followActorRoute(striker, [[18, 22]], dt, 0.55);
-        this.followActorRoute(std, [[17, 24]], dt, 0.6);
-
-        this.aimAndAutoFireActor(target, 1.7, dt);
+        // South pair: up the avenue towards the mouth of the player's lane.
+        this.followActorRoute(striker, [[26, 31], [25, 29]], dt, 0.55);
         this.aimAndAutoFireActor(striker, 2.2, dt, { homing: true });
-        this.aimAndAutoFireActor(std, 1.6, dt);
+        this.followActorRoute(sapper, [[25, 32], [26, 28]], dt, 0.6);
+        this.aimAndAutoFireActor(sapper, 1.6, dt);
+        if (t > 4.0) this.once('sapper_mine', () => this.special(sapper, 'set_mine'));
       },
     };
 
-    // 5. Recon Drone + Air Strike (Fuel Barrel & Oil Depot rows 14..15, cols 31..34)
-    const reconAirStrike = {
+    // 3. Tiergarten Firestorm (forest road at row 6, forest belt rows 3..4, grove at row 7)
+    // Two flamethrowers torch the woods on both sides of the player; the fire spreads on its own.
+    // ARMOR and SCOUT close in behind the smoke, then everyone fights on with their own AI.
+    let fire = null;
+    const tiergartenFire = {
       setup: () => {
-        this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 6, reconDrone: true });
-        this.placePlayer(17, 23, Math.PI * 0.35, Math.PI * 0.35);
-        this.frameCamera(Math.PI * 0.25, 28);
-        this.spawnActor('e1', EnemyClass.STANDARD, 14, 30, { hullAngle: Math.PI, fireDelay: 0.9 });
-        this.spawnActor('e2', EnemyClass.SAPPER, 15, 32, { hullAngle: -Math.PI / 2, fireDelay: 1.1 });
-        this.spawnActor('e3', EnemyClass.HOWITZER, 14, 35, { hullAngle: -Math.PI / 2, fireDelay: 1.3 });
-        this.spawnActor('e4', EnemyClass.FLAMETHROWER, 16, 33, { hullAngle: Math.PI, fireDelay: 1.0 });
-        this.spawnActor('e5', EnemyClass.STRIKER, 15, 35, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
-        engine.setStatusBanner('HIGHLIGHT 05 // RECON DRONE [3] & AIR STRIKE [4]', 3.0);
+        fire = { north: null, south: null };
+        this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, missiles: 4 });
+        this.placePlayer(6, 12, Math.PI / 2, Math.PI / 2);
+        this.frameCamera(Math.PI * 0.25, 26);
+        this.spawnActor('flameN', EnemyClass.FLAMETHROWER, 6, 22, { hullAngle: -Math.PI / 2, fireDelay: 0.6 });
+        this.spawnActor('flameS', EnemyClass.FLAMETHROWER, 10, 11, { hullAngle: Math.PI, fireDelay: 0.6 });
+        this.spawnActor('armor', EnemyClass.ARMOR, 6, 27, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
+        this.spawnActor('scout', EnemyClass.SCOUT, 9, 22, { hullAngle: -Math.PI / 2, fireDelay: 0.9 });
+        engine.setStatusBanner('HIGHLIGHT 03 // TIERGARTEN FIRESTORM', 2.6);
       },
-      update: (_t, dt) => {
-        const { e1, e2, e4, e5 } = this.actors;
-        this.aimAndAutoFireActor(e1, 1.6, dt);
-        this.aimAndAutoFireActor(e2, 1.8, dt);
-        this.aimAndAutoFireActor(e4, 1.1, dt);
-        this.aimAndAutoFireActor(e5, 2.2, dt, { homing: true });
+      update: (t, dt) => {
+        const { flameN, flameS, armor, scout } = this.actors;
+        const squad = [flameN, flameS, armor, scout];
+        const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
+        if (contact || t > 10) {
+          this.once('fire_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
+        }
+
+        // A flamethrower reaches its spot, lights the trees and sprays them briefly (napalm puffs
+        // flatten the trees they hit, so a long spray would put the fire out).
+        const torch = (tank, key, route, [row, col]) => {
+          if (!this.followActorRoute(tank, route, dt, 0.7)) return;
+          if (fire[key] === null) {
+            fire[key] = t;
+            this.igniteForest(row, col);
+          }
+          if (t - fire[key] < 0.6) this.fireAtCell(tank, row, col, 0.12, dt);
+          else this.aimAndAutoFireActor(tank, 1.0, dt);
+        };
+        if (t > 0.8) torch(flameN, 'north', [[6, 17], [5, 15]], [4, 13]);
+        if (t > 1.6) torch(flameS, 'south', [[8, 11]], [7, 13]);
+
+        if (t > 3.0) this.followActorRoute(armor, [[6, 19]], dt, 0.6);
+        this.aimAndAutoFireActor(armor, 1.7, dt);
+        if (t > 4.0) this.followActorRoute(scout, [[8, 18], [7, 16]], dt, 0.8);
+        this.aimAndAutoFireActor(scout, 1.4, dt);
+      },
+    };
+
+    // 4. HQ Under Siege (south: the player's HQ workshop at row 39, Tiergarten strip cols 18..21)
+    // The player holds the road in front of the HQ cover wall. A HOWITZER shells the approach from
+    // behind the park, a STANDARD comes down the boulevard, a STEALTH sniper fires from a back
+    // lot and a KAMIKAZE rushes in along the avenue. The ATGM with its FPV chase camera reaches the
+    // howitzer over the trees. On contact everyone fights on with their own AI.
+    const hqSiege = {
+      setup: () => {
+        this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 4, armor: 4, aps: 6, missiles: 8, missileFpv: true });
+        // One row north of the cover wall, so the tall concrete does not hide the tank.
+        this.placePlayer(35, 20, Math.PI, Math.PI);
+        this.frameCamera(Math.PI * 0.25, 28);
+        this.spawnActor('howie', EnemyClass.HOWITZER, 28, 22, { hullAngle: 0, fireDelay: 2.0 });
+        this.spawnActor('std', EnemyClass.STANDARD, 27, 23, { hullAngle: 0, fireDelay: 1.3 });
+        this.spawnActor('sniper', EnemyClass.STEALTH, 33, 24, { hullAngle: -Math.PI / 2, fireDelay: 2.5 });
+        this.spawnActor('kami', EnemyClass.KAMIKAZE, 31, 2, { hullAngle: Math.PI / 2 });
+        engine.setStatusBanner('HIGHLIGHT 04 // HQ UNDER SIEGE: ATGM FPV [RIGHT CLICK / SPACE]', 3.0);
+      },
+      update: (t, dt) => {
+        const { howie, std, sniper, kami } = this.actors;
+        const squad = [howie, std, sniper, kami];
+        const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
+        if (contact) this.once('hq_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
+
+        // Artillery walks its shells up the road towards the HQ cover.
+        if (t > 2.0) this.once('barrage_1', () => this.barrage(howie, 31, 20));
+        if (t > 6.0) this.once('barrage_2', () => this.barrage(howie, 34, 19));
+        if (t > 10.0) this.once('barrage_3', () => this.barrage(howie, 35, 21));
+
+        this.followActorRoute(std, [[34, 23]], dt, 0.55);
+        this.aimAndAutoFireActor(std, 1.6, dt);
+        this.aimAndAutoFireActor(sniper, 3.0, dt);
+        // The kamikaze runs the avenue, then its own hunter AI makes the zigzag charge.
+        if (t > 1.5 && this.followActorRoute(kami, [[31, 16]], dt, 0.9)) this.setBehavior(kami, 'default');
+      },
+    };
+
+    // 5. Oil Depot Raid (east: fuel barrels and oil slicks at rows 14..15, walled courtyard rows 9..13)
+    // An ARMOR guards the depot next to the barrels, an ENGINEER pulls up behind it (once the fight
+    // starts its support AI welds the damaged guard) and a STANDARD covers from the north. A JAMMER hides in the walled courtyard where no gun can reach it: the
+    // recon drone finds it and an air strike finishes it. Shooting the barrels sets off a chain
+    // explosion and burning oil.
+    const oilDepotRaid = {
+      setup: () => {
+        this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, aps: 4, reconDrone: true });
+        this.placePlayer(10, 27, Math.PI * 0.3, Math.PI * 0.3);
+        this.frameCamera(Math.PI * 0.25, 27);
+        this.spawnActor('guard', EnemyClass.ARMOR, 14, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
+        this.spawnActor('welder', EnemyClass.ENGINEER, 12, 28, { hullAngle: Math.PI / 2 });
+        this.spawnActor('std', EnemyClass.STANDARD, 8, 31, { hullAngle: Math.PI, fireDelay: 1.0 });
+        this.spawnActor('jammer', EnemyClass.JAMMER, 10, 33, { hullAngle: 0 });
+        engine.setStatusBanner('HIGHLIGHT 05 // OIL DEPOT RAID: RECON DRONE [3] & AIR STRIKE [4]', 3.0);
+      },
+      update: (t, dt) => {
+        const { guard, welder, std } = this.actors;
+        const squad = [guard, welder, std];
+        const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
+        // The jammer stays put in its courtyard; the depot crew fights on with its own AI.
+        if (contact || t > 12) this.once('depot_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
+
+        this.aimAndAutoFireActor(guard, 1.7, dt);
+        this.followActorRoute(std, [[8, 29]], dt, 0.5);
+        this.aimAndAutoFireActor(std, 1.5, dt);
+        // North of the guard: the depot barrels at (14..15, 31..33) must not be crushed on the way.
+        this.followActorRoute(welder, [[13, 30]], dt, 0.5);
       },
     };
 
@@ -297,7 +368,8 @@ export class ShowcaseDirector extends ScenarioDirector {
         this.frameCamera(Math.PI * 0.25, 27);
         this.spawnActor('escort1', EnemyClass.STANDARD, 25, 21, { hullAngle: -Math.PI / 2, fireDelay: 0.8 });
         this.spawnActor('escort2', EnemyClass.STRIKER, 26, 23, { hullAngle: -Math.PI / 2, fireDelay: 1.0 });
-        this.spawnActor('boss', EnemyClass.BOSS_MAMMOTH, 26, 28, {
+        // Row 25.5: the boss hull needs both free avenue rows (row 27 is houses).
+        this.spawnActor('boss', EnemyClass.BOSS_MAMMOTH, 25.5, 28, {
           hullAngle: -Math.PI / 2,
           hp: 180,
           isBoss: true,
@@ -314,7 +386,7 @@ export class ShowcaseDirector extends ScenarioDirector {
         this.aimAndAutoFireActor(escort2, 2.0, dt, { homing: true });
 
         // The 50% phase shield and its escort come from the engine's boss phase gates.
-        this.followActorRoute(boss, [[26, 20]], dt, 0.45);
+        this.followActorRoute(boss, [[25.5, 20]], dt, 0.45);
         this.aimAndAutoFireActor(boss, 1.7, dt);
         const salvo = { count: MAMMOTH.MISSILE_SALVO, spreadRad: MAMMOTH.MISSILE_SPREAD_RAD };
         if (t > 3.5) this.once('boss_missile_1', () => this.missileSalvo(boss, salvo));
@@ -322,6 +394,6 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    return [forestAmbush, urbanCorner, riverCrossing, atgmFpv, reconAirStrike, bossMammoth];
+    return [forestAmbush, urbanBreach, tiergartenFire, hqSiege, oilDepotRaid, bossMammoth];
   }
 }
