@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.20.3 // STABILITY FIX")}</span>
+            <strong>{t("ATGM Minefield Chain-Detonation Crash Fix")}</strong>
+            <p>{t("Fixed a crash and game freeze when launching an ATGM over clustered landmines. The projectile loop now clamps the mine index and guards against removed entries when a chain detonation shrinks the active mine list mid-pass.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.20.2 // VISUAL FIX")}</span>
             <strong>{t("Damaged Enemy Tank Visibility & Material Sync Fix")}</strong>
             <p>{t("Fixed a bug where enemy tanks damaged while out of line of sight or cloaked became permanently invisible (leaving only smoke and fire visible) once they entered the player's view. Per-rig tank materials now update damage charring in place without detaching visibility fade/stealth references or dropping track and glow shader hooks, and async GLB swaps immediately resync damage and opacity.")}</p>

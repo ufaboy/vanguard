@@ -969,16 +969,17 @@ export class ProjectilesController {
           ? MISSILE.MINE_TRIGGER_RADIUS * TILE_SIZE
           : 0.65;
         let hitMine = false;
-        const mineCount = engine.mines ? engine.mines.length : 0;
-        for (let m = mineCount - 1; m >= 0; m--) {
-          if (
-            Math.hypot(engine.mines[m].x - p.x, engine.mines[m].z - p.z) <=
-            mineTriggerDist
-          ) {
-            engine.detonateMine(m);
-            engine.medalTracker?.recordMineShot();
-            hitMine = true;
-            if (!p.isMissile) break;
+        if (engine.mines && engine.mines.length > 0) {
+          for (let m = engine.mines.length - 1; m >= 0; m--) {
+            const mine = engine.mines[m];
+            if (!mine) continue;
+            if (Math.hypot(mine.x - p.x, mine.z - p.z) <= mineTriggerDist) {
+              engine.detonateMine(m);
+              engine.medalTracker?.recordMineShot();
+              hitMine = true;
+              if (!p.isMissile) break;
+              m = Math.min(m, engine.mines.length);
+            }
           }
         }
         if (hitMine && !p.isMissile) {
