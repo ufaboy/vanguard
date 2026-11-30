@@ -167,6 +167,7 @@ export class TerrainDestructionController {
         enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
         activeEnemiesCount: engine.enemies.length,
         bossDefeated: engine.bossSpawned && !engine.enemies.some((u) => u.isBoss),
+        requiredTrainsRemaining: engine.trainController?.countRequiredActiveTrains?.() ?? 0,
       });
       if (victoryRes.isVictory) {
         engine.triggerMissionVictory(victoryRes.banner, {
@@ -1027,6 +1028,15 @@ export class TerrainDestructionController {
       if (Math.hypot(turret.x - x, turret.z - z) <= empRadius) {
         turret.empTimer = Math.max(turret.empTimer || 0, enemyStunSec);
         engine.fx?.electric?.(turret.x, 0.85, turret.z, 0x38bdf8, 3, 0.7);
+      }
+    }
+
+    for (const train of engine.trainController?.trains || []) {
+      if (!train?.isArmored || train.offscreen || train.destroyed) continue;
+      const hitUnit = train.units.find((u) => u.alive && Math.hypot(u.x - x, u.z - z) <= empRadius);
+      if (hitUnit) {
+        train.empTimer = Math.max(train.empTimer || 0, enemyStunSec);
+        engine.fx?.electric?.(hitUnit.x, 1.0, hitUnit.z, 0x38bdf8, 4, 0.8);
       }
     }
 

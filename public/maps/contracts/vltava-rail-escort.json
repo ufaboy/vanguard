@@ -1,0 +1,490 @@
+{
+  "id": 103,
+  "mapId": "contract-vltava-rail-escort",
+  "contractId": "contract-vltava-rail-escort",
+  "code": "CONTRACT 03 // 40×40",
+  "name": "Vltava Rail Escort",
+  "subtitle": "SECTOR 01 // PRAGUE: ESCORT IRON EXPRESS ACROSS THE VLTAVA",
+  "objective": "Escort IRON EXPRESS and clear all ambush waves",
+  "gameMode": "extermination",
+  "rules": {
+    "spawnSectorBossOnClear": false,
+    "defeatOnBaseLoss": false
+  },
+  "difficulty": "HARD",
+  "gridSize": 40,
+  "tileSize": 2,
+  "baseCell": { "row": 39, "col": 19 },
+  "playerSpawnCell": { "row": 34, "col": 19 },
+  "environment": {
+    "theme": "industrial",
+    "tint": "#e8d9b8",
+    "fogColor": "#1c2430",
+    "groundColor": "#5c6268"
+  },
+  "completionReward": {
+    "credits": 250
+  },
+  "trains": [
+    {
+      "armored": true,
+      "faction": "ally",
+      "defeatOnLoss": true,
+      "direction": 1,
+      "startDist": 32
+    }
+  ],
+  "enemies": {
+    "initialSpawnCount": 4,
+    "maxConcurrent": 5,
+    "spawnIntervalSec": 3.2,
+    "nextWave": {
+      "when": "cleared",
+      "delaySec": 3
+    },
+    "entrances": [
+      { "id": "west-yard", "row": 0, "col": 4 },
+      { "id": "north-highway", "row": 0, "col": 19 },
+      { "id": "east-ridge", "row": 0, "col": 35 }
+    ],
+    "encounters": [
+      {
+        "id": "vanguard-probe",
+        "label": "VANGUARD PROBE: Enemy scouts are probing the northern rail approaches.",
+        "enemies": ["SCOUT", "STANDARD", "SCOUT", "STANDARD"],
+        "initialCells": [
+          { "row": 3, "col": 4 },
+          { "row": 4, "col": 19 },
+          { "row": 3, "col": 35 },
+          { "row": 7, "col": 25 }
+        ],
+        "entrances": ["west-yard", "north-highway", "east-ridge"],
+        "patrolRoute": [
+          { "row": 11, "col": 12 },
+          { "row": 11, "col": 27 },
+          { "row": 22, "col": 19 }
+        ],
+        "recoverySec": 0
+      },
+      {
+        "id": "bridgehead-ambush",
+        "label": "BRIDGEHEAD AMBUSH: Enemy flankers are converging on the Vltava rail bridges! Protect IRON EXPRESS!",
+        "enemies": ["STANDARD", "HOVER", "HOWITZER", "STANDARD", "HOVER"],
+        "entrances": ["west-yard", "north-highway", "east-ridge"],
+        "patrolRoute": [
+          { "row": 12, "col": 6 },
+          { "row": 16, "col": 19 },
+          { "row": 24, "col": 12 },
+          { "row": 24, "col": 27 }
+        ],
+        "recoverySec": 0
+      },
+      {
+        "id": "final-assault",
+        "label": "FINAL ASSAULT: Heavy armor and sappers spotted on both riverbanks!",
+        "enemies": ["HOWITZER", "ENGINEER", "HOVER", "STANDARD", "STANDARD"],
+        "entrances": ["west-yard", "north-highway", "east-ridge"],
+        "patrolRoute": [
+          { "row": 19, "col": 12 },
+          { "row": 26, "col": 20 },
+          { "row": 31, "col": 27 }
+        ],
+        "recoverySec": 0
+      }
+    ]
+  },
+  "decoration": {
+    "version": 1,
+    "seed": 40301,
+    "theme": "industrial",
+    "zones": [
+      { "id": "nw-old-town", "bounds": [1, 1, 8, 10], "surface": "pavers", "density": 0.35, "details": ["cracks", "patches", "rubble"] },
+      { "id": "north-central-quarter", "bounds": [1, 14, 8, 25], "surface": "pavers", "density": 0.3, "details": ["cracks", "patches"] },
+      { "id": "ne-substation", "bounds": [1, 29, 8, 38], "surface": "concrete", "density": 0.35, "details": ["oil", "patches", "cracks"] },
+      { "id": "west-riverfront", "bounds": [10, 1, 13, 11], "surface": "gravel", "density": 0.3, "details": ["rubble", "tracks"] },
+      { "id": "east-riverfront", "bounds": [10, 29, 13, 38], "surface": "gravel", "density": 0.3, "details": ["rubble", "tracks"] },
+      { "id": "smichov-depot", "bounds": [28, 1, 35, 11], "surface": "concrete", "density": 0.4, "details": ["tracks", "oil", "cracks"] },
+      { "id": "south-central-town", "bounds": [30, 13, 38, 25], "surface": "pavers", "density": 0.25, "details": ["cracks", "patches"] },
+      { "id": "helipad-zone", "bounds": [33, 27, 38, 32], "surface": "concrete", "density": 0.25, "details": ["patches", "oil"] },
+      { "id": "se-logistics-yard", "bounds": [28, 32, 38, 38], "surface": "gravel", "density": 0.35, "details": ["tracks", "rubble", "oil"] }
+    ],
+    "paths": [
+      { "id": "west-patrol-trail", "points": [[2, 4], [8, 4], [13, 6]], "width": 2, "surface": "gravel", "marking": "none" },
+      { "id": "east-depot-link", "points": [[20, 33], [28, 34], [35, 34]], "width": 2, "surface": "gravel", "marking": "none" },
+      { "id": "south-west-alley", "points": [[22, 6], [28, 6]], "width": 2, "surface": "asphalt", "marking": "none" },
+      { "id": "north-market-lane", "points": [[5, 14], [5, 25]], "width": 2, "surface": "pavers", "marking": "none" }
+    ]
+  },
+  "terrain": {
+    "water": [
+      [15, 0, 3, 14],
+      [14, 14, 4, 12],
+      [15, 26, 4, 14],
+      [21, 2, 3, 3]
+    ],
+    "sand": [
+      [14, 0, 1, 14],
+      [18, 0, 1, 14],
+      [13, 14, 1, 12],
+      [14, 18, 4, 4],
+      [18, 14, 1, 12],
+      [14, 26, 1, 14],
+      [19, 26, 1, 14]
+    ],
+    "grass": [
+      [0, 0, 5, 3],
+      [1, 6, 4, 4],
+      [1, 22, 5, 5],
+      [11, 1, 3, 10],
+      [11, 14, 2, 12],
+      [11, 29, 3, 9],
+      [19, 1, 2, 10],
+      [19, 14, 4, 12],
+      [20, 29, 4, 10],
+      [33, 1, 6, 10],
+      [34, 33, 5, 6]
+    ],
+    "swamp": [
+      [20, 1, 5, 5],
+      [12, 36, 2, 4],
+      [20, 35, 3, 4]
+    ],
+    "stone": [
+      [1, 8, 7, 4],
+      [1, 14, 7, 5],
+      [2, 28, 6, 4],
+      [28, 1, 6, 11],
+      [28, 32, 6, 7],
+      [33, 27, 6, 5],
+      [35, 15, 5, 10],
+      [31, 13, 4, 6],
+      [31, 21, 4, 5]
+    ],
+    "oil": [
+      [4, 32, 3, 3],
+      [30, 5, 1, 3],
+      [24, 34, 2, 2],
+      [6, 10, 2, 2],
+      [36, 35, 2, 2]
+    ],
+    "road": [
+      [0, 19, 14, 2],
+      [18, 19, 19, 2],
+      [9, 0, 1, 40],
+      [29, 0, 1, 40],
+      [14, 6, 5, 2],
+      [14, 32, 5, 2],
+      [1, 6, 8, 1],
+      [1, 32, 8, 1],
+      [20, 6, 9, 1],
+      [20, 33, 9, 1],
+      [30, 13, 8, 1],
+      [30, 26, 8, 1]
+    ],
+    "rail": [
+      [26, 0, 1, 10],
+      [26, 13, 1, 14],
+      [26, 30, 1, 10],
+      [0, 12, 14, 1],
+      [19, 12, 5, 1],
+      [0, 27, 14, 1],
+      [19, 27, 5, 1],
+      [31, 2, 1, 7]
+    ],
+    "rail_bridge": [
+      [14, 12, 5, 1],
+      [14, 27, 5, 1]
+    ],
+    "rail_t_junction": [
+      [24, 10, 180]
+    ],
+    "rail_t_junction_left": [
+      [24, 27, 180]
+    ],
+    "house1": [
+      [2, 1, 2, 2, 8],
+      [5, 1, 2, 2, 9],
+      [2, 8, 2, 2, 10],
+      [2, 14, 2, 3, 9],
+      [5, 21, 2, 2, 8],
+      [2, 29, 2, 2, 10],
+      [21, 8, 2, 2, 8],
+      [23, 21, 2, 3, 10],
+      [30, 14, 2, 2, 9],
+      [30, 22, 2, 2, 8],
+      [34, 14, 2, 2, 11],
+      [34, 22, 2, 2, 9],
+      [35, 3, 2, 3, 8],
+      [35, 7, 2, 2, 10],
+      [30, 34, 2, 3, 9],
+      [35, 35, 2, 2, 8]
+    ],
+    "house2": [
+      [5, 8, 2, 2, 11],
+      [5, 15, 2, 2, 7],
+      [2, 22, 2, 3, 9],
+      [5, 29, 2, 2, 6],
+      [1, 36, 2, 2, 11],
+      [21, 14, 2, 2, 10],
+      [21, 29, 2, 3, 7],
+      [27, 2, 2, 2, 8],
+      [30, 16, 2, 2, 11],
+      [33, 34, 2, 2, 6],
+      [37, 2, 2, 3, 10],
+      [37, 29, 2, 3, 9],
+      [37, 34, 2, 3, 11]
+    ],
+    "concrete": [
+      [37, 18, 1, 4],
+      [38, 17, 2, 1],
+      [38, 22, 2, 1],
+      [13, 5],
+      [13, 8],
+      [19, 5],
+      [19, 8],
+      [13, 31],
+      [13, 34],
+      [20, 31],
+      [20, 34],
+      [23, 15, 1, 3],
+      [23, 22, 1, 3],
+      [8, 13],
+      [8, 26],
+      [25, 4, 1, 2],
+      [25, 34, 1, 2]
+    ],
+    "brick": [
+      [4, 7, 3, 1],
+      [4, 13, 3, 1],
+      [4, 25, 3, 1],
+      [8, 14, 1, 3],
+      [8, 23, 1, 3],
+      [11, 10],
+      [11, 14],
+      [11, 25],
+      [11, 30],
+      [21, 10],
+      [21, 13],
+      [21, 25],
+      [21, 28],
+      [28, 14, 1, 3],
+      [28, 23, 1, 3],
+      [33, 11, 3, 1],
+      [33, 26, 3, 1],
+      [1, 10, 1, 2],
+      [1, 28, 1, 2],
+      [24, 7, 1, 2],
+      [24, 30, 1, 2]
+    ],
+    "forest": [
+      [0, 0, 2, 2],
+      [10, 0, 3, 3],
+      [10, 16, 2, 2],
+      [10, 22, 2, 2],
+      [10, 36, 3, 3],
+      [19, 16, 2, 2],
+      [19, 22, 2, 2],
+      [20, 36, 3, 3],
+      [24, 0, 2, 3],
+      [32, 0, 3, 2],
+      [34, 9, 3, 2],
+      [34, 37, 3, 3],
+      [7, 1, 2, 2],
+      [7, 37, 2, 2]
+    ],
+    "container": [
+      [3, 10],
+      [6, 10],
+      [3, 31],
+      [6, 31],
+      [28, 5],
+      [28, 7],
+      [32, 4],
+      [32, 8],
+      [28, 35],
+      [28, 37],
+      [32, 36]
+    ],
+    "transformer": [
+      [4, 34],
+      [6, 34],
+      [4, 36],
+      [30, 32],
+      [32, 32]
+    ],
+    "water_tower": [
+      [28, 9],
+      [5, 26],
+      [2, 13]
+    ],
+    "barrel": [
+      [5, 33],
+      [7, 33],
+      [30, 4],
+      [32, 7],
+      [31, 33],
+      [25, 16],
+      [25, 22],
+      [7, 11]
+    ],
+    "boxes": [
+      [7, 11],
+      [7, 26],
+      [24, 16],
+      [24, 22],
+      [33, 28],
+      [36, 28],
+      [30, 10],
+      [32, 29],
+      [3, 17],
+      [3, 26]
+    ],
+    "sandbags": [
+      [10, 18],
+      [10, 21],
+      [13, 18],
+      [13, 21],
+      [19, 18],
+      [19, 21],
+      [28, 18],
+      [28, 21],
+      [12, 11],
+      [12, 28],
+      [20, 11],
+      [20, 28]
+    ],
+    "hedgehog": [
+      [12, 6],
+      [12, 7],
+      [12, 32],
+      [12, 33],
+      [20, 6],
+      [20, 7],
+      [20, 32],
+      [20, 33]
+    ],
+    "crater": [
+      [8, 3],
+      [10, 26],
+      [22, 14],
+      [27, 36],
+      [11, 34],
+      [27, 14],
+      [36, 12]
+    ],
+    "rubble": [
+      [7, 2],
+      [10, 25],
+      [22, 15],
+      [27, 35],
+      [11, 35],
+      [27, 15]
+    ],
+    "locomotive": [
+      [31, 3]
+    ],
+    "rail_car": [
+      [31, 5, 1, 1, 1],
+      [31, 7, 1, 1, 2]
+    ],
+    "rotations": [
+      [31, 3, 90],
+      [31, 5, 90],
+      [31, 7, 90]
+    ],
+    "prop": [
+      ["lamp", 8, 18, 0],
+      ["lamp", 8, 21, 180],
+      ["lamp", 13, 18, 0],
+      ["lamp", 13, 21, 180],
+      ["lamp", 19, 18, 0],
+      ["lamp", 19, 21, 180],
+      ["lamp", 28, 18, 0],
+      ["lamp", 28, 21, 180],
+      ["lamp", 13, 6, 90],
+      ["lamp", 19, 7, 270],
+      ["lamp", 13, 32, 90],
+      ["lamp", 20, 33, 270],
+      ["lamp", 8, 6, 0],
+      ["lamp", 8, 32, 0],
+      ["lamp", 28, 6, 0],
+      ["lamp", 28, 33, 0],
+      ["lamp", 32, 13, 90],
+      ["lamp", 32, 26, 270],
+      ["fence", 1, 33, 0],
+      ["fence", 1, 34, 0],
+      ["fence", 1, 35, 0],
+      ["fence", 8, 34, 0],
+      ["fence", 8, 35, 0],
+      ["fence", 28, 1, 90],
+      ["fence", 29, 1, 90],
+      ["fence", 32, 1, 90],
+      ["fence", 33, 1, 90],
+      ["fence", 34, 27, 90],
+      ["fence", 35, 27, 90],
+      ["fence", 36, 27, 90],
+      ["car", 8, 17, 90],
+      ["car", 30, 21, 0],
+      ["car", 33, 17, 180],
+      ["car", 2, 5, 0],
+      ["car", 24, 5, 90],
+      ["car", 32, 12, 0],
+      ["car", 32, 27, 180],
+      ["car_wreck", 10, 4, 45],
+      ["car_wreck", 22, 31, 120],
+      ["car_wreck", 27, 18, 200],
+      ["car_wreck", 8, 28, 30],
+      ["shrub", 4, 4, 0],
+      ["shrub", 12, 4, 0],
+      ["shrub", 12, 20, 0],
+      ["shrub", 20, 14, 0],
+      ["shrub", 22, 20, 0],
+      ["shrub", 33, 7, 0],
+      ["shrub", 35, 32, 0],
+      ["shrub", 1, 17, 0],
+      ["shrub", 7, 21, 0],
+      ["shrub", 12, 30, 0],
+      ["shrub", 22, 34, 0],
+      ["shrub", 36, 10, 0],
+      ["shrub", 36, 27, 0],
+      ["barricade", 8, 11, 90],
+      ["barricade", 10, 13, 90],
+      ["barricade", 8, 26, 90],
+      ["barricade", 10, 28, 90],
+      ["barricade", 25, 18, 0],
+      ["barricade", 27, 21, 0],
+      ["barricade", 25, 6, 0],
+      ["barricade", 27, 33, 0]
+    ],
+    "powerup": [
+      ["REPAIR", 35, 29],
+      ["APS", 35, 28],
+      ["MISSILE", 28, 19],
+      ["EMP", 12, 19],
+      ["REPAIR", 8, 7],
+      ["APS", 24, 32]
+    ],
+    "decal": [
+      ["helipad", 35, 29, 2],
+      ["crosswalk", 8, 19, 2],
+      ["crosswalk", 10, 19, 2],
+      ["crosswalk", 28, 19, 2],
+      ["crosswalk", 30, 19, 2],
+      ["crosswalk", 9, 6, 2],
+      ["crosswalk", 9, 32, 2],
+      ["loading", 31, 5, 3],
+      ["loading", 4, 10, 2.5],
+      ["loading", 30, 35, 2.5],
+      ["label", 31, 5, 2, "SMICHOV DEPOT"],
+      ["label", 35, 29, 2, "HELIPAD"],
+      ["label", 4, 17, 2, "OLD TOWN"],
+      ["label", 5, 34, 2, "SUBSTATION"],
+      ["chevron", 13, 19, 1.2],
+      ["chevron", 24, 19, 1.2],
+      ["manhole", 6, 19],
+      ["manhole", 22, 19],
+      ["drain_grate", 13, 6],
+      ["drain_grate", 20, 33]
+    ]
+  }
+}

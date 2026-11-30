@@ -158,6 +158,7 @@ export default {
   "Timed 7-minute fortified capital holdout starting on a stock Tier I tank ($500). Defend the Élysée Palace Command HQ (120 HP) against timed waves every 60s and a 6:00 Sector Boss assault; after securing victory at 7:00, extract or continue into endless Overtime for records.": "Resistencia de 7 minutos en la capital fortificada empezando con un tanque de nivel I de serie ($500). Defiende el CG del Palacio del Elíseo (120 PV) contra oleadas cada 60s y un asalto del Jefe de Sector a los 6:00; tras asegurar la victoria a los 7:00, extrae o continúa en una prórroga sin fin para batir récords.",
   "ÉLYSÉE PALACE HQ DESTROYED! CAPITAL DEFENSE BREACHED!": "¡CG DEL PALACIO DEL ELÍSEO DESTRUIDO! ¡DEFENSA DE LA CAPITAL ROTA!",
   "PLAYER TANK DESTROYED IN ACTION!": "¡TANQUE DEL JUGADOR DESTRUIDO EN COMBATE!",
+  "ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!": "¡TREN BLINDADO ALIADO DESTRUIDO! ¡MISIÓN FALLIDA!",
   // Power-ups
   "Field Repair Kit": "Kit de reparación de campo",
   "Hull Repair / Standalone Module": "Reparación del casco / módulo independiente",

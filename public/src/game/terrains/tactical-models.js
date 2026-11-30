@@ -667,6 +667,59 @@ export function createSandbagsBlock(factory, neighborMask = 0) {
   return markOwned(group, { geometries: false, materials: false });
 }
 
+/** Armored assault locomotive from Blender tactical GLB pack. */
+export function createArmoredLocomotiveBlock(factory, paintHex = 0x4c403c, glowHex = 0xfef08a) {
+  const group = new THREE.Group();
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
+    if (factory.tacticalModels.apply(group, 'ARMORED_LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex, glowHex })) {
+      group.userData.batchTile = true;
+      return markOwned(group, { geometries: false, materials: false });
+    }
+  }
+  return createRailCarBlock(factory, 'ns', 'closed', 2, 0);
+}
+
+/** Burnt, blown-up wreck variant of an armored train locomotive or combat car. */
+export function createArmoredTrainWreckBlock(factory, kind = 'ARMORED_TURRET_CAR') {
+  const key =
+    kind === 'ARMORED_LOCOMOTIVE'
+      ? 'ARMORED_LOCOMOTIVE_WRECK'
+      : kind === 'ARMORED_ROCKET_CAR'
+      ? 'ARMORED_ROCKET_CAR_WRECK'
+      : 'ARMORED_TURRET_CAR_WRECK';
+  const group = new THREE.Group();
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
+    if (factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true })) {
+      group.userData.batchTile = true;
+      return markOwned(group, { geometries: false, materials: false });
+    }
+  }
+  return createRailCarBlock(factory, 'ns', 'closed', 2, 0);
+}
+
+/** Armored combat rail car (turret or rocket/APS) with independently rotatable turret child. */
+export function createArmoredRailCarBlock(factory, kind = 'ARMORED_TURRET_CAR', paintHex = 0x4c403c) {
+  const isRocket = kind === 'ARMORED_ROCKET_CAR';
+  const hullKey = isRocket ? 'ARMORED_ROCKET_CAR' : 'ARMORED_TURRET_CAR';
+  const turretKey = isRocket ? 'ARMORED_ROCKET_TURRET' : 'ARMORED_TURRET_HEAD';
+  const turretY = isRocket ? 1.13 : 1.18;
+
+  const group = new THREE.Group();
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
+    if (factory.tacticalModels.apply(group, hullKey, { castShadow: true, receiveShadow: true, paintHex })) {
+      const turretGroup = new THREE.Group();
+      if (factory.tacticalModels.apply(turretGroup, turretKey, { castShadow: true, receiveShadow: true, paintHex })) {
+        turretGroup.position.set(0, turretY, 0);
+        group.add(turretGroup);
+        group.userData.turret = turretGroup;
+      }
+      group.userData.batchTile = true;
+      return markOwned(group, { geometries: false, materials: false });
+    }
+  }
+  return createRailCarBlock(factory, 'ns', isRocket ? 'open' : 'closed', 2, 0);
+}
+
 /** Armored freight rail car sitting on bogies (10 HP, closed boxcar or open gondola, 1 or 2 cells). */
 export function createRailCarBlock(factory, orientation = 'ns', variant = 'closed', spanCells = 1, colorIndex = 0) {
   const isOpen = variant === 'open';

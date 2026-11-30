@@ -34,6 +34,9 @@ import {
   createRailBlock as buildRailBlock,
   createRailBridgeBlock as buildRailBridgeBlock,
   createRailCarBlock as buildRailCarBlock,
+  createArmoredLocomotiveBlock as buildArmoredLocomotiveBlock,
+  createArmoredRailCarBlock as buildArmoredRailCarBlock,
+  createArmoredTrainWreckBlock as buildArmoredTrainWreckBlock,
   createRailCurveBlock as buildRailCurveBlock,
   createRailTJunctionBlock as buildRailTJunctionBlock,
   createRailTJunctionLeftBlock as buildRailTJunctionLeftBlock,
@@ -4550,6 +4553,18 @@ export class ModelFactory extends TextureGenerator {
 
   createRailCarBlock(orientation = 'ns', variant = 'closed', spanCells = 1, colorIndex = 0) {
     return buildRailCarBlock(this, orientation, variant, spanCells, colorIndex);
+  }
+
+  createArmoredLocomotiveBlock(paintHex = 0x4c403c, glowHex = 0xfef08a) {
+    return buildArmoredLocomotiveBlock(this, paintHex, glowHex);
+  }
+
+  createArmoredRailCarBlock(kind = 'ARMORED_TURRET_CAR', paintHex = 0x4c403c) {
+    return buildArmoredRailCarBlock(this, kind, paintHex);
+  }
+
+  createArmoredTrainWreckBlock(kind = 'ARMORED_TURRET_CAR') {
+    return buildArmoredTrainWreckBlock(this, kind);
   }
 
   updateRailCarDamage(mesh, hp, maxHp = 10) {
