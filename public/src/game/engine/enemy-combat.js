@@ -85,13 +85,39 @@ export class EnemyCombatController {
     switch (action.id) {
       case 'shoot_player': {
         const player = { x: engine.playerX, z: engine.playerZ };
+        const trainTargetRaw = engine.trainsController?.findNearestAlliedTrainTarget?.(
+          e.x,
+          e.z,
+          indirect ? ARTILLERY.MAX_RANGE : 26
+        );
+        const trainTarget =
+          trainTargetRaw &&
+          (indirect
+            ? this.inArtilleryRange(e, trainTargetRaw.x, trainTargetRaw.z, ARTILLERY.MAX_RANGE)
+            : e.enemyClass === EnemyClass.FLAMETHROWER
+              ? trainTargetRaw.dist <= FLAME_STREAM.RANGE
+              : engine.hasLineOfSight(e.x, e.z, trainTargetRaw.x, trainTargetRaw.z))
+            ? {
+                kind: 'ally_train',
+                key: `train_${trainTargetRaw.unit.id}`,
+                target: { x: trainTargetRaw.x, z: trainTargetRaw.z },
+                radius: trainTargetRaw.radius,
+                react: true,
+                dist: trainTargetRaw.dist,
+              }
+            : null;
         if (s.canSeePlayer) {
-          if (indirect && !this.inArtilleryRange(e, player.x, player.z, ARTILLERY.MAX_RANGE)) return null;
-          if (e.enemyClass === EnemyClass.FLAMETHROWER && Math.hypot(player.x - e.x, player.z - e.z) > FLAME_STREAM.RANGE) {
-            return null;
+          const playerInRange = indirect
+            ? this.inArtilleryRange(e, player.x, player.z, ARTILLERY.MAX_RANGE)
+            : e.enemyClass !== EnemyClass.FLAMETHROWER ||
+              Math.hypot(player.x - e.x, player.z - e.z) <= FLAME_STREAM.RANGE;
+          if (trainTarget && (!playerInRange || trainTarget.dist < s.distToPlayer)) {
+            return trainTarget;
           }
+          if (!playerInRange) return null;
           return { kind: 'player', key: 'player', target: player, radius: TANK_HIT_RADIUS.PLAYER, react: true };
         }
+        if (trainTarget) return trainTarget;
         // Indirect fire also works on spotter data or on the remembered position
         if (!indirect) return null;
         const pos = s.spotted && !engine.inSmoke ? player : s.hasActiveAlert ? { x: s.navTargetX, z: s.navTargetZ } : null;

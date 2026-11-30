@@ -827,6 +827,31 @@ export class TrainController {
     return count;
   }
 
+  /** Finds the nearest live allied armored train unit within `maxRange` (for enemy AI targeting). */
+  findNearestAlliedTrainTarget(x, z, maxRange = 28) {
+    let best = null;
+    let bestDist = maxRange;
+    for (const train of this.trains) {
+      if (train.offscreen || train.destroyed || train.faction !== TRAIN_FACTIONS.ALLY) continue;
+      for (const unit of train.units) {
+        if (!unit.alive) continue;
+        const d = Math.hypot(unit.x - x, unit.z - z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = {
+            train,
+            unit,
+            x: unit.x,
+            z: unit.z,
+            dist: d,
+            radius: Math.max(1.0, (unit.cfg?.width || 1.9) * 0.5),
+          };
+        }
+      }
+    }
+    return best;
+  }
+
   /** Intercepts hostile projectiles near any live armored APS rail car. */
   tryApsIntercept(p) {
     if (!p || p.isFlame) return false;
