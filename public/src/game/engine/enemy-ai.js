@@ -145,16 +145,30 @@ export class EnemyAiController {
     return true;
   }
 
+  isPointRevealedByRadar(distToPlayer) {
+    const engine = this.engine;
+    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const radarRevealWorld = (radarSpec?.throughObstacleCells || 0) * TILE_SIZE;
+    return !engine.jammerActive && radarRevealWorld > 0 && distToPlayer <= radarRevealWorld;
+  }
+
   isEnemyVisibleToPlayer(enemy) {
     const engine = this.engine;
     if (!enemy || enemy.hp <= 0) return false;
     if (!engine.hardMode) return true;
-    if (!this.hasPlayerLineOfSight(enemy)) return false;
+    const dist = Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);
+    const revealedByRadar = this.isPointRevealedByRadar(dist);
+    if (!this.hasPlayerLineOfSight(enemy) && !revealedByRadar) return false;
     if (enemy.enemyClass === EnemyClass.STEALTH) {
       const spottedByDrone = Boolean(engine.isPointRevealedByReconDrone?.(enemy.x, enemy.z));
       const spottedByHq = this.isPointRevealedByPlayerBase(enemy.x, enemy.z);
-      const dist = Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);
-      return spottedByDrone || spottedByHq || dist < 6.2 || (enemy.stealthRevealTimer ?? 0) > 0;
+      return (
+        spottedByDrone ||
+        spottedByHq ||
+        revealedByRadar ||
+        dist < 6.2 ||
+        (enemy.stealthRevealTimer ?? 0) > 0
+      );
     }
     return true;
   }
@@ -903,9 +917,7 @@ export class EnemyAiController {
    */
   syncEnemyVisibility(e, dt, distToPlayer) {
     const engine = this.engine;
-    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
-    const radarRevealWorld = (radarSpec?.throughObstacleCells || 0) * TILE_SIZE;
-    const revealedByRadar = !engine.jammerActive && radarRevealWorld > 0 && distToPlayer <= radarRevealWorld;
+    const revealedByRadar = this.isPointRevealedByRadar(distToPlayer);
     if (e.enemyClass === EnemyClass.STEALTH && e.rig.stealthMaterials) {
       const spottedByDrone = Boolean(engine.isPointRevealedByReconDrone?.(e.x, e.z));
       const spottedByHq = this.isPointRevealedByPlayerBase(e.x, e.z);
@@ -1317,7 +1329,11 @@ export class EnemyAiController {
           blocked = true;
         }
         if (isTryingToMove) {
-          engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, radius + 0.25);
+          engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, radius + 0.25, {
+            rammerAngle: e.hullAngle,
+            rammerX: e.x,
+            rammerZ: e.z,
+          });
         }
 
         const distMoved = Math.hypot(e.x - startX, e.z - startZ);
@@ -1478,7 +1494,11 @@ export class EnemyAiController {
     if (cell?.type === TileType.SANDBAGS && (e.isBoss || hasDozer)) {
       engine.terrainDestruction?.crushSandbagsCell?.(cell);
     }
-    engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25);
+    engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25, {
+      rammerAngle: e.hullAngle,
+      rammerX: e.x,
+      rammerZ: e.z,
+    });
   }
 
   /**

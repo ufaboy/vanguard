@@ -13,6 +13,7 @@ import {
 } from '../../sim/jammer.js';
 import {
   BULLET_POWER,
+  CIVILIAN_CAR_EXPLOSION,
   DURABILITY,
   FLAME_STREAM,
   INFERNO,
@@ -943,6 +944,34 @@ export class ProjectilesController {
           continue;
         } else if (cell.type === TileType.ENEMY_BASE && !p.fromPlayer) {
           if (p.isMissile) engine.detonateMissile(p);
+          engine.removeProjectile(i);
+          continue;
+        }
+      }
+
+      if (!playerMissileAloft && engine.crushableProps?.length) {
+        let hitCar = null;
+        for (let k = 0; k < engine.crushableProps.length; k++) {
+          const prop = engine.crushableProps[k];
+          if (!prop?.alive || prop.kind !== 'car') continue;
+          if (Math.hypot(prop.x - p.x, prop.z - p.z) <= CIVILIAN_CAR_EXPLOSION.HIT_RADIUS + (p.radius || 0)) {
+            hitCar = prop;
+            break;
+          }
+        }
+        if (hitCar) {
+          if (p.isThermobaric) {
+            engine.detonateThermobaricAt(
+              p.x,
+              p.z,
+              (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE,
+              p.damage,
+              p.fromPlayer
+            );
+          } else {
+            if (p.isMissile) engine.detonateMissile(p);
+            engine.terrainDestruction?.explodeCarProp?.(hitCar, { fromPlayer: p.fromPlayer });
+          }
           engine.removeProjectile(i);
           continue;
         }

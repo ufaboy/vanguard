@@ -110,7 +110,7 @@ export function resolveHardModeMissileGuidance(missile, {
   let bestDist = Infinity;
   for (const e of enemies) {
     if (!e || e.hp <= 0) continue;
-    if (isStealthEnemy(e) && !isEnemyVisible(e)) continue;
+    if (!isEnemyVisible(e)) continue;
     const d = Math.hypot(e.x - missile.x, e.z - missile.z);
     if (d <= seekRadiusWorld && d < bestDist) {
       bestDist = d;

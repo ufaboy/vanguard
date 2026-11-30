@@ -1,10 +1,17 @@
 import * as THREE from 'three';
+import { determineHitAspect } from '../../sim/ballistics.js';
 import { settleMission } from '../../sim/garage.js';
 import { applySubsystemDamage } from '../../sim/subsystems.js';
 import { recordSurvivalRun } from '../../sim/survival.js';
-import { DURABILITY, ENEMY_VISIBILITY, computeEffectiveDamage } from '../constants.js';
+import {
+  CIVILIAN_CAR_EXPLOSION,
+  DURABILITY,
+  ENEMY_VISIBILITY,
+  TANK_HIT_RADIUS,
+  computeEffectiveDamage,
+} from '../constants.js';
 import { disposeOwned } from '../render/dispose.js';
-import { SECTORS, TILE_SIZE } from '../levels.js';
+import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { rollBoxLoot } from '../terrains/boxes-loot.js';
 import { breachPointToward } from '../terrains/breach-models.js';
@@ -611,6 +618,7 @@ export class TerrainDestructionController {
   updateBarrelExplosions(dt) {
     const { engine } = this;
     if (engine.isDisposed || engine.isGaragePaused || engine.isAdPaused || engine.status !== GameStatus.PLAYING) return;
+    this.updateCarWreckFlights(dt);
     const pending = engine.pendingBarrelExplosions || [];
     engine.enemySpawner.clearPendingTimeouts();
     engine.pendingBarrelExplosions = [];
@@ -1096,15 +1104,303 @@ export class TerrainDestructionController {
     return true;
   }
 
-  /** Destroys any crushable 3D dressing props within `radius` of `(x, z)` with zero speed penalty. */
-  crushPropsNear(x, z, radius = 0.95) {
+  /** True when grid cell `(row, col)` is free to hold a car wreck (no object, water, turret, or tank). */
+  isCellFreeForWreck(row, col, excludeProp = null) {
+    const { engine } = this;
+    if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return false;
+    const cell = engine.grid?.[row]?.[col];
+    if (!cell || cell.object != null || cell.surface === TileType.WATER || cell.type === TileType.WATER) {
+      return false;
+    }
+    if (cell.defenseTurret?.alive) return false;
+    if (engine.worldToGrid) {
+      for (const p of engine.crushableProps || []) {
+        if (!p || !p.alive || p === excludeProp) continue;
+        if (p.kind !== 'car' && p.kind !== 'car_wreck') continue;
+        const pg = p.row != null && p.col != null ? { row: p.row, col: p.col } : engine.worldToGrid(p.x, p.z);
+        if (pg.row === row && pg.col === col) return false;
+      }
+    }
+    if (engine.gridToWorld) {
+      const pos = engine.gridToWorld(row, col);
+      if ((engine.playerHp ?? 0) > DURABILITY.ZERO_HP && Math.hypot(engine.playerX - pos.x, engine.playerZ - pos.z) < 0.9) {
+        return false;
+      }
+      for (const e of engine.enemies || []) {
+        if (!e || e.hp <= DURABILITY.ZERO_HP) continue;
+        if (Math.hypot(e.x - pos.x, e.z - pos.z) < (e.isBoss ? 1.2 : 0.85)) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Finds an adjacent free cell to the side of the ramming tank's travel direction (`rammerAngle`).
+   * Returns `{ row, col, x, z }` or `null` if no adjacent side cell is free.
+   */
+  findSideWreckCell(prop, rammerAngle, rammerX = prop.x, rammerZ = prop.z) {
+    const { engine } = this;
+    if (!engine.grid || !engine.worldToGrid || !engine.gridToWorld) return null;
+    const center = prop.row != null && prop.col != null
+      ? { row: prop.row, col: prop.col }
+      : engine.worldToGrid(prop.x, prop.z);
+
+    // Tank forward is (sin(angle), cos(angle)); perpendicular right-side unit vector is (cos(angle), -sin(angle)).
+    const sideX = Math.cos(rammerAngle);
+    const sideZ = -Math.sin(rammerAngle);
+    const offsetDot = (prop.x - rammerX) * sideX + (prop.z - rammerZ) * sideZ;
+    const preferredSign = offsetDot >= 0 ? 1 : -1;
+
+    const candidates = [];
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = center.row + dr;
+        const nc = center.col + dc;
+        if (!this.isCellFreeForWreck(nr, nc, prop)) continue;
+        const pos = engine.gridToWorld(nr, nc);
+        const dx = pos.x - prop.x;
+        const dz = pos.z - prop.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1e-4) continue;
+        const sideDot = (dx * sideX + dz * sideZ) / dist;
+        const absSide = Math.abs(sideDot);
+        // Must be to the side of the tank's heading (not directly ahead or behind).
+        if (absSide < 0.45) continue;
+        const sameSide = sideDot * preferredSign >= 0 ? 1 : 0;
+        candidates.push({ row: nr, col: nc, x: pos.x, z: pos.z, sameSide, absSide, dist });
+      }
+    }
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) =>
+      b.sameSide - a.sameSide || b.absSide - a.absSide || a.dist - b.dist
+    );
+    return candidates[0];
+  }
+
+  /** Animates car wrecks flying off into an adjacent cell after a tank ram. */
+  updateCarWreckFlights(dt) {
+    const flights = this.engine.pendingWreckFlights;
+    if (!flights?.length) return;
+    for (let i = flights.length - 1; i >= 0; i--) {
+      const f = flights[i];
+      f.elapsed += dt;
+      const t = Math.min(1, f.elapsed / f.duration);
+      const ease = 1 - (1 - t) * (1 - t);
+      const y = Math.sin(t * Math.PI) * f.peakHeight;
+      if (f.prop?.mesh) {
+        f.prop.mesh.position.set(
+          f.startX + (f.endX - f.startX) * ease,
+          y,
+          f.startZ + (f.endZ - f.startZ) * ease
+        );
+        f.prop.mesh.rotation.y = f.startRotY + f.spinY * ease;
+        f.prop.mesh.rotation.z = Math.sin(t * Math.PI) * f.rollZ;
+      }
+      if (t >= 1) {
+        if (f.prop?.mesh) {
+          f.prop.mesh.position.set(f.endX, 0, f.endZ);
+          f.prop.mesh.rotation.z = 0;
+        }
+        this.engine.fx?.masonryHit?.(f.endX, 0.2, f.endZ, { concrete: false, heavy: false });
+        flights.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Detonates a civilian vehicle (`car` prop), dealing blast damage equal to half of SCOUT's HP.
+   * When rammed by a tank (`rammerAngle != null`), the burnt `car_wreck` flies off onto an adjacent
+   * free cell to the side of the tank's path — or does not appear if no free side cell exists.
+   */
+  explodeCarProp(prop, { fromPlayer = false, rammerAngle = null, rammerX = null, rammerZ = null } = {}) {
+    const { engine } = this;
+    if (!prop || !prop.alive || prop.kind !== 'car' || prop._exploding) return false;
+    prop._exploding = true;
+    const { x, z } = prop;
+
+    if (prop.mesh) {
+      disposeOwned(prop.mesh);
+      engine.mapGroup?.remove(prop.mesh);
+      prop.mesh = null;
+    }
+
+    let wreckTarget = null;
+    if (rammerAngle != null) {
+      wreckTarget = this.findSideWreckCell(
+        prop,
+        rammerAngle,
+        rammerX ?? x,
+        rammerZ ?? z
+      );
+    } else if (!engine.grid?.length || !engine.worldToGrid) {
+      wreckTarget = { row: prop.row ?? 0, col: prop.col ?? 0, x, z };
+    } else {
+      const center = prop.row != null && prop.col != null
+        ? { row: prop.row, col: prop.col }
+        : engine.worldToGrid(x, z);
+      if (this.isCellFreeForWreck(center.row, center.col, prop)) {
+        wreckTarget = { row: center.row, col: center.col, x, z };
+      }
+    }
+
+    if (wreckTarget) {
+      prop.kind = 'car_wreck';
+      prop.alive = true;
+      prop._exploding = false;
+      prop.row = wreckTarget.row;
+      prop.col = wreckTarget.col;
+      prop.x = wreckTarget.x;
+      prop.z = wreckTarget.z;
+      const baseRotY = ((prop.rotation || 0) * Math.PI) / 180;
+      const spinY = rammerAngle != null ? (((prop.seed ?? 0) % 2 === 0 ? 1 : -1) * 0.65) : 0;
+      const endRotY = baseRotY + spinY;
+      prop.rotation = (endRotY * 180) / Math.PI;
+      if (engine.modelFactory?.createCrushableProp) {
+        const wreckMesh = engine.modelFactory.createCrushableProp(
+          'car_wreck',
+          prop.theme || 'urban',
+          prop.seed ?? 0
+        );
+        wreckMesh.position.set(wreckTarget.x, 0, wreckTarget.z);
+        wreckMesh.rotation.y = endRotY;
+        engine.mapGroup?.add(wreckMesh);
+        prop.mesh = wreckMesh;
+        if (rammerAngle != null && (wreckTarget.x !== x || wreckTarget.z !== z)) {
+          wreckMesh.position.set(x, 0, z);
+          wreckMesh.rotation.y = baseRotY;
+          engine.pendingWreckFlights ||= [];
+          engine.pendingWreckFlights.push({
+            prop,
+            startX: x,
+            startZ: z,
+            endX: wreckTarget.x,
+            endZ: wreckTarget.z,
+            startRotY: baseRotY,
+            spinY,
+            rollZ: ((prop.seed ?? 0) % 2 === 0 ? 1 : -1) * 0.35,
+            peakHeight: 0.75,
+            elapsed: 0,
+            duration: 0.28,
+          });
+        }
+      }
+    } else {
+      prop.alive = false;
+      prop._exploding = false;
+      const idx = engine.crushableProps?.indexOf(prop) ?? -1;
+      if (idx !== -1) engine.crushableProps.splice(idx, 1);
+    }
+
+    sound.playEnvironmentalExplosion({ x, z });
+    engine.screenShake = Math.max(engine.screenShake || 0, 0.45);
+    engine.fx?.explosion?.(x, 0.4, z, { scale: 1.35, boss: false, tint: 0xff4514 });
+    engine.fx?.shockwave?.(x, 0.1, z, 0.3, 3.0, 0xff5500, 0.38);
+    engine.fx?.scorch?.(x, z, 1.8);
+    engine.fx?.sparks?.(x, 0.45, z, 0xffa040, 18, { speed: 2.2, up: 1.3 });
+
+    const blastRadius = CIVILIAN_CAR_EXPLOSION.BLAST_RADIUS_CELLS * TILE_SIZE;
+    const coreRadius = blastRadius * 0.5;
+    const baseDamage = CIVILIAN_CAR_EXPLOSION.DAMAGE;
+
+    const blastFalloff = (dist) =>
+      dist <= coreRadius
+        ? 1.0
+        : Math.max(0.5, 1.0 - 0.5 * ((dist - coreRadius) / Math.max(0.01, blastRadius - coreRadius)));
+
+    const enemies = [...(engine.enemies || [])];
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const enemy = enemies[i];
+      if (!enemy || enemy.hp <= DURABILITY.ZERO_HP) continue;
+      const dist = Math.hypot(enemy.x - x, enemy.z - z);
+      const hitRadius = enemy.hitRadius ?? (enemy.isBoss ? 1.12 : 0.72);
+      if (dist <= blastRadius + hitRadius) {
+        const falloff = blastFalloff(Math.max(0, dist - hitRadius * 0.5));
+        const sideArmor =
+          engine.explosions?.blastSideArmor?.(enemy.stats || {}, enemy.x, enemy.z, enemy.hullAngle || 0, x, z) ??
+          enemy.stats?.armor ??
+          0;
+        const eff = computeEffectiveDamage(baseDamage * falloff, 0, sideArmor);
+        const aspect = determineHitAspect(
+          { x: enemy.x, z: enemy.z, hullYaw: enemy.hullAngle || 0 },
+          { x, z },
+          'hull'
+        );
+        engine.damageEnemy?.(enemy, eff, { aspect, hitX: x, hitZ: z });
+        engine.fx?.armorHit?.(enemy.x, 0.5, enemy.z, { scale: 1.1, colorHex: 0xff5500 });
+      }
+    }
+
+    if ((engine.playerHp ?? 0) > DURABILITY.ZERO_HP) {
+      const pDist = Math.hypot(engine.playerX - x, engine.playerZ - z);
+      if (pDist <= blastRadius + TANK_HIT_RADIUS.PLAYER) {
+        const falloff = blastFalloff(Math.max(0, pDist - TANK_HIT_RADIUS.PLAYER * 0.5));
+        const sideArmor =
+          engine.explosions?.blastSideArmor?.(
+            engine.playerStats || {},
+            engine.playerX,
+            engine.playerZ,
+            engine.playerHullAngle || 0,
+            x,
+            z
+          ) ??
+          engine.playerStats?.armor ??
+          0;
+        const eff = computeEffectiveDamage(baseDamage * falloff, 0, sideArmor);
+        const aspect = determineHitAspect(
+          { x: engine.playerX, z: engine.playerZ, hullYaw: engine.playerHullAngle || 0 },
+          { x, z },
+          'hull'
+        );
+        engine.damagePlayer?.(eff, { zone: 'hull', aspect }, 'CIVILIAN_CAR');
+        engine.fx?.armorHit?.(engine.playerX, 0.5, engine.playerZ, { scale: 1.1, colorHex: 0xff5500 });
+      }
+    }
+
+    if (engine.grid && engine.worldToGrid) {
+      const center = engine.worldToGrid(x, z);
+      const span = Math.ceil(CIVILIAN_CAR_EXPLOSION.BLAST_RADIUS_CELLS);
+      for (let dr = -span; dr <= span; dr++) {
+        for (let dc = -span; dc <= span; dc++) {
+          const cell = engine.grid[center.row + dr]?.[center.col + dc];
+          if (!cell) continue;
+          const pos = engine.gridToWorld(cell.row, cell.col);
+          if (Math.hypot(pos.x - x, pos.z - z) > blastRadius) continue;
+          if (cell.type === TileType.BARREL && !cell._exploding) {
+            engine.explodeBarrel?.(cell, fromPlayer);
+          } else if ((cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) && !cell.isBurning) {
+            this.igniteOilSlick(cell);
+          } else if (cell.type === TileType.FOREST) {
+            engine.forestFire?.startBurning?.(cell, pos.x, pos.z);
+          }
+        }
+      }
+    }
+
+    this.crushPropsNear(x, z, blastRadius);
+    return true;
+  }
+
+  /**
+   * Handles 3D dressing props within `radius` of `(x, z)`:
+   * - `car` props detonate and leave a burnt `car_wreck`
+   * - `car_wreck` props persist as battlefield debris
+   * - other props (`lamp`, `fence`, `shrub`, `barricade`) are crushed with zero speed penalty.
+   */
+  crushPropsNear(x, z, radius = 0.95, opts = {}) {
     const { engine } = this;
     const props = engine.crushableProps;
     if (!props?.length) return;
+    const carsToExplode = [];
     for (let i = props.length - 1; i >= 0; i--) {
       const prop = props[i];
-      if (!prop?.alive) continue;
+      if (!prop?.alive || prop.kind === 'car_wreck') continue;
       if (Math.hypot(prop.x - x, prop.z - z) <= radius) {
+        if (prop.kind === 'car') {
+          carsToExplode.push(prop);
+          continue;
+        }
         prop.alive = false;
         if (prop.mesh) {
           disposeOwned(prop.mesh);
@@ -1115,6 +1411,9 @@ export class TerrainDestructionController {
         engine.fx?.masonryHit?.(prop.x, 0.25, prop.z, { concrete: false, heavy: false });
         props.splice(i, 1);
       }
+    }
+    for (const car of carsToExplode) {
+      this.explodeCarProp(car, opts);
     }
   }
 }

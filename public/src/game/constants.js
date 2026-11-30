@@ -620,3 +620,15 @@ export const AIR_SUPPORT = Object.freeze({
     repairKits: 1,
   }),
 });
+
+const SCOUT_MAX_HP = computeTankStats(
+  TANK_CONFIGS[TANK_TYPES.SCOUT].loadout,
+  TANK_CONFIGS[TANK_TYPES.SCOUT].base
+).maxHP;
+
+/** Explosion parameters when a civilian vehicle (`car` prop) is rammed, shot, or caught in a blast. */
+export const CIVILIAN_CAR_EXPLOSION = Object.freeze({
+  BLAST_RADIUS_CELLS: 1.6,
+  DAMAGE: Math.max(1, Math.round(SCOUT_MAX_HP * 0.5)),
+  HIT_RADIUS: 0.85,
+});

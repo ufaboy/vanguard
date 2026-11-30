@@ -680,7 +680,8 @@ export class SectorLoaderController {
         const cell = engine.grid[p.row]?.[p.col];
         if (!cell || cell.object != null || cell.surface === TileType.WATER) continue;
         const propPos = this.gridToWorld(p.row, p.col);
-        const propMesh = engine.modelFactory.createCrushableProp(p.kind, propTheme, p.row * 31 + p.col * 17 + idx);
+        const seed = p.row * 31 + p.col * 17 + idx;
+        const propMesh = engine.modelFactory.createCrushableProp(p.kind, propTheme, seed);
         propMesh.position.set(propPos.x, 0, propPos.z);
         if (p.rotation) propMesh.rotation.y = (p.rotation * Math.PI) / 180;
         engine.mapGroup.add(propMesh);
@@ -690,6 +691,9 @@ export class SectorLoaderController {
           col: p.col,
           x: propPos.x,
           z: propPos.z,
+          rotation: p.rotation || 0,
+          theme: propTheme,
+          seed,
           alive: true,
           mesh: propMesh,
         });

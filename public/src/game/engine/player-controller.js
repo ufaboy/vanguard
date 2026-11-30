@@ -570,7 +570,11 @@ export class PlayerController {
     if (currentCell?.type === TileType.SANDBAGS && canCrushSandbags) {
       engine.terrainDestruction?.crushSandbagsCell?.(currentCell);
     }
-    engine.terrainDestruction?.crushPropsNear?.(engine.playerX, engine.playerZ, 0.95);
+    engine.terrainDestruction?.crushPropsNear?.(engine.playerX, engine.playerZ, 0.95, {
+      rammerAngle: engine.playerHullAngle,
+      rammerX: engine.playerX,
+      rammerZ: engine.playerZ,
+    });
     engine.onWater = currentCell?.type === TileType.WATER;
     engine.onIce = !canHover && !allTerrain && currentCell?.type === TileType.ICE;
     engine.onSand = !canHover && !allTerrain && currentCell?.type === TileType.SAND;
