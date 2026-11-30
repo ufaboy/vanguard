@@ -37,9 +37,17 @@ export function battlefieldUrl(mission) {
   return pageUrl('battlefield', mission ? { mission } : null);
 }
 
+function isLocalDevOverride(params) {
+  if (typeof location === 'undefined') return false;
+  const host = location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  return isLocal && params.get('dev') === '1';
+}
+
 /**
  * Resolves `battlefield?mission=<mapId>` to either a sector index or a redirect target.
- * Unknown or missing missions redirect to home; locked campaign missions redirect to campaign.
+ * Unknown or missing missions redirect to home; locked campaign missions redirect to campaign
+ * (unless running on localhost with `&dev=1`).
  */
 export function resolveBattlefieldMission(
   search,
@@ -56,7 +64,7 @@ export function resolveBattlefieldMission(
   }
   const sector = sectors[idx];
   const isCampaign = !isContractMap(sector) && sector.gameMode !== 'survival';
-  if (isCampaign && !isCampaignMissionUnlocked(sector.mapId, completedMissions)) {
+  if (isCampaign && !isLocalDevOverride(params) && !isCampaignMissionUnlocked(sector.mapId, completedMissions)) {
     return { redirect: pageUrl('campaign') };
   }
   return { index: idx };
