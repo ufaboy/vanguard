@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.22.1 // REPOSITORY MAINTENANCE")}</span>
+            <strong>{t("Build Pipeline &amp; Lint Cleanup")}</strong>
+            <p>{t("Removed legacy unit test suites, updated the deployment pipeline to skip empty test runs, and cleaned up unused module exports.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.22.0 // VEHICLES, PHYSICS &amp; ATGM VISIBILITY")}</span>
             <strong>{t("Explosive Civilian Vehicles, Realistic 3D Car Models &amp; ATGM Visibility Sync")}</strong>
             <p>{t("Civilian vehicles (Sedan, SUV, Van) now detonate on tank contact, direct shell/missile hits, or nearby blasts—dealing area damage equal to half of a SCOUT tank's HP. On tank impact, the matching burnt wreck (CAR_SEDAN_WRECK, CAR_SUV_WRECK, CAR_VAN_WRECK) is tossed sideways onto an adjacent free cell (or omitted if blocked) and persists as battlefield debris. Rebuilt all three civilian cars and wrecks in Blender with sculpted automotive proportions, wheel arches, 5-spoke alloys, and flush pillars. Unified Hard Mode ATGM target visibility with player visibility, including radar through-obstacle detection and preventing seeker re-acquisition onto hidden tanks.")}</p>

@@ -60,7 +60,7 @@ export const RANK_LADDER = Object.freeze([
   Object.freeze({ id: 'vanguard_marshal', title: N_('Vanguard Marshal'), insignia: 'X', minXp: 9000, minGoldPlus: 4, minVanguard: 1 }),
 ]);
 
-export const AIR_STRIKE_RANK_REQUIREMENTS = Object.freeze({
+const AIR_STRIKE_RANK_REQUIREMENTS = Object.freeze({
   STRIKE_BOMBS: Object.freeze({ rankId: 'recruit', label: N_('3× Light Bombs') }),
   STRIKE_MINES: Object.freeze({ rankId: 'corporal', label: N_('Carpet Air Mines') }),
   STRIKE_THERMO: Object.freeze({ rankId: 'lieutenant', label: N_('Thermobaric Missile') }),

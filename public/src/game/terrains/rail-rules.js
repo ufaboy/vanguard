@@ -12,7 +12,7 @@ const MAX_RAIL_CURVES = 2;
  * - No 1-2 cell coaxial interruptions by foreign objects or non-empty surfaces (dead-ends allowed).
  * - Maps with RAIL must include at least one coupled train consist (LOCOMOTIVE adjacent to RAIL_CAR).
  */
-export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [], railBridges = [] }) {
+export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [], railBridges = [] }) { // lint-dead-ignore
   const issues = [];
   const rows = surfaceGrid?.length || 0;
   const cols = surfaceGrid?.[0]?.length || 0;

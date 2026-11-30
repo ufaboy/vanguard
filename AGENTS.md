@@ -2,6 +2,7 @@
 
 ## 1. Core Project Rules (CRITICAL)
 
+- **No Unrequested Tests**: Do NOT write or add tests unless the user explicitly asks for them.
 - **User balance edits & Test Policy**: The user may change gameplay constants and code directly. Treat current implementation values as the runtime source of truth; documentation may be stale. Preserve unrelated tuning and report mismatches rather than reverting game characteristics to match documentation. **Tests MUST verify formulas, mechanics, and invariants** (using synthetic fixtures, dynamic imports of constants, and validity/capability invariants) — **never hardcode tunable balance numbers** (HP, armour, damage, reload, speeds, prices, hits-to-kill tables, etc.) in test assertions.
 
 1. **Language Policy (English Source, Localized UI)**:

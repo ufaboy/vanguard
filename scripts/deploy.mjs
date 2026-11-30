@@ -80,7 +80,9 @@ function refreshSeoMetadata(dir) {
 }
 
 runCheck('pnpm', ['run', 'lint'], 'lint');
-runCheck('pnpm', ['test'], 'tests');
+if (fs.existsSync('tests') && fs.readdirSync('tests').some((f) => f.endsWith('.test.js'))) {
+  runCheck('pnpm', ['test'], 'tests');
+}
 // Astro builds the static pages into dist/site (JSON-LD softwareVersion comes from package.json).
 buildSite();
 

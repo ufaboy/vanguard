@@ -170,7 +170,7 @@ export function getHqNodeLevel(hqTree, nodeId) {
   return Math.max(1, Math.min(HQ_TREE_MAX_LEVEL, val));
 }
 
-export function getHqNodeNextCost(nodeId, currentLevel) {
+function getHqNodeNextCost(nodeId, currentLevel) {
   const spec = getHqNodeSpec(nodeId);
   if (!spec || currentLevel >= HQ_TREE_MAX_LEVEL) return null;
   return spec.costs[currentLevel] ?? null;

@@ -7,8 +7,8 @@ import { getSharedGltfLoader } from '../render/gltf-loader.js';
 
 const RAIL_CAR_BODY_HEXES = Object.freeze([0xb43c28, 0x2563eb, 0x2e6f40, 0xca8a04]);
 
-export const CAR_MODEL_KEYS = Object.freeze(['CAR_SEDAN', 'CAR_SUV', 'CAR_VAN']);
-export const CAR_WRECK_MODEL_KEYS = Object.freeze([
+const CAR_MODEL_KEYS = Object.freeze(['CAR_SEDAN', 'CAR_SUV', 'CAR_VAN']);
+const CAR_WRECK_MODEL_KEYS = Object.freeze([
   'CAR_SEDAN_WRECK',
   'CAR_SUV_WRECK',
   'CAR_VAN_WRECK',

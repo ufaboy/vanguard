@@ -9,7 +9,7 @@ const LOG_COOLDOWN_MS = 200;
 const MAX_SPIKE_HISTORY = 50;
 
 /** Parse `?perf=...` from the current URL query string, if available. */
-export function parsePerfQueryParam(search = typeof location !== 'undefined' ? location.search : '') {
+function parsePerfQueryParam(search = typeof location !== 'undefined' ? location.search : '') {
   if (!search) return null;
   try {
     const raw = new URLSearchParams(search).get('perf');
