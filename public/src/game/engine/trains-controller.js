@@ -534,7 +534,10 @@ export class TrainController {
       this._syncTrainVisuals(train, elapsed);
       if (train.locomotiveAlive) this._checkHornWarning(train);
       this._checkTankCollisions(train);
-      if (train.isArmored) this._updateArmoredTrainCombat(train, dt);
+      if (train.isArmored) {
+        this._updateArmoredTrainCombat(train, dt);
+        this._updateArmoredDamageFx(train, dt);
+      }
     }
   }
 
@@ -604,17 +607,18 @@ export class TrainController {
     const loco = train.units[0];
     if (loco?.alive && loco.mesh && this.engine.modelFactory?.tacticalModels?.ready) {
       const basePaint = train.faction === TRAIN_FACTIONS.ALLY ? (loco.cfg.allyPaintHex ?? loco.cfg.paintHex) : loco.cfg.paintHex;
+      const keepPaint = train.isArmored ? basePaint : (loco.hp <= loco.maxHp * 0.5 ? 0x334155 : (basePaint ?? TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex));
       if (train.headlightFlashTimer > 0) {
         train._headlightFlashing = true;
         const flashOn = Math.floor(elapsed * 12) % 2 === 0;
         this.engine.modelFactory.tacticalModels.recolor(loco.mesh, {
-          paintHex: loco.hp <= loco.maxHp * 0.5 ? 0x334155 : (basePaint ?? TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex),
+          paintHex: keepPaint,
           glowHex: flashOn ? 0xffffff : TRAIN_UNIT_CONFIGS.LOCOMOTIVE.glowHex,
         });
       } else if (train._headlightFlashing) {
         train._headlightFlashing = false;
         this.engine.modelFactory.tacticalModels.recolor(loco.mesh, {
-          paintHex: loco.hp <= loco.maxHp * 0.5 ? 0x334155 : (basePaint ?? TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex),
+          paintHex: keepPaint,
           glowHex: TRAIN_UNIT_CONFIGS.LOCOMOTIVE.glowHex,
         });
       }
@@ -921,6 +925,28 @@ export class TrainController {
     sound.playCannonShot?.(fromPlayer, isRocket ? 4 : 3, { x: spawnX, z: spawnZ });
   }
 
+  _updateArmoredDamageFx(train, dt) {
+    const engine = this.engine;
+    if (!engine.spawnSparks) return;
+    for (const unit of train.units) {
+      const isWreck = !unit.alive;
+      const isHeavyDamage = unit.alive && unit.hp <= unit.maxHp * 0.35;
+      const isDamaged = unit.alive && unit.hp <= unit.maxHp * 0.6;
+      if (!isWreck && !isDamaged) continue;
+
+      unit._fxTimer = (unit._fxTimer || 0) - dt;
+      if (unit._fxTimer > 0) continue;
+      unit._fxTimer = isWreck ? 0.14 : isHeavyDamage ? 0.22 : 0.42;
+
+      const jx = unit.x + (Math.random() - 0.5) * 0.8;
+      const jz = unit.z + (Math.random() - 0.5) * 0.8;
+      engine.spawnSparks(jx, 1.25, jz, 0x475569, 2);
+      if (isWreck || isHeavyDamage) {
+        engine.spawnSparks(jx, 1.05, jz, 0xff6b1a, isWreck ? 3 : 2);
+      }
+    }
+  }
+
   /** Applies shell/missile/splash damage to a train unit and triggers modular or full wreck on 0 HP. */
   damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0) {
     if (!unit.alive || train.destroyed) return;
@@ -934,7 +960,12 @@ export class TrainController {
     sound.playSteelHit?.({ x: hitX, z: hitZ });
     engine.fx?.armorHit?.(hitX, 0.85, hitZ, { scale: 1.0, colorHex: 0xf97316 });
 
-    if (unit.isLocomotive) {
+    if (train.isArmored) {
+      engine.spawnSparks?.(hitX, 1.0, hitZ, 0xff6b1a, 4);
+      if (unit.hp > 0 && unit.hp <= unit.maxHp * 0.6) {
+        engine.spawnSparks?.(unit.x, 1.25, unit.z, 0x475569, 2);
+      }
+    } else if (unit.isLocomotive) {
       engine.modelFactory?.updateLocomotiveDamage?.(unit.mesh, unit.hp, unit.maxHp);
     } else {
       engine.modelFactory?.updateRailCarDamage?.(unit.mesh, unit.hp, unit.maxHp);
