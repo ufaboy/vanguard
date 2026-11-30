@@ -406,6 +406,7 @@ export class TrainController {
       units,
       offscreen: false,
       respawnTimer: 0,
+      empTimer: 0,
       destroyed: false,
       hornTimer: 0,
       headlightFlashTimer: 0,
@@ -486,7 +487,13 @@ export class TrainController {
         }
       }
 
-      if (train.locomotiveAlive) {
+      if (train.empTimer > 0) train.empTimer = Math.max(0, train.empTimer - dt);
+      const empStunned =
+        train.isArmored &&
+        ((train.empTimer || 0) > 0 ||
+          (train.faction === TRAIN_FACTIONS.ENEMY && (this.engine.empTimer || 0) > 0));
+
+      if (train.locomotiveAlive && !empStunned) {
         if (train.dwellTimer > 0) {
           train.dwellTimer -= dt;
           if (train.dwellTimer <= 0) {
@@ -532,10 +539,18 @@ export class TrainController {
       }
 
       this._syncTrainVisuals(train, elapsed);
-      if (train.locomotiveAlive) this._checkHornWarning(train);
-      this._checkTankCollisions(train);
+      if (train.locomotiveAlive && !empStunned) this._checkHornWarning(train);
+      this._checkTankCollisions(train, empStunned);
       if (train.isArmored) {
-        this._updateArmoredTrainCombat(train, dt);
+        if (empStunned) {
+          if (Math.random() < 0.16) {
+            const live = train.units.filter((u) => u.alive);
+            const targetUnit = live[Math.floor(Math.random() * live.length)];
+            if (targetUnit) this.engine.spawnSparks?.(targetUnit.x, 1.15, targetUnit.z, 0x06b6d4, 2);
+          }
+        } else {
+          this._updateArmoredTrainCombat(train, dt);
+        }
         this._updateArmoredDamageFx(train, dt);
       }
     }
@@ -664,7 +679,7 @@ export class TrainController {
     }
   }
 
-  _checkTankCollisions(train) {
+  _checkTankCollisions(train, empStunned = false) {
     const engine = this.engine;
 
     const testUnitAgainst = (unit, tx, tz, tankRadius, key, onHit) => {
@@ -683,7 +698,7 @@ export class TrainController {
       if (Math.abs(lateral) > halfWid + tankRadius) return;
 
       const pushSign = lateral >= 0 ? 1 : -1;
-      if (train.motion === 0) {
+      if (train.motion === 0 || !train.locomotiveAlive || empStunned) {
         // A stopped train is a solid obstacle: slide the tank clear of it without ramming damage
         const pushDist = halfWid + tankRadius - Math.abs(lateral) + 0.02;
         onHit(sideX * pushSign * pushDist, sideZ * pushSign * pushDist, 0);
@@ -807,6 +822,8 @@ export class TrainController {
     const cost = p.isMissile || p.isArtillery || p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
     for (const train of this.trains) {
       if (train.offscreen || train.destroyed || !train.isArmored) continue;
+      if ((train.empTimer || 0) > 0) continue;
+      if (train.faction === TRAIN_FACTIONS.ENEMY && (engine.empTimer || 0) > 0) continue;
       if (p.trainFaction && p.trainFaction === train.faction) continue;
       const isHostile =
         (train.faction === TRAIN_FACTIONS.ENEMY && p.fromPlayer) ||
