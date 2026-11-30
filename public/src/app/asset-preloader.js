@@ -99,7 +99,7 @@ const MAP_JSON_ASSETS = Object.freeze({
   'contract-brussels': './maps/contracts/brussels.json',
   'contract-versailles': './maps/contracts/versailles.json',
   'contract-brandenburg-gate': './maps/contracts/brandenburg-gate.json',
-  'contract-charles-bridge': './maps/contracts/charles-bridge.json',
+  'contract-vltava-rail-escort': './maps/contracts/vltava-rail-escort.json',
   'contract-last-cargo': './maps/contracts/last-cargo.json',
   'contract-blackout-protocol': './maps/contracts/blackout-protocol.json',
   'survival-paris-last-stand': './maps/survival/paris-last-stand.json',
@@ -211,7 +211,7 @@ const CONTRACT_ASSETS = Object.freeze({
     ]),
     landmarkPacks: Object.freeze([]),
   }),
-  'contract-charles-bridge': Object.freeze({
+  'contract-vltava-rail-escort': Object.freeze({
     enemies: Object.freeze(['ENGINEER', 'HOVER', 'HOWITZER', 'SCOUT', 'STANDARD']),
     landmarkPacks: Object.freeze([]),
   }),
