@@ -121,6 +121,7 @@ class MapEditorApp {
       railTJunctions: this.state.railTJunctions || [],
       railTJunctionsLeft: this.state.railTJunctionsLeft || [],
       landmarks3d: this.state.landmarks3d,
+      trains: this.state.trains || [],
       decoration: this.state.decoration,
       environment: this.state.environment,
       meta: this.state.meta,
@@ -148,6 +149,7 @@ class MapEditorApp {
       this.state.railTJunctions = data.railTJunctions || [];
       this.state.railTJunctionsLeft = data.railTJunctionsLeft || [];
       this.state.landmarks3d = data.landmarks3d;
+      this.state.trains = data.trains || [];
       this.state.decoration = data.decoration ?? null;
       this.state.environment = data.environment;
       this.state.meta = data.meta;
@@ -196,6 +198,7 @@ class MapEditorApp {
     this.state.railTJunctions = data.railTJunctions || [];
     this.state.railTJunctionsLeft = data.railTJunctionsLeft || [];
     this.state.landmarks3d = data.landmarks3d;
+    this.state.trains = data.trains || [];
     this.state.decoration = data.decoration ?? null;
     this.state.environment = data.environment;
     this.state.meta = data.meta;
@@ -2349,6 +2352,84 @@ class MapEditorApp {
       pList.appendChild(row);
     });
 
+    const trainCountEl = $('train-count');
+    const trainListEl = $('train-list');
+    if (trainCountEl && trainListEl) {
+      const trains = this.state.trains || [];
+      trainCountEl.textContent = String(trains.length);
+      trainListEl.innerHTML = '';
+      trains.forEach((tr, idx) => {
+        const row = document.createElement('div');
+        row.className = 'list-row';
+        row.style.flexWrap = 'wrap';
+        row.style.gap = '4px';
+
+        const label = document.createElement('span');
+        label.textContent = `#${idx + 1}`;
+        row.appendChild(label);
+
+        const armCb = document.createElement('input');
+        armCb.type = 'checkbox';
+        armCb.checked = Boolean(tr.armored);
+        armCb.title = 'Armored Train';
+        armCb.onchange = () => {
+          const prev = this._snapshot();
+          tr.armored = armCb.checked;
+          if (tr.armored && !tr.faction) tr.faction = 'enemy';
+          this._commitSnapshot(prev);
+        };
+        const armLbl = document.createElement('label');
+        armLbl.style.display = 'inline-flex';
+        armLbl.style.alignItems = 'center';
+        armLbl.style.gap = '2px';
+        armLbl.append(armCb, 'Arm');
+        row.appendChild(armLbl);
+
+        const facSel = document.createElement('select');
+        for (const f of ['neutral', 'enemy', 'ally']) {
+          const opt = document.createElement('option');
+          opt.value = f;
+          opt.textContent = f;
+          facSel.appendChild(opt);
+        }
+        facSel.value = tr.faction || (tr.armored ? 'enemy' : 'neutral');
+        facSel.onchange = () => {
+          const prev = this._snapshot();
+          tr.faction = facSel.value;
+          this._commitSnapshot(prev);
+        };
+        row.appendChild(facSel);
+
+        const reqCb = document.createElement('input');
+        reqCb.type = 'checkbox';
+        reqCb.checked = Boolean(tr.requiredForVictory);
+        reqCb.title = 'Required for Victory';
+        reqCb.onchange = () => {
+          const prev = this._snapshot();
+          if (reqCb.checked) tr.requiredForVictory = true;
+          else delete tr.requiredForVictory;
+          this._commitSnapshot(prev);
+        };
+        const reqLbl = document.createElement('label');
+        reqLbl.style.display = 'inline-flex';
+        reqLbl.style.alignItems = 'center';
+        reqLbl.style.gap = '2px';
+        reqLbl.append(reqCb, 'Win');
+        row.appendChild(reqLbl);
+
+        const del = document.createElement('button');
+        del.textContent = '×';
+        del.onclick = () => {
+          const prev = this._snapshot();
+          this.state.trains.splice(idx, 1);
+          this._syncLists();
+          this._commitSnapshot(prev);
+        };
+        row.appendChild(del);
+        trainListEl.appendChild(row);
+      });
+    }
+
     $('landmark-count').textContent = String(this.state.landmarks3d.length);
     const lList = $('landmark-list');
     lList.innerHTML = '';
@@ -2511,6 +2592,17 @@ class MapEditorApp {
     });
     const rotBtn = $('btn-placement-rot');
     if (rotBtn) rotBtn.onclick = () => this._cyclePlacementRotation(90);
+
+    const addTrainBtn = $('btn-add-train');
+    if (addTrainBtn) {
+      addTrainBtn.onclick = () => {
+        const prev = this._snapshot();
+        this.state.trains ||= [];
+        this.state.trains.push({ armored: true, faction: 'enemy' });
+        this._syncLists();
+        this._commitSnapshot(prev);
+      };
+    }
 
     // Map loading
     $('map-select').onchange = async (e) => {

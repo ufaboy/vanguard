@@ -201,6 +201,7 @@ export class ProjectilesController {
       targetFlightY: opts.targetFlightY ?? startFlightY,
       flightDist: opts.flightDist || 0,
       canHitPlayer: Boolean(opts.canHitPlayer),
+      trainFaction: opts.trainFaction || null,
       weaponId,
       mesh,
       trailColor: color,
@@ -762,7 +763,7 @@ export class ProjectilesController {
         continue;
       }
 
-      if (engine.tryBossApsIntercept(p)) {
+      if (engine.tryBossApsIntercept(p) || engine.trainController?.tryApsIntercept?.(p)) {
         engine.removeProjectile(i);
         continue;
       }
@@ -980,17 +981,25 @@ export class ProjectilesController {
       const trainHit = !playerMissileAloft ? engine.trainController?.findUnitAtPoint?.(p.x, p.z) : null;
       if (trainHit) {
         const { train, unit } = trainHit;
-        const isHeavy = p.isMissile || p.isArtillery || p.bulletPower === BULLET_POWER.HEAVY;
-        const dmg = p.isMissile || p.isArtillery
-          ? unit.cfg.artilleryDamage
-          : isHeavy
-          ? unit.cfg.heavyShellDamage
-          : unit.cfg.normalShellDamage;
-        if (p.fromPlayer) engine.shotsHit++;
-        if (p.isMissile) engine.detonateMissile(p);
-        engine.trainController.damageUnit(train, unit, dmg, p.x, p.z);
-        engine.removeProjectile(i);
-        continue;
+        const isFriendlyTrain =
+          (p.trainFaction && p.trainFaction === train.faction) ||
+          (p.fromPlayer && train.faction === 'ally') ||
+          (!p.fromPlayer && train.faction === 'enemy');
+        if (!isFriendlyTrain) {
+          const isHeavy = p.isMissile || p.isArtillery || p.bulletPower === BULLET_POWER.HEAVY;
+          const dmg = unit.cfg.isArmored
+            ? (p.damage || 10)
+            : p.isMissile || p.isArtillery
+            ? unit.cfg.artilleryDamage
+            : isHeavy
+            ? unit.cfg.heavyShellDamage
+            : unit.cfg.normalShellDamage;
+          if (p.fromPlayer) engine.shotsHit++;
+          if (p.isMissile) engine.detonateMissile(p);
+          engine.trainController.damageUnit(train, unit, dmg, p.x, p.z, p.penetration || 0);
+          engine.removeProjectile(i);
+          continue;
+        }
       }
 
       if (p.fromPlayer) {

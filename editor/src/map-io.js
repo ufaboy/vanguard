@@ -129,6 +129,7 @@ export function parseMapState(rawJson) {
     mineSigns,
     props,
     decoration,
+    trains: Array.isArray(rawJson.trains) ? structuredClone(rawJson.trains) : [],
     environment: {
       theme: rawJson.environment?.theme || 'urban',
       tint: rawJson.environment?.tint || '#d6e7a0',
@@ -167,6 +168,12 @@ export function serializeMapState(state) {
   delete out.powerups;
   delete out.mines;
   delete out.mineSigns;
+
+  if (Array.isArray(state.trains) && state.trains.length > 0) {
+    out.trains = structuredClone(state.trains);
+  } else {
+    delete out.trains;
+  }
 
   if (state.decoration) {
     const deco = structuredClone(state.decoration);

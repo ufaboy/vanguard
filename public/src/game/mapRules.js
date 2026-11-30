@@ -289,11 +289,13 @@ export function checkMapVictory(rules, state) {
   }
 
   const bossDone = !activeRules.spawnSectorBossOnClear || Boolean(state.bossDefeated);
+  const trainsDone = (state.requiredTrainsRemaining || 0) <= 0;
   if (
     activeRules.victoryOnEnemyBaseDestroyed &&
     activeRules.hasEnemyFortifiedBase &&
     state.enemyBaseDestroyed &&
-    bossDone
+    bossDone &&
+    trainsDone
   ) {
     return {
       isVictory: true,
@@ -306,7 +308,7 @@ export function checkMapVictory(rules, state) {
     const allEnemiesGone =
       (state.enemiesRemainingToSpawn || 0) <= 0 &&
       (state.activeEnemiesCount || 0) === 0;
-    if (allEnemiesGone && bossDone) {
+    if (allEnemiesGone && bossDone && trainsDone) {
       return {
         isVictory: true,
         reason: VICTORY_CONDITIONS.DESTROY_ALL_ENEMIES,
@@ -334,6 +336,13 @@ export function checkMapDefeat(rules, state) {
       isDefeat: true,
       reason: DEFEAT_CONDITIONS.PLAYER_OR_BASE_DESTROYED,
       banner: activeRules.baseLostBanner,
+    };
+  }
+  if (state.alliedTrainLost) {
+    return {
+      isDefeat: true,
+      reason: DEFEAT_CONDITIONS.PLAYER_OR_BASE_DESTROYED,
+      banner: N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!'),
     };
   }
   return { isDefeat: false, reason: null, banner: null };

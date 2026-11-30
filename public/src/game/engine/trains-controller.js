@@ -2,10 +2,12 @@
 
 import {
   TRAIN_DEFAULTS,
+  TRAIN_FACTIONS,
   TRAIN_UNIT_CONFIGS,
   TRAIN_UNIT_TYPES,
 } from '../vehicles/trains.js';
-import { TileType } from '../types.js';
+import { BULLET_POWER, computeEffectiveDamage } from '../constants.js';
+import { GameStatus, TileType, checkMapDefeat, checkMapVictory } from '../types.js';
 import { setCellObject } from '../terrains/layers.js';
 import { extractRailTracks, sampleTrackAt } from '../terrains/rail-paths.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
@@ -149,6 +151,9 @@ export class TrainController {
         track = routePool[Math.floor(Math.random() * routePool.length)];
       }
 
+      const defaultList = override?.armored
+        ? TRAIN_DEFAULTS.armoredDefaultConsist
+        : TRAIN_DEFAULTS.defaultConsist;
       const consistSpecs = override?.consist?.length
         ? override.consist.map((kind, i) => ({
             kind,
@@ -156,12 +161,22 @@ export class TrainController {
           }))
         : placed?.specs?.length
         ? placed.specs
-        : TRAIN_DEFAULTS.defaultConsist.map((kind, i) => ({
+        : defaultList.map((kind, i) => ({
             kind,
             colorIndex: (idx + i) % 4,
           }));
 
-      const speed = Number(override?.speed) > 0 ? Number(override.speed) : TRAIN_DEFAULTS.speed;
+      const isArmored =
+        Boolean(override?.armored) ||
+        consistSpecs.some((s) => Boolean(TRAIN_UNIT_CONFIGS[s.kind]?.isArmored));
+      const faction =
+        override?.faction || (isArmored ? TRAIN_FACTIONS.ENEMY : TRAIN_FACTIONS.NEUTRAL);
+      const speed =
+        Number(override?.speed) > 0
+          ? Number(override.speed)
+          : isArmored
+          ? TRAIN_DEFAULTS.armoredSpeed
+          : TRAIN_DEFAULTS.speed;
       const respawnSec =
         Number(override?.respawnSec) >= 0 ? Number(override.respawnSec) : TRAIN_DEFAULTS.transitRespawnSec;
 
@@ -193,6 +208,10 @@ export class TrainController {
         track,
         routePool,
         fixedDirection,
+        faction,
+        isArmored,
+        requiredForVictory: Boolean(override?.requiredForVictory),
+        defeatOnLoss: Boolean(override?.defeatOnLoss),
         direction,
         speed,
         respawnSec,
@@ -303,7 +322,21 @@ export class TrainController {
     return { specs, locoPos, locoYaw };
   }
 
-  _createTrain({ id, track, routePool = null, fixedDirection = null, direction, speed, respawnSec, headDist, consistSpecs }) {
+  _createTrain({
+    id,
+    track,
+    routePool = null,
+    fixedDirection = null,
+    faction = TRAIN_FACTIONS.NEUTRAL,
+    isArmored = false,
+    requiredForVictory = false,
+    defeatOnLoss = false,
+    direction,
+    speed,
+    respawnSec,
+    headDist,
+    consistSpecs,
+  }) {
     const units = [];
     let offset = 0;
     for (let i = 0; i < consistSpecs.length; i++) {
@@ -313,7 +346,7 @@ export class TrainController {
         const prevCfg = units[i - 1].cfg;
         offset += prevCfg.length * 0.5 + cfg.length * 0.5 + TRAIN_DEFAULTS.unitGap;
       }
-      const mesh = this._createUnitMesh(spec.kind, spec.colorIndex ?? i);
+      const mesh = this._createUnitMesh(spec.kind, spec.colorIndex ?? i, faction);
       if (mesh && this.engine.mapGroup) {
         this.engine.mapGroup.add(mesh);
       }
@@ -321,11 +354,18 @@ export class TrainController {
         id: `${id}_unit_${i}`,
         kind: spec.kind,
         cfg,
-        isLocomotive: spec.kind === TRAIN_UNIT_TYPES.LOCOMOTIVE,
+        isLocomotive: Boolean(cfg.isLocomotive || spec.kind === TRAIN_UNIT_TYPES.LOCOMOTIVE),
         colorIndex: spec.colorIndex ?? i,
         hp: cfg.maxHP,
         maxHp: cfg.maxHP,
         alive: true,
+        turretAlive: Boolean(cfg.weaponKind),
+        turretYaw: 0,
+        fireCooldown: cfg.fireCooldown ? cfg.fireCooldown * (0.35 + Math.random() * 0.4) : 0,
+        salvoRemaining: 0,
+        salvoTimer: 0,
+        apsCharges: cfg.apsMaxCharges || 0,
+        apsMaxCharges: cfg.apsMaxCharges || 0,
         offset,
         hitRadius: cfg.hitRadius,
         mesh,
@@ -342,6 +382,11 @@ export class TrainController {
       track,
       routePool: routePool || [track],
       fixedDirection,
+      faction,
+      isArmored,
+      requiredForVictory,
+      defeatOnLoss,
+      locomotiveAlive: true,
       /** Which way the locomotive faces along the track (+1 toward the track end); cars trail behind it. */
       direction,
       /** Travel sign along the track: equals `direction` when driving forward, 0 while stopped. */
@@ -360,14 +405,22 @@ export class TrainController {
     };
   }
 
-  _createUnitMesh(kind, colorIndex) {
+  _createUnitMesh(kind, colorIndex, faction = TRAIN_FACTIONS.NEUTRAL) {
     const mf = this.engine.modelFactory;
     if (!mf) return null;
+    const cfg = TRAIN_UNIT_CONFIGS[kind];
     let mesh = null;
-    if (kind === TRAIN_UNIT_TYPES.LOCOMOTIVE && mf.createLocomotiveBlock) {
+    if (cfg?.isArmored) {
+      const paintHex = faction === TRAIN_FACTIONS.ALLY ? (cfg.allyPaintHex ?? cfg.paintHex) : cfg.paintHex;
+      if (cfg.isLocomotive && mf.createArmoredLocomotiveBlock) {
+        mesh = mf.createArmoredLocomotiveBlock(paintHex, cfg.glowHex);
+      } else if (mf.createArmoredRailCarBlock) {
+        mesh = mf.createArmoredRailCarBlock(kind, paintHex);
+      }
+    } else if ((kind === TRAIN_UNIT_TYPES.LOCOMOTIVE || cfg?.isLocomotive) && mf.createLocomotiveBlock) {
       mesh = mf.createLocomotiveBlock('ns', 2);
     } else if (mf.createRailCarBlock) {
-      const variant = kind === TRAIN_UNIT_TYPES.RAIL_CAR_OPEN ? 'open' : 'closed';
+      const variant = cfg?.variant === 'open' || kind === TRAIN_UNIT_TYPES.RAIL_CAR_OPEN ? 'open' : 'closed';
       mesh = mf.createRailCarBlock('ns', variant, 2, colorIndex);
     }
     if (mesh) mesh.userData.batchTile = false;
@@ -426,52 +479,55 @@ export class TrainController {
         }
       }
 
-      if (train.dwellTimer > 0) {
-        train.dwellTimer -= dt;
-        if (train.dwellTimer <= 0) {
-          train.dwellTimer = 0;
-          train.motion = -1; // back out towards the map edge
+      if (train.locomotiveAlive) {
+        if (train.dwellTimer > 0) {
+          train.dwellTimer -= dt;
+          if (train.dwellTimer <= 0) {
+            train.dwellTimer = 0;
+            train.motion = -1; // back out towards the map edge
+          }
         }
-      }
 
-      train.headDist += train.motion * train.speed * dt;
+        train.headDist += train.motion * train.speed * dt;
 
-      if (train.track.mode === 'spur') {
-        if (this._updateSpur(train)) continue;
-      } else if (train.track.mode === 'loop') {
-        const total = train.track.totalLength;
-        if (total > 0) {
-          if (train.headDist >= total || train.headDist < 0) {
-            const loopPool = (train.routePool || []).filter((r) => r.mode === 'loop');
-            if (loopPool.length > 1) {
-              const nextTrack = loopPool[Math.floor(Math.random() * loopPool.length)];
-              const p0 = train.track.points?.[0];
-              const n0 = nextTrack.points?.[0];
-              if (nextTrack !== train.track && p0 && n0 && Math.hypot(p0.x - n0.x, p0.z - n0.z) < 0.1) {
-                train.headDist = train.headDist >= total ? train.headDist - total : nextTrack.totalLength + train.headDist;
-                train.track = nextTrack;
+        if (train.track.mode === 'spur') {
+          if (this._updateSpur(train)) continue;
+        } else if (train.track.mode === 'loop') {
+          const total = train.track.totalLength;
+          if (total > 0) {
+            if (train.headDist >= total || train.headDist < 0) {
+              const loopPool = (train.routePool || []).filter((r) => r.mode === 'loop');
+              if (loopPool.length > 1) {
+                const nextTrack = loopPool[Math.floor(Math.random() * loopPool.length)];
+                const p0 = train.track.points?.[0];
+                const n0 = nextTrack.points?.[0];
+                if (nextTrack !== train.track && p0 && n0 && Math.hypot(p0.x - n0.x, p0.z - n0.z) < 0.1) {
+                  train.headDist = train.headDist >= total ? train.headDist - total : nextTrack.totalLength + train.headDist;
+                  train.track = nextTrack;
+                }
               }
             }
+            const curTotal = train.track.totalLength;
+            train.headDist = ((train.headDist % curTotal) + curTotal) % curTotal;
           }
-          const curTotal = train.track.totalLength;
-          train.headDist = ((train.headDist % curTotal) + curTotal) % curTotal;
-        }
-      } else if (train.track.mode === 'transit') {
-        const margin = TRAIN_DEFAULTS.offscreenMargin + train.totalTrainLength;
-        const exitedForward = train.direction > 0 && train.headDist > train.track.totalLength + margin;
-        const exitedBackward = train.direction < 0 && train.headDist < -margin;
-        if (exitedForward || exitedBackward) {
-          train.offscreen = true;
-          train.respawnTimer = train.respawnSec;
-          this._dispatchNext(train);
-          this._setTrainVisibility(train, false);
-          continue;
+        } else if (train.track.mode === 'transit') {
+          const margin = TRAIN_DEFAULTS.offscreenMargin + train.totalTrainLength;
+          const exitedForward = train.direction > 0 && train.headDist > train.track.totalLength + margin;
+          const exitedBackward = train.direction < 0 && train.headDist < -margin;
+          if (exitedForward || exitedBackward) {
+            train.offscreen = true;
+            train.respawnTimer = train.respawnSec;
+            this._dispatchNext(train);
+            this._setTrainVisibility(train, false);
+            continue;
+          }
         }
       }
 
       this._syncTrainVisuals(train, elapsed);
-      this._checkHornWarning(train);
+      if (train.locomotiveAlive) this._checkHornWarning(train);
       this._checkTankCollisions(train);
+      if (train.isArmored) this._updateArmoredTrainCombat(train, dt);
     }
   }
 
@@ -521,7 +577,7 @@ export class TrainController {
 
   _syncTrainVisuals(train, elapsed) {
     for (const u of train.units) {
-      if (!u.alive) continue;
+      if (!u.alive && !train.isArmored) continue;
       const dist = train.headDist - train.direction * u.offset;
       const sample = sampleTrackAt(train.track, dist);
       if (!sample) continue;
@@ -532,22 +588,26 @@ export class TrainController {
       if (u.mesh) {
         u.mesh.position.set(u.x, u.yOffset, u.z);
         u.mesh.rotation.y = u.yaw;
+        if (u.mesh.userData?.turret) {
+          u.mesh.userData.turret.rotation.y = u.turretYaw - u.yaw;
+        }
       }
     }
 
     const loco = train.units[0];
     if (loco?.alive && loco.mesh && this.engine.modelFactory?.tacticalModels?.ready) {
+      const basePaint = train.faction === TRAIN_FACTIONS.ALLY ? (loco.cfg.allyPaintHex ?? loco.cfg.paintHex) : loco.cfg.paintHex;
       if (train.headlightFlashTimer > 0) {
         train._headlightFlashing = true;
         const flashOn = Math.floor(elapsed * 12) % 2 === 0;
         this.engine.modelFactory.tacticalModels.recolor(loco.mesh, {
-          paintHex: loco.hp <= loco.maxHp * 0.5 ? 0x334155 : TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex,
+          paintHex: loco.hp <= loco.maxHp * 0.5 ? 0x334155 : (basePaint ?? TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex),
           glowHex: flashOn ? 0xffffff : TRAIN_UNIT_CONFIGS.LOCOMOTIVE.glowHex,
         });
       } else if (train._headlightFlashing) {
         train._headlightFlashing = false;
         this.engine.modelFactory.tacticalModels.recolor(loco.mesh, {
-          paintHex: loco.hp <= loco.maxHp * 0.5 ? 0x334155 : TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex,
+          paintHex: loco.hp <= loco.maxHp * 0.5 ? 0x334155 : (basePaint ?? TRAIN_UNIT_CONFIGS.LOCOMOTIVE.paintHex),
           glowHex: TRAIN_UNIT_CONFIGS.LOCOMOTIVE.glowHex,
         });
       }
@@ -655,7 +715,7 @@ export class TrainController {
     };
 
     for (const unit of train.units) {
-      if (!unit.alive) continue;
+      if (!unit.alive && !train.isArmored) continue;
       if (engine.playerHp > 0) {
         testUnitAgainst(unit, engine.playerX, engine.playerZ, 0.85, 'player', (px, pz, dmg) => {
           const pTarget = { x: engine.playerX, z: engine.playerZ };
@@ -669,7 +729,7 @@ export class TrainController {
           );
           engine.playerX = pTarget.x;
           engine.playerZ = pTarget.z;
-          if (dmg <= 0) return;
+          if (dmg <= 0 || train.faction === TRAIN_FACTIONS.ALLY) return;
           engine.damagePlayer(dmg, { zone: 'hull', aspect: 'side' }, 'TRAIN_RAM');
           engine.fx?.armorHit?.(engine.playerX, 0.85, engine.playerZ, { scale: 1.1, colorHex: 0xf97316 });
           sound.playSteelHit?.({ x: unit.x, z: unit.z });
@@ -687,9 +747,9 @@ export class TrainController {
             Boolean(enemy.stats?.canCrossWater),
             Boolean(enemy.stats?.canCrushSandbags)
           );
-          if (dmg <= 0) return;
+          if (dmg <= 0 || train.faction === TRAIN_FACTIONS.ENEMY) return;
           if (typeof engine.damageEnemy === 'function') {
-            engine.damageEnemy(enemy, dmg, { fromPlayer: false, aspect: 'side', hitX: enemy.x, hitZ: enemy.z });
+            engine.damageEnemy(enemy, dmg, { fromPlayer: train.faction === TRAIN_FACTIONS.ALLY, aspect: 'side', hitX: enemy.x, hitZ: enemy.z });
           } else {
             enemy.hp -= dmg;
           }
@@ -720,10 +780,147 @@ export class TrainController {
     return null;
   }
 
-  /** Applies shell/missile/splash damage to a train unit and triggers permanent wreck on 0 HP. */
-  damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z) {
+  /** Returns the number of live required trains (for mission victory gating). */
+  countRequiredActiveTrains() {
+    let count = 0;
+    for (const train of this.trains) {
+      if (train.requiredForVictory && !train.destroyed) count++;
+    }
+    return count;
+  }
+
+  /** Intercepts hostile projectiles near any live armored APS rail car. */
+  tryApsIntercept(p) {
+    if (!p || p.isFlame) return false;
+    const engine = this.engine;
+    const cost = p.isMissile || p.isArtillery || p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
+    for (const train of this.trains) {
+      if (train.offscreen || train.destroyed || !train.isArmored) continue;
+      if (p.trainFaction && p.trainFaction === train.faction) continue;
+      const isHostile =
+        (train.faction === TRAIN_FACTIONS.ENEMY && p.fromPlayer) ||
+        (train.faction === TRAIN_FACTIONS.ALLY && !p.fromPlayer);
+      if (!isHostile) continue;
+      for (const unit of train.units) {
+        if (!unit.alive || unit.apsCharges < cost) continue;
+        const radius = unit.cfg.apsRadius || 4.8;
+        if (Math.hypot(p.x - unit.x, p.z - unit.z) <= radius) {
+          unit.apsCharges -= cost;
+          engine.fx?.apsIntercept?.(p.x, p.flightY ?? 0.9, p.z, unit.x, unit.z);
+          sound.playSteelHit?.({ x: p.x, z: p.z });
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  _updateArmoredTrainCombat(train, dt) {
+    const engine = this.engine;
+    if (train.faction === TRAIN_FACTIONS.NEUTRAL) return;
+    const fromPlayer = train.faction === TRAIN_FACTIONS.ALLY;
+
+    for (const unit of train.units) {
+      if (!unit.alive || !unit.turretAlive) continue;
+      if (unit.fireCooldown > 0) unit.fireCooldown = Math.max(0, unit.fireCooldown - dt);
+
+      // Select target
+      let target = null;
+      let bestDist = unit.cfg.range || 28;
+      if (train.faction === TRAIN_FACTIONS.ENEMY) {
+        if (engine.playerHp > 0) {
+          const d = Math.hypot(engine.playerX - unit.x, engine.playerZ - unit.z);
+          if (d <= bestDist) {
+            target = { x: engine.playerX, z: engine.playerZ };
+            bestDist = d;
+          }
+        }
+      } else {
+        for (const e of engine.enemies || []) {
+          if (!e || e.hp <= 0) continue;
+          const d = Math.hypot(e.x - unit.x, e.z - unit.z);
+          if (d <= bestDist) {
+            target = { x: e.x, z: e.z };
+            bestDist = d;
+          }
+        }
+      }
+
+      if (unit.salvoRemaining > 0) {
+        unit.salvoTimer -= dt;
+        if (unit.salvoTimer <= 0 && target) {
+          this._fireArmoredUnit(train, unit, target, fromPlayer, true);
+          unit.salvoRemaining--;
+          unit.salvoTimer = unit.cfg.salvoInterval || 0.32;
+        }
+      }
+
+      if (!target) continue;
+      if (typeof engine.hasWallBetween === 'function' && engine.hasWallBetween(unit.x, unit.z, target.x, target.z)) {
+        continue;
+      }
+
+      const desiredYaw = Math.atan2(target.x - unit.x, target.z - unit.z);
+      const turnRate = unit.cfg.turretTurnRate || 3.0;
+      const diff = Math.atan2(Math.sin(desiredYaw - unit.turretYaw), Math.cos(desiredYaw - unit.turretYaw));
+      const maxStep = turnRate * dt;
+      unit.turretYaw += Math.abs(diff) <= maxStep ? diff : Math.sign(diff) * maxStep;
+
+      if (Math.abs(diff) <= 0.25 && unit.fireCooldown <= 0) {
+        if (unit.cfg.weaponKind === 'rocket_aps') {
+          unit.fireCooldown = unit.cfg.fireCooldown + Math.random() * 0.8;
+          unit.salvoRemaining = unit.cfg.salvoCount || 2;
+          unit.salvoTimer = 0.02;
+        } else {
+          unit.fireCooldown = unit.cfg.fireCooldown + Math.random() * 0.4;
+          this._fireArmoredUnit(train, unit, target, fromPlayer, false);
+        }
+      }
+    }
+  }
+
+  _fireArmoredUnit(train, unit, target, fromPlayer, isRocket) {
+    const engine = this.engine;
+    const dirX = Math.sin(unit.turretYaw);
+    const dirZ = Math.cos(unit.turretYaw);
+    const spawnX = unit.x + dirX * 1.3;
+    const spawnZ = unit.z + dirZ * 1.3;
+
+    if (typeof engine.spawnProjectile === 'function') {
+      engine.spawnProjectile(
+        spawnX,
+        spawnZ,
+        dirX,
+        dirZ,
+        fromPlayer,
+        unit.cfg.damage || 20,
+        unit.cfg.penetration || 15,
+        isRocket ? BULLET_POWER.HEAVY : BULLET_POWER.HEAVY,
+        isRocket ? (unit.cfg.rocketSpeed || 16) : (unit.cfg.bulletSpeed || 24),
+        true,
+        null,
+        {
+          isMissile: isRocket,
+          trainFaction: train.faction,
+          targetX: target.x,
+          targetZ: target.z,
+        }
+      );
+    }
+    engine.fx?.muzzleFlash?.(spawnX, 1.1, spawnZ, dirX, dirZ, {
+      scale: isRocket ? 1.2 : 1.0,
+      tint: fromPlayer ? 0x38bdf8 : 0xf97316,
+    });
+    sound.playCannonShot?.(fromPlayer, isRocket ? 4 : 3, { x: spawnX, z: spawnZ });
+  }
+
+  /** Applies shell/missile/splash damage to a train unit and triggers modular or full wreck on 0 HP. */
+  damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0) {
     if (!unit.alive || train.destroyed) return;
-    unit.hp = Math.max(0, unit.hp - amount);
+    const effAmount = unit.cfg.isArmored
+      ? Math.max(1, computeEffectiveDamage(amount, penetration, unit.cfg.armor || 0))
+      : amount;
+    unit.hp = Math.max(0, unit.hp - effAmount);
     const engine = this.engine;
     sound.playSteelHit?.({ x: hitX, z: hitZ });
     engine.fx?.armorHit?.(hitX, 0.85, hitZ, { scale: 1.0, colorHex: 0xf97316 });
@@ -735,7 +932,66 @@ export class TrainController {
     }
 
     if (unit.hp <= 0) {
-      this._destroyUnitAndHaltTrain(train, unit);
+      if (train.isArmored) {
+        this._destroyArmoredUnit(train, unit);
+      } else {
+        this._destroyUnitAndHaltTrain(train, unit);
+      }
+    }
+  }
+
+  _destroyArmoredUnit(train, destroyedUnit) {
+    const engine = this.engine;
+    destroyedUnit.alive = false;
+    destroyedUnit.turretAlive = false;
+    destroyedUnit.salvoRemaining = 0;
+    destroyedUnit.apsCharges = 0;
+
+    engine.fx?.explosion?.(destroyedUnit.x, 0.95, destroyedUnit.z, { scale: destroyedUnit.isLocomotive ? 2.1 : 1.6 });
+    sound.playExplosion?.(1.6, { x: destroyedUnit.x, z: destroyedUnit.z });
+    engine.screenShake = Math.max(engine.screenShake || 0, destroyedUnit.isLocomotive ? 0.65 : 0.35);
+
+    if (destroyedUnit.mesh && engine.modelFactory?.tacticalModels?.recolor) {
+      engine.modelFactory.tacticalModels.recolor(destroyedUnit.mesh, { paintHex: 0x1e293b, glowHex: 0x000000 });
+      if (destroyedUnit.mesh.userData?.turret) {
+        engine.modelFactory.tacticalModels.recolor(destroyedUnit.mesh.userData.turret, { paintHex: 0x1e293b, glowHex: 0x000000 });
+      }
+    }
+
+    if (destroyedUnit.isLocomotive) {
+      train.locomotiveAlive = false;
+      train.motion = 0;
+      if (train.defeatOnLoss) {
+        const defeatRes = checkMapDefeat(engine.activeMapRules, {
+          playerHp: engine.playerHp,
+          baseAlive: engine.baseAlive,
+          alliedTrainLost: true,
+        });
+        if (defeatRes.isDefeat) {
+          engine.status = GameStatus.GAME_OVER;
+          engine.defeatCinematicsTimer = 2.6;
+          engine.wasDefeated = true;
+          sound.stopEngineLoop?.();
+          engine.setStatusBanner?.(defeatRes.banner, 4.0);
+          return;
+        }
+      }
+    }
+
+    if (train.units.every((u) => !u.alive)) {
+      train.destroyed = true;
+      if (train.requiredForVictory && typeof engine.triggerMissionVictory === 'function') {
+        const victoryRes = checkMapVictory(engine.activeMapRules, {
+          enemyBaseDestroyed: !engine.enemyBaseAlive,
+          enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
+          activeEnemiesCount: engine.enemies?.length ?? 0,
+          bossDefeated: !engine.activeMapRules?.spawnSectorBossOnClear || (engine.bossSpawned && !engine.enemies?.some((u) => u.isBoss)),
+          requiredTrainsRemaining: this.countRequiredActiveTrains(),
+        });
+        if (victoryRes.isVictory) {
+          engine.triggerMissionVictory(victoryRes.banner, { x: destroyedUnit.x, z: destroyedUnit.z });
+        }
+      }
     }
   }
 

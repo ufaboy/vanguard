@@ -770,7 +770,11 @@ export class EnemySpawnerController {
       if (engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
         if (engine.activeMapRules?.spawnSectorBossOnClear !== false && !engine.bossSpawned) {
           engine.spawnSectorBoss();
-        } else if (engine.activeMapRules.victoryOnAllEnemiesDestroyed && !engine.activeMapRules.disableVictory) {
+        } else if (
+          engine.activeMapRules.victoryOnAllEnemiesDestroyed &&
+          !engine.activeMapRules.disableVictory &&
+          (engine.trainController?.countRequiredActiveTrains?.() ?? 0) === 0
+        ) {
           const totalHostiles =
             sector.enemyPool.length +
             (engine.activeMapRules?.spawnSectorBossOnClear !== false ? 1 : 0);
@@ -804,6 +808,7 @@ export class EnemySpawnerController {
           enemiesRemainingToSpawn: 0,
           activeEnemiesCount: 0,
           bossDefeated: true,
+          requiredTrainsRemaining: engine.trainController?.countRequiredActiveTrains?.() ?? 0,
         });
         if (victoryRes.isVictory) {
           engine.triggerMissionVictory(victoryRes.banner);

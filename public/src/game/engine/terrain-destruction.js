@@ -167,6 +167,7 @@ export class TerrainDestructionController {
         enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
         activeEnemiesCount: engine.enemies.length,
         bossDefeated: engine.bossSpawned && !engine.enemies.some((u) => u.isBoss),
+        requiredTrainsRemaining: engine.trainController?.countRequiredActiveTrains?.() ?? 0,
       });
       if (victoryRes.isVictory) {
         engine.triggerMissionVictory(victoryRes.banner, {

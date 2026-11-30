@@ -331,6 +331,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     },
     powerups,
     encounters,
+    trains: Array.isArray(rawMap.trains) ? rawMap.trains : [],
     entrances: enemiesCfg.entrances || [],
     nextWave: normalizeNextWave(enemiesCfg.nextWave, rawMap.mapId),
     bossName: bossCfg.name || rawMap.bossName || 'MAMMOTH MK-V',
