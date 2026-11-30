@@ -455,7 +455,13 @@ export class TrainController {
     }
 
     for (const train of this.trains) {
-      if (train.destroyed) continue;
+      if (train.destroyed) {
+        if (train.isArmored && !train.offscreen) {
+          this._checkTankCollisions(train, true);
+          this._updateArmoredDamageFx(train, dt);
+        }
+        continue;
+      }
 
       if (train.hornTimer > 0) train.hornTimer = Math.max(0, train.hornTimer - dt);
       if (train.headlightFlashTimer > 0) {
@@ -699,9 +705,15 @@ export class TrainController {
 
       const pushSign = lateral >= 0 ? 1 : -1;
       if (train.motion === 0 || !train.locomotiveAlive || empStunned) {
-        // A stopped train is a solid obstacle: slide the tank clear of it without ramming damage
-        const pushDist = halfWid + tankRadius - Math.abs(lateral) + 0.02;
-        onHit(sideX * pushSign * pushDist, sideZ * pushSign * pushDist, 0);
+        // A stopped or wrecked train is a solid obstacle: push the tank out along the shallowest axis
+        const penAlong = halfLen + tankRadius - Math.abs(along);
+        const penLat = halfWid + tankRadius - Math.abs(lateral);
+        if (penAlong < penLat) {
+          const alongSign = along >= 0 ? 1 : -1;
+          onHit(fwdX * alongSign * (penAlong + 0.02), fwdZ * alongSign * (penAlong + 0.02), 0);
+        } else {
+          onHit(sideX * pushSign * (penLat + 0.02), sideZ * pushSign * (penLat + 0.02), 0);
+        }
         return;
       }
       this._ramCooldowns.set(key, TRAIN_DEFAULTS.ramCooldownSec);
