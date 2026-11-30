@@ -18,6 +18,8 @@ export const SURFACES = [
   { tile: TileType.OIL_SLICK, char: 'L', name: 'Oil Slick', color: '#1e1b4b' },
   { tile: TileType.RAIL, char: '#', name: 'Railroad Track', color: '#52525b' },
   { tile: 'railCurve', char: 'C3', name: 'Rail Curve (3×3)', sub: 'Gentle 90° track turn (Space to rotate)', color: '#71717a' },
+  { tile: 'railTJunction', char: 'T3', name: 'Rail T-Junction Right (3×3)', sub: 'Straight + 90° right turnout (Space to rotate)', color: '#71717a' },
+  { tile: 'railTJunctionLeft', char: 'T3L', name: 'Rail T-Junction Left (3×3)', sub: 'Straight + 90° left turnout (Space to rotate)', color: '#71717a' },
 ];
 
 export const OBJECTS = [

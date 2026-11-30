@@ -18,7 +18,7 @@ import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
 import { landmarkFootprintCenter } from '../terrains/landmarks.js';
-import { railCurveCells, resolveBuildingCell } from '../terrains/terrain-format.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
 import { computeRoadCellMasks } from '../render/models.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
@@ -273,6 +273,16 @@ export class SectorLoaderController {
     const railBridgeCellSet = new Set((sector.railBridges || []).map(({ row, col }) => `${row},${col}`));
     for (const rc of sector.railCurves || []) {
       for (const cell of railCurveCells(rc.row, rc.col, rc.rotation || 0)) {
+        railCurveCellSet.add(`${cell.row},${cell.col}`);
+      }
+    }
+    for (const rt of sector.railTJunctions || []) {
+      for (const cell of railTJunctionCells(rt.row, rt.col, rt.rotation || 0)) {
+        railCurveCellSet.add(`${cell.row},${cell.col}`);
+      }
+    }
+    for (const rt of sector.railTJunctionsLeft || []) {
+      for (const cell of railTJunctionLeftCells(rt.row, rt.col, rt.rotation || 0)) {
         railCurveCellSet.add(`${cell.row},${cell.col}`);
       }
     }
@@ -627,6 +637,22 @@ export class SectorLoaderController {
         const center = this.gridToWorld(rc.row + 1, rc.col + 1);
         const curveMesh = engine.modelFactory.createRailCurveBlock(center.x, center.z, rc.rotation || 0);
         engine.mapGroup.add(curveMesh);
+      }
+    }
+
+    if (sector.railTJunctions?.length && engine.modelFactory.createRailTJunctionBlock) {
+      for (const rt of sector.railTJunctions) {
+        const center = this.gridToWorld(rt.row + 1, rt.col + 1);
+        const junctionMesh = engine.modelFactory.createRailTJunctionBlock(center.x, center.z, rt.rotation || 0);
+        engine.mapGroup.add(junctionMesh);
+      }
+    }
+
+    if (sector.railTJunctionsLeft?.length && engine.modelFactory.createRailTJunctionLeftBlock) {
+      for (const rt of sector.railTJunctionsLeft) {
+        const center = this.gridToWorld(rt.row + 1, rt.col + 1);
+        const junctionMesh = engine.modelFactory.createRailTJunctionLeftBlock(center.x, center.z, rt.rotation || 0);
+        engine.mapGroup.add(junctionMesh);
       }
     }
 

@@ -1,7 +1,7 @@
 /** Pure railroad topology & smooth polyline extraction for moving trains. */
 
 import { TileType } from './surfaces.js';
-import { railCurveCells } from './terrain-format.js';
+import { railCurveCells, railTJunctionPaths, railTJunctionLeftPaths } from './terrain-format.js';
 
 const CARDINAL_DIRS = Object.freeze([
   [-1, 0],
@@ -26,6 +26,138 @@ function isBoundaryCell(r, c, gridSize) {
   return r === 0 || r === gridSize - 1 || c === 0 || c === gridSize - 1;
 }
 
+function buildRailGraph(isRailCell, gridSize, railCurves, railTJunctions, railTJunctionsLeft, junctionMode = 'full') {
+  const adj = new Map();
+  const addEdge = (a, b) => {
+    if (a === b) return;
+    if (!adj.has(a)) adj.set(a, new Set());
+    if (!adj.has(b)) adj.set(b, new Set());
+    adj.get(a).add(b);
+    adj.get(b).add(a);
+  };
+
+  const curveCellToInfo = new Map();
+  let nextCurveIdx = 0;
+  for (const rc of railCurves) {
+    const idx = nextCurveIdx++;
+    const cells = railCurveCells(rc.row, rc.col, rc.rotation || 0);
+    for (let i = 0; i < cells.length; i++) {
+      curveCellToInfo.set(keyOf(cells[i].row, cells[i].col), { curveIdx: idx, posIdx: i, cells });
+    }
+    for (let i = 0; i < cells.length - 1; i++) {
+      addEdge(keyOf(cells[i].row, cells[i].col), keyOf(cells[i + 1].row, cells[i + 1].col));
+    }
+  }
+
+  const tJunctionInteriors = new Set();
+  const tJunctionAllCells = new Set();
+  const tJunctionMergePorts = new Set();
+  const severedStubCells = new Set();
+  const tJunctionEntries = [
+    ...railTJunctions.map((rt) => railTJunctionPaths(rt.row, rt.col, rt.rotation || 0)),
+    ...railTJunctionsLeft.map((rt) => railTJunctionLeftPaths(rt.row, rt.col, rt.rotation || 0)),
+  ];
+  for (const { straight, curve } of tJunctionEntries) {
+    const idx = nextCurveIdx++;
+    for (let i = 0; i < curve.length; i++) {
+      const k = keyOf(curve[i].row, curve[i].col);
+      curveCellToInfo.set(k, { curveIdx: idx, posIdx: i, cells: curve });
+      tJunctionAllCells.add(k);
+    }
+    for (const sc of straight) tJunctionAllCells.add(keyOf(sc.row, sc.col));
+    tJunctionInteriors.add(keyOf(straight[1].row, straight[1].col));
+    tJunctionInteriors.add(keyOf(curve[1].row, curve[1].col));
+    tJunctionInteriors.add(keyOf(curve[2].row, curve[2].col));
+    const mergeKey = keyOf(curve[4].row, curve[4].col);
+    tJunctionMergePorts.add(mergeKey);
+    if (junctionMode === 'straight') severedStubCells.add(keyOf(curve[0].row, curve[0].col));
+    if (junctionMode === 'curve') {
+      const severedStraight = keyOf(straight[0].row, straight[0].col) === mergeKey ? straight[2] : straight[0];
+      severedStubCells.add(keyOf(severedStraight.row, severedStraight.col));
+    }
+
+    if (junctionMode === 'full' || junctionMode === 'straight') {
+      for (let i = 0; i < straight.length - 1; i++) {
+        addEdge(keyOf(straight[i].row, straight[i].col), keyOf(straight[i + 1].row, straight[i + 1].col));
+      }
+    }
+    if (junctionMode === 'full' || junctionMode === 'curve') {
+      for (let i = 0; i < curve.length - 1; i++) {
+        addEdge(keyOf(curve[i].row, curve[i].col), keyOf(curve[i + 1].row, curve[i + 1].col));
+      }
+    }
+  }
+
+  const allRailKeys = new Set();
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      if (!isRailCell(r, c)) continue;
+      const k = keyOf(r, c);
+      allRailKeys.add(k);
+      if (!adj.has(k)) adj.set(k, new Set());
+      if (tJunctionInteriors.has(k)) continue;
+      const curveInfo = curveCellToInfo.get(k);
+      const isCurveInterior =
+        curveInfo && !tJunctionAllCells.has(k) && curveInfo.posIdx > 0 && curveInfo.posIdx < 4;
+      if (isCurveInterior) continue;
+
+      for (const [dr, dc] of CARDINAL_DIRS) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (!isRailCell(nr, nc)) continue;
+        const nk = keyOf(nr, nc);
+        if (tJunctionInteriors.has(nk)) continue;
+        if (tJunctionAllCells.has(k) && tJunctionAllCells.has(nk)) continue;
+        const nCurveInfo = curveCellToInfo.get(nk);
+        if (curveInfo && nCurveInfo && curveInfo.curveIdx === nCurveInfo.curveIdx) continue;
+        if (nCurveInfo && !tJunctionAllCells.has(nk) && nCurveInfo.posIdx > 0 && nCurveInfo.posIdx < 4) continue;
+        addEdge(k, nk);
+      }
+    }
+  }
+
+  return { adj, allRailKeys, curveCellToInfo, tJunctionAllCells, tJunctionMergePorts, severedStubCells };
+}
+
+function classifyComponent(comp, adj, curveCellToInfo, railBridgeSet, gridSize, tileSize, preferredLoopStarts = null) {
+  if (comp.length < 2) return null;
+  const endpoints = comp.filter((k) => (adj.get(k)?.size || 0) === 1);
+  const hasBranch = comp.some((k) => (adj.get(k)?.size || 0) > 2);
+
+  let mode = 'static';
+  let orderedKeys = null;
+
+  if (!hasBranch && endpoints.length === 0) {
+    mode = 'loop';
+    const loopStart =
+      (preferredLoopStarts && comp.find((k) => preferredLoopStarts.has(k))) ||
+      comp.find((k) => {
+        const ci = curveCellToInfo.get(k);
+        return !ci || ci.posIdx === 0 || ci.posIdx === 4;
+      }) ||
+      comp[0];
+    orderedKeys = walkOrderedPath(loopStart, adj, true);
+  } else if (!hasBranch && endpoints.length === 2) {
+    const [e0, e1] = endpoints;
+    const [r0, c0] = e0.split(',').map(Number);
+    const [r1, c1] = e1.split(',').map(Number);
+    const edge0 = isBoundaryCell(r0, c0, gridSize);
+    const edge1 = isBoundaryCell(r1, c1, gridSize);
+    if (edge0 && edge1) mode = 'transit';
+    else if (edge0 || edge1) mode = 'spur';
+    orderedKeys = walkOrderedPath(edge0 || !edge1 ? e0 : e1, adj, false);
+  }
+
+  const cellSet = new Set(comp);
+  if (!orderedKeys) {
+    return { mode: 'static', cellSet, points: [], totalLength: 0 };
+  }
+
+  const points = buildSmoothPolyline(orderedKeys, curveCellToInfo, railBridgeSet, gridSize, tileSize, mode === 'loop');
+  const totalLength = points.length > 0 ? points[points.length - 1].cumDist : 0;
+  return { mode, cellSet, orderedKeys, points, totalLength };
+}
+
 /**
  * Extracts connected rail components and classifies each as:
  * - 'loop': closed ring (trains run continuously)
@@ -38,6 +170,8 @@ export function extractRailTracks({
   surfaceGrid,
   objectGrid,
   railCurves = [],
+  railTJunctions = [],
+  railTJunctionsLeft = [],
   railBridges = [],
   gridSize = 40,
   tileSize = 2,
@@ -57,57 +191,16 @@ export function extractRailTracks({
     c < gridSize &&
     (surfaceGrid?.[r]?.[c] === TileType.RAIL || railBridgeSet.has(keyOf(r, c)));
 
-  // Build adjacency graph among rail cells, treating each 3x3 curve's 5 cells as a smooth chain
-  const adj = new Map();
-  const addEdge = (a, b) => {
-    if (a === b) return;
-    if (!adj.has(a)) adj.set(a, new Set());
-    if (!adj.has(b)) adj.set(b, new Set());
-    adj.get(a).add(b);
-    adj.get(b).add(a);
-  };
+  const hasTJunctions = railTJunctions.length > 0 || railTJunctionsLeft.length > 0;
+  const full = buildRailGraph(isRailCell, gridSize, railCurves, railTJunctions, railTJunctionsLeft, 'full');
+  const straight = hasTJunctions ? buildRailGraph(isRailCell, gridSize, railCurves, railTJunctions, railTJunctionsLeft, 'straight') : null;
+  const curve = hasTJunctions ? buildRailGraph(isRailCell, gridSize, railCurves, railTJunctions, railTJunctionsLeft, 'curve') : null;
 
-  const curveCellToInfo = new Map();
-  for (let idx = 0; idx < railCurves.length; idx++) {
-    const rc = railCurves[idx];
-    const cells = railCurveCells(rc.row, rc.col, rc.rotation || 0);
-    for (let i = 0; i < cells.length; i++) {
-      const k = keyOf(cells[i].row, cells[i].col);
-      curveCellToInfo.set(k, { curveIdx: idx, posIdx: i, cells });
-    }
-    for (let i = 0; i < cells.length - 1; i++) {
-      addEdge(keyOf(cells[i].row, cells[i].col), keyOf(cells[i + 1].row, cells[i + 1].col));
-    }
-  }
-
-  const allRailKeys = new Set();
-  for (let r = 0; r < gridSize; r++) {
-    for (let c = 0; c < gridSize; c++) {
-      if (!isRailCell(r, c)) continue;
-      const k = keyOf(r, c);
-      allRailKeys.add(k);
-      if (!adj.has(k)) adj.set(k, new Set());
-      const curveInfo = curveCellToInfo.get(k);
-      for (const [dr, dc] of CARDINAL_DIRS) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (!isRailCell(nr, nc)) continue;
-        const nk = keyOf(nr, nc);
-        const nCurveInfo = curveCellToInfo.get(nk);
-        // Inside a 3x3 curve, only connect its ordered curve chain + its two outer entry/exit cells
-        if (curveInfo && nCurveInfo && curveInfo.curveIdx === nCurveInfo.curveIdx) continue;
-        if (curveInfo && curveInfo.posIdx > 0 && curveInfo.posIdx < 4) continue;
-        if (nCurveInfo && nCurveInfo.posIdx > 0 && nCurveInfo.posIdx < 4) continue;
-        addEdge(k, nk);
-      }
-    }
-  }
-
-  // Group connected components
   const visited = new Set();
   const tracks = [];
+  let nextNetworkId = 0;
 
-  for (const startKey of allRailKeys) {
+  for (const startKey of full.allRailKeys) {
     if (visited.has(startKey)) continue;
     const comp = [];
     const queue = [startKey];
@@ -115,7 +208,7 @@ export function extractRailTracks({
     while (queue.length > 0) {
       const cur = queue.shift();
       comp.push(cur);
-      for (const nxt of adj.get(cur) || []) {
+      for (const nxt of full.adj.get(cur) || []) {
         if (!visited.has(nxt)) {
           visited.add(nxt);
           queue.push(nxt);
@@ -124,42 +217,63 @@ export function extractRailTracks({
     }
 
     if (comp.length < 2) continue;
+    const networkId = nextNetworkId++;
 
-    const endpoints = comp.filter((k) => (adj.get(k)?.size || 0) === 1);
-    const hasBranch = comp.some((k) => (adj.get(k)?.size || 0) > 2);
-
-    let mode = 'static';
-    let orderedKeys = null;
-
-    if (!hasBranch && endpoints.length === 0) {
-      // Closed loop: start outside any 3x3 curve's interior cells so no curve is split across start/end
-      mode = 'loop';
-      const loopStart =
-        comp.find((k) => {
-          const ci = curveCellToInfo.get(k);
-          return !ci || ci.posIdx === 0 || ci.posIdx === 4;
-        }) || comp[0];
-      orderedKeys = walkOrderedPath(loopStart, adj, true);
-    } else if (!hasBranch && endpoints.length === 2) {
-      const [e0, e1] = endpoints;
-      const [r0, c0] = e0.split(',').map(Number);
-      const [r1, c1] = e1.split(',').map(Number);
-      const edge0 = isBoundaryCell(r0, c0, gridSize);
-      const edge1 = isBoundaryCell(r1, c1, gridSize);
-      if (edge0 && edge1) mode = 'transit';
-      else if (edge0 || edge1) mode = 'spur';
-      orderedKeys = walkOrderedPath(edge0 || !edge1 ? e0 : e1, adj, false);
-    }
-
-    const cellSet = new Set(comp);
-    if (!orderedKeys) {
-      tracks.push({ mode: 'static', cellSet, points: [], totalLength: 0 });
+    const hasTJunction = comp.some((k) => full.tJunctionAllCells.has(k));
+    if (!hasTJunction) {
+      const track = classifyComponent(comp, full.adj, full.curveCellToInfo, railBridgeSet, gridSize, tileSize);
+      if (track) tracks.push({ ...track, networkId });
       continue;
     }
 
-    const points = buildSmoothPolyline(orderedKeys, curveCellToInfo, railBridgeSet, gridSize, tileSize, mode === 'loop');
-    const totalLength = points.length > 0 ? points[points.length - 1].cumDist : 0;
-    tracks.push({ mode, cellSet, orderedKeys, points, totalLength });
+    const seenRoutes = new Set();
+    const movingTracks = [];
+    for (const [modeName, graph] of [['straight', straight], ['curve', curve]]) {
+      if (!graph) continue;
+      const hadMovingAlready = movingTracks.length > 0;
+      const subVisited = new Set();
+      for (const k of comp) {
+        if (subVisited.has(k)) continue;
+        const subComp = [];
+        const q = [k];
+        subVisited.add(k);
+        while (q.length > 0) {
+          const cur = q.shift();
+          subComp.push(cur);
+          for (const nxt of graph.adj.get(cur) || []) {
+            if (!subVisited.has(nxt)) {
+              subVisited.add(nxt);
+              q.push(nxt);
+            }
+          }
+        }
+        if (subComp.some((cellKey) => graph.severedStubCells.has(cellKey))) continue;
+        const track = classifyComponent(
+          subComp,
+          graph.adj,
+          graph.curveCellToInfo,
+          railBridgeSet,
+          gridSize,
+          tileSize,
+          full.tJunctionMergePorts
+        );
+        if (track && track.mode !== 'static' && track.orderedKeys?.length) {
+          if (modeName === 'curve' && hadMovingAlready && track.mode === 'spur') continue;
+          const sig = track.orderedKeys.join(';');
+          if (!seenRoutes.has(sig)) {
+            seenRoutes.add(sig);
+            track.cellSet = new Set(track.orderedKeys);
+            movingTracks.push({ ...track, networkId });
+          }
+        }
+      }
+    }
+
+    if (movingTracks.length > 0) {
+      tracks.push(...movingTracks);
+    } else {
+      tracks.push({ mode: 'static', networkId, cellSet: new Set(comp), points: [], totalLength: 0 });
+    }
   }
 
   return tracks;

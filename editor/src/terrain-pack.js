@@ -4,7 +4,7 @@
  */
 
 import { TileType } from '../../public/src/game/terrains/surfaces.js';
-import { railCurveCells } from '../../public/src/game/terrains/terrain-format.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../public/src/game/terrains/terrain-format.js';
 
 const TILE_TO_SURFACE_NAME = new Map([
   [TileType.ROAD, 'road'],
@@ -90,6 +90,8 @@ export function packTerrain({
   objectGrid,
   bridges = [],
   railCurves = [],
+  railTJunctions = [],
+  railTJunctionsLeft = [],
   buildingLayout = new Map(),
   tacticalStyles = null,
   objectRotations = null,
@@ -109,6 +111,16 @@ export function packTerrain({
   const railCurveCellSet = new Set();
   for (const rc of railCurves) {
     for (const cell of railCurveCells(rc.row, rc.col, rc.rotation || 0)) {
+      railCurveCellSet.add(`${cell.row},${cell.col}`);
+    }
+  }
+  for (const rt of railTJunctions) {
+    for (const cell of railTJunctionCells(rt.row, rt.col, rt.rotation || 0)) {
+      railCurveCellSet.add(`${cell.row},${cell.col}`);
+    }
+  }
+  for (const rt of railTJunctionsLeft) {
+    for (const cell of railTJunctionLeftCells(rt.row, rt.col, rt.rotation || 0)) {
       railCurveCellSet.add(`${cell.row},${cell.col}`);
     }
   }
@@ -202,6 +214,20 @@ export function packTerrain({
       terrain,
       'rail_curve',
       rc.rotation ? [rc.row, rc.col, rc.rotation] : [rc.row, rc.col]
+    );
+  }
+  for (const rt of railTJunctions) {
+    pushGroup(
+      terrain,
+      'rail_t_junction',
+      rt.rotation ? [rt.row, rt.col, rt.rotation] : [rt.row, rt.col]
+    );
+  }
+  for (const rt of railTJunctionsLeft) {
+    pushGroup(
+      terrain,
+      'rail_t_junction_left',
+      rt.rotation ? [rt.row, rt.col, rt.rotation] : [rt.row, rt.col]
     );
   }
   const ewFixedCells = new Set();

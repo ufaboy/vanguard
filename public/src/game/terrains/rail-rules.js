@@ -1,18 +1,18 @@
 /** Shared railroad layout validation rules for tests, map editor, and map authoring scripts. */
 
 import { TileType } from './surfaces.js';
-import { railCurveCells } from './terrain-format.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from './terrain-format.js';
 
 const MAX_RAIL_CURVES = 2;
 
 /**
  * Validates railroad layout invariants:
- * - At most 2 3x3 curves per map; no sharp 90-degree corners outside 3x3 curves.
- * - Only null, RAIL_CAR, or LOCOMOTIVE may stand on RAIL; no rolling stock on 3x3 curves.
+ * - At most 2 3x3 curves per map; no sharp 90-degree corners outside 3x3 curves or T-junctions.
+ * - Only null, RAIL_CAR, or LOCOMOTIVE may stand on RAIL; no rolling stock on 3x3 curves or T-junctions.
  * - No 1-2 cell coaxial interruptions by foreign objects or non-empty surfaces (dead-ends allowed).
  * - Maps with RAIL must include at least one coupled train consist (LOCOMOTIVE adjacent to RAIL_CAR).
  */
-export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [], railBridges = [] }) { // lint-dead-ignore
+export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [], railTJunctions = [], railTJunctionsLeft = [], railBridges = [] }) { // lint-dead-ignore
   const issues = [];
   const rows = surfaceGrid?.length || 0;
   const cols = surfaceGrid?.[0]?.length || 0;
@@ -28,6 +28,17 @@ export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [
   for (const rc of railCurves) {
     for (const cell of railCurveCells(rc.row, rc.col, rc.rotation || 0)) {
       curveSet.add(`${cell.row},${cell.col}`);
+    }
+  }
+  const tJunctionSet = new Set();
+  for (const rt of railTJunctions) {
+    for (const cell of railTJunctionCells(rt.row, rt.col, rt.rotation || 0)) {
+      tJunctionSet.add(`${cell.row},${cell.col}`);
+    }
+  }
+  for (const rt of railTJunctionsLeft) {
+    for (const cell of railTJunctionLeftCells(rt.row, rt.col, rt.rotation || 0)) {
+      tJunctionSet.add(`${cell.row},${cell.col}`);
     }
   }
   const railBridgeSet = new Set(railBridges.map(({ row, col }) => `${row},${col}`));
@@ -47,6 +58,7 @@ export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [
       railCount++;
       const obj = objectGrid?.[r]?.[c] ?? null;
       const onCurve = curveSet.has(`${r},${c}`);
+      const onTJunction = tJunctionSet.has(`${r},${c}`);
 
       if (obj !== null && obj !== TileType.RAIL_CAR && obj !== TileType.LOCOMOTIVE && obj !== TileType.RAIL_BRIDGE) {
         issues.push({
@@ -57,16 +69,16 @@ export function validateRailroadLayout({ surfaceGrid, objectGrid, railCurves = [
         });
       }
 
-      if (onCurve && (obj === TileType.RAIL_CAR || obj === TileType.LOCOMOTIVE)) {
+      if ((onCurve || onTJunction) && (obj === TileType.RAIL_CAR || obj === TileType.LOCOMOTIVE)) {
         issues.push({
-          code: 'rail_rolling_stock_on_curve',
+          code: onCurve ? 'rail_rolling_stock_on_curve' : 'rail_rolling_stock_on_t_junction',
           row: r,
           col: c,
-          message: `Rolling stock cannot stand on 3x3 rail curve at (${r},${c})`,
+          message: `Rolling stock cannot stand on 3x3 ${onCurve ? 'rail curve' : 'rail T-junction'} at (${r},${c})`,
         });
       }
 
-      if (!onCurve) {
+      if (!onCurve && !onTJunction) {
         const n = isRail(r - 1, c);
         const s = isRail(r + 1, c);
         const e = isRail(r, c + 1);

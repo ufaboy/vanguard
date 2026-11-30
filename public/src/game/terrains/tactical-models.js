@@ -255,17 +255,6 @@ export function createRailBlock(factory, x = 0, z = 0, neighborMask = 5) {
   const hasEW = e || w;
   const hasNS = n || s || !hasEW;
 
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    const key = hasNS && hasEW ? 'RAIL_JUNCTION' : 'RAIL_STRAIGHT';
-    if (factory.tacticalModels.apply(group, key, { castShadow: false, receiveShadow: true })) {
-      if (!hasNS && hasEW) group.rotation.y = Math.PI / 2;
-      group.position.set(x, 0, z);
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
   const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
   const S = TILE_SIZE;
@@ -286,10 +275,10 @@ export function createRailBlock(factory, x = 0, z = 0, neighborMask = 5) {
       sleeper.receiveShadow = true;
       group.add(sleeper);
     }
-    const railGeo = factory.sharedGeometry('BoxGeometry', alongX ? S : 0.09, 0.06, alongX ? 0.09 : S);
+    const railGeo = factory.sharedGeometry('BoxGeometry', alongX ? S : 0.13, 0.07, alongX ? 0.13 : S);
     for (const offset of [-0.46, 0.46]) {
       const rail = new THREE.Mesh(railGeo, mats.railSteel);
-      rail.position.set(alongX ? 0 : offset, 0.08, alongX ? offset : 0);
+      rail.position.set(alongX ? 0 : offset, 0.085, alongX ? offset : 0);
       rail.receiveShadow = true;
       group.add(rail);
     }
@@ -368,31 +357,12 @@ export function createRailBridgeBlock(factory, x = 0, z = 0, neighborMask = 5) {
   return markOwned(group, { geometries: false, materials: false });
 }
 
-/** Gentle 3x3 90-degree railway curve (`0° = S->E`, `90° = E->N`, `180° = N->W`, `270° = W->S`). */
-export function createRailCurveBlock(factory, x = 0, z = 0, rotationDeg = 0) {
-  const rotRad = (rotationDeg * Math.PI) / 180;
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    if (factory.tacticalModels.apply(group, 'RAIL_CURVE_3X3', { castShadow: false, receiveShadow: true })) {
-      group.rotation.y = rotRad;
-      group.position.set(x, 0, z);
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
-  const group = new THREE.Group();
-  const R = 5.0;
-  const cx = 3.0;
-  const cz = 3.0;
+function addRailCurveArc(group, factory, mats, cx = 3.0, cz = 3.0, R = 5.0, a0 = Math.PI, a1 = Math.PI * 1.5) {
   const segs = 16;
-  const a0 = Math.PI;
-  const a1 = Math.PI * 1.5;
 
   const sleeperGeo = factory.sharedGeometry('BoxGeometry', 1.44, 0.045, 0.14);
-  for (let i = 0; i < 16; i++) {
-    const t = (i + 0.5) / 16;
+  for (let i = 0; i < segs; i++) {
+    const t = (i + 0.5) / segs;
     const ang = a0 + (a1 - a0) * t;
     const sleeper = new THREE.Mesh(sleeperGeo, mats.sleeper);
     sleeper.position.set(cx + R * Math.cos(ang), 0.045, cz + R * Math.sin(ang));
@@ -403,30 +373,97 @@ export function createRailCurveBlock(factory, x = 0, z = 0, rotationDeg = 0) {
 
   const segArcLen = (R * (Math.PI / 2)) / segs + 0.06;
   const ballastSegGeo = factory.sharedGeometry('BoxGeometry', 1.76, 0.038, segArcLen);
-  const railSegGeo = factory.sharedGeometry('BoxGeometry', 0.09, 0.06, segArcLen);
+  const railSegGeo = factory.sharedGeometry('BoxGeometry', 0.13, 0.07, segArcLen);
   for (let i = 0; i < segs; i++) {
     const t = (i + 0.5) / segs;
     const ang = a0 + (a1 - a0) * t;
     const ballast = new THREE.Mesh(ballastSegGeo, mats.ballast);
     ballast.position.set(cx + R * Math.cos(ang), 0.019, cz + R * Math.sin(ang));
-    ballast.rotation.y = -ang + Math.PI / 2;
+    ballast.rotation.y = -ang;
     ballast.receiveShadow = true;
     group.add(ballast);
 
     for (const offset of [-0.46, 0.46]) {
       const rr = R + offset;
       const rail = new THREE.Mesh(railSegGeo, mats.railSteel);
-      rail.position.set(cx + rr * Math.cos(ang), 0.08, cz + rr * Math.sin(ang));
-      rail.rotation.y = -ang + Math.PI / 2;
+      rail.position.set(cx + rr * Math.cos(ang), 0.085, cz + rr * Math.sin(ang));
+      rail.rotation.y = -ang;
       rail.receiveShadow = true;
       group.add(rail);
     }
   }
+}
+
+/** Gentle 3x3 90-degree railway curve (`0° = S->E`, `90° = E->N`, `180° = N->W`, `270° = W->S`). */
+export function createRailCurveBlock(factory, x = 0, z = 0, rotationDeg = 0) {
+  const rotRad = (rotationDeg * Math.PI) / 180;
+  const mats = ensureTacticalMaterials(factory);
+  const group = new THREE.Group();
+  addRailCurveArc(group, factory, mats);
 
   group.rotation.y = rotRad;
   group.position.set(x, 0, z);
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
+}
+
+function buildRailTJunction(factory, x, z, rotationDeg, glbKey, cx, cz, a0, a1) {
+  const rotRad = (rotationDeg * Math.PI) / 180;
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
+    const group = new THREE.Group();
+    if (factory.tacticalModels.apply(group, glbKey, { castShadow: false, receiveShadow: true })) {
+      group.rotation.y = rotRad;
+      group.position.set(x, 0, z);
+      group.userData.batchTile = true;
+      return markOwned(group, { geometries: false, materials: false });
+    }
+  }
+
+  const mats = ensureTacticalMaterials(factory);
+  const group = new THREE.Group();
+  const straightZ = -TILE_SIZE;
+  const spanLen = TILE_SIZE * 3;
+
+  const ballast = new THREE.Mesh(
+    factory.sharedGeometry('BoxGeometry', spanLen, 0.036, 1.76),
+    mats.ballast
+  );
+  ballast.position.set(0, 0.018, straightZ);
+  ballast.receiveShadow = true;
+  group.add(ballast);
+
+  const sleeperGeo = factory.sharedGeometry('BoxGeometry', 0.14, 0.044, 1.38);
+  for (let i = -7; i <= 7; i++) {
+    const sleeper = new THREE.Mesh(sleeperGeo, mats.sleeper);
+    sleeper.position.set(i * 0.38, 0.044, straightZ);
+    sleeper.receiveShadow = true;
+    group.add(sleeper);
+  }
+
+  const railGeo = factory.sharedGeometry('BoxGeometry', spanLen, 0.068, 0.13);
+  for (const offset of [-0.46, 0.46]) {
+    const rail = new THREE.Mesh(railGeo, mats.railSteel);
+    rail.position.set(0, 0.084, straightZ + offset);
+    rail.receiveShadow = true;
+    group.add(rail);
+  }
+
+  addRailCurveArc(group, factory, mats, cx, cz, 5.0, a0, a1);
+
+  group.rotation.y = rotRad;
+  group.position.set(x, 0, z);
+  group.userData.batchTile = true;
+  return markOwned(group, { geometries: false, materials: false });
+}
+
+/** 3x3 railway T-junction / turnout (right): straight W-E main line + gentle 90-degree S->E branch (`0°`). */
+export function createRailTJunctionBlock(factory, x = 0, z = 0, rotationDeg = 0) {
+  return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_3X3', 3.0, 3.0, Math.PI, Math.PI * 1.5);
+}
+
+/** 3x3 railway T-junction / turnout (left / mirrored): straight W-E main line + gentle 90-degree S->W branch (`0°`). */
+export function createRailTJunctionLeftBlock(factory, x = 0, z = 0, rotationDeg = 0) {
+  return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_LEFT_3X3', -3.0, 3.0, Math.PI * 1.5, Math.PI * 2.0);
 }
 
 /** Corrugated steel shipping container (8 HP), authored as a fixed two-cell object. */

@@ -1,6 +1,6 @@
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { railCurveCells } from '/public/src/game/terrains/terrain-format.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
 import { validateRailroadLayout } from '/public/src/game/terrains/rail-rules.js';
 import {
   DECORATIONS,
@@ -118,6 +118,8 @@ class MapEditorApp {
       railBridges: this.state.railBridges || [],
       fixedObjects: this.state.fixedObjects || [],
       railCurves: this.state.railCurves || [],
+      railTJunctions: this.state.railTJunctions || [],
+      railTJunctionsLeft: this.state.railTJunctionsLeft || [],
       landmarks3d: this.state.landmarks3d,
       decoration: this.state.decoration,
       environment: this.state.environment,
@@ -143,6 +145,8 @@ class MapEditorApp {
       this.state.railBridges = data.railBridges || [];
       this.state.fixedObjects = data.fixedObjects || [];
       this.state.railCurves = data.railCurves || [];
+      this.state.railTJunctions = data.railTJunctions || [];
+      this.state.railTJunctionsLeft = data.railTJunctionsLeft || [];
       this.state.landmarks3d = data.landmarks3d;
       this.state.decoration = data.decoration ?? null;
       this.state.environment = data.environment;
@@ -162,6 +166,10 @@ class MapEditorApp {
     const prevLandmarksStr = JSON.stringify(this.state.landmarks3d || []);
     const prevRailCurves = this.state.railCurves || [];
     const prevRailCurvesStr = JSON.stringify(prevRailCurves);
+    const prevRailTJunctions = this.state.railTJunctions || [];
+    const prevRailTJunctionsStr = JSON.stringify(prevRailTJunctions);
+    const prevRailTJunctionsLeft = this.state.railTJunctionsLeft || [];
+    const prevRailTJunctionsLeftStr = JSON.stringify(prevRailTJunctionsLeft);
     const prevRailBridgesStr = JSON.stringify(this.state.railBridges || []);
     const prevMarkersStr = JSON.stringify({
       baseCell: this.state.baseCell,
@@ -185,12 +193,17 @@ class MapEditorApp {
     this.state.railBridges = data.railBridges || [];
     this.state.fixedObjects = data.fixedObjects || [];
     this.state.railCurves = data.railCurves || [];
+    this.state.railTJunctions = data.railTJunctions || [];
+    this.state.railTJunctionsLeft = data.railTJunctionsLeft || [];
     this.state.landmarks3d = data.landmarks3d;
     this.state.decoration = data.decoration ?? null;
     this.state.environment = data.environment;
     this.state.meta = data.meta;
 
-    const railCurvesChanged = prevRailCurvesStr !== JSON.stringify(this.state.railCurves);
+    const railCurvesChanged =
+      prevRailCurvesStr !== JSON.stringify(this.state.railCurves) ||
+      prevRailTJunctionsStr !== JSON.stringify(this.state.railTJunctions) ||
+      prevRailTJunctionsLeftStr !== JSON.stringify(this.state.railTJunctionsLeft);
     if (railCurvesChanged) {
       this.viewport.rebuildRailCurves();
     }
@@ -256,6 +269,10 @@ class MapEditorApp {
     if (railCurvesChanged) {
       for (const rc of prevRailCurves) this.viewport.refreshRailRegion(rc.row, rc.col);
       for (const rc of this.state.railCurves) this.viewport.refreshRailRegion(rc.row, rc.col);
+      for (const rt of prevRailTJunctions) this.viewport.refreshRailRegion(rt.row, rt.col);
+      for (const rt of this.state.railTJunctions) this.viewport.refreshRailRegion(rt.row, rt.col);
+      for (const rt of prevRailTJunctionsLeft) this.viewport.refreshRailRegion(rt.row, rt.col);
+      for (const rt of this.state.railTJunctionsLeft) this.viewport.refreshRailRegion(rt.row, rt.col);
     }
     if (touchedBuilding || prevTheme !== this.state.environment?.theme) {
       this.viewport.syncBuildings();
@@ -409,16 +426,8 @@ class MapEditorApp {
       if (hadObj) {
         return this._clearObjectCell(r, c, updateNeighbors);
       } else if (hadSurf) {
-        const rcIdx = (this.state.railCurves || []).findIndex((rc) =>
-          railCurveCells(rc.row, rc.col, rc.rotation || 0).some((p) => p.row === r && p.col === c)
-        );
-        if (rcIdx >= 0) {
-          const [removed] = this.state.railCurves.splice(rcIdx, 1);
-          this._syncRailCurveSurface(removed, false);
-          this.viewport.rebuildRailCurves();
-          this.viewport.refreshRailRegion(removed.row, removed.col);
-          return true;
-        }
+        const removed = this._removeRailPieceAtCell(r, c);
+        if (removed) return true;
         this.state.surfaceGrid[r][c] = TileType.EMPTY;
       } else {
         return false;
@@ -694,24 +703,47 @@ class MapEditorApp {
     this._toast(`Flood filled ${visited.size} cells`);
   }
 
-  _findRailCurveAt(row, col) {
-    return (this.state.railCurves || []).find((rc) =>
-      railCurveCells(rc.row, rc.col, rc.rotation || 0).some((p) => p.row === row && p.col === col)
-    );
+  _isRailPieceKind(kind) {
+    return kind === 'railCurve' || kind === 'railTJunction' || kind === 'railTJunctionLeft';
   }
 
-  _syncRailCurveSurface(rc, add) {
+  _railPieceSpec(kind) {
+    if (kind === 'railTJunctionLeft') {
+      return { key: 'railTJunctionsLeft', cellsFn: railTJunctionLeftCells, label: 'Rail T-Junction Left' };
+    }
+    if (kind === 'railTJunction') {
+      return { key: 'railTJunctions', cellsFn: railTJunctionCells, label: 'Rail T-Junction Right' };
+    }
+    return { key: 'railCurves', cellsFn: railCurveCells, label: 'Rail Curve' };
+  }
+
+  _findRailPieceAt(row, col) {
+    for (const kind of ['railTJunctionLeft', 'railTJunction', 'railCurve']) {
+      const { key, cellsFn } = this._railPieceSpec(kind);
+      const item = (this.state[key] || []).find((p) =>
+        cellsFn(p.row, p.col, p.rotation || 0).some((c) => c.row === row && c.col === col)
+      );
+      if (item) return { kind, item };
+    }
+    return null;
+  }
+
+  _syncRailPieceSurface(kind, piece, add) {
     const size = this.state.size;
+    const { cellsFn } = this._railPieceSpec(kind);
     const stillCovered = new Set();
     if (!add) {
-      for (const other of this.state.railCurves || []) {
-        if (other === rc) continue;
-        for (const p of railCurveCells(other.row, other.col, other.rotation || 0)) {
-          stillCovered.add(`${p.row},${p.col}`);
+      for (const otherKind of ['railCurve', 'railTJunction', 'railTJunctionLeft']) {
+        const spec = this._railPieceSpec(otherKind);
+        for (const other of this.state[spec.key] || []) {
+          if (other === piece) continue;
+          for (const p of spec.cellsFn(other.row, other.col, other.rotation || 0)) {
+            stillCovered.add(`${p.row},${p.col}`);
+          }
         }
       }
     }
-    for (const p of railCurveCells(rc.row, rc.col, rc.rotation || 0)) {
+    for (const p of cellsFn(piece.row, piece.col, piece.rotation || 0)) {
       if (p.row < 0 || p.row >= size || p.col < 0 || p.col >= size) continue;
       if (add) {
         this.state.surfaceGrid[p.row][p.col] = TileType.RAIL;
@@ -721,23 +753,36 @@ class MapEditorApp {
     }
   }
 
-  _toggleRailCurveAt(cell) {
+  _removeRailPieceAtCell(row, col) {
+    const found = this._findRailPieceAt(row, col);
+    if (!found) return false;
+    const { key } = this._railPieceSpec(found.kind);
+    const idx = (this.state[key] || []).indexOf(found.item);
+    if (idx >= 0) this.state[key].splice(idx, 1);
+    this._syncRailPieceSurface(found.kind, found.item, false);
+    this.viewport.rebuildRailCurves();
+    this.viewport.refreshRailRegion(found.item.row, found.item.col);
+    return true;
+  }
+
+  _toggleRailPieceAt(kind, cell) {
     const prev = this._snapshot();
-    this.state.railCurves ||= [];
-    const existingIdx = this.state.railCurves.findIndex((rc) =>
-      railCurveCells(rc.row, rc.col, rc.rotation || 0).some((p) => p.row === cell.row && p.col === cell.col)
+    const { key, cellsFn } = this._railPieceSpec(kind);
+    this.state[key] ||= [];
+    const existingIdx = this.state[key].findIndex((p) =>
+      cellsFn(p.row, p.col, p.rotation || 0).some((c) => c.row === cell.row && c.col === cell.col)
     );
     if (existingIdx >= 0) {
-      const [removed] = this.state.railCurves.splice(existingIdx, 1);
-      this._syncRailCurveSurface(removed, false);
+      const [removed] = this.state[key].splice(existingIdx, 1);
+      this._syncRailPieceSurface(kind, removed, false);
       this.viewport.rebuildRailCurves();
       this.viewport.refreshRailRegion(removed.row, removed.col);
     } else {
       const r = Math.min(cell.row, this.state.size - 3);
       const c = Math.min(cell.col, this.state.size - 3);
-      const rc = { row: r, col: c, ...(this.placementRotation ? { rotation: this.placementRotation } : {}) };
-      this.state.railCurves.push(rc);
-      this._syncRailCurveSurface(rc, true);
+      const piece = { row: r, col: c, ...(this.placementRotation ? { rotation: this.placementRotation } : {}) };
+      this.state[key].push(piece);
+      this._syncRailPieceSurface(kind, piece, true);
       this.viewport.rebuildRailCurves();
       this.viewport.refreshRailRegion(r, c);
     }
@@ -892,21 +937,23 @@ class MapEditorApp {
       return;
     }
 
-    // 2.5 Rail Curve (3x3)
-    const rc = this._findRailCurveAt(row, col);
-    if (rc) {
+    // 2.5 Rail Curve / T-Junction (3x3)
+    const railPiece = this._findRailPieceAt(row, col);
+    if (railPiece) {
+      const { kind, item } = railPiece;
+      const { label } = this._railPieceSpec(kind);
       this.moveDrag = {
-        kind: 'railCurve',
-        item: rc,
-        fromRow: rc.row,
-        fromCol: rc.col,
-        rowOffset: row - rc.row,
-        colOffset: col - rc.col,
-        originRotation: rc.rotation || 0,
+        kind,
+        item,
+        fromRow: item.row,
+        fromCol: item.col,
+        rowOffset: row - item.row,
+        colOffset: col - item.col,
+        originRotation: item.rotation || 0,
         snapshot: this._snapshot(),
       };
-      this._syncRailCurveSurface(rc, false);
-      this._toast('Moving Rail Curve (3×3)');
+      this._syncRailPieceSurface(kind, item, false);
+      this._toast(`Moving ${label} (3×3)`);
       return;
     }
 
@@ -1194,19 +1241,21 @@ class MapEditorApp {
       return true;
     }
 
-    const rc = this._findRailCurveAt(row, col);
-    if (rc) {
+    const railPiece = this._findRailPieceAt(row, col);
+    if (railPiece) {
+      const { kind, item } = railPiece;
+      const { label } = this._railPieceSpec(kind);
       const prev = this._snapshot();
-      this._syncRailCurveSurface(rc, false);
-      const next = step(rc.rotation);
-      if (next) rc.rotation = next;
-      else delete rc.rotation;
-      this._syncRailCurveSurface(rc, true);
+      this._syncRailPieceSurface(kind, item, false);
+      const next = step(item.rotation);
+      if (next) item.rotation = next;
+      else delete item.rotation;
+      this._syncRailPieceSurface(kind, item, true);
       this.viewport.rebuildRailCurves();
-      this.viewport.refreshRailRegion(rc.row, rc.col);
+      this.viewport.refreshRailRegion(item.row, item.col);
       this._commitSnapshot(prev);
       this._updateCellInspector(cell);
-      this._toast(`Rotated Rail Curve to ${next}°`);
+      this._toast(`Rotated ${label} to ${next}°`);
       return true;
     }
 
@@ -1249,8 +1298,12 @@ class MapEditorApp {
       }
       return;
     }
-    if (this.activeTab === 'surfaces' && this.selectedSurface === 'railCurve' && this.activeTool !== 'eraser') {
-      this._toggleRailCurveAt(cell);
+    if (
+      this.activeTab === 'surfaces' &&
+      this._isRailPieceKind(this.selectedSurface) &&
+      this.activeTool !== 'eraser'
+    ) {
+      this._toggleRailPieceAt(this.selectedSurface, cell);
       return;
     }
     if ((this.activeTab === 'markers' || this.activeTab === 'landmarks') && this.activeTool !== 'eraser') {
@@ -1275,7 +1328,7 @@ class MapEditorApp {
     if (
       this.activeTool === 'eraser' ||
       (this.activeTool === 'brush' &&
-        ((this.activeTab === 'surfaces' && this.selectedSurface !== 'railCurve') ||
+        ((this.activeTab === 'surfaces' && !this._isRailPieceKind(this.selectedSurface)) ||
           this.activeTab === 'objects' ||
           this.activeTab === 'decorations'))
     ) {
@@ -1393,7 +1446,7 @@ class MapEditorApp {
         this.viewport.syncBuildings();
         this.viewport.setMovePreview(preview, cell.row, cell.col, 1, 1);
       }
-    } else if (drag.kind === 'railCurve') {
+    } else if (this._isRailPieceKind(drag.kind)) {
       this.viewport.setMovePreview(null, drag.item.row, drag.item.col, 3, 3);
     } else if (drag.kind === 'baseCell') {
       this.viewport.setMovePreview(null, this.state.baseCell.row, this.state.baseCell.col, 1, 2);
@@ -1418,7 +1471,7 @@ class MapEditorApp {
       drag.item.col = cell.col;
       this.viewport.rebuildMarkers();
       this.viewport.updateMovePreviewCell(cell.row, cell.col);
-    } else if (drag.kind === 'railCurve') {
+    } else if (this._isRailPieceKind(drag.kind)) {
       const size = this.state.size;
       drag.item.row = Math.max(0, Math.min(size - 3, cell.row - drag.rowOffset));
       drag.item.col = Math.max(0, Math.min(size - 3, cell.col - drag.colOffset));
@@ -1606,13 +1659,14 @@ class MapEditorApp {
       return;
     }
 
-    if (drag.kind === 'railCurve') {
-      this._syncRailCurveSurface(drag.item, true);
+    if (this._isRailPieceKind(drag.kind)) {
+      const { label } = this._railPieceSpec(drag.kind);
+      this._syncRailPieceSurface(drag.kind, drag.item, true);
       this.viewport.rebuildRailCurves();
       this.viewport.refreshRailRegion(drag.fromRow, drag.fromCol);
       this.viewport.refreshRailRegion(drag.item.row, drag.item.col);
       this._commitSnapshot(drag.snapshot);
-      this._toast(`Moved Rail Curve to (${drag.item.row}, ${drag.item.col})`);
+      this._toast(`Moved ${label} to (${drag.item.row}, ${drag.item.col})`);
       return;
     }
 
@@ -1898,10 +1952,10 @@ class MapEditorApp {
       this._renderSelectedPanel();
       return;
     }
-    const rc = this._findRailCurveAt(row, col);
-    if (rc) {
-      this.pickedItem = { kind: 'railCurve', row: rc.row, col: rc.col, item: rc };
-      this.viewport.setSelectionHighlight(rc.row, rc.col, 3, 3, 0x06b6d4);
+    const railPiece = this._findRailPieceAt(row, col);
+    if (railPiece) {
+      this.pickedItem = { kind: railPiece.kind, row: railPiece.item.row, col: railPiece.item.col, item: railPiece.item };
+      this.viewport.setSelectionHighlight(railPiece.item.row, railPiece.item.col, 3, 3, 0x06b6d4);
       this._renderSelectedPanel();
       return;
     }
@@ -1952,12 +2006,12 @@ class MapEditorApp {
       else delete p.item.rotation;
       this.viewport.rebuildMarkers();
       this._syncLists();
-    } else if (p.kind === 'railCurve') {
-      this._syncRailCurveSurface(p.item, false);
+    } else if (this._isRailPieceKind(p.kind)) {
+      this._syncRailPieceSurface(p.kind, p.item, false);
       const next = step(p.item.rotation);
       if (next) p.item.rotation = next;
       else delete p.item.rotation;
-      this._syncRailCurveSurface(p.item, true);
+      this._syncRailPieceSurface(p.kind, p.item, true);
       this.viewport.rebuildRailCurves();
       this.viewport.refreshRailRegion(p.item.row, p.item.col);
     } else if (p.kind === 'object') {
@@ -1993,10 +2047,11 @@ class MapEditorApp {
       const idx = (this.state.props || []).indexOf(p.item);
       if (idx >= 0) this.state.props.splice(idx, 1);
       this.viewport.rebuildMarkers();
-    } else if (p.kind === 'railCurve') {
-      const idx = (this.state.railCurves || []).indexOf(p.item);
-      if (idx >= 0) this.state.railCurves.splice(idx, 1);
-      this._syncRailCurveSurface(p.item, false);
+    } else if (this._isRailPieceKind(p.kind)) {
+      const { key } = this._railPieceSpec(p.kind);
+      const idx = (this.state[key] || []).indexOf(p.item);
+      if (idx >= 0) this.state[key].splice(idx, 1);
+      this._syncRailPieceSurface(p.kind, p.item, false);
       this.viewport.rebuildRailCurves();
       this.viewport.refreshRailRegion(p.item.row, p.item.col);
     } else if (p.kind === 'powerup') {
@@ -2032,14 +2087,14 @@ class MapEditorApp {
     let title = '';
     if (p.kind === 'landmark') title = `Landmark: ${p.item.kind} (${p.row}, ${p.col})`;
     else if (p.kind === 'prop') title = `Prop: ${p.item.kind} (${p.row}, ${p.col})`;
-    else if (p.kind === 'railCurve') title = `Rail Curve 3×3 (${p.row}, ${p.col})`;
+    else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
     else if (p.kind === 'powerup') title = `Crate: ${p.item.type} (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
     else if (p.kind === 'decal') title = `Decal: ${p.item.kind} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
 
     // Rotation control
-    if (['landmark', 'prop', 'railCurve', 'object', 'decal'].includes(p.kind)) {
+    if (['landmark', 'prop', 'object', 'decal'].includes(p.kind) || this._isRailPieceKind(p.kind)) {
       const curRot = p.kind === 'object' ? (this.state.objectRotations?.[p.row]?.[p.col] || 0) : (p.item.rotation || 0);
       const rowEl = document.createElement('div');
       rowEl.className = 'sel-row';
@@ -2237,15 +2292,15 @@ class MapEditorApp {
     if (pr) extras.push(`Prop: ${pr.kind}`);
     const lm = this.state.landmarks3d.find((l) => l.row === cell.row && l.col === cell.col);
     if (lm) extras.push(`Landmark: ${lm.kind}`);
-    const rc = this._findRailCurveAt(cell.row, cell.col);
-    if (rc) extras.push('Rail Curve (3×3)');
+    const railPiece = this._findRailPieceAt(cell.row, cell.col);
+    if (railPiece) extras.push(`${this._railPieceSpec(railPiece.kind).label} (3×3)`);
     const deco = (this.state.decoration?.landmarks || []).find((d) => d.row === cell.row && d.col === cell.col);
 
     let rotText = '—';
     if (lm) rotText = `${lm.rotation || 0}°`;
     else if (pr) rotText = `${pr.rotation || 0}°`;
     else if (o !== null) rotText = `${this.state.objectRotations?.[cell.row]?.[cell.col] || 0}°`;
-    else if (rc) rotText = `${rc.rotation || 0}°`;
+    else if (railPiece) rotText = `${railPiece.item.rotation || 0}°`;
     else if (deco) rotText = `${deco.rotation || 0}°`;
     $('info-rotation').textContent = rotText;
 
@@ -2577,10 +2632,11 @@ class MapEditorApp {
           this.viewport.rebuildMarkers();
           this._syncLists();
           this._toast(`Rotated prop ${this.moveDrag.item.kind} to ${this.moveDrag.item.rotation}°`);
-        } else if (this.moveDrag?.kind === 'railCurve') {
+        } else if (this._isRailPieceKind(this.moveDrag?.kind)) {
+          const { label } = this._railPieceSpec(this.moveDrag.kind);
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
           this.viewport.rebuildRailCurves();
-          this._toast(`Rotated Rail Curve to ${this.moveDrag.item.rotation}°`);
+          this._toast(`Rotated ${label} to ${this.moveDrag.item.rotation}°`);
         } else if (this.moveDrag?.kind === 'object') {
           this.moveDrag.rotation = ((this.moveDrag.rotation || 0) + 90) % 360;
           if (this.moveDrag.tile === TileType.CONTAINER || this.moveDrag.tile === TileType.LOCOMOTIVE) {

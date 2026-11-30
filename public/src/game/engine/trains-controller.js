@@ -98,6 +98,8 @@ export class TrainController {
       surfaceGrid: sector.surfaceGrid,
       objectGrid: sector.objectGrid,
       railCurves: sector.railCurves || [],
+      railTJunctions: sector.railTJunctions || [],
+      railTJunctionsLeft: sector.railTJunctionsLeft || [],
       railBridges: sector.railBridges || [],
       gridSize: GRID_SIZE,
       tileSize: TILE_SIZE,
@@ -118,11 +120,34 @@ export class TrainController {
     if (movingTracks.length === 0) return;
 
     const overrides = Array.isArray(sector.trains) ? sector.trains : [];
+    const networkGroups = [];
+    const byNetwork = new Map();
+    for (const t of movingTracks) {
+      const netKey = t.networkId ?? networkGroups.length;
+      if (!byNetwork.has(netKey)) {
+        const group = [];
+        byNetwork.set(netKey, group);
+        networkGroups.push(group);
+      }
+      byNetwork.get(netKey).push(t);
+    }
 
-    for (let idx = 0; idx < movingTracks.length; idx++) {
-      const track = movingTracks[idx];
+    for (let idx = 0; idx < networkGroups.length; idx++) {
+      const routePool = networkGroups[idx];
       const override = overrides[idx] || null;
-      const placed = this._extractPlacedConsist(sector, track);
+      let track = null;
+      let placed = null;
+      for (const candidate of routePool) {
+        const p = this._extractPlacedConsist(sector, candidate);
+        if (p) {
+          track = candidate;
+          placed = p;
+          break;
+        }
+      }
+      if (!track) {
+        track = routePool[Math.floor(Math.random() * routePool.length)];
+      }
 
       const consistSpecs = override?.consist?.length
         ? override.consist.map((kind, i) => ({
@@ -141,7 +166,8 @@ export class TrainController {
         Number(override?.respawnSec) >= 0 ? Number(override.respawnSec) : TRAIN_DEFAULTS.transitRespawnSec;
 
       // Spur trains always enter locomotive-first from the map edge (track distance 0)
-      let direction = track.mode !== 'spur' && override?.direction === -1 ? -1 : 1;
+      const fixedDirection = override?.direction === -1 ? -1 : override?.direction === 1 ? 1 : null;
+      let direction = track.mode !== 'spur' && fixedDirection === -1 ? -1 : 1;
       let startHeadDist =
         track.mode === 'transit' || track.mode === 'spur'
           ? direction < 0
@@ -165,6 +191,8 @@ export class TrainController {
       const train = this._createTrain({
         id: `train_${idx}`,
         track,
+        routePool,
+        fixedDirection,
         direction,
         speed,
         respawnSec,
@@ -275,7 +303,7 @@ export class TrainController {
     return { specs, locoPos, locoYaw };
   }
 
-  _createTrain({ id, track, direction, speed, respawnSec, headDist, consistSpecs }) {
+  _createTrain({ id, track, routePool = null, fixedDirection = null, direction, speed, respawnSec, headDist, consistSpecs }) {
     const units = [];
     let offset = 0;
     for (let i = 0; i < consistSpecs.length; i++) {
@@ -312,6 +340,8 @@ export class TrainController {
     return {
       id,
       track,
+      routePool: routePool || [track],
+      fixedDirection,
       /** Which way the locomotive faces along the track (+1 toward the track end); cars trail behind it. */
       direction,
       /** Travel sign along the track: equals `direction` when driving forward, 0 while stopped. */
@@ -375,7 +405,16 @@ export class TrainController {
         train.respawnTimer -= dt;
         if (train.respawnTimer <= 0) {
           train.offscreen = false;
-          if (train.track.mode === 'spur') train.direction = 1;
+          if (train.routePool?.length > 1) {
+            train.track = train.routePool[Math.floor(Math.random() * train.routePool.length)];
+          }
+          if (train.track.mode === 'spur') {
+            train.direction = 1;
+          } else if (train.fixedDirection != null) {
+            train.direction = train.fixedDirection;
+          } else if (train.routePool?.length > 1) {
+            train.direction = Math.random() < 0.5 ? 1 : -1;
+          }
           train.motion = train.direction;
           train.headDist =
             train.direction > 0
@@ -402,7 +441,20 @@ export class TrainController {
       } else if (train.track.mode === 'loop') {
         const total = train.track.totalLength;
         if (total > 0) {
-          train.headDist = ((train.headDist % total) + total) % total;
+          if (train.headDist >= total || train.headDist < 0) {
+            const loopPool = (train.routePool || []).filter((r) => r.mode === 'loop');
+            if (loopPool.length > 1) {
+              const nextTrack = loopPool[Math.floor(Math.random() * loopPool.length)];
+              const p0 = train.track.points?.[0];
+              const n0 = nextTrack.points?.[0];
+              if (nextTrack !== train.track && p0 && n0 && Math.hypot(p0.x - n0.x, p0.z - n0.z) < 0.1) {
+                train.headDist = train.headDist >= total ? train.headDist - total : nextTrack.totalLength + train.headDist;
+                train.track = nextTrack;
+              }
+            }
+          }
+          const curTotal = train.track.totalLength;
+          train.headDist = ((train.headDist % curTotal) + curTotal) % curTotal;
         }
       } else if (train.track.mode === 'transit') {
         const margin = TRAIN_DEFAULTS.offscreenMargin + train.totalTrainLength;

@@ -1,7 +1,7 @@
 /** Three.js 3D Isometric / Top-Down Map Editor Viewport. */
 import * as THREE from 'three';
 import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { railCurveCells } from '/public/src/game/terrains/terrain-format.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
 import { ModelFactory, computeRoadCellMasks } from '/public/src/game/render/models.js';
 import { landmarkFootprintCenter } from '/public/src/game/terrains/landmarks.js';
 import { computeBuildingLayout } from './building-layout.js';
@@ -330,6 +330,26 @@ export class Viewport3D {
       if (this.modelFactory.createRailCurveBlock) {
         const center = gridToWorld(rc.row + 1, rc.col + 1, size);
         const mesh = this.modelFactory.createRailCurveBlock(center.x, center.z, rc.rotation || 0);
+        this.railCurveGroup.add(mesh);
+      }
+    }
+    for (const rt of this.state.railTJunctions || []) {
+      for (const cell of railTJunctionCells(rt.row, rt.col, rt.rotation || 0)) {
+        this.railCurveCellSet.add(`${cell.row},${cell.col}`);
+      }
+      if (this.modelFactory.createRailTJunctionBlock) {
+        const center = gridToWorld(rt.row + 1, rt.col + 1, size);
+        const mesh = this.modelFactory.createRailTJunctionBlock(center.x, center.z, rt.rotation || 0);
+        this.railCurveGroup.add(mesh);
+      }
+    }
+    for (const rt of this.state.railTJunctionsLeft || []) {
+      for (const cell of railTJunctionLeftCells(rt.row, rt.col, rt.rotation || 0)) {
+        this.railCurveCellSet.add(`${cell.row},${cell.col}`);
+      }
+      if (this.modelFactory.createRailTJunctionLeftBlock) {
+        const center = gridToWorld(rt.row + 1, rt.col + 1, size);
+        const mesh = this.modelFactory.createRailTJunctionLeftBlock(center.x, center.z, rt.rotation || 0);
         this.railCurveGroup.add(mesh);
       }
     }

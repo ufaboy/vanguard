@@ -50,10 +50,45 @@ const RAIL_CURVE_BASE_CELLS = Object.freeze([
   [0, 2],
 ]);
 
-/** Returns the 5 grid cells covered by a 3x3 90° rail curve anchored at (row, col) with rotation 0/90/180/270. */
-export function railCurveCells(row, col, rotation = 0) {
-  const rot = (((Math.round(Number(rotation || 0) / 90) * 90) % 360) + 360) % 360;
-  return RAIL_CURVE_BASE_CELLS.map(([dr, dc]) => {
+const RAIL_T_JUNCTION_STRAIGHT_CELLS = Object.freeze([
+  [0, 0],
+  [0, 1],
+  [0, 2],
+]);
+
+const RAIL_T_JUNCTION_BASE_CELLS = Object.freeze([
+  [0, 0],
+  [0, 1],
+  [0, 2],
+  [2, 0],
+  [1, 0],
+  [1, 1],
+]);
+
+const RAIL_T_JUNCTION_LEFT_CURVE_CELLS = Object.freeze([
+  [2, 2],
+  [1, 2],
+  [1, 1],
+  [0, 1],
+  [0, 0],
+]);
+
+const RAIL_T_JUNCTION_LEFT_BASE_CELLS = Object.freeze([
+  [0, 0],
+  [0, 1],
+  [0, 2],
+  [2, 2],
+  [1, 2],
+  [1, 1],
+]);
+
+function normalize90(rotation = 0) {
+  return (((Math.round(Number(rotation || 0) / 90) * 90) % 360) + 360) % 360;
+}
+
+function map3x3Cells(row, col, baseCells, rotation = 0) {
+  const rot = normalize90(rotation);
+  return baseCells.map(([dr, dc]) => {
     let rOff = dr;
     let cOff = dc;
     if (rot === 90) {
@@ -68,6 +103,37 @@ export function railCurveCells(row, col, rotation = 0) {
     }
     return { row: row + rOff, col: col + cOff };
   });
+}
+
+/** Returns the 5 grid cells covered by a 3x3 90° rail curve anchored at (row, col) with rotation 0/90/180/270. */
+export function railCurveCells(row, col, rotation = 0) {
+  return map3x3Cells(row, col, RAIL_CURVE_BASE_CELLS, rotation);
+}
+
+/** Returns the 6 grid cells covered by a 3x3 rail T-junction (turnout) anchored at (row, col). */
+export function railTJunctionCells(row, col, rotation = 0) {
+  return map3x3Cells(row, col, RAIL_T_JUNCTION_BASE_CELLS, rotation);
+}
+
+/** Returns `{ straight, curve }` ordered cell arrays for a 3x3 rail T-junction anchored at (row, col). */
+export function railTJunctionPaths(row, col, rotation = 0) {
+  return {
+    straight: map3x3Cells(row, col, RAIL_T_JUNCTION_STRAIGHT_CELLS, rotation),
+    curve: map3x3Cells(row, col, RAIL_CURVE_BASE_CELLS, rotation),
+  };
+}
+
+/** Returns the 6 grid cells covered by a mirrored (left) 3x3 rail T-junction anchored at (row, col). */
+export function railTJunctionLeftCells(row, col, rotation = 0) {
+  return map3x3Cells(row, col, RAIL_T_JUNCTION_LEFT_BASE_CELLS, rotation);
+}
+
+/** Returns `{ straight, curve }` ordered cell arrays for a mirrored (left) 3x3 rail T-junction. */
+export function railTJunctionLeftPaths(row, col, rotation = 0) {
+  return {
+    straight: map3x3Cells(row, col, RAIL_T_JUNCTION_STRAIGHT_CELLS, rotation),
+    curve: map3x3Cells(row, col, RAIL_T_JUNCTION_LEFT_CURVE_CELLS, rotation),
+  };
 }
 
 /**
@@ -86,6 +152,8 @@ export function unpackTerrain(terrain, size = 40) {
   const railBridges = [];
   const fixedObjects = [];
   const railCurves = [];
+  const railTJunctions = [];
+  const railTJunctionsLeft = [];
   const landmarks3d = [];
   const powerups = [];
   const mines = [];
@@ -95,7 +163,7 @@ export function unpackTerrain(terrain, size = 40) {
   const pendingRotations = [];
 
   if (!terrain || typeof terrain !== 'object' || Array.isArray(terrain)) {
-    return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, landmarks3d, powerups, mines, mineSigns, decals, props };
+    return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, powerups, mines, mineSigns, decals, props };
   }
 
   for (const [type, tuples] of Object.entries(terrain)) {
@@ -279,15 +347,27 @@ export function unpackTerrain(terrain, size = 40) {
           ...(rot ? { rotation: rot } : {}),
         });
       }
-    } else if (type === 'rail_curve') {
+    } else if (type === 'rail_curve' || type === 'rail_t_junction' || type === 'rail_t_junction_left') {
+      const list =
+        type === 'rail_curve'
+          ? railCurves
+          : type === 'rail_t_junction_left'
+          ? railTJunctionsLeft
+          : railTJunctions;
+      const cellsFn =
+        type === 'rail_curve'
+          ? railCurveCells
+          : type === 'rail_t_junction_left'
+          ? railTJunctionLeftCells
+          : railTJunctionCells;
       for (const tup of tuples) {
         const r = Number(tup[0]);
         const c = Number(tup[1]);
         if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
         if (r < 0 || r > size - 3 || c < 0 || c > size - 3) continue;
-        const rot = (((Math.round(Number(tup[2] || 0) / 90) * 90) % 360) + 360) % 360;
-        railCurves.push({ row: r, col: c, ...(rot ? { rotation: rot } : {}) });
-        for (const cell of railCurveCells(r, c, rot)) {
+        const rot = normalize90(tup[2]);
+        list.push({ row: r, col: c, ...(rot ? { rotation: rot } : {}) });
+        for (const cell of cellsFn(r, c, rot)) {
           if (cell.row >= 0 && cell.row < size && cell.col >= 0 && cell.col < size) {
             surfaceGrid[cell.row][cell.col] = TileType.RAIL;
           }
@@ -402,7 +482,7 @@ export function unpackTerrain(terrain, size = 40) {
     }
   }
 
-  return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, landmarks3d, powerups, mines, mineSigns, decals, props };
+  return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, powerups, mines, mineSigns, decals, props };
 }
 
 /**

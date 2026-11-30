@@ -35,6 +35,8 @@ import {
   createRailBridgeBlock as buildRailBridgeBlock,
   createRailCarBlock as buildRailCarBlock,
   createRailCurveBlock as buildRailCurveBlock,
+  createRailTJunctionBlock as buildRailTJunctionBlock,
+  createRailTJunctionLeftBlock as buildRailTJunctionLeftBlock,
   createSandbagsBlock as buildSandbagsBlock,
   createTransformerBlock as buildTransformerBlock,
   updateContainerDamage as refreshContainerDamage,
@@ -4516,6 +4518,14 @@ export class ModelFactory extends TextureGenerator {
 
   createRailCurveBlock(x = 0, z = 0, rotationDeg = 0) {
     return buildRailCurveBlock(this, x, z, rotationDeg);
+  }
+
+  createRailTJunctionBlock(x = 0, z = 0, rotationDeg = 0) {
+    return buildRailTJunctionBlock(this, x, z, rotationDeg);
+  }
+
+  createRailTJunctionLeftBlock(x = 0, z = 0, rotationDeg = 0) {
+    return buildRailTJunctionLeftBlock(this, x, z, rotationDeg);
   }
 
   createContainerBlock(colorIndex = 0, orientation = 'ns', spanCells = 1) {
