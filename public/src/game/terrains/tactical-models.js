@@ -668,7 +668,7 @@ export function createSandbagsBlock(factory, neighborMask = 0) {
 }
 
 /** Armored assault locomotive from Blender tactical GLB pack. */
-export function createArmoredLocomotiveBlock(factory, paintHex = 0x7f1d1d, glowHex = 0xfef08a) {
+export function createArmoredLocomotiveBlock(factory, paintHex = 0x4c403c, glowHex = 0xfef08a) {
   const group = new THREE.Group();
   if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
     if (factory.tacticalModels.apply(group, 'ARMORED_LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex, glowHex })) {
@@ -680,11 +680,11 @@ export function createArmoredLocomotiveBlock(factory, paintHex = 0x7f1d1d, glowH
 }
 
 /** Armored combat rail car (turret or rocket/APS) with independently rotatable turret child. */
-export function createArmoredRailCarBlock(factory, kind = 'ARMORED_TURRET_CAR', paintHex = 0x7f1d1d) {
+export function createArmoredRailCarBlock(factory, kind = 'ARMORED_TURRET_CAR', paintHex = 0x4c403c) {
   const isRocket = kind === 'ARMORED_ROCKET_CAR';
   const hullKey = isRocket ? 'ARMORED_ROCKET_CAR' : 'ARMORED_TURRET_CAR';
   const turretKey = isRocket ? 'ARMORED_ROCKET_TURRET' : 'ARMORED_TURRET_HEAD';
-  const turretY = isRocket ? 1.42 : 1.48;
+  const turretY = isRocket ? 1.13 : 1.18;
 
   const group = new THREE.Group();
   if (factory.useBlenderTactical && factory.tacticalModels?.ready) {

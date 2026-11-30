@@ -80,8 +80,8 @@ export const TRAIN_UNIT_CONFIGS = Object.freeze({
     ramDamage: 28,
     ramKnockback: 4.0,
     artilleryDamage: 18,
-    paintHex: 0x7f1d1d,
-    allyPaintHex: 0x1d4ed8,
+    paintHex: 0x4c403c,
+    allyPaintHex: 0x3b4d5e,
     glowHex: 0xfef08a,
   }),
   [TRAIN_UNIT_TYPES.ARMORED_TURRET_CAR]: Object.freeze({
@@ -106,8 +106,8 @@ export const TRAIN_UNIT_CONFIGS = Object.freeze({
     fireCooldown: 2.4,
     bulletSpeed: 24,
     turretTurnRate: 3.2,
-    paintHex: 0x7f1d1d,
-    allyPaintHex: 0x1d4ed8,
+    paintHex: 0x4c403c,
+    allyPaintHex: 0x3b4d5e,
   }),
   [TRAIN_UNIT_TYPES.ARMORED_ROCKET_CAR]: Object.freeze({
     id: 'ARMORED_ROCKET_CAR',
@@ -135,8 +135,8 @@ export const TRAIN_UNIT_CONFIGS = Object.freeze({
     turretTurnRate: 2.8,
     apsMaxCharges: 4,
     apsRadius: 4.8,
-    paintHex: 0x7f1d1d,
-    allyPaintHex: 0x1d4ed8,
+    paintHex: 0x4c403c,
+    allyPaintHex: 0x3b4d5e,
   }),
 });
 

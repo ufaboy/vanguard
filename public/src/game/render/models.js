@@ -4554,11 +4554,11 @@ export class ModelFactory extends TextureGenerator {
     return buildRailCarBlock(this, orientation, variant, spanCells, colorIndex);
   }
 
-  createArmoredLocomotiveBlock(paintHex = 0x7f1d1d, glowHex = 0xfef08a) {
+  createArmoredLocomotiveBlock(paintHex = 0x4c403c, glowHex = 0xfef08a) {
     return buildArmoredLocomotiveBlock(this, paintHex, glowHex);
   }
 
-  createArmoredRailCarBlock(kind = 'ARMORED_TURRET_CAR', paintHex = 0x7f1d1d) {
+  createArmoredRailCarBlock(kind = 'ARMORED_TURRET_CAR', paintHex = 0x4c403c) {
     return buildArmoredRailCarBlock(this, kind, paintHex);
   }
 
