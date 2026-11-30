@@ -3867,7 +3867,8 @@ export class ModelFactory extends TextureGenerator {
   /** Seamless wet mud & flooded puddle patch at world (x, z). */
   createSwampBlock(x = 0, z = 0) {
     this.ensureSwampPatchMats();
-    return this.createSeamlessSurfacePatch(x, z, this.swampPatchMats, 0.013);
+    // Keep strictly above road curb (0.013) and stripe (0.015) so adjacent swamp bleed never z-fights.
+    return this.createSeamlessSurfacePatch(x, z, this.swampPatchMats, 0.017);
   }
 
   /** Seamless glossy crude oil slick patch at world (x, z) with a 3D burning inferno rig. */
@@ -4084,7 +4085,7 @@ export class ModelFactory extends TextureGenerator {
       });
     }
 
-    const group = this.createSeamlessSurfacePatch(x, z, this.oilPatchMats, 0.015);
+    const group = this.createSeamlessSurfacePatch(x, z, this.oilPatchMats, 0.019);
     group.userData.oilCellHash = Math.abs(Math.round(x / TILE_SIZE) * 73856093 ^ Math.round(z / TILE_SIZE) * 19349663);
     return group;
   }
