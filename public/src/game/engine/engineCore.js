@@ -1540,7 +1540,9 @@ export class TankGameEngine {
 
   /** Checks optical line-of-sight between two world coordinates (x0, z0) and (x1, z1). */
 
-  hasLineOfSight(x0, z0, x1, z1) { return this.enemyAi.hasLineOfSight(x0, z0, x1, z1); }
+  hasLineOfSight(x0, z0, x1, z1, ignoreTileType = null, ignoreTrain = null) {
+    return this.enemyAi.hasLineOfSight(x0, z0, x1, z1, ignoreTileType, ignoreTrain);
+  }
 
   hasPlayerLineOfSight(enemy) { return this.enemyAi.hasPlayerLineOfSight(enemy); }
 

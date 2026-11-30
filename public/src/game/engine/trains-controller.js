@@ -183,7 +183,9 @@ export class TrainController {
           ? TRAIN_DEFAULTS.armoredSpeed
           : TRAIN_DEFAULTS.speed;
       const respawnSec =
-        Number(override?.respawnSec) >= 0 ? Number(override.respawnSec) : TRAIN_DEFAULTS.transitRespawnSec;
+        override?.respawnSec != null && override.respawnSec !== '' && Number(override.respawnSec) >= 0
+          ? Number(override.respawnSec)
+          : TRAIN_DEFAULTS.transitRespawnSec;
 
       // Spur trains always enter locomotive-first from the map edge (track distance 0)
       const fixedDirection = override?.direction === -1 ? -1 : override?.direction === 1 ? 1 : null;
@@ -196,7 +198,7 @@ export class TrainController {
           : 0;
       let parked = false;
 
-      if (Number.isFinite(Number(override?.startDist))) {
+      if (override?.startDist != null && override.startDist !== '' && Number.isFinite(Number(override.startDist))) {
         startHeadDist = Number(override.startDist);
       } else if (placed && placed.locoPos && !override?.armored) {
         parked = track.mode === 'spur';
@@ -433,17 +435,6 @@ export class TrainController {
     }
     if (mesh) mesh.userData.batchTile = false;
     return mesh;
-  }
-
-  getUnits() {
-    const out = [];
-    for (const train of this.trains) {
-      if (train.offscreen || train.destroyed) continue;
-      for (const u of train.units) {
-        if (u.alive && u.visible) out.push(u);
-      }
-    }
-    return out;
   }
 
   update(dt, elapsed) {
@@ -798,12 +789,14 @@ export class TrainController {
     }
   }
 
-  /** Tests if a projectile at `(px, pz)` hits any live moving train unit. */
-  findUnitAtPoint(px, pz) {
+  /** Tests if a projectile at `(px, pz)` hits any live moving train unit (or wrecked armored car). */
+  findUnitAtPoint(px, pz, { includeArmoredWrecks = true, ignoreTrain = null } = {}) {
     for (const train of this.trains) {
-      if (train.offscreen || train.destroyed) continue;
+      if (train.offscreen) continue;
+      if (ignoreTrain && train === ignoreTrain) continue;
+      if (train.destroyed && !(includeArmoredWrecks && train.isArmored)) continue;
       for (const unit of train.units) {
-        if (!unit.alive) continue;
+        if (!unit.alive && !(includeArmoredWrecks && train.isArmored)) continue;
         const fwdX = -Math.sin(unit.yaw);
         const fwdZ = -Math.cos(unit.yaw);
         const dx = px - unit.x;
@@ -911,18 +904,22 @@ export class TrainController {
         }
       }
 
+      if (!target) {
+        if (unit.salvoRemaining > 0) unit.salvoTimer = Math.max(0, unit.salvoTimer - dt);
+        continue;
+      }
+      if (typeof engine.hasLineOfSight === 'function' && !engine.hasLineOfSight(unit.x, unit.z, target.x, target.z, null, train)) {
+        if (unit.salvoRemaining > 0) unit.salvoTimer = Math.max(0, unit.salvoTimer - dt);
+        continue;
+      }
+
       if (unit.salvoRemaining > 0) {
         unit.salvoTimer -= dt;
-        if (unit.salvoTimer <= 0 && target) {
+        if (unit.salvoTimer <= 0) {
           this._fireArmoredUnit(train, unit, target, fromPlayer, true);
           unit.salvoRemaining--;
           unit.salvoTimer = unit.cfg.salvoInterval || 0.32;
         }
-      }
-
-      if (!target) continue;
-      if (typeof engine.hasWallBetween === 'function' && engine.hasWallBetween(unit.x, unit.z, target.x, target.z)) {
-        continue;
       }
 
       const desiredYaw = Math.atan2(target.x - unit.x, target.z - unit.z);
@@ -960,12 +957,13 @@ export class TrainController {
         fromPlayer,
         unit.cfg.damage || 20,
         unit.cfg.penetration || 15,
-        isRocket ? BULLET_POWER.HEAVY : BULLET_POWER.HEAVY,
+        BULLET_POWER.HEAVY,
         isRocket ? (unit.cfg.rocketSpeed || 16) : (unit.cfg.bulletSpeed || 24),
         true,
         null,
         {
           isMissile: isRocket,
+          isHoming: isRocket,
           trainFaction: train.faction,
           targetX: target.x,
           targetZ: target.z,
@@ -1175,10 +1173,9 @@ export class TrainController {
     }
   }
 
-  /** Returns true if the segment `(x0,z0)->(x1,z1)` intersects any live moving train unit. */
-  blocksLineOfSight(x0, z0, x1, z1) {
-    const units = this.getUnits();
-    if (units.length === 0) return false;
+  /** Returns true if the segment `(x0,z0)->(x1,z1)` intersects any live moving train unit (or wrecked armored car). */
+  blocksLineOfSight(x0, z0, x1, z1, ignoreTrain = null) {
+    if (!this.trains.some((t) => !t.offscreen && (!t.destroyed || t.isArmored))) return false;
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
@@ -1188,7 +1185,7 @@ export class TrainController {
       const t = i / steps;
       const px = x0 + dx * t;
       const pz = z0 + dz * t;
-      if (this.findUnitAtPoint(px, pz)) return true;
+      if (this.findUnitAtPoint(px, pz, { includeArmoredWrecks: true, ignoreTrain })) return true;
     }
     return false;
   }

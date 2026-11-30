@@ -85,10 +85,10 @@ export class EnemyCombatController {
     switch (action.id) {
       case 'shoot_player': {
         const player = { x: engine.playerX, z: engine.playerZ };
-        const trainTargetRaw = engine.trainsController?.findNearestAlliedTrainTarget?.(
+        const trainTargetRaw = engine.trainController?.findNearestAlliedTrainTarget?.(
           e.x,
           e.z,
-          indirect ? ARTILLERY.MAX_RANGE : 26
+          indirect ? ARTILLERY.MAX_RANGE * TILE_SIZE : 26
         );
         const trainTarget =
           trainTargetRaw &&
@@ -96,7 +96,7 @@ export class EnemyCombatController {
             ? this.inArtilleryRange(e, trainTargetRaw.x, trainTargetRaw.z, ARTILLERY.MAX_RANGE)
             : e.enemyClass === EnemyClass.FLAMETHROWER
               ? trainTargetRaw.dist <= FLAME_STREAM.RANGE
-              : engine.hasLineOfSight(e.x, e.z, trainTargetRaw.x, trainTargetRaw.z))
+              : engine.hasLineOfSight(e.x, e.z, trainTargetRaw.x, trainTargetRaw.z, null, trainTargetRaw.train))
             ? {
                 kind: 'ally_train',
                 key: `train_${trainTargetRaw.unit.id}`,

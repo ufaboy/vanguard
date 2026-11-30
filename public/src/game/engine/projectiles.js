@@ -21,7 +21,7 @@ import {
   TANK_HIT_RADIUS,
   computeEffectiveDamage,
 } from '../constants.js';
-import { animateMissileVisual, createProjectileVisual } from '../effects/index.js';
+import { animateMissileVisual, createMissileVisual, createProjectileVisual } from '../effects/index.js';
 import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { breachEntryOffset } from '../terrains/breach-models.js';
@@ -166,18 +166,31 @@ export class ProjectilesController {
     opts = {}
   ) {
     const { engine } = this;
+    const isMissile = Boolean(opts.isMissile);
     const isThermobaric = Boolean(opts.isThermobaric);
     const color = isThermobaric ? 0xff4500 : fromPlayer ? 0xffb030 : isHeavy ? 0xff4a2a : 0xff7a1e;
-    const radius = isThermobaric ? 0.28 : isHeavy ? 0.19 : 0.14;
-    const mesh = createProjectileVisual(color, {
-      radius,
-      length: isThermobaric ? 0.62 : isHeavy ? 0.5 : 0.38,
-      glow: isThermobaric ? 1.55 : isHeavy ? 1.15 : 1,
-    });
-    const startFlightY = opts.flightY ?? 0.52;
+    const radius = isMissile ? 0.22 : isThermobaric ? 0.28 : isHeavy ? 0.19 : 0.14;
+    const startFlightY = opts.flightY ?? (isMissile ? 0.9 : 0.52);
+    const mesh = isMissile
+      ? createMissileVisual(fromPlayer ? 'player' : 'enemy', 0.9)
+      : createProjectileVisual(color, {
+          radius,
+          length: isThermobaric ? 0.62 : isHeavy ? 0.5 : 0.38,
+          glow: isThermobaric ? 1.55 : isHeavy ? 1.15 : 1,
+        });
     mesh.position.set(x, startFlightY, z);
     mesh.rotation.y = Math.atan2(dirX, dirZ);
     engine.fxGroup.add(mesh);
+
+    let soundHandle = null;
+    if (isMissile) {
+      engine.fx?.missileLaunch?.(x - dirX * 0.35, startFlightY, z - dirZ * 0.35, dirX, dirZ, {
+        enemy: !fromPlayer,
+        scale: 0.7,
+        light: false,
+      });
+      soundHandle = sound.startMissileLoop?.({ x, z }) ?? null;
+    }
 
     const proj = {
       x,
@@ -190,9 +203,14 @@ export class ProjectilesController {
       bulletPower,
       speed,
       radius,
-      life: 2.4,
+      life: isMissile ? 3.4 : 2.4,
       traveled: 0,
       isHeavy,
+      isMissile,
+      isHoming: Boolean(opts.isHoming),
+      targetX: opts.targetX ?? null,
+      targetZ: opts.targetZ ?? null,
+      soundHandle,
       isThermobaric,
       blastCells: opts.blastCells || 0,
       detonateDist: opts.detonateDist || 0,
@@ -208,7 +226,7 @@ export class ProjectilesController {
       trailWidth: isThermobaric ? 0.32 : isHeavy ? 0.2 : 0.15,
       trailLife: isThermobaric ? 0.22 : isHeavy ? 0.16 : 0.12,
     };
-    if (fromPlayer && !opts.isMissile && !isThermobaric) {
+    if (fromPlayer && !isMissile && !isThermobaric && !opts.trainFaction) {
       const victoryTarget = this.predictVictoryShotTarget(proj);
       if (victoryTarget) {
         proj.isVictoryFpvShot = true;
@@ -555,7 +573,7 @@ export class ProjectilesController {
           sound.updateMissileLoop(p.soundHandle, { x: p.x, z: p.z });
         }
         const headingBefore = Math.atan2(p.vx, p.vz);
-        if (p.fromPlayer) {
+        if (p.fromPlayer && !p.trainFaction) {
           if (
             !p.jammedTarget &&
             isPointWithinJammerRadius(
@@ -643,6 +661,19 @@ export class ProjectilesController {
             p.mesh.rotation.y = nextAngle;
           }
         } else if (
+          p.trainFaction === 'ally' &&
+          p.isHoming &&
+          p.targetX != null &&
+          p.targetZ != null
+        ) {
+          const curAngle = Math.atan2(p.vx, p.vz);
+          const targetAngle = Math.atan2(p.targetX - p.x, p.targetZ - p.z);
+          const nextAngle = engine.lerpAngle(curAngle, targetAngle, 2.4 * dt);
+          p.vx = Math.sin(nextAngle) * p.speed;
+          p.vz = Math.cos(nextAngle) * p.speed;
+          p.mesh.rotation.y = nextAngle;
+        } else if (
+          !p.fromPlayer &&
           p.isHoming &&
           !engine.inForest &&
           !engine.inSmoke &&
@@ -687,7 +718,7 @@ export class ProjectilesController {
       p.z += p.vz * dt;
       p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, p.z - prevZ);
       const flightY = p.isMissile
-        ? (p.fromPlayer ? updatePlayerMissileAltitude(p, missileTargetX, missileTargetZ, hasMissileTarget, dt) : 0.9)
+        ? (p.fromPlayer && !p.trainFaction ? updatePlayerMissileAltitude(p, missileTargetX, missileTargetZ, hasMissileTarget, dt) : 0.9)
         : p.isFlame
         ? 0.72
         : p.flightDist > 0
@@ -839,7 +870,7 @@ export class ProjectilesController {
       // A live turret owns its whole cell: player rounds hit the turret, enemy rounds stop on it.
       if (cell?.defenseTurret?.alive && (!p.isMissile || !p.fromPlayer)) {
         if (p.fromPlayer) {
-          engine.shotsHit++;
+          if (!p.trainFaction) engine.shotsHit++;
           engine.defenseTurretsCtrl.damage(cell.defenseTurret, p);
         }
         if (p.isMissile) engine.detonateMissile(p);
@@ -851,6 +882,7 @@ export class ProjectilesController {
       // they collide with obstacles and buildings like any other ordnance.
       const playerMissileAloft =
         p.fromPlayer &&
+        !p.trainFaction &&
         p.isMissile &&
         (flightY > 2.2 ||
           (p.traveled || 0) < MISSILE_CLIMB_DIST ||
@@ -981,6 +1013,13 @@ export class ProjectilesController {
       const trainHit = !playerMissileAloft ? engine.trainController?.findUnitAtPoint?.(p.x, p.z) : null;
       if (trainHit) {
         const { train, unit } = trainHit;
+        if (!unit.alive) {
+          if (p.isMissile) engine.detonateMissile(p);
+          engine.fx?.armorHit?.(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316 });
+          sound.playSteelHit?.({ x: p.x, z: p.z });
+          engine.removeProjectile(i);
+          continue;
+        }
         const isFriendlyTrain =
           (p.trainFaction && p.trainFaction === train.faction) ||
           (p.fromPlayer && train.faction === 'ally') ||
@@ -994,7 +1033,7 @@ export class ProjectilesController {
             : isHeavy
             ? unit.cfg.heavyShellDamage
             : unit.cfg.normalShellDamage;
-          if (p.fromPlayer) engine.shotsHit++;
+          if (p.fromPlayer && !p.trainFaction) engine.shotsHit++;
           if (p.isMissile) engine.detonateMissile(p);
           engine.trainController.damageUnit(train, unit, dmg, p.x, p.z, p.penetration || 0);
           engine.removeProjectile(i);
@@ -1031,7 +1070,7 @@ export class ProjectilesController {
             if (!turret.alive) continue;
             if (Math.hypot(turret.x - p.x, turret.z - p.z) <= turret.radius) {
               hitTurret = true;
-              engine.shotsHit++;
+              if (!p.trainFaction) engine.shotsHit++;
               engine.defenseTurretsCtrl.damage(turret, p);
               break;
             }
@@ -1063,7 +1102,7 @@ export class ProjectilesController {
         for (const enemy of engine.enemies) {
           const hitR = enemy.hitRadius ?? (enemy.isBoss ? TANK_HIT_RADIUS.DEFAULT_BOSS : TANK_HIT_RADIUS.DEFAULT);
           if (Math.hypot(enemy.x - p.x, enemy.z - p.z) <= hitR) {
-            engine.shotsHit++;
+            if (!p.trainFaction) engine.shotsHit++;
             enemy.stealthRevealTimer = 2.0;
 
             enemy.hullYaw = enemy.hullAngle;

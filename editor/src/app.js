@@ -2417,6 +2417,57 @@ class MapEditorApp {
         reqLbl.append(reqCb, 'Win');
         row.appendChild(reqLbl);
 
+        const lossCb = document.createElement('input');
+        lossCb.type = 'checkbox';
+        lossCb.checked = Boolean(tr.defeatOnLoss);
+        lossCb.title = 'Defeat on Loss';
+        lossCb.onchange = () => {
+          const prev = this._snapshot();
+          if (lossCb.checked) tr.defeatOnLoss = true;
+          else delete tr.defeatOnLoss;
+          this._commitSnapshot(prev);
+        };
+        const lossLbl = document.createElement('label');
+        lossLbl.style.display = 'inline-flex';
+        lossLbl.style.alignItems = 'center';
+        lossLbl.style.gap = '2px';
+        lossLbl.append(lossCb, 'Loss');
+        row.appendChild(lossLbl);
+
+        const dirSel = document.createElement('select');
+        dirSel.title = 'Travel Direction';
+        for (const [val, text] of [['', 'dir:auto'], ['1', '+1'], ['-1', '-1']]) {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = text;
+          dirSel.appendChild(opt);
+        }
+        dirSel.value = tr.direction === 1 ? '1' : tr.direction === -1 ? '-1' : '';
+        dirSel.onchange = () => {
+          const prev = this._snapshot();
+          if (dirSel.value === '1' || dirSel.value === '-1') tr.direction = Number(dirSel.value);
+          else delete tr.direction;
+          this._commitSnapshot(prev);
+        };
+        row.appendChild(dirSel);
+
+        const distInput = document.createElement('input');
+        distInput.type = 'number';
+        distInput.step = '1';
+        distInput.placeholder = 'startDist';
+        distInput.title = 'Initial track distance (optional)';
+        distInput.style.width = '64px';
+        distInput.value = tr.startDist != null && tr.startDist !== '' ? String(tr.startDist) : '';
+        distInput.onchange = () => {
+          const prev = this._snapshot();
+          const raw = distInput.value.trim();
+          const num = Number(raw);
+          if (raw !== '' && Number.isFinite(num)) tr.startDist = num;
+          else delete tr.startDist;
+          this._commitSnapshot(prev);
+        };
+        row.appendChild(distInput);
+
         const del = document.createElement('button');
         del.textContent = '×';
         del.onclick = () => {

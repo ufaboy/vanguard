@@ -157,7 +157,8 @@ export default {
   "DEFEND ÉLYSÉE HQ (7:00)": "DEFENDA O QG DO ELISEU (7:00)",
   "Timed 7-minute fortified capital holdout starting on a stock Tier I tank ($500). Defend the Élysée Palace Command HQ (120 HP) against timed waves every 60s and a 6:00 Sector Boss assault; after securing victory at 7:00, extract or continue into endless Overtime for records.": "Resistência cronometrada de 7 minutos na capital fortificada começando com um tanque de nível I de fábrica ($500). Defenda o QG do Palácio do Eliseu (120 PV) contra ondas a cada 60s e um assalto do Chefe de Setor aos 6:00; após garantir a vitória aos 7:00, extraia ou continue em Prorrogação infinita para bater recordes.",
   "ÉLYSÉE PALACE HQ DESTROYED! CAPITAL DEFENSE BREACHED!": "QG DO PALÁCIO DO ELISEU DESTRUÍDO! DEFESA DA CAPITAL ROMPIDA!",
-  "PLAYER TANK DESTROYED IN ACTION!": "TANQUE DO JOGADOR DESTRUÍDO EM COMBATE!",
+  "PLAYER TANK DESTROYED IN ACTION!": "TANQUE DO JUGADOR DESTRUÍDO EM COMBATE!",
+  "ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!": "TREM BLINDADO ALIADO DESTRUÍDO! MISSÃO FRACASSADA!",
   // Power-ups
   "Field Repair Kit": "Kit de Reparo de Campo",
   "Hull Repair / Standalone Module": "Reparo do Casco / Módulo Independente",
