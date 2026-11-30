@@ -679,6 +679,24 @@ export function createArmoredLocomotiveBlock(factory, paintHex = 0x4c403c, glowH
   return createRailCarBlock(factory, 'ns', 'closed', 2, 0);
 }
 
+/** Burnt, blown-up wreck variant of an armored train locomotive or combat car. */
+export function createArmoredTrainWreckBlock(factory, kind = 'ARMORED_TURRET_CAR') {
+  const key =
+    kind === 'ARMORED_LOCOMOTIVE'
+      ? 'ARMORED_LOCOMOTIVE_WRECK'
+      : kind === 'ARMORED_ROCKET_CAR'
+      ? 'ARMORED_ROCKET_CAR_WRECK'
+      : 'ARMORED_TURRET_CAR_WRECK';
+  const group = new THREE.Group();
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
+    if (factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true })) {
+      group.userData.batchTile = true;
+      return markOwned(group, { geometries: false, materials: false });
+    }
+  }
+  return createRailCarBlock(factory, 'ns', 'closed', 2, 0);
+}
+
 /** Armored combat rail car (turret or rocket/APS) with independently rotatable turret child. */
 export function createArmoredRailCarBlock(factory, kind = 'ARMORED_TURRET_CAR', paintHex = 0x4c403c) {
   const isRocket = kind === 'ARMORED_ROCKET_CAR';

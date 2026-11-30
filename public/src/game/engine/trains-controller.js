@@ -987,11 +987,28 @@ export class TrainController {
     destroyedUnit.salvoRemaining = 0;
     destroyedUnit.apsCharges = 0;
 
-    engine.fx?.explosion?.(destroyedUnit.x, 0.95, destroyedUnit.z, { scale: destroyedUnit.isLocomotive ? 2.1 : 1.6 });
-    sound.playExplosion?.(1.6, { x: destroyedUnit.x, z: destroyedUnit.z });
-    engine.screenShake = Math.max(engine.screenShake || 0, destroyedUnit.isLocomotive ? 0.65 : 0.35);
+    engine.fx?.tankDestroyed?.(destroyedUnit.x, destroyedUnit.z, {
+      boss: destroyedUnit.isLocomotive,
+      tint: 0xff7a2a,
+    });
+    engine.fx?.explosion?.(destroyedUnit.x, 1.0, destroyedUnit.z, {
+      scale: destroyedUnit.isLocomotive ? 2.4 : 1.8,
+    });
+    engine.spawnSparks?.(destroyedUnit.x, 1.1, destroyedUnit.z, 0xff5500, 20);
+    sound.playExplosion?.(destroyedUnit.isLocomotive ? 2.0 : 1.6, { x: destroyedUnit.x, z: destroyedUnit.z });
+    engine.screenShake = Math.max(engine.screenShake || 0, destroyedUnit.isLocomotive ? 0.75 : 0.45);
 
-    if (destroyedUnit.mesh && engine.modelFactory?.tacticalModels?.recolor) {
+    if (engine.modelFactory?.createArmoredTrainWreckBlock && engine.mapGroup) {
+      const wreckMesh = engine.modelFactory.createArmoredTrainWreckBlock(destroyedUnit.kind);
+      if (wreckMesh) {
+        if (destroyedUnit.mesh) engine.mapGroup.remove(destroyedUnit.mesh);
+        wreckMesh.userData.batchTile = false;
+        wreckMesh.position.set(destroyedUnit.x, destroyedUnit.yOffset, destroyedUnit.z);
+        wreckMesh.rotation.y = destroyedUnit.yaw;
+        engine.mapGroup.add(wreckMesh);
+        destroyedUnit.mesh = wreckMesh;
+      }
+    } else if (destroyedUnit.mesh && engine.modelFactory?.tacticalModels?.recolor) {
       engine.modelFactory.tacticalModels.recolor(destroyedUnit.mesh, { paintHex: 0x1e293b, glowHex: 0x000000 });
       if (destroyedUnit.mesh.userData?.turret) {
         engine.modelFactory.tacticalModels.recolor(destroyedUnit.mesh.userData.turret, { paintHex: 0x1e293b, glowHex: 0x000000 });
