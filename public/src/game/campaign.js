@@ -517,8 +517,15 @@ export const CAMPAIGN_MISSIONS = CAMPAIGN_CHAPTERS.flatMap(chapter => chapter.mi
   enemyTotal: mission.enemyRoster.reduce((total, group) => total + group.count, 0),
 })));
 
+function isLocalDevHost() {
+  if (typeof location === 'undefined') return false;
+  const host = location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
 export function isCampaignMissionUnlocked(id, completedMissions = {}) {
   const index = CAMPAIGN_MISSIONS.findIndex(mission => mission.id === id);
   if (index < 0 || CAMPAIGN_MISSIONS[index].status !== 'available') return false;
+  if (isLocalDevHost()) return true;
   return index === 0 || Boolean(completedMissions[id]) || Boolean(completedMissions[CAMPAIGN_MISSIONS[index - 1].id]);
 }
