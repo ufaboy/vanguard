@@ -224,16 +224,22 @@ function ensureTacticalMaterials(factory) {
       emissiveIntensity: 0.85,
       roughness: 0.2,
     }),
-    fenceWood: new THREE.MeshStandardMaterial({ color: 0x78553a, roughness: 0.88, metalness: 0.05 }),
+    fenceWood: new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.92, metalness: 0.02 }),
     carBodyColors: CAR_PAINT_COLORS.map(
       (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.45 })
     ),
     carGlass: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.8 }),
     tireRubber: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9, metalness: 0.08 }),
-    shrubGreen: new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.88, metalness: 0.02 }),
-    shrubLavender: new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.85, metalness: 0.02 }),
-    shrubDesert: new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92, metalness: 0.02 }),
-    shrubAlpine: new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.88, metalness: 0.02 }),
+    shrubStem: new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.94, metalness: 0.02 }),
+    shrubGreen: new THREE.MeshStandardMaterial({ color: 0x2f5218, roughness: 0.88, metalness: 0.02 }),
+    shrubGreenLight: new THREE.MeshStandardMaterial({ color: 0x4d7c1f, roughness: 0.85, metalness: 0.02 }),
+    shrubLavenderLeaf: new THREE.MeshStandardMaterial({ color: 0x5c7252, roughness: 0.9, metalness: 0.02 }),
+    shrubLavender: new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.82, metalness: 0.02 }),
+    shrubLavenderLight: new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.8, metalness: 0.02 }),
+    shrubDesert: new THREE.MeshStandardMaterial({ color: 0x85662b, roughness: 0.92, metalness: 0.02 }),
+    shrubDesertLight: new THREE.MeshStandardMaterial({ color: 0xa68746, roughness: 0.9, metalness: 0.02 }),
+    shrubAlpine: new THREE.MeshStandardMaterial({ color: 0x144524, roughness: 0.88, metalness: 0.02 }),
+    shrubAlpineLight: new THREE.MeshStandardMaterial({ color: 0x1e6b38, roughness: 0.85, metalness: 0.02 }),
     barricadeRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55, metalness: 0.15 }),
     barricadeWhite: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55, metalness: 0.1 }),
   };
@@ -604,14 +610,14 @@ export function createSandbagsBlock(factory, neighborMask = 0) {
 
   const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
-  const bagGeo = factory.sharedGeometry('BoxGeometry', 0.58, 0.26, 0.48);
+  const bagGeo = factory.sharedGeometry('BoxGeometry', 0.47, 0.25, 0.48);
 
   for (let row = 0; row < 4; row++) {
     const count = row % 2 === 0 ? 4 : 3;
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * 0.49;
       const bag = new THREE.Mesh(bagGeo, (row + i) % 2 === 0 ? mats.burlap : mats.burlapDark);
-      bag.position.set(offset, 0.13 + row * 0.22, (row % 2 === 0 ? 0.05 : -0.05));
+      bag.position.set(offset, 0.135 + row * 0.225, (row % 2 === 0 ? 0.05 : -0.05));
       bag.rotation.y = ((i + row) % 3 - 1) * 0.06;
       bag.castShadow = true;
       bag.receiveShadow = true;
@@ -863,42 +869,101 @@ export function createCrushableProp(factory, kind, theme = 'urban', seed = 0) {
     }
   } else if (kind === 'shrub') {
     const isLavender = theme === 'lavender' || theme === 'provence';
-    const shrubMat = isLavender
-      ? mats.shrubLavender
-      : theme === 'desert'
-      ? mats.shrubDesert
-      : theme === 'alpine'
-      ? mats.shrubAlpine
-      : mats.shrubGreen;
     if (isLavender) {
-      const rowGeo = factory.sharedGeometry('BoxGeometry', 0.36, 0.28, 1.55);
+      // Twin Provence lavender rows: silvery-sage foliage mounds topped with violet flower spikes
+      const leafGeo = factory.sharedGeometry('IcosahedronGeometry', 0.20, 1);
+      const spikeGeo = factory.sharedGeometry('ConeGeometry', 0.045, 0.22, 6);
       for (const rx of [-0.42, 0.42]) {
-        const row = new THREE.Mesh(rowGeo, shrubMat);
-        row.position.set(rx, 0.14, 0);
-        group.add(row);
+        for (let i = -2; i <= 2; i++) {
+          const pz = i * 0.31;
+          const mound = new THREE.Mesh(leafGeo, mats.shrubLavenderLeaf);
+          mound.position.set(rx, 0.12, pz);
+          mound.scale.set(1.05, 0.72, 1.15);
+          group.add(mound);
+
+          for (const [sx, sz, hScale] of [[-0.07, -0.06, 1.0], [0.06, 0.04, 1.15], [0.0, 0.11, 0.9]]) {
+            const spike = new THREE.Mesh(spikeGeo, (i + (sx > 0 ? 1 : 0)) % 2 === 0 ? mats.shrubLavender : mats.shrubLavenderLight);
+            spike.position.set(rx + sx, 0.26 + (hScale - 1) * 0.06, pz + sz);
+            spike.scale.set(1, hScale, 1);
+            spike.rotation.z = sx * 0.8;
+            group.add(spike);
+          }
+        }
+      }
+    } else if (theme === 'alpine') {
+      // Compact dwarf mountain pine / juniper with woody base and layered evergreen needle tiers
+      const trunkGeo = factory.sharedGeometry('CylinderGeometry', 0.05, 0.08, 0.18, 6);
+      const tierGeo = factory.sharedGeometry('ConeGeometry', 0.34, 0.34, 7);
+      const trunk = new THREE.Mesh(trunkGeo, mats.shrubStem);
+      trunk.position.y = 0.09;
+      group.add(trunk);
+
+      const clusters = [
+        [0, 0.22, 0, 1.05, 0.9, mats.shrubAlpine],
+        [-0.22, 0.18, 0.16, 0.72, 0.75, mats.shrubAlpine],
+        [0.21, 0.17, -0.14, 0.68, 0.72, mats.shrubAlpine],
+        [0, 0.38, 0, 0.74, 0.88, mats.shrubAlpineLight],
+      ];
+      for (const [cx, cy, cz, sxz, sy, mat] of clusters) {
+        const tier = new THREE.Mesh(tierGeo, mat);
+        tier.position.set(cx, cy, cz);
+        tier.scale.set(sxz, sy, sxz);
+        tier.rotation.y = cx * 2.1;
+        group.add(tier);
       }
     } else {
-      const puffGeo = factory.sharedGeometry('DodecahedronGeometry', 0.34, 0);
-      for (const [px, pz, s] of [[-0.28, -0.18, 0.9], [0.24, 0.2, 1.05], [0.02, -0.24, 0.78]]) {
-        const puff = new THREE.Mesh(puffGeo, shrubMat);
-        puff.position.set(px, 0.24 * s, pz);
-        puff.scale.setScalar(s);
+      const darkMat = theme === 'desert' ? mats.shrubDesert : mats.shrubGreen;
+      const lightMat = theme === 'desert' ? mats.shrubDesertLight : mats.shrubGreenLight;
+      const stemGeo = factory.sharedGeometry('CylinderGeometry', 0.035, 0.055, 0.20, 5);
+      for (const [sx, sz, rz] of [[-0.08, 0.04, 0.22], [0.09, -0.05, -0.24], [0.0, 0.08, 0.08]]) {
+        const stem = new THREE.Mesh(stemGeo, mats.shrubStem);
+        stem.position.set(sx, 0.10, sz);
+        stem.rotation.z = rz;
+        group.add(stem);
+      }
+      const clumpGeo = factory.sharedGeometry('IcosahedronGeometry', 0.22, 1);
+      const clumps = [
+        [0.0, 0.22, 0.0, 1.18, 0.86, darkMat],
+        [-0.24, 0.17, 0.14, 0.88, 0.76, darkMat],
+        [0.24, 0.18, -0.12, 0.92, 0.78, darkMat],
+        [-0.10, 0.19, -0.22, 0.80, 0.74, lightMat],
+        [0.14, 0.26, 0.16, 0.76, 0.72, lightMat],
+        [-0.04, 0.34, -0.02, 0.68, 0.70, lightMat],
+      ];
+      for (const [px, py, pz, sxz, sy, mat] of clumps) {
+        const puff = new THREE.Mesh(clumpGeo, mat);
+        puff.position.set(px, py, pz);
+        puff.scale.set(sxz, sy, sxz);
+        puff.rotation.set(pz, px * 2.5, 0);
         group.add(puff);
       }
     }
   } else {
-    // 'barricade'
-    const footGeo = factory.sharedGeometry('BoxGeometry', 0.22, 0.14, 0.36);
+    // 'barricade' — twin-board road hazard barrier with steel uprights and top warning beacons
+    const footGeo = factory.sharedGeometry('BoxGeometry', 0.18, 0.10, 0.46);
+    const postGeo = factory.sharedGeometry('BoxGeometry', 0.06, 0.62, 0.06);
+    const beaconGeo = factory.sharedGeometry('BoxGeometry', 0.08, 0.08, 0.08);
     for (const fx of [-0.58, 0.58]) {
       const foot = new THREE.Mesh(footGeo, mats.concretePad);
-      foot.position.set(fx, 0.07, 0);
+      foot.position.set(fx, 0.05, 0);
       group.add(foot);
+
+      const post = new THREE.Mesh(postGeo, mats.darkIron);
+      post.position.set(fx, 0.36, -0.02);
+      group.add(post);
+
+      const beacon = new THREE.Mesh(beaconGeo, mats.lampGlow);
+      beacon.position.set(fx, 0.71, -0.02);
+      group.add(beacon);
     }
-    const plankGeo = factory.sharedGeometry('BoxGeometry', 0.48, 0.18, 0.1);
-    for (let i = 0; i < 3; i++) {
-      const seg = new THREE.Mesh(plankGeo, i % 2 === 0 ? mats.barricadeRed : mats.barricadeWhite);
-      seg.position.set((i - 1) * 0.48, 0.38, 0);
-      group.add(seg);
+
+    const segGeo = factory.sharedGeometry('BoxGeometry', 0.24, 0.14, 0.05);
+    for (const [boardY, offset] of [[0.56, 0], [0.32, 1]]) {
+      for (let i = 0; i < 6; i++) {
+        const seg = new THREE.Mesh(segGeo, (i + offset) % 2 === 0 ? mats.barricadeRed : mats.barricadeWhite);
+        seg.position.set((i - 2.5) * 0.24, boardY, 0.03);
+        group.add(seg);
+      }
     }
   }
 

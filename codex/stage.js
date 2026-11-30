@@ -183,7 +183,18 @@ export class CodexStage {
         e.codexTankRig = e.modelFactory.createEnemyTank(item.enemyClass);
         e.codexStageGroup.add(e.codexTankRig.root);
       }
-    } else if (item.category === 'SURFACES') {
+    } else if (item.category === 'OBJECTS' && item.objectType === 'RAIL_BRIDGE') {
+      const bridge = new THREE.Group();
+      for (let segment = -2; segment <= 2; segment++) {
+        bridge.add(e.modelFactory.createRailBridgeBlock(0, segment * 1.9, 5));
+      }
+      e.codexStageGroup.add(bridge);
+      this.fitLandmarkOnPedestal(bridge);
+    } else if (item.category === 'OBJECTS' && item.surfaceType === 'BRIDGE') {
+      const bridge = e.modelFactory.landmarkModels.createBridge(4, 2);
+      e.codexStageGroup.add(bridge);
+      this.fitLandmarkOnPedestal(bridge);
+    } else if (item.category === 'SURFACES' || item.category === 'OBJECTS') {
       if (item.turretType) {
         const rig = e.modelFactory.createDefenseTurretRig(item.turretType);
         rig.root.position.set(0, 0, 0);
@@ -338,6 +349,8 @@ export class CodexStage {
           return;
         } else if (item.surfaceType === 'GRASS') {
           block = e.modelFactory.createGrassBlock(pos.x, pos.z);
+        } else if (item.surfaceType === 'SAND') {
+          block = e.modelFactory.createSandBlock(pos.x, pos.z);
         } else if (item.surfaceType === 'STONE') {
           block = e.modelFactory.createStoneBlock(pos.x, pos.z);
         } else if (item.surfaceType === 'SWAMP') {
@@ -387,13 +400,32 @@ export class CodexStage {
       crate.position.set(0, 0.35, 0);
       e.codexStageGroup.add(crate);
       e.codexTankRig = { root: crate, isCrate: true };
-    } else if (item.category === 'OBJECTS' && item.objectType === 'RAIL_BRIDGE') {
-      const bridge = new THREE.Group();
-      for (let segment = -2; segment <= 2; segment++) {
-        bridge.add(e.modelFactory.createRailBridgeBlock(0, segment * 1.9, 5));
+    } else if (item.category === 'DECORATIONS') {
+      const group = new THREE.Group();
+      if (item.tacticalModelKey && e.modelFactory.useBlenderTactical && e.modelFactory.tacticalModels?.ready) {
+        e.modelFactory.tacticalModels.apply(group, item.tacticalModelKey, {
+          castShadow: false,
+          receiveShadow: true,
+          paintHex: item.paintHex ?? null,
+        });
       }
-      e.codexStageGroup.add(bridge);
-      this.fitLandmarkOnPedestal(bridge);
+      if (group.children.length === 0) {
+        const seed = item.tacticalModelKey?.includes('SUV') ? 1 : item.tacticalModelKey?.includes('VAN') ? 2 : 0;
+        if (item.propKind === 'shrub') {
+          const themes = ['urban', 'lavender', 'desert', 'alpine'];
+          const positions = [[-1.0, -0.8], [1.0, -0.8], [-1.0, 0.8], [1.0, 0.8]];
+          positions.forEach(([px, pz], idx) => {
+            const prop = e.modelFactory.createCrushableProp('shrub', themes[idx], idx);
+            prop.position.set(px, 0, pz);
+            group.add(prop);
+          });
+        } else {
+          const prop = e.modelFactory.createCrushableProp(item.propKind, 'urban', seed);
+          group.add(prop);
+        }
+      }
+      group.scale.setScalar(item.propKind === 'shrub' ? 1.15 : 1.55);
+      e.codexStageGroup.add(group);
     } else if (item.category === 'LANDMARKS' && item.landmarkKind) {
       const kind = item.landmarkKind;
       const landmark = e.modelFactory.landmarkModels.create(kind);
@@ -577,10 +609,10 @@ export class CodexStage {
     const e = this.engine;
     e.clearGroup(e.codexStageGroup);
     const corners = [
-      { x: -0.95, z: -0.95, yaw: Math.PI },
-      { x: 0.95, z: -0.95, yaw: Math.PI / 2 },
-      { x: 0.95, z: 0.95, yaw: 0 },
-      { x: -0.95, z: 0.95, yaw: -Math.PI / 2 },
+      { x: -1.0, z: -1.0, yaw: Math.PI },
+      { x: 1.0, z: -1.0, yaw: Math.PI / 2 },
+      { x: 1.0, z: 1.0, yaw: 0 },
+      { x: -1.0, z: 1.0, yaw: -Math.PI / 2 },
     ];
     const hp = stage >= maxStage
       ? maxHp

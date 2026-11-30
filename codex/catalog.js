@@ -23,7 +23,8 @@ import {
   TANK_CONFIGS,
   TANK_TYPES,
 } from '../public/src/game/vehicles/tanks.js';
-import { SURFACE_CATALOG } from '../public/src/game/terrains/surfaces.js';
+import { SURFACE_CATALOG, SURFACE_CONFIGS, SURFACE_TYPES } from '../public/src/game/terrains/surfaces.js';
+import { CAR_PAINT_COLORS } from '../public/src/game/terrains/tactical-models.js';
 import { LANDMARK_SPECS } from '../public/src/game/terrains/landmarks.js';
 import { POWERUP_TYPES } from '../public/src/game/powerups.js';
 
@@ -147,24 +148,230 @@ const LANDMARK_CATALOG = Object.freeze(
   })
 );
 
+const SURFACE_CATEGORY_TYPES = new Set([
+  SURFACE_TYPES.GRASS,
+  SURFACE_TYPES.SAND,
+  SURFACE_TYPES.STONE,
+  SURFACE_TYPES.ROAD,
+  SURFACE_TYPES.RAIL,
+  SURFACE_TYPES.WATER,
+  SURFACE_TYPES.ICE,
+  SURFACE_TYPES.SWAMP,
+  SURFACE_TYPES.OIL_SLICK,
+  SURFACE_TYPES.CRATER,
+  SURFACE_TYPES.FOREST,
+  SURFACE_TYPES.RUBBLE,
+]);
+
+const SURFACE_ITEMS = Object.freeze([
+  SURFACE_CONFIGS[SURFACE_TYPES.GRASS],
+  SURFACE_CONFIGS[SURFACE_TYPES.SAND],
+  SURFACE_CONFIGS[SURFACE_TYPES.STONE],
+  SURFACE_CONFIGS[SURFACE_TYPES.ROAD],
+  SURFACE_CONFIGS[SURFACE_TYPES.RAIL],
+  SURFACE_CONFIGS[SURFACE_TYPES.WATER],
+  SURFACE_CONFIGS[SURFACE_TYPES.ICE],
+  SURFACE_CONFIGS[SURFACE_TYPES.SWAMP],
+  SURFACE_CONFIGS[SURFACE_TYPES.OIL_SLICK],
+  SURFACE_CONFIGS[SURFACE_TYPES.CRATER],
+  SURFACE_CONFIGS[SURFACE_TYPES.FOREST],
+  SURFACE_CONFIGS[SURFACE_TYPES.RUBBLE],
+]);
+
+const OBJECT_ITEMS = Object.freeze([
+  ...SURFACE_CATALOG.filter((s) => !SURFACE_CATEGORY_TYPES.has(s.surfaceType)),
+  SURFACE_CONFIGS[SURFACE_TYPES.BRIDGE],
+]);
+
+const DECORATION_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'prop_car_sedan',
+    category: 'DECORATIONS',
+    code: 'PROP-CAR-SEDAN',
+    name: 'Civilian Sedan',
+    badge: 'Crushable Urban Prop',
+    accentHex: '#38BDF8',
+    propKind: 'car',
+    tacticalModelKey: 'CAR_SEDAN',
+    paintHex: CAR_PAINT_COLORS[9],
+    summary: 'Parked European C-class passenger sedan placed along city streets and boulevards. Crushed on tank contact or blast.',
+    tacticalNotes: 'Decorative crushable prop: offers no cover and is flattened when driven over by any tank.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'GLB MODEL', value: 'CAR_SEDAN (tactical.glb)' },
+      { label: 'PAINT POOL', value: `${CAR_PAINT_COLORS.length} runtime color variants` },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_car_suv',
+    category: 'DECORATIONS',
+    code: 'PROP-CAR-SUV',
+    name: 'Civilian 4x4 SUV',
+    badge: 'Crushable Urban Prop',
+    accentHex: '#0F766E',
+    propKind: 'car',
+    tacticalModelKey: 'CAR_SUV',
+    paintHex: CAR_PAINT_COLORS[13],
+    summary: 'Parked 4x4 utility SUV with roof rack and rear spare wheel. Crushed on tank contact or blast.',
+    tacticalNotes: 'Decorative crushable prop: offers no cover and is flattened when driven over by any tank.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'GLB MODEL', value: 'CAR_SUV (tactical.glb)' },
+      { label: 'PAINT POOL', value: `${CAR_PAINT_COLORS.length} runtime color variants` },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_car_van',
+    category: 'DECORATIONS',
+    code: 'PROP-CAR-VAN',
+    name: 'Commercial Utility Van',
+    badge: 'Crushable Urban Prop',
+    accentHex: '#F59E0B',
+    propKind: 'car',
+    tacticalModelKey: 'CAR_VAN',
+    paintHex: CAR_PAINT_COLORS[14],
+    summary: 'Parked commercial delivery van lining industrial yards and city avenues. Crushed on tank contact or blast.',
+    tacticalNotes: 'Decorative crushable prop: offers no cover and is flattened when driven over by any tank.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'GLB MODEL', value: 'CAR_VAN (tactical.glb)' },
+      { label: 'PAINT POOL', value: `${CAR_PAINT_COLORS.length} runtime color variants` },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_car_sedan_wreck',
+    category: 'DECORATIONS',
+    code: 'PROP-WRECK-SEDAN',
+    name: 'Burnt Sedan Wreck',
+    badge: 'Battlefield Debris Prop',
+    accentHex: '#78716C',
+    propKind: 'car_wreck',
+    tacticalModelKey: 'CAR_SEDAN_WRECK',
+    summary: 'Charred, rusted sedan hulk with buckled hood and gutted cabin from earlier shelling.',
+    tacticalNotes: 'Decorative crushable prop: flattened on tank contact or explosion.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'GLB MODEL', value: 'CAR_SEDAN_WRECK (tactical.glb)' },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_car_suv_wreck',
+    category: 'DECORATIONS',
+    code: 'PROP-WRECK-SUV',
+    name: 'Burnt SUV Wreck',
+    badge: 'Battlefield Debris Prop',
+    accentHex: '#78716C',
+    propKind: 'car_wreck',
+    tacticalModelKey: 'CAR_SUV_WRECK',
+    summary: 'Scorched 4x4 SUV wreck with warped roof and missing wheel.',
+    tacticalNotes: 'Decorative crushable prop: flattened on tank contact or explosion.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'GLB MODEL', value: 'CAR_SUV_WRECK (tactical.glb)' },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_car_van_wreck',
+    category: 'DECORATIONS',
+    code: 'PROP-WRECK-VAN',
+    name: 'Burnt Van Wreck',
+    badge: 'Battlefield Debris Prop',
+    accentHex: '#78716C',
+    propKind: 'car_wreck',
+    tacticalModelKey: 'CAR_VAN_WRECK',
+    summary: 'Gutted commercial van shell with buckled cargo walls and ajar rear door.',
+    tacticalNotes: 'Decorative crushable prop: flattened on tank contact or explosion.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'GLB MODEL', value: 'CAR_VAN_WRECK (tactical.glb)' },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_lamp',
+    category: 'DECORATIONS',
+    code: 'PROP-LAMP',
+    name: 'Street Lamp Post',
+    badge: 'Crushable Roadside Prop',
+    accentHex: '#FDE047',
+    propKind: 'lamp',
+    summary: 'Urban steel street lamp with glowing sodium luminaire.',
+    tacticalNotes: 'Decorative crushable prop: snaps when run over by tanks or hit by blast splash.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'PLACEMENT', value: 'Sidewalks, plazas, and bridge approaches' },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_fence',
+    category: 'DECORATIONS',
+    code: 'PROP-FENCE',
+    name: 'Wooden Fence',
+    badge: 'Crushable Perimeter Prop',
+    accentHex: '#A16207',
+    propKind: 'fence',
+    summary: 'Light timber post-and-rail fence bordering rural roads and yards.',
+    tacticalNotes: 'Decorative crushable prop: offers no ballistic protection and splinters on contact.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'PLACEMENT', value: 'Rural compounds, farms, and gardens' },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_shrub',
+    category: 'DECORATIONS',
+    code: 'PROP-SHRUB',
+    name: 'Ornamental Shrub & Hedge',
+    badge: 'Biome Foliage Prop',
+    accentHex: '#4ADE80',
+    propKind: 'shrub',
+    summary: 'Biome-tinted roadside shrubs (urban green, Provence lavender, desert scrub, alpine pine).',
+    tacticalNotes: 'Decorative crushable prop: unlike Forest tiles, shrubs do not conceal tanks.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'VARIANTS', value: 'Urban, Provence Lavender, Desert, Alpine' },
+    ],
+  }),
+  Object.freeze({
+    id: 'prop_barricade',
+    category: 'DECORATIONS',
+    code: 'PROP-BARRICADE',
+    name: 'Road Hazard Barricade',
+    badge: 'Crushable Roadside Prop',
+    accentHex: '#EF4444',
+    propKind: 'barricade',
+    summary: 'Red-and-white striped portable traffic sawhorse barrier.',
+    tacticalNotes: 'Decorative crushable prop: easily flattened by any armored vehicle.',
+    specs: [
+      { label: 'COLLISION', value: 'Crushable on tank contact or splash' },
+      { label: 'PLACEMENT', value: 'Road checkpoints and construction zones' },
+    ],
+  }),
+]);
+
 export const CODEX_CATEGORIES = Object.freeze([
   Object.freeze({
     id: 'TANKS',
     label: 'TANKS & ARMOR',
-    count: 16,
+    count: 17,
     icon: '◈',
   }),
   Object.freeze({
     id: 'SURFACES',
-    label: 'SURFACES & DEFENSES',
-    count: SURFACE_CATALOG.length,
+    label: 'SURFACES & TERRAIN',
+    count: SURFACE_ITEMS.length,
     icon: '▣',
   }),
   Object.freeze({
     id: 'OBJECTS',
     label: 'OBJECTS & INFRASTRUCTURE',
-    count: 1,
+    count: OBJECT_ITEMS.length + 1,
     icon: '▤',
+  }),
+  Object.freeze({
+    id: 'DECORATIONS',
+    label: 'DECORATIONS & PROPS',
+    count: DECORATION_CATALOG.length,
+    icon: '✿',
   }),
   Object.freeze({
     id: 'LANDMARKS',
@@ -181,7 +388,7 @@ export const CODEX_CATEGORIES = Object.freeze([
   Object.freeze({
     id: 'EFFECTS',
     label: 'COMBAT EFFECTS',
-    count: 8,
+    count: 9,
     icon: '⚡',
   }),
 ]);
@@ -252,7 +459,7 @@ export const CODEX_ITEMS = Object.freeze([
     });
   }),
 
-  ...SURFACE_CATALOG.map((surface) =>
+  ...SURFACE_ITEMS.map((surface) =>
     Object.freeze({
       id: surface.id,
       category: 'SURFACES',
@@ -263,7 +470,26 @@ export const CODEX_ITEMS = Object.freeze([
       accentHex: surface.accentHex,
       surfaceType: surface.surfaceType,
       turretType: surface.turretType,
-      previewType: surface.turretType ? 'TURRET' : 'SURFACE',
+      previewType: 'SURFACE',
+      description: surface.description,
+      summary: surface.description,
+      tacticalNotes: surface.description,
+      specs: surface.specs,
+    })
+  ),
+
+  ...OBJECT_ITEMS.map((surface) =>
+    Object.freeze({
+      id: surface.id,
+      category: 'OBJECTS',
+      code: surface.code,
+      name: surface.name,
+      role: surface.role,
+      badge: surface.role,
+      accentHex: surface.accentHex,
+      surfaceType: surface.surfaceType,
+      turretType: surface.turretType,
+      previewType: surface.turretType ? 'TURRET' : 'OBJECT',
       description: surface.description,
       summary: surface.description,
       tacticalNotes: surface.description,
@@ -289,6 +515,8 @@ export const CODEX_ITEMS = Object.freeze([
       { label: 'STRUCTURE', value: 'Steel trusses, cross-bracing, ballast, sleepers, and rails' },
     ],
   }),
+
+  ...DECORATION_CATALOG,
 
   ...Object.values(POWERUP_TYPES).map((p) =>
     Object.freeze({
@@ -477,6 +705,8 @@ export const CODEX_ITEMS = Object.freeze([
         ? 'POWERUP'
         : item.category === 'SURFACES'
         ? 'SURFACE'
+        : item.category === 'DECORATIONS'
+        ? 'DECORATION'
         : item.category === 'LANDMARKS'
         ? 'LANDMARK'
         : item.category === 'OBJECTS'

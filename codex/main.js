@@ -149,7 +149,7 @@ host.onBuildingPreviewChange = (b) => {
 
 const refreshCurrentSurfaceIfReady = () => {
   const cur = getSelectedItem();
-  if (cur?.category === 'SURFACES') {
+  if (cur?.category === 'SURFACES' || cur?.category === 'OBJECTS' || cur?.category === 'DECORATIONS') {
     stage.loadShowcaseItem(cur);
   }
 };

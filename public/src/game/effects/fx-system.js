@@ -1413,6 +1413,27 @@ export class FxSystem {
     this.sparks(x, 0.7, z, 0x38bdf8, global ? 42 : 28, { speed: global ? 5.2 : 3.8, up: 2.2 });
   }
 
+  /** Expanding violet ECM interference pulse ring (Jammer tank / Codex preview). */
+  jammerPulse(x, y, z, radius = 3.0) {
+    this.shockwave(x, y, z, 0.35, radius, 0xa855f7, 0.85, 0.9);
+    this.schedule(0.08, () => {
+      this.shockwave(x, Math.max(0.08, y - 0.12), z, 0.3, radius * 0.85, 0xc084fc, 0.75, 0.7);
+    });
+    this.flash(x, y, z, 0xa855f7, 4.5);
+    this.point('glow', {
+      x,
+      y,
+      z,
+      life: 0.35,
+      size: 2.2,
+      size1: 4.5,
+      tex: FxTex.GLOW,
+      color: [0.75, 0.52, 0.99],
+      alpha: 0.8,
+    });
+    this.electric(x, y, z, 0xc084fc, 3, Math.min(1.2, radius * 0.4));
+  }
+
   /** Low-HP hull smoke puff (with an occasional flicker of flame). */
   damageSmoke(x, y, z) {
     this.point('smoke', {
