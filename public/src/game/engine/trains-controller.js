@@ -196,7 +196,9 @@ export class TrainController {
           : 0;
       let parked = false;
 
-      if (placed && placed.locoPos) {
+      if (Number.isFinite(Number(override?.startDist))) {
+        startHeadDist = Number(override.startDist);
+      } else if (placed && placed.locoPos && !override?.armored) {
         parked = track.mode === 'spur';
         const proj = projectOntoTrack(track, placed.locoPos.x, placed.locoPos.z);
         startHeadDist = proj.dist;

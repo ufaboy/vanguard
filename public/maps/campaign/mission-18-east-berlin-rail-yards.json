@@ -11,7 +11,7 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":4,"col":20},"name":"Consortium Blueprint Vault","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "trains": [{"armored":true,"faction":"enemy"}],
+  "trains": [{"armored":true,"faction":"enemy","direction":1,"startDist":42}],
   "completionReward": {"credits":420},
   "environment": {"theme":"industrial","tint":"#d4b494","fogColor":"#323438","groundColor":"#54565a"},
   "design": {
