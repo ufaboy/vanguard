@@ -614,9 +614,9 @@ export const AIR_SUPPORT = Object.freeze({
     id: 'AIRDROP',
     label: N_('Supply Air Drop'),
     cost: 2000,
-    shells: 50,
-    aps: 8,
-    missiles: 4,
+    shells: 25,
+    aps: 4,
+    missiles: 2,
     repairKits: 1,
   }),
 });

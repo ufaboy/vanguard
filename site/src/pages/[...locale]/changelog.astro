@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.21.1 // LOGISTICS &amp; UI FIX")}</span>
+            <strong>{t("Fixed-Count Supply Air Drops &amp; Compact HQ Upgrade Buttons")}</strong>
+            <p>{t("Switched Supply Air Drop replenishment to exact fixed counts aligned with Frame 5 capacities (25/35/50 shells, 4/8/12 APS, 2/4/6 ATGMs, and 1/2/3 repair kits across HQ levels 1–3) instead of applying percentage scaling that caused APS and ATGM drops to under-deliver. Kept disabled HQ upgrade buttons compact on a single line by showing the upgrade cost while keeping the full reason in the tooltip.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.21.0 // DEPLOYMENT TERMINAL")}</span>
             <strong>{t("Fullscreen Tactical Deployment Terminal &amp; Live Progress")}</strong>
             <p>{t("Replaced the compact loading spinner with a fullscreen military deployment terminal featuring a 40×40 tactical sector minimap, sector recon and boss threat readout, Vanguard loadout telemetry, 4-stage loading progress (Engine, 3D Assets, Terrain, Shaders), and a live crew &amp; HQ radio log. Embedded critical styles and early boot scripts directly in battlefield.html for instant first-frame rendering without layout shift.")}</p>

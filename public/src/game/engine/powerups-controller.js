@@ -372,22 +372,17 @@ export class PowerupsController {
     const { engine } = this;
     sound.playPowerUp();
     const parts = [];
-    const resolvePctAmount = (maxVal, rawPct) => {
-      const pct = Math.max(0, Math.min(100, Number(rawPct) || 0));
-      if (pct <= 0 || maxVal <= 0) return 0;
-      if (pct >= 100) return maxVal;
-      return Math.max(1, Math.round((maxVal * pct) / 100));
-    };
+    const resolveFlatAmount = (raw) => Math.max(0, Math.floor(Number(raw) || 0));
 
     const maxShells = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : getMaxCannonAmmo(engine.upgrades?.frame || 1);
-    const addShells = resolvePctAmount(maxShells, config.shells);
+    const addShells = resolveFlatAmount(config.shells);
     if (addShells > 0) {
       engine.cannonAmmo = Math.min(maxShells, engine.cannonAmmo + addShells);
       parts.push(`${t('SHELLS')} ${engine.cannonAmmo}/${maxShells}`);
     }
 
     const maxAps = engine.getPlayerMaxApsAmmo ? engine.getPlayerMaxApsAmmo() : getMaxApsAmmo(engine.upgrades?.frame || 1);
-    const addAps = engine.apsOwned ? resolvePctAmount(maxAps, config.aps) : 0;
+    const addAps = engine.apsOwned ? resolveFlatAmount(config.aps) : 0;
     if (addAps > 0) {
       if (engine.addApsRounds) {
         engine.addApsRounds(addAps);
@@ -399,7 +394,7 @@ export class PowerupsController {
     }
 
     const maxMissiles = engine.getPlayerMaxMissileAmmo ? engine.getPlayerMaxMissileAmmo() : getMaxMissileAmmo(engine.upgrades?.frame || 1);
-    const addMissiles = engine.atgmOwned ? resolvePctAmount(maxMissiles, config.missiles) : 0;
+    const addMissiles = engine.atgmOwned ? resolveFlatAmount(config.missiles) : 0;
     if (addMissiles > 0) {
       engine.missileAmmo = Math.min(maxMissiles, engine.missileAmmo + addMissiles);
       parts.push(`ATGM ${engine.missileAmmo}/${maxMissiles}`);

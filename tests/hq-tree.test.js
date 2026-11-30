@@ -13,6 +13,13 @@ import {
   upgradeHqNode,
 } from '../public/src/sim/hq-tree.js';
 import { RANK_LADDER, getAirStrikeRequiredRank } from '../public/src/sim/medals.js';
+import {
+  UPGRADE_MAX_LEVEL,
+  getMaxApsAmmo,
+  getMaxCannonAmmo,
+  getMaxMissileAmmo,
+  getMaxRepairKitCharges,
+} from '../public/src/game/constants.js';
 
 test('HQ tree defaults and normalization clamp every node within [1, HQ_TREE_MAX_LEVEL]', () => {
   const def = createDefaultHqTree();
@@ -115,4 +122,31 @@ test('getHqBonuses scales monotonically as HQ nodes are upgraded', () => {
   assert.ok(max.sightBonusCells > base.sightBonusCells);
   assert.ok(max.reconDurationBonusSec > base.reconDurationBonusSec);
   assert.ok(max.baseHpMultiplier > base.baseHpMultiplier);
+});
+
+test('AIRDROP levels stay within max Frame capacities and scale monotonically', () => {
+  const airdropNode = HQ_TREE_NODES.find((node) => node.id === 'AIRDROP');
+  assert.ok(airdropNode);
+
+  const maxFrame = UPGRADE_MAX_LEVEL.frame;
+  const maxShells = getMaxCannonAmmo(maxFrame);
+  const maxAps = getMaxApsAmmo(maxFrame);
+  const maxMissiles = getMaxMissileAmmo(maxFrame);
+  const maxKits = getMaxRepairKitCharges(maxFrame);
+
+  for (let i = 0; i < airdropNode.levels.length; i += 1) {
+    const lvl = airdropNode.levels[i];
+    assert.ok(lvl.shells > 0 && lvl.shells <= maxShells);
+    assert.ok(lvl.aps > 0 && lvl.aps <= maxAps);
+    assert.ok(lvl.missiles > 0 && lvl.missiles <= maxMissiles);
+    assert.ok(lvl.repairKits > 0 && lvl.repairKits <= maxKits);
+
+    if (i > 0) {
+      const prev = airdropNode.levels[i - 1];
+      assert.ok(lvl.shells > prev.shells);
+      assert.ok(lvl.aps > prev.aps);
+      assert.ok(lvl.missiles > prev.missiles);
+      assert.ok(lvl.repairKits > prev.repairKits);
+    }
+  }
 });

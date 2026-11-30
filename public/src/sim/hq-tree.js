@@ -78,9 +78,9 @@ export const HQ_TREE_NODES = Object.freeze([
     summary: N_('Adds extra cannon shells, APS charges, ATGMs, and repair kits per drop.'),
     costs: Object.freeze([0, 1500, 3500]),
     levels: Object.freeze([
-      Object.freeze({ shells: 50, aps: 8, missiles: 4, repairKits: 1, label: N_('50 shells · 8 APS · 1 kit') }),
-      Object.freeze({ shells: 70, aps: 12, missiles: 6, repairKits: 2, label: N_('70 shells · 12 APS · 2 kits') }),
-      Object.freeze({ shells: 95, aps: 16, missiles: 8, repairKits: 3, label: N_('95 shells · 16 APS · 3 kits') }),
+      Object.freeze({ shells: 25, aps: 4, missiles: 2, repairKits: 1, label: N_('25 shells · 4 APS · 1 kit') }),
+      Object.freeze({ shells: 35, aps: 8, missiles: 4, repairKits: 2, label: N_('35 shells · 8 APS · 2 kits') }),
+      Object.freeze({ shells: 50, aps: 12, missiles: 6, repairKits: 3, label: N_('50 shells · 12 APS · 3 kits') }),
     ]),
   }),
   Object.freeze({
@@ -185,11 +185,11 @@ export function canUpgradeHqNode({
 }) {
   const spec = getHqNodeSpec(nodeId);
   if (!spec) {
-    return { ok: false, reason: t('Unknown HQ node'), cost: null, nextLevel: null };
+    return { ok: false, reasonCode: 'UNKNOWN', reason: t('Unknown HQ node'), cost: null, nextLevel: null };
   }
   const level = getHqNodeLevel(hqTree, nodeId);
   if (level >= HQ_TREE_MAX_LEVEL) {
-    return { ok: false, reason: t('Maximum level reached'), cost: null, nextLevel: null };
+    return { ok: false, reasonCode: 'MAX', reason: t('Maximum level reached'), cost: null, nextLevel: null };
   }
   if (
     profileMode === 'campaign' &&
@@ -199,6 +199,7 @@ export function canUpgradeHqNode({
     const reqRank = getAirStrikeRequiredRank(spec.strikeVariantId);
     return {
       ok: false,
+      reasonCode: 'RANK',
       reason: t('REQUIRES RANK: {rank}', { rank: t(reqRank.title) }),
       cost: getHqNodeNextCost(nodeId, level),
       nextLevel: level + 1,
@@ -208,12 +209,13 @@ export function canUpgradeHqNode({
   if (cost == null || credits < cost) {
     return {
       ok: false,
+      reasonCode: 'CREDITS',
       reason: t('Insufficient credits (${cost})', { cost: cost ?? 0 }),
       cost,
       nextLevel: level + 1,
     };
   }
-  return { ok: true, reason: '', cost, nextLevel: level + 1 };
+  return { ok: true, reasonCode: 'OK', reason: '', cost, nextLevel: level + 1 };
 }
 
 export function upgradeHqNode(hqTree, nodeId) {

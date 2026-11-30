@@ -304,7 +304,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
                         ${check.ok ? '' : 'disabled'}
                         title="${escape(check.reason || t(node.summary))}"
                       >
-                        ${maxedNode ? t('MAXED') : check.ok ? `${t('UPGRADE')} · ${btnLabel}` : escape(check.reason)}
+                        ${maxedNode ? t('MAXED') : (check.ok || check.reasonCode === 'CREDITS') ? `${t('UPGRADE')} · ${btnLabel}` : escape(check.reason)}
                       </button>
                     </div>
                   `;
