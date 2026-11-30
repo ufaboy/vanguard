@@ -182,6 +182,21 @@ export class CodexStage {
       } else if (item.enemyClass) {
         e.codexTankRig = e.modelFactory.createEnemyTank(item.enemyClass);
         e.codexStageGroup.add(e.codexTankRig.root);
+      } else if (item.armoredTrainKind) {
+        for (const zOff of [-0.95, 0.95]) {
+          const rail = e.modelFactory.createRailBlock(0, zOff, 5);
+          rail.scale.setScalar(0.95);
+          e.codexStageGroup.add(rail);
+        }
+        const unit =
+          item.armoredTrainKind === 'ARMORED_LOCOMOTIVE'
+            ? e.modelFactory.createArmoredLocomotiveBlock?.()
+            : e.modelFactory.createArmoredRailCarBlock?.(item.armoredTrainKind);
+        if (unit) {
+          unit.position.set(0, 0, 0);
+          unit.scale.setScalar(0.95);
+          e.codexStageGroup.add(unit);
+        }
       }
     } else if (item.category === 'OBJECTS' && item.objectType === 'RAIL_BRIDGE') {
       const bridge = new THREE.Group();

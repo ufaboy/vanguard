@@ -181,6 +181,27 @@ const jsonLd = [
           </article>
         </div>
 
+        <h2 style="margin-top:40px;font-size:24px;font-weight:800;">{t("Armored Train Units")}</h2>
+        <div class="menu-grid" style="margin-top:16px;">
+          <article id="armored-locomotive" class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("RAIL DREADNOUGHT // ENGINE")}</span>
+            <strong>{t("Armored Assault Locomotive")}</strong>
+            <p>{t("Heavily armored diesel locomotive (90 HP, 45% armor) with a wedge ram prow. Destroying the locomotive halts the entire armored train in place, while surviving combat cars continue firing as stationary pillboxes.")}</p>
+          </article>
+
+          <article id="armored-turret-car" class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("RAIL ARTILLERY // 360° TURRET")}</span>
+            <strong>{t("Armored Artillery Rail Car")}</strong>
+            <p>{t("Sloped armored rail car (48 HP, 35% armor) mounting a 360° tank cannon turret (22 DMG, 20% penetration). Destroying the car disables its turret while the rest of the train keeps rolling.")}</p>
+          </article>
+
+          <article id="armored-rocket-car" class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("RAIL SUPPORT // MLRS &amp; APS")}</span>
+            <strong>{t("Armored Rocket &amp; APS Rail Car")}</strong>
+            <p>{t("Missile &amp; active-defense rail car (42 HP, 28% armor) firing 2-rocket salvos and shielding nearby cars with a 4-charge Active Protection System (APS). Appears as both hostile patrols and allied escort trains.")}</p>
+          </article>
+        </div>
+
         <div class="menu-actions" style="margin-top:28px;">
           <a class="menu-primary" href={h("./campaign")}>{t("Deploy to Campaign →")}</a>
           <a class="menu-secondary" href={h("./arsenal")}>{t("Tank Arsenal &amp; Upgrades")}</a>

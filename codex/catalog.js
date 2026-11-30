@@ -23,6 +23,7 @@ import {
   TANK_CONFIGS,
   TANK_TYPES,
 } from '../public/src/game/vehicles/tanks.js';
+import { TRAIN_UNIT_CONFIGS, TRAIN_UNIT_TYPES } from '../public/src/game/vehicles/trains.js';
 import { SURFACE_CATALOG, SURFACE_CONFIGS, SURFACE_TYPES } from '../public/src/game/terrains/surfaces.js';
 import { CAR_PAINT_COLORS } from '../public/src/game/terrains/tactical-models.js';
 import { LANDMARK_SPECS } from '../public/src/game/terrains/landmarks.js';
@@ -352,7 +353,7 @@ export const CODEX_CATEGORIES = Object.freeze([
   Object.freeze({
     id: 'TANKS',
     label: 'TANKS & ARMOR',
-    count: 17,
+    count: 20,
     icon: '◈',
   }),
   Object.freeze({
@@ -456,6 +457,56 @@ export const CODEX_ITEMS = Object.freeze([
         { label: bossCfg.specialFeatureLabel, value: bossCfg.specialFeatureValue },
       ],
       spawnEnemy: bossCfg.enemyClass,
+    });
+  }),
+
+  ...[
+    {
+      id: 'armored_locomotive',
+      kind: TRAIN_UNIT_TYPES.ARMORED_LOCOMOTIVE,
+      code: 'TRAIN-01 // LOCOMOTIVE',
+      badge: 'Armored Assault Engine',
+      accentHex: '#DC2626',
+      summary:
+        'Heavily armored diesel assault locomotive with a sloped ram prow. Destroying the locomotive halts the entire armored train in place, while surviving combat cars continue firing as stationary pillboxes.',
+      extraSpec: { label: 'RAM & DESTRUCTION', value: '28 Ram DMG · Halts train on 0 HP' },
+    },
+    {
+      id: 'armored_turret_car',
+      kind: TRAIN_UNIT_TYPES.ARMORED_TURRET_CAR,
+      code: 'TRAIN-02 // ARTILLERY CAR',
+      badge: '360° Turret Rail Car',
+      accentHex: '#EF4444',
+      summary:
+        'Sloped armored combat car mounting an independent 360° tank cannon turret. Destroying the car disables its turret while the rest of the train keeps rolling.',
+      extraSpec: { label: 'ARMAMENT', value: '22 DMG · 20% Pen · 2.4s Reload' },
+    },
+    {
+      id: 'armored_rocket_car',
+      kind: TRAIN_UNIT_TYPES.ARMORED_ROCKET_CAR,
+      code: 'TRAIN-03 // ROCKET & APS CAR',
+      badge: 'MLRS & Active Protection',
+      accentHex: '#F97316',
+      summary:
+        'Armored support car armed with a rotating twin MLRS pod firing 2-rocket salvos and a 4-charge Active Protection System (APS) that intercepts incoming hostile shells and missiles.',
+      extraSpec: { label: 'ARMAMENT & APS', value: '2×16 DMG Rockets · 4-Charge APS (4.8m)' },
+    },
+  ].map((entry) => {
+    const cfg = TRAIN_UNIT_CONFIGS[entry.kind];
+    return Object.freeze({
+      id: entry.id,
+      category: 'TANKS',
+      code: entry.code,
+      name: cfg.name,
+      badge: entry.badge,
+      accentHex: entry.accentHex,
+      armoredTrainKind: entry.kind,
+      summary: entry.summary,
+      specs: [
+        { label: 'MAX HP / ARMOR', value: `${cfg.maxHP} HP / ${cfg.armor}% Armor` },
+        { label: 'FACTIONS', value: 'Enemy Patrols & Allied Escort' },
+        entry.extraSpec,
+      ],
     });
   }),
 
