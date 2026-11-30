@@ -159,6 +159,11 @@ export class TrainController {
             kind,
             colorIndex: i % 4,
           }))
+        : override?.armored
+        ? defaultList.map((kind, i) => ({
+            kind,
+            colorIndex: (idx + i) % 4,
+          }))
         : placed?.specs?.length
         ? placed.specs
         : defaultList.map((kind, i) => ({
