@@ -917,9 +917,11 @@ export class TrainController {
   /** Applies shell/missile/splash damage to a train unit and triggers modular or full wreck on 0 HP. */
   damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0) {
     if (!unit.alive || train.destroyed) return;
+    const rawAmount = Number(amount);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
     const effAmount = unit.cfg.isArmored
-      ? Math.max(1, computeEffectiveDamage(amount, penetration, unit.cfg.armor || 0))
-      : amount;
+      ? Math.max(1, computeEffectiveDamage(rawAmount, penetration, unit.cfg.armor || 0))
+      : rawAmount;
     unit.hp = Math.max(0, unit.hp - effAmount);
     const engine = this.engine;
     sound.playSteelHit?.({ x: hitX, z: hitZ });
