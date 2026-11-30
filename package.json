@@ -1,11 +1,11 @@
 {
   "name": "battle-tank",
   "private": true,
-  "version": "4.20.5",
+  "version": "4.21.0",
   "packageManager": "pnpm@12.21.0",
   "type": "module",
   "scripts": {
-    "dev": "astro dev --root site --port 4321",
+    "dev": "astro dev --root site --port 3000",
     "producer": "pnpm dlx serve . -l 3001",
     "start": "pnpm run build:site && pnpm dlx serve dist/site -l 3000",
     "build": "pnpm run lint && pnpm run build:site",

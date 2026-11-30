@@ -6,34 +6,7 @@ import { formatSurvivalDuration } from './contract-hud.js';
 import { setHidden, setHtml } from './dom-helpers.js';
 import { t } from '../i18n/index.js';
 import { getNewlyUnlockedAirSupport } from '../sim/medals.js';
-
-export function renderBattlefieldLoaderHtml() {
-  return `
-    <div class="battlefield-loader" role="status" aria-live="polite">
-      <span class="btn-rivet top-left" aria-hidden="true"></span>
-      <span class="btn-rivet top-right" aria-hidden="true"></span>
-      <span class="btn-rivet bottom-left" aria-hidden="true"></span>
-      <span class="btn-rivet bottom-right" aria-hidden="true"></span>
-      <div class="battlefield-loader-radar" aria-hidden="true">
-        <div class="battlefield-loader-sweep"></div>
-        <svg class="battlefield-loader-tank" viewBox="0 0 48 22" fill="currentColor">
-          <path d="M18 4h11l2 4h14v2.5H31l1.5 3.5H13l3-6h2V4zm-8 10h28l4 4H6l4-4zm2 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
-        </svg>
-      </div>
-      <div class="battlefield-loader-kicker">${t('BATTLEFIELD DEPLOYMENT')}</div>
-      <h1 class="battlefield-loader-title">${t('DEPLOYING UNIT')}</h1>
-      <p class="battlefield-loader-sub">${t('Initializing 3D tactical arena…')}</p>
-      <div class="battlefield-loader-track" aria-hidden="true">
-        <div class="battlefield-loader-bar"></div>
-      </div>
-      <div class="battlefield-loader-steps" aria-hidden="true">
-        <span>${t('TEXTURES')}</span>
-        <span>${t('TERRAIN')}</span>
-        <span>${t('SYSTEMS')}</span>
-      </div>
-    </div>
-  `;
-}
+import { updateBattlefieldLoader } from './battlefield-loader.js';
 
 const SHOW_REWARDED_AD_SLOT = false;
 
@@ -521,7 +494,7 @@ export function renderStatusModal({ statusModal, state, hud, currentSector, accu
   // Keep the deployment loader up while the engine compiles the new map's shaders.
   if (hud.warmingUp) {
     setHidden(statusModal, false);
-    if (!statusModal.querySelector('.battlefield-loader')) setHtml(statusModal, renderBattlefieldLoaderHtml());
+    updateBattlefieldLoader(statusModal, state.loader, state.upgrades);
     return;
   }
   if (
@@ -538,7 +511,7 @@ export function renderStatusModal({ statusModal, state, hud, currentSector, accu
 
   setHidden(statusModal, false);
   if (hud.status === GameStatus.MENU) {
-    setHtml(statusModal, renderBattlefieldLoaderHtml());
+    updateBattlefieldLoader(statusModal, state.loader, state.upgrades);
   } else if (hud.status === GameStatus.PAUSED) {
     setHtml(statusModal, renderPausedModal(state, hud, currentSector));
   } else if (hud.status === GameStatus.VICTORY) {

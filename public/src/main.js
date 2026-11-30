@@ -37,7 +37,12 @@ import { renderNorthUpSensorMinimap } from './ui/minimap.js';
 import { renderContractHud } from './ui/contract-hud.js';
 import { renderBattlefieldHud } from './ui/battle-hud.js';
 import { renderAirReconHud } from './ui/air-recon-hud.js';
-import { renderBattlefieldLoaderHtml, renderStatusModal } from './ui/status-modal.js';
+import { renderStatusModal } from './ui/status-modal.js';
+import {
+  advanceLoaderStage,
+  createLoaderState,
+  updateBattlefieldLoader,
+} from './ui/battlefield-loader.js';
 import { setupDelegatedEvents } from './ui/battle-events.js';
 import {
   MAX_TABLET_VIEWPORT_WIDTH,
@@ -172,7 +177,16 @@ const state = {
     shotsHit: 0,
     statusMessage: null,
   },
+  loader: createLoaderState(),
 };
+
+function setLoaderStage(stage, sectorIndex = undefined) {
+  advanceLoaderStage(state.loader, stage, sectorIndex);
+  const statusModal = document.getElementById('status-modal');
+  if (statusModal && !statusModal.classList.contains('hidden')) {
+    updateBattlefieldLoader(statusModal, state.loader, state.upgrades);
+  }
+}
 
 state.upgrades = loadUpgrades();
 
@@ -206,6 +220,8 @@ let resolveEngineReady;
 const engineReady = new Promise((resolve) => (resolveEngineReady = resolve));
 
 function initApp() {
+  const earlyBoot = window.__btStopEarlyLoader?.() || null;
+  if (earlyBoot) state.loader = createLoaderState(state.loader.sectorIndex, earlyBoot);
   const root = document.getElementById('root');
   if (!root) return;
 
@@ -234,15 +250,28 @@ function initApp() {
   }
 
   const statusModal = document.getElementById('status-modal');
-  if (getLocale() !== 'en') {
-    // The prerendered shell is English: localize the garage label and the deployment loader.
-    document.getElementById('upgrade-drawer')?.setAttribute('aria-label', t('Vehicle maintenance garage'));
-    if (statusModal?.querySelector('.battlefield-loader')) setHtml(statusModal, renderBattlefieldLoaderHtml());
-  }
   if (statusModal?.dataset?.page) {
     state.menuPage = statusModal.dataset.page;
   } else if (document.body?.dataset?.page && document.body.dataset.page !== 'home') {
     state.menuPage = document.body.dataset.page;
+  }
+  if (state.menuPage === 'battlefield') {
+    const initialTarget = resolveBattlefieldTarget();
+    if (!initialTarget.redirect && Number.isInteger(initialTarget.index)) {
+      state.loader.sectorIndex = initialTarget.index;
+    }
+  } else if (CONTRACT_IDS.includes(state.menuPage)) {
+    const idx = SECTORS.findIndex(
+      (sector) => sector.mapId === state.menuPage || sector.contractId === state.menuPage
+    );
+    if (idx >= 0) state.loader.sectorIndex = idx;
+  }
+  if (getLocale() !== 'en') {
+    // The prerendered shell is English: localize the garage label and the deployment loader.
+    document.getElementById('upgrade-drawer')?.setAttribute('aria-label', t('Vehicle maintenance garage'));
+  }
+  if (statusModal?.querySelector('.battlefield-loader')) {
+    updateBattlefieldLoader(statusModal, state.loader, state.upgrades);
   }
 
   const mountEl = document.getElementById('canvas-mount');
@@ -698,8 +727,14 @@ async function startSector(sectorIndex) {
     if (state.showUpgradeDrawer) engine?.setGarageOpen(false);
     state.showUpgradeDrawer = false;
     engine?.setInspectMode(false);
+    if (state.hud.status !== GameStatus.MENU) {
+      state.loader = createLoaderState(sectorIndex);
+    }
+    setLoaderStage('assets', sectorIndex);
     await engine?.waitForSectorModels?.(sectorIndex);
-    await engine?.startSectorWarm(sectorIndex);
+    await engine?.startSectorWarm(sectorIndex, {
+      onStage: (stage) => setLoaderStage(stage, sectorIndex),
+    });
     const preloadAirAndDrone = () => {
       engine?.airSupportController?.preloadGlbModels?.();
       engine?.reconDroneController?.preloadGlbModel?.();
@@ -793,9 +828,9 @@ function renderUI(forceModals = false) {
     }
     setHidden(statusModal, false);
     if (statusModal.dataset.page !== state.menuPage) {
-      setHtml(statusModal, renderBattlefieldLoaderHtml());
       statusModal.dataset.page = state.menuPage;
     }
+    updateBattlefieldLoader(statusModal, state.loader, state.upgrades);
     return;
   }
   if (statusModal) delete statusModal.dataset.page;

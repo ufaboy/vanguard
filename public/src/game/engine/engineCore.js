@@ -433,15 +433,20 @@ export class TankGameEngine {
    * the freshly built map is compiled and its textures are on the GPU. Without this the
    * first combat frame compiles the whole map synchronously (seconds on ANGLE / D3D).
    */
-  async startSectorWarm(sectorIdx) {
+  async startSectorWarm(sectorIdx, { onStage } = {}) {
     if (this.isSoftwareGl) {
+      onStage?.('sector');
       this.startSector(sectorIdx);
+      onStage?.('ready');
       return;
     }
     this.isWarmingUp = true;
     try {
+      onStage?.('sector');
       this.startSector(sectorIdx);
+      onStage?.('shaders');
       await this.prewarmScene();
+      onStage?.('ready');
     } finally {
       this.isWarmingUp = false;
       this.emitHudUpdate();

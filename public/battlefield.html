@@ -74,6 +74,44 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./src/index.css" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0B0F17; color: #F8FAFC; font-family: system-ui, -apple-system, sans-serif; }
+      #status-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.85); padding: 16px; }
+      #status-modal.hidden { display: none; }
+      .battlefield-terminal { position: relative; width: min(1160px, 95vw); height: min(700px, 90vh); padding: 26px 32px 24px; display: flex; flex-direction: column; gap: 20px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; background: linear-gradient(165deg, #111827 0%, #090d14 100%); border: 1.5px solid rgba(245, 158, 11, 0.45); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78); box-sizing: border-box; overflow: hidden; }
+      .bf-term-header { flex-shrink: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(148, 163, 184, 0.22); }
+      .bf-term-kicker { font-size: 14px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #f59e0b; margin-bottom: 6px; }
+      .bf-term-title { font-size: clamp(24px, 2.5vw, 34px); font-weight: 800; line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; color: #f8fafc; margin: 0; }
+      .bf-term-mode-badge { flex-shrink: 0; padding: 8px 16px; border-radius: 4px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); color: #fde68a; font-size: 14px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+      .bf-term-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: stretch; }
+      .bf-term-left, .bf-term-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; }
+      .bf-term-panel { background: rgba(11, 15, 23, 0.92); border: 1px solid rgba(71, 85, 105, 0.55); border-radius: 5px; padding: 16px 18px; }
+      .bf-term-panel-label { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #94a3b8; margin-bottom: 12px; }
+      .bf-term-minimap-wrap { position: relative; width: 220px; height: 220px; flex-shrink: 0; margin: 0 auto 12px; border: 1.5px solid rgba(245, 158, 11, 0.4); border-radius: 4px; overflow: hidden; background: #0d1422; }
+      .bf-term-minimap { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+      .bf-term-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 13px; font-weight: 600; color: #cbd5e1; }
+      .bf-term-legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .bf-term-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+      .bf-term-vanguard-specs { min-height: 86px; }
+      .bf-term-specs-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+      .bf-term-spec-pill { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; background: #0f172a; border: 1px solid rgba(71, 85, 105, 0.55); border-radius: 4px; }
+      .bf-term-spec-k { font-size: 12px; font-weight: 700; color: #94a3b8; letter-spacing: 0.08em; }
+      .bf-term-spec-v { font-size: 17px; font-weight: 800; color: #f8fafc; margin-top: 2px; }
+      .bf-term-intel { min-height: 88px; }
+      .bf-term-log-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+      .bf-term-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+      .bf-term-log-line { font-size: 16px; line-height: 1.5; color: #94a3b8; }
+      .bf-term-log-line.is-latest { font-size: 17px; font-weight: 700; color: #fef3c7; }
+      .bf-term-log-prefix { color: #f59e0b; font-weight: 800; margin-right: 6px; }
+      .bf-term-footer { flex-shrink: 0; padding-top: 8px; border-top: 1px solid rgba(148, 163, 184, 0.22); }
+      .bf-term-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+      .bf-term-steps { display: flex; flex-wrap: wrap; gap: 12px; }
+      .bf-term-step { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 4px; border: 1px solid rgba(71, 85, 105, 0.45); background: #0f172a; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; color: #64748b; }
+      .bf-term-step.is-active { border-color: rgba(245, 158, 11, 0.75); background: rgba(245, 158, 11, 0.14); color: #fde68a; }
+      .bf-term-pct { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: #f59e0b; }
+      .battlefield-loader-track { position: relative; width: 100%; height: 12px; background: #0f172a; border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 999px; overflow: hidden; }
+      .battlefield-loader-bar { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: linear-gradient(90deg, #d97706 0%, #f59e0b 65%, #fde68a 100%); transition: width 260ms ease-out; }
+    </style>
   </head>
   <body data-page="battlefield" class="text-slate-100 overflow-hidden">
     <div id="root"><!-- prerender:start -->
@@ -125,33 +163,143 @@
       <div id="touch-controls" class="hidden touch-controls-layer" aria-hidden="true"></div>
 
       <!-- Modal Overlays: Menu, Pause, Victory, Game Over -->
-      <div id="status-modal" class="fixed inset-0 z-30 flex items-center justify-center bg-black/75 p-4" data-page="battlefield">
-        <div class="battlefield-loader" role="status" aria-live="polite">
+      <div id="status-modal" class="fixed inset-0 z-30 flex items-center justify-center bg-black/85 p-4" data-page="battlefield">
+        <div class="battlefield-loader battlefield-terminal" role="status" aria-live="polite" data-sector-idx="">
           <span class="btn-rivet top-left" aria-hidden="true"></span>
           <span class="btn-rivet top-right" aria-hidden="true"></span>
           <span class="btn-rivet bottom-left" aria-hidden="true"></span>
           <span class="btn-rivet bottom-right" aria-hidden="true"></span>
-          <div class="battlefield-loader-radar" aria-hidden="true">
-            <div class="battlefield-loader-sweep"></div>
-            <svg class="battlefield-loader-tank" viewBox="0 0 48 22" fill="currentColor">
-              <path d="M18 4h11l2 4h14v2.5H31l1.5 3.5H13l3-6h2V4zm-8 10h28l4 4H6l4-4zm2 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
-            </svg>
+
+          <header class="bf-term-header">
+            <div class="bf-term-header-left">
+              <div class="bf-term-kicker">BATTLEFIELD DEPLOYMENT // MBT-VANGUARD</div>
+              <h1 class="bf-term-title">DEPLOYING UNIT</h1>
+            </div>
+            <div class="bf-term-mode-badge">BATTLEFIELD</div>
+          </header>
+
+          <div class="bf-term-body">
+            <aside class="bf-term-left">
+              <div class="bf-term-panel">
+                <div class="bf-term-panel-label">TACTICAL SECTOR GRID · 40×40</div>
+                <div class="bf-term-minimap-wrap">
+                  <canvas class="bf-term-minimap" width="240" height="240" aria-hidden="true"></canvas>
+                  <div class="bf-term-scanline" aria-hidden="true"></div>
+                </div>
+                <div class="bf-term-legend">
+                  <span><i style="background:#10b981"></i>HQ</span>
+                  <span><i style="background:#f59e0b"></i>ENTRY</span>
+                  <span><i style="background:#c2593f"></i>COVER</span>
+                  <span><i style="background:#1d4ed8"></i>WATER</span>
+                </div>
+              </div>
+
+              <div class="bf-term-panel">
+                <div class="bf-term-panel-label">VANGUARD TELEMETRY</div>
+                <div class="bf-term-vanguard-specs">
+                  <div class="bf-term-specs-grid">
+                    <div class="bf-term-spec-pill"><span class="bf-term-spec-k">GUN</span><span class="bf-term-spec-v">—</span></div>
+                    <div class="bf-term-spec-pill"><span class="bf-term-spec-k">CHAS</span><span class="bf-term-spec-v">—</span></div>
+                    <div class="bf-term-spec-pill"><span class="bf-term-spec-k">FRAM</span><span class="bf-term-spec-v">—</span></div>
+                    <div class="bf-term-spec-pill"><span class="bf-term-spec-k">ENG</span><span class="bf-term-spec-v">—</span></div>
+                    <div class="bf-term-spec-pill"><span class="bf-term-spec-k">ARM</span><span class="bf-term-spec-v">—</span></div>
+                  </div>
+                </div>
+              </div>
+            </aside>
+
+            <section class="bf-term-right">
+              <div class="bf-term-panel">
+                <div class="bf-term-panel-label">SECTOR RECON</div>
+                <div class="bf-term-intel">
+                  <div class="bf-term-enemy-list">
+                    <span class="bf-term-muted">Scanning hostile signatures…</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bf-term-panel bf-term-log-panel">
+                <div class="bf-term-panel-label">CREW &amp; HQ RADIO LOG</div>
+                <div class="bf-term-log">
+                  <div class="bf-term-log-line is-latest"><span class="bf-term-log-prefix">&gt;</span> Initializing 3D tactical arena…</div>
+                </div>
+              </div>
+            </section>
           </div>
-          <div class="battlefield-loader-kicker">BATTLEFIELD DEPLOYMENT</div>
-          <h1 class="battlefield-loader-title">DEPLOYING UNIT</h1>
-          <p class="battlefield-loader-sub">Initializing 3D tactical arena…</p>
-          <div class="battlefield-loader-track" aria-hidden="true">
-            <div class="battlefield-loader-bar"></div>
-          </div>
-          <div class="battlefield-loader-steps" aria-hidden="true">
-            <span>TEXTURES</span>
-            <span>TERRAIN</span>
-            <span>SYSTEMS</span>
-          </div>
+
+          <footer class="bf-term-footer">
+            <div class="bf-term-progress-row">
+              <div class="bf-term-steps">
+                <div class="bf-term-step is-active" data-step="init">
+                  <span class="bf-term-step-icon">●</span>
+                  <span class="bf-term-step-num">01</span>
+                  <span class="bf-term-step-label">ENGINE</span>
+                </div>
+                <div class="bf-term-step is-pending" data-step="assets">
+                  <span class="bf-term-step-icon">○</span>
+                  <span class="bf-term-step-num">02</span>
+                  <span class="bf-term-step-label">3D ASSETS</span>
+                </div>
+                <div class="bf-term-step is-pending" data-step="sector">
+                  <span class="bf-term-step-icon">○</span>
+                  <span class="bf-term-step-num">03</span>
+                  <span class="bf-term-step-label">TERRAIN</span>
+                </div>
+                <div class="bf-term-step is-pending" data-step="shaders">
+                  <span class="bf-term-step-icon">○</span>
+                  <span class="bf-term-step-num">04</span>
+                  <span class="bf-term-step-label">SHADERS</span>
+                </div>
+              </div>
+              <div class="bf-term-pct">12%</div>
+            </div>
+            <div class="battlefield-loader-track bf-term-track" aria-hidden="true">
+              <div class="battlefield-loader-bar bf-term-bar" style="width:12%"></div>
+            </div>
+          </footer>
         </div>
       </div>
     </div>
     </div>
+    <script>
+      (function () {
+        var root = document.querySelector('#status-modal .battlefield-terminal');
+        if (!root) return;
+        var pctEl = root.querySelector('.bf-term-pct');
+        var barEl = root.querySelector('.bf-term-bar');
+        var logEl = root.querySelector('.bf-term-log');
+        var earlyLines = [
+          'HQ uplink established. Decrypting sector coordinates…',
+          'Wiping periscope lenses and securing the coffee thermos…',
+          'Booting tactical fire-control computer…'
+        ];
+        var pct = 6;
+        var lineIdx = 0;
+        var shownLines = ['Initializing 3D tactical arena…'];
+        var timer = setInterval(function () {
+          if (pct < 16) {
+            pct += 2;
+            if (pctEl) pctEl.textContent = pct + '%';
+            if (barEl) barEl.style.width = pct + '%';
+          }
+          if (lineIdx < earlyLines.length && logEl) {
+            var prev = logEl.querySelector('.is-latest');
+            if (prev) prev.classList.remove('is-latest');
+            var line = earlyLines[lineIdx++];
+            shownLines.push(line);
+            var row = document.createElement('div');
+            row.className = 'bf-term-log-line is-latest';
+            row.innerHTML = '<span class="bf-term-log-prefix">&gt;</span> ' + line;
+            logEl.appendChild(row);
+          }
+        }, 420);
+        window.__btStopEarlyLoader = function () {
+          clearInterval(timer);
+          window.__btStopEarlyLoader = null;
+          return { progress: pct, lines: shownLines };
+        };
+      })();
+    </script>
     <noscript>
       <main style="max-width:720px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;color:#f8fafc;">
         <h1>Battlefield — BATTLE TANK</h1>
