@@ -21,10 +21,10 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 | `m` | Mud | slow (×0.68) | churned front-line tracks, wet earth |
 | `^` | Stone | top speed capped (1.5 cells/s) | rocky ground, scree, quarries, mountain slopes |
 | `M` | Swamp / bog | very slow (×0.58) | marshes, wet riverbanks, flooded fields |
-| `t` | Anti-tank trench | impassable (CH4 slow, CH5 / bridge cross) | fortified defensive ditches, anti-tank barriers |
+| `t` | Anti-tank trench | slow for tracked hulls (`CH1`–`CH5`), hover / bridge cross | fortified defensive ditches, anti-tank barriers |
 | `I` | Ice | slippery for the player | frozen lakes and rivers, glaciers, iced roads |
 | `L` | Oil slick | slightly slow, flammable (chain-ignites) | spills at depots, under and around barrels, wrecked vehicles |
-| `W` | Water | impassable (CH4 / CH5 and hover enemies cross it) | rivers, lakes, sea, canals, docks |
+| `W` | Water | impassable for tracks (`CH1`–`CH5`); hover enemies cross it | rivers, lakes, sea, canals, docks |
 
 ## Objects (`objectLayout`)
 

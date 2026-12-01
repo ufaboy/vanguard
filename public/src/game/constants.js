@@ -249,13 +249,13 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
   const directionalArmor = ARMOR_ASPECTS.some((aspect) => armorByAspect[aspect] !== armorByAspect.front);
 
   const canHover = Boolean(chassis.canHover || frame.canHover);
-  const canCrossWater = Boolean(chassis.canCrossWater || frame.canCrossWater);
+  // Only tanks with real hover (canHover) can pass over water.
+  const canCrossWater = canHover;
   const allTerrain = Boolean(chassis.allTerrain || frame.allTerrain);
-  const waterSpeedMultiplier = canHover
-    ? 1.0
-    : canCrossWater
-      ? Math.min(1.0, Math.max(0.1, Number(chassis.waterSpeedMultiplier) || 1.0))
-      : 0;
+  const allTerrainSpeedMultiplier = allTerrain
+    ? Math.min(1.0, Math.max(0.1, Number(chassis.allTerrainSpeedMultiplier) || 1.0))
+    : 1.0;
+  const waterSpeedMultiplier = canCrossWater ? 1.0 : 0;
   const sizeBlocks = Math.max(chassis.sizeBlocks || 1, frame.sizeBlocks || 1);
 
   // 5. Sight and radio come from the base; modules (e.g. a radar) may add to them.
@@ -286,6 +286,7 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
     canCrossWater,
     waterSpeedMultiplier,
     allTerrain,
+    allTerrainSpeedMultiplier,
     sizeBlocks,
     sightRadius,
     radioAlertRadius,

@@ -43,30 +43,31 @@ export const CHASSIS = Object.freeze({
     id: 'CH4',
     tier: 4,
     name: N_('CH4 Active All-Terrain Tracks'),
-    description:
-      N_('Wide grouser-pad tracks on computer-controlled hydropneumatic struts with rear water-jet propulsors and a wading snorkel: crosses deep water at reduced speed (60%) and drives over ice, sand, mud and fords with no slowdown or slip (+4 HP).'),
+    description: N_(
+      'Wide grouser-pad tracks on computer-controlled hydropneumatic struts: prevents slip on ice and oil and softens sand, swamp, stone and crater slowdowns to 80% speed (+4 HP).'
+    ),
     mass: 15,
     speedMultiplier: 1.3,
     hpBonus: 4,
     canHover: false,
-    canCrossWater: true,
-    waterSpeedMultiplier: 0.6,
+    canCrossWater: false,
     allTerrain: true,
+    allTerrainSpeedMultiplier: 0.8,
     sizeBlocks: 1,
     playerAvailable: true,
   }),
   CH5: Object.freeze({
     id: 'CH5',
     tier: 5,
-    name: N_('CH5 Grav-Hover Hybrid'),
-    description:
-      N_('Articulated quad-track bogies with integrated grav-hover thrusters for full amphibious mobility: crosses water at full speed with no slowdown or slip on any terrain (+12 HP).'),
+    name: N_('CH5 Articulated Quad-Tracks'),
+    description: N_(
+      'Articulated quad-track bogies with active suspension for full all-terrain mobility: crosses ice, sand, swamp, stone, oil and craters at full speed with no slowdown or slip (+12 HP).'
+    ),
     mass: 16,
     speedMultiplier: 1.4,
     hpBonus: 12,
-    canHover: true,
-    canCrossWater: true,
-    waterSpeedMultiplier: 1.0,
+    canHover: false,
+    canCrossWater: false,
     allTerrain: true,
     sizeBlocks: 1,
     playerAvailable: true,

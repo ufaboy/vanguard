@@ -535,7 +535,8 @@ export class PlayerController {
     engine.onIce = !canHover && !allTerrain && currentCell?.type === TileType.ICE;
     engine.onSand = !canHover && !allTerrain && currentCell?.type === TileType.SAND;
     // Traction of the cell's surface and object layers (SURFACE_CONFIGS), e.g. a crater on a road.
-    const tileMove = cellMovement(currentCell, { allTerrain, canHover });
+    const allTerrainSpeedMultiplier = engine.playerStats.allTerrainSpeedMultiplier ?? 1.0;
+    const tileMove = cellMovement(currentCell, { allTerrain, allTerrainSpeedMultiplier, canHover });
     engine.inForest = currentCell?.type === TileType.FOREST && !currentCell?.isBurning;
     engine.inSmoke =
       engine.isPointInSmoke(engine.playerX, engine.playerZ) ||
@@ -577,7 +578,7 @@ export class PlayerController {
     const surfMult = engine.onWater && !canHover
       ? waterSpeedMult
       : allTerrain && !tileMove?.affectsAllTerrain
-        ? Math.max(1.0, rawSurfMult)
+        ? Math.max(allTerrainSpeedMultiplier, rawSurfMult)
         : rawSurfMult;
     // Rough ground (STONE) caps the top speed in cells per second instead of scaling it.
     const terrainSpeedCap = (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE;

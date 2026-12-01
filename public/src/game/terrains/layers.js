@@ -275,14 +275,37 @@ const movementCache = new Map();
 function combineCellMovement(surfaceType = TileType.EMPTY, objectType = null, chassis = {}) {
   const flags =
     (chassis.allTerrain ? 1 : 0) | (chassis.canHover ? 2 : 0) | (chassis.isBoss ? 4 : 0) | (chassis.isEnemy ? 8 : 0);
-  const key = `${surfaceType}|${objectType ?? ''}|${flags}`;
+  const allTerrainMult =
+    chassis.allTerrain && !chassis.canHover && typeof chassis.allTerrainSpeedMultiplier === 'number'
+      ? Math.min(1, Math.max(0.1, chassis.allTerrainSpeedMultiplier))
+      : 1;
+  const key = `${surfaceType}|${objectType ?? ''}|${flags}|${allTerrainMult}`;
   if (movementCache.has(key)) return movementCache.get(key);
 
   const sCfg = tileConfig(surfaceType);
   const oCfg = objectType != null ? tileConfig(objectType) : null;
   let movement = null;
+  let appliedAllTerrainPenalty = false;
   for (const [cfg, tileType] of [[sCfg, surfaceType], [oCfg, objectType]]) {
-    if (!movementApplies(cfg, tileType, chassis)) continue;
+    if (!movementApplies(cfg, tileType, chassis)) {
+      if (
+        allTerrainMult < 1 &&
+        hasMovement(cfg) &&
+        !(chassis.isEnemy && cfg.playerOnlyTraction) &&
+        !(chassis.isBoss && tileType === TileType.RUBBLE) &&
+        tileType !== TileType.TRENCH &&
+        !cfg.affectsAllTerrain
+      ) {
+        movement ||= { id: '', label: '', lowTraction: false, affectsAllTerrain: false };
+        if (!appliedAllTerrainPenalty) {
+          movement.speedMultiplier = (movement.speedMultiplier ?? 1) * allTerrainMult;
+          appliedAllTerrainPenalty = true;
+        }
+        movement.id = cfg.surfaceType.toLowerCase();
+        movement.label = cfg.hudLabel || cfg.name;
+      }
+      continue;
+    }
     movement ||= { id: '', label: '', lowTraction: false, affectsAllTerrain: false };
     for (const field of MOVEMENT_FIELDS) {
       if (typeof cfg[field] === 'number') movement[field] = (movement[field] ?? 1) * cfg[field];

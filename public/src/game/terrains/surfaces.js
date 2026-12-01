@@ -206,11 +206,10 @@ export const SURFACE_CONFIGS = Object.freeze({
     blocksProjectiles: false,
     blocksLineOfSight: false,
     description:
-      'Deep water moat that blocks standard tracked chassis (CH1–CH3). Shells and missiles fly freely across water. Crossable at reduced speed (60%) with CH4 All-Terrain or at full speed with CH5 Grav-Hover.',
+      'Deep water moat that blocks all tracked chassis (CH1–CH5). Shells and missiles fly freely across water. Only true hover units (Hover Raiders and Hydra) can cross.',
     specs: Object.freeze([
-      Object.freeze({ label: 'TRACKED CHASSIS (CH1–CH3)', value: 'Impassable (Blocks movement)' }),
-      Object.freeze({ label: 'CH4 ALL-TERRAIN', value: 'Crossable at 60% speed (Wading)' }),
-      Object.freeze({ label: 'CH5 GRAV-HOVER', value: 'Full-speed crossing (Hover)' }),
+      Object.freeze({ label: 'TRACKED CHASSIS (CH1–CH5)', value: 'Impassable (Blocks movement)' }),
+      Object.freeze({ label: 'HOVER UNITS', value: 'Full-speed crossing (Hover)' }),
       Object.freeze({ label: 'PROJECTILES', value: 'Unobstructed line of fire' }),
     ]),
   }),
@@ -239,11 +238,11 @@ export const SURFACE_CONFIGS = Object.freeze({
     brakingDrag: 1.8,
     hoverIgnoresSlip: true,
     description:
-      'Specular frozen surface that reduces track traction (acceleration drops from 22.0 to 4.5, braking drag drops from 14.0 to 1.8), causing heavy tanks to drift on turns. CH4 All-Terrain and CH5 Grav-Hover chassis ignore ice slippage.',
+      'Specular frozen surface that reduces track traction (acceleration drops from 22.0 to 4.5, braking drag drops from 14.0 to 1.8), causing heavy tanks to drift on turns. CH4 Active All-Terrain (at 80% speed) and CH5 Articulated Quad-Tracks (full speed) ignore ice slippage.',
     specs: Object.freeze([
       Object.freeze({ label: 'ACCELERATION', value: '4.5 (vs 22.0 on dry ground)' }),
       Object.freeze({ label: 'BRAKING DRAG', value: '1.8 (vs 14.0 on dry ground)' }),
-      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 / CH5 chassis ignore ice drift' }),
+      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 (80% speed) / CH5 (100% speed) ignore ice drift' }),
     ]),
   }),
 
@@ -264,10 +263,10 @@ export const SURFACE_CONFIGS = Object.freeze({
     maxSpeedCells: 1.5,
     hudLabel: 'Rocky Ground',
     description:
-      'Broken bedrock and loose boulders. Tracked hulls crawl across it at no more than 1.5 cells per second, however powerful the engine; CH4 All-Terrain and CH5 Grav-Hover chassis keep full speed. A solid foundation for walls, decorations, and facilities.',
+      'Broken bedrock and loose boulders. Tracked hulls crawl across it at no more than 1.5 cells per second, however powerful the engine; CH4 Active All-Terrain runs at 80% speed and CH5 Articulated Quad-Tracks keep full speed. A solid foundation for walls, decorations, and facilities.',
     specs: Object.freeze([
       Object.freeze({ label: 'PASSABILITY', value: 'All tracked & hover vehicles' }),
-      Object.freeze({ label: 'TOP SPEED', value: 'Capped at 1.5 cells/s (CH4 / CH5 / Hover immune)' }),
+      Object.freeze({ label: 'TOP SPEED', value: 'Capped at 1.5 cells/s (CH4 80%, CH5 / Hover immune)' }),
     ]),
   }),
 
@@ -428,10 +427,10 @@ export const SURFACE_CONFIGS = Object.freeze({
     acceleration: 16.5,
     brakingDrag: 18.0,
     description:
-      'Granular scorched sand remaining after incinerated woodland. Reduces movement speed by 22% for conventional chassis. All-Terrain (CH4/CH5) and Grav-Hover chassis traverse with zero speed penalty.',
+      'Granular scorched sand remaining after incinerated woodland. Reduces movement speed by 22% for conventional chassis. CH4 Active All-Terrain traverses at 80% speed, while CH5 Articulated Quad-Tracks and hover units cross with zero penalty.',
     specs: Object.freeze([
       Object.freeze({ label: 'PASSABILITY', value: 'All vehicles' }),
-      Object.freeze({ label: 'TRACTION', value: '78% speed (CH4/CH5/Hover immune)' }),
+      Object.freeze({ label: 'TRACTION', value: '78% speed (CH4 80%, CH5 / Hover immune)' }),
       Object.freeze({ label: 'OPTICAL COVER', value: 'None (exposed)' }),
     ]),
   }),
@@ -512,9 +511,9 @@ export const SURFACE_CONFIGS = Object.freeze({
     brakeMultiplier: 0.9,
     hudLabel: 'Anti-Tank Trench',
     description:
-      'Deep excavated anti-tank ditch blocking conventional tracked tanks (CH1–CH3). Only All-Terrain (CH4, with slowdown), Grav-Hover (CH5), or bridged crossings can pass; shells fly over unimpeded.',
+      'Deep excavated anti-tank ditch that slows all tracked tanks (CH1–CH5). Only true hover units or bridged crossings pass without slowdown; shells fly over unimpeded.',
     specs: Object.freeze([
-      Object.freeze({ label: 'PASSABILITY', value: 'CH4 (slow), CH5 Hover, or Bridge' }),
+      Object.freeze({ label: 'PASSABILITY', value: 'Tracked (slow), Hover, or Bridge' }),
       Object.freeze({ label: 'PROJECTILES', value: 'Unobstructed line of fire' }),
       Object.freeze({ label: 'TACTICAL ROLE', value: 'Channeling & flank denial' }),
     ]),
@@ -541,10 +540,10 @@ export const SURFACE_CONFIGS = Object.freeze({
     lowTraction: true,
     hudLabel: 'Snowfield',
     description:
-      'Deep alpine snowpack that slows conventional tracks by 16% and increases braking drift. All-Terrain (CH4/CH5) and Grav-Hover chassis keep full traction.',
+      'Deep alpine snowpack that slows conventional tracks by 16% and increases braking drift. CH4 Active All-Terrain holds traction at 80% speed, while CH5 Articulated Quad-Tracks and hover units keep full speed.',
     specs: Object.freeze([
       Object.freeze({ label: 'TRACTION', value: '84% speed, light braking drift' }),
-      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 / CH5 / Hover immune' }),
+      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 (80% speed) / CH5 / Hover immune' }),
       Object.freeze({ label: 'PROJECTILES', value: 'Unobstructed line of fire' }),
     ]),
   }),
@@ -597,10 +596,10 @@ export const SURFACE_CONFIGS = Object.freeze({
     brakeMultiplier: 0.9,
     hudLabel: 'Mud',
     description:
-      'Water-soaked mud rutting that slows conventional tracked hulls by 32% and softens hull turning. All-Terrain (CH4/CH5) and Grav-Hover chassis cross without penalty.',
+      'Water-soaked mud rutting that slows conventional tracked hulls by 32% and softens hull turning. CH4 Active All-Terrain crosses at 80% speed without turn loss, while CH5 Articulated Quad-Tracks and hover units cross with zero penalty.',
     specs: Object.freeze([
       Object.freeze({ label: 'TRACTION', value: '68% speed, 72% turn rate' }),
-      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 / CH5 / Hover immune' }),
+      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 (80% speed) / CH5 / Hover immune' }),
       Object.freeze({ label: 'CONSTRUCTION', value: 'Soft ground (no heavy structures)' }),
     ]),
   }),
@@ -709,10 +708,10 @@ export const SURFACE_CONFIGS = Object.freeze({
     brakeMultiplier: 0.85,
     hudLabel: 'Deep Swamp',
     description:
-      'Waterlogged bog and deep mud that slows conventional tracked tanks by 42% and reduces hull turn rate. All-Terrain (CH4/CH5) and Grav-Hover chassis cross without penalty.',
+      'Waterlogged bog and deep mud that slows conventional tracked tanks by 42% and reduces hull turn rate. CH4 Active All-Terrain crosses at 80% speed without turn loss, while CH5 Articulated Quad-Tracks and hover units cross with zero penalty.',
     specs: Object.freeze([
       Object.freeze({ label: 'TRACTION', value: '58% speed, 65% turn rate' }),
-      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 / CH5 / Hover immune' }),
+      Object.freeze({ label: 'ALL-TERRAIN BYPASS', value: 'CH4 (80% speed) / CH5 / Hover immune' }),
       Object.freeze({ label: 'PROJECTILES', value: 'Unobstructed line of fire' }),
     ]),
   }),
