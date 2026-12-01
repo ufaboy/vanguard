@@ -33,7 +33,7 @@ export default {
   "Road to the Capital": "En route vers la Capitale",
   "Battle across 7 distinct regions — from city outskirts and frozen highlands to the industrial belt — completing extermination, stronghold assault, and HQ base-defense missions.": "Combattez dans 7 régions distinctes — de la périphérie urbaine aux hauts plateaux gelés jusqu'à la ceinture industrielle — en accomplissant des missions d'extermination, d'assaut de forteresse et de défense du QG.",
   "ENDLESS SURVIVAL": "SURVIE INFINIE",
-  "Iron Crucible &amp; Paris Last Stand": "Iron Crucible &amp; Paris Last Stand",
+  "Iron Crucible &amp; Paris Last Stand": "Iron Crucible et Paris Last Stand",
   "Hold out against escalating armored waves and rotating Sector Bosses on dedicated survival arenas, pushing your score and tactical endurance as far as possible.": "Résistez à des vagues blindées croissantes et à des Boss de Secteur en rotation sur des arènes de survie dédiées pour repousser votre score et votre endurance tactique.",
   "SPECIAL CONTRACTS": "CONTRATS SPÉCIAUX",
   "High-Risk Operations": "Opérations à haut risque",

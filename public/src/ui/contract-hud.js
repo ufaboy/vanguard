@@ -73,7 +73,7 @@ export function renderContractHud(hud) {
              <span class="text-base leading-none">⏱</span>
              <div>
                <div class="text-[11px]">${t('WAVE {wave} CLEARED · NEXT WAVE IN {sec}s', { wave: sv.wave, sec: Math.ceil(sv.waveTimer) })}</div>
-               <div class="text-[9px] text-teal-300">${t('REPAIR & UPGRADE AT ÉLYSÉE HQ [U] OR CALL WAVE [N]')}</div>
+               <div class="text-[9px] text-teal-300">${t('REPAIR & UPGRADE AT ÉLYSÉE HQ [G] OR CALL WAVE [N]')}</div>
              </div>
            </div>`
         : `<div class="px-3 py-1.5 rounded border ${
@@ -134,7 +134,7 @@ export function renderContractHud(hud) {
               <div>
                 <div class="font-bold text-xs uppercase text-white">${t('NEXT: WAVE {n} ({edge}) — {title}', { n: sv.nextWaveNumber, edge: t(String(sv.nextWaveEdge || 'north').toUpperCase()), title: t(sv.nextWaveTitle) })}</div>
                 <div class="text-[10px] ${sv.nextWaveIsBoss ? 'text-red-300 font-bold' : 'text-teal-300'}">
-                  ${sv.nextWaveIsBoss ? `⚠ ${t('SECTOR BOSS WAVE ({name})', { name: sv.nextWaveBossName })}` : t('FIELD SUPPLY CRATES DEPLOYED · VISIT ÉLYSÉE HQ [U] TO UPGRADE')}
+                  ${sv.nextWaveIsBoss ? `⚠ ${t('SECTOR BOSS WAVE ({name})', { name: sv.nextWaveBossName })}` : t('FIELD SUPPLY CRATES DEPLOYED · VISIT ÉLYSÉE HQ [G] TO UPGRADE')}
                 </div>
               </div>
             </div>

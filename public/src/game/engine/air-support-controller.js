@@ -16,6 +16,7 @@ import {
   INFERNO,
   LAND_MINE,
   TANK_HIT_RADIUS,
+  computeAirDropCost,
   computeEffectiveDamage,
 } from '../constants.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
@@ -38,7 +39,9 @@ const STRIKE_MISSION_KINDS = new Set(['BOMBER_FLYBY', 'AIR_ORDNANCE', 'AIR_MINE'
 
 /** Returns true when an airborne mission belongs to one of the STRIKE_VARIANTS. */
 export function isActiveAirStrikeMission(mission) {
-  return Boolean(mission && STRIKE_MISSION_KINDS.has(mission.kind));
+  if (!mission || !STRIKE_MISSION_KINDS.has(mission.kind)) return false;
+  if (mission.kind === 'BOMBER_FLYBY' && mission.isAirDrop) return false;
+  return true;
 }
 
 const EMPTY_MINE_SURFACES = new Set([
@@ -262,6 +265,16 @@ export class AirSupportController {
     return (this.engine.airSupportMissions || []).some(isActiveAirStrikeMission);
   }
 
+  hasActiveRepairDrone() {
+    return (this.engine.airSupportMissions || []).some((m) => m.kind === 'REPAIR_DRONE');
+  }
+
+  getAirDropCost() {
+    const hq = this.engine.getHqBonuses?.();
+    const shells = hq?.airdropShells ?? AIR_SUPPORT.AIRDROP.shells;
+    return computeAirDropCost(shells);
+  }
+
   getPlayerRankId() {
     if (this.engine.playerRankOverride) return this.engine.playerRankOverride;
     const save = this.engine.campaignSaveRepo?.loadPlayerSave?.();
@@ -292,24 +305,22 @@ export class AirSupportController {
       return false;
     }
 
-    if ((type === 'STRIKE' || type === 'MINES') && this.hasActiveStrike()) {
-      engine.setStatusBanner(t('AIR STRIKE ALREADY IN PROGRESS'), 2.0);
-      return false;
-    }
-
-    if (type !== 'STRIKE' && !this.canAfford(cfg.cost)) {
-      engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: cfg.cost }), 2.0);
-      return false;
-    }
-    if (type === 'STRIKE') {
-      const unlockedCosts = Object.entries(STRIKE_VARIANTS)
-        .filter(([variantId]) => this.isStrikeVariantUnlocked(variantId))
-        .map(([, variantCfg]) => variantCfg.cost);
-      const minStrikeCost = unlockedCosts.length > 0
-        ? Math.min(...unlockedCosts)
-        : AIR_SUPPORT.STRIKE_BOMBS.cost;
-      if (!this.canAfford(minStrikeCost)) {
-        engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: minStrikeCost }), 2.0);
+    if (type === 'STRIKE' || type === 'MINES') {
+      if (this.hasActiveStrike()) {
+        engine.setStatusBanner(t('AIR STRIKE ALREADY IN PROGRESS'), 2.0);
+        return false;
+      }
+      if ((engine.airStrikeCooldown || 0) > 0) {
+        engine.setStatusBanner(
+          t('AIR STRIKE ON COOLDOWN ({sec}s)', { sec: Math.ceil(engine.airStrikeCooldown) }),
+          2.0
+        );
+        return false;
+      }
+    } else if (type === 'AIRDROP') {
+      const dropCost = this.getAirDropCost();
+      if (!this.canAfford(dropCost)) {
+        engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: dropCost }), 2.0);
         return false;
       }
     }
@@ -378,17 +389,26 @@ export class AirSupportController {
       return false;
     }
 
-    if ((targeting.type === 'STRIKE' || targeting.type === 'MINES') && this.hasActiveStrike()) {
-      engine.setStatusBanner(t('AIR STRIKE ALREADY IN PROGRESS'), 2.0);
-      return false;
+    if (targeting.type === 'STRIKE' || targeting.type === 'MINES') {
+      if (this.hasActiveStrike()) {
+        engine.setStatusBanner(t('AIR STRIKE ALREADY IN PROGRESS'), 2.0);
+        return false;
+      }
+      if ((engine.airStrikeCooldown || 0) > 0) {
+        engine.setStatusBanner(
+          t('AIR STRIKE ON COOLDOWN ({sec}s)', { sec: Math.ceil(engine.airStrikeCooldown) }),
+          2.0
+        );
+        return false;
+      }
+    } else if (targeting.type === 'AIRDROP') {
+      const dropCost = this.getAirDropCost();
+      if (!this.canAfford(dropCost)) {
+        engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: dropCost }), 2.0);
+        return false;
+      }
+      this.spendCredits(dropCost);
     }
-
-    if (!this.canAfford(cfg.cost)) {
-      engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: cfg.cost }), 2.0);
-      return false;
-    }
-
-    this.spendCredits(cfg.cost);
     const { type, strikeVariant } = targeting;
     engine.airSupportTargeting = null;
     engine.airCamTarget = null;
@@ -489,23 +509,59 @@ export class AirSupportController {
     }
   }
 
-  /** Spawns an invulnerable repair drone that restores all damaged subsystems and +20 HP. */
+  /** Spawns an invulnerable repair drone that restores all damaged subsystems/components and +HP. */
   callAirRepair() {
     const { engine } = this;
     if (engine.status !== GameStatus.PLAYING) return false;
     if (engine.playerHp <= DURABILITY.ZERO_HP || engine.isGarageOpen || engine.isAdPaused) {
       return false;
     }
+    if (this.hasActiveRepairDrone()) {
+      engine.setStatusBanner(t('REPAIR DRONE ALREADY ACTIVE'), 2.0);
+      return false;
+    }
+    if ((engine.airRepairCooldown || 0) > 0) {
+      engine.setStatusBanner(
+        t('REPAIR DRONE ON COOLDOWN ({sec}s)', { sec: Math.ceil(engine.airRepairCooldown) }),
+        2.0
+      );
+      return false;
+    }
+
+    const hasDamagedComponent = Object.values(engine.componentDamage || {}).some(Boolean);
+    const hasDamagedSubsystem = Object.values(engine.subsystems || {}).some(
+      (s) => s && s.hp < s.maxHp
+    );
+    const hasDamagedPanel = Object.values(engine.playerArmorPanels || {}).some(
+      (p) => p && (p.destroyed || p.integrity < (p.maxIntegrity || 100))
+    );
+    if (
+      engine.playerHp >= engine.playerMaxHp &&
+      !hasDamagedComponent &&
+      !hasDamagedSubsystem &&
+      !hasDamagedPanel
+    ) {
+      engine.setStatusBanner(t('HULL & MODULES AT 100%'), 2.0);
+      return false;
+    }
+
     const cfg = AIR_SUPPORT.REPAIR;
     const droneCfg = DRONE_CONFIGS.REPAIR_DRONE;
     const hq = engine.getHqBonuses?.();
     const healAmount = hq?.repairHealAmount ?? droneCfg.healAmount;
     const durationSec = hq?.repairDurationSec ?? droneCfg.durationSec;
-    if (!this.canAfford(cfg.cost)) {
-      engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: cfg.cost }), 2.0);
-      return false;
+
+    const charges = engine.repairKitState?.charges ?? 0;
+    if (charges > 0) {
+      engine.repairKitState.charges = charges - 1;
+      engine.playerController?.persistRepairKitCharges?.();
+    } else {
+      if (!this.canAfford(cfg.cost)) {
+        engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: cfg.cost }), 2.0);
+        return false;
+      }
+      this.spendCredits(cfg.cost);
     }
-    this.spendCredits(cfg.cost);
 
     const launch = this.getAlliedSideLaunchPos(engine.playerX, engine.playerZ);
     const droneRig = this.createRepairDroneMesh();
@@ -525,6 +581,7 @@ export class AirSupportController {
       phase: 'approach',
       timer: 0,
       duration: durationSec,
+      totalHeal: healAmount,
       healRemaining: healAmount,
       subsystemsRepaired: false,
       sparkAcc: 0,
@@ -557,7 +614,7 @@ export class AirSupportController {
   }
 
   /** Spawns a STRATEGIC_BOMBER flyby from `launch` across `(targetX, targetZ)` and returns its flight kinematics. */
-  spawnStrategicBomberFlyby(launch, targetX, targetZ, flightSec) {
+  spawnStrategicBomberFlyby(launch, targetX, targetZ, flightSec, options = {}) {
     const { engine } = this;
     const bomberCfg = AIRCRAFT_CONFIGS.STRATEGIC_BOMBER;
     const halfSpan = (GRID_SIZE * TILE_SIZE) / 2;
@@ -586,6 +643,7 @@ export class AirSupportController {
     }
     engine.airSupportMissions.push({
       kind: 'BOMBER_FLYBY',
+      isAirDrop: Boolean(options.isAirDrop),
       x: bomberStartX,
       y: altitude,
       z: bomberStartZ,
@@ -780,7 +838,7 @@ export class AirSupportController {
     const hq = engine.getHqBonuses?.();
     const launch = this.getAlliedSideLaunchPos(dropPos.x, dropPos.z);
     engine.airSupportMissions ||= [];
-    const flyby = this.spawnStrategicBomberFlyby(launch, dropPos.x, dropPos.z, 0.25);
+    const flyby = this.spawnStrategicBomberFlyby(launch, dropPos.x, dropPos.z, 0.25, { isAirDrop: true });
     const { releaseDelay } = this.computeBomberRelease(flyby, dropPos.x, dropPos.z);
     engine.airSupportMissions.push({
       kind: 'BOMBER_AIRDROP',
@@ -789,16 +847,25 @@ export class AirSupportController {
       gridPos,
       altitude: flyby.altitude,
       shells: hq?.airdropShells ?? cfg.shells,
-      aps: hq?.airdropAps ?? cfg.aps,
-      missiles: hq?.airdropMissiles ?? cfg.missiles,
-      repairKits: hq?.airdropRepairKits ?? cfg.repairKits,
+      aps: 0,
+      missiles: 0,
+      repairKits: 0,
     });
   }
 
   update(dt, elapsed) {
     const { engine } = this;
+    if (!this.hasActiveStrike() && (engine.airStrikeCooldown || 0) > 0) {
+      engine.airStrikeCooldown = Math.max(0, engine.airStrikeCooldown - dt);
+    }
+    if (!this.hasActiveRepairDrone() && (engine.airRepairCooldown || 0) > 0) {
+      engine.airRepairCooldown = Math.max(0, engine.airRepairCooldown - dt);
+    }
+
     const missions = engine.airSupportMissions;
     if (!missions || missions.length === 0) return;
+
+    const wasStrikeActive = this.hasActiveStrike();
 
     for (let i = missions.length - 1; i >= 0; i--) {
       const m = missions[i];
@@ -858,6 +925,11 @@ export class AirSupportController {
         }
       }
     }
+
+    if (wasStrikeActive && !this.hasActiveStrike()) {
+      engine.airStrikeCooldown = AIR_SUPPORT.STRIKE_COOLDOWN_SEC;
+      engine.emitHudUpdate?.();
+    }
   }
 
   spinDroneRotors(mesh, dt) {
@@ -910,7 +982,7 @@ export class AirSupportController {
       if (engine.playerHp > DURABILITY.ZERO_HP) {
         const healStep = Math.min(
           m.healRemaining,
-          (droneCfg.healAmount / m.duration) * dt
+          ((m.totalHeal ?? droneCfg.healAmount) / m.duration) * dt
         );
         if (healStep > 0) {
           m.healRemaining -= healStep;
@@ -936,6 +1008,8 @@ export class AirSupportController {
         }
         m.phase = 'depart';
         m.timer = 0;
+        engine.airRepairCooldown = AIR_SUPPORT.REPAIR.cooldownSec;
+        engine.emitHudUpdate?.();
       }
       return false;
     }
@@ -1562,6 +1636,8 @@ export class AirSupportController {
     engine.airSupportTargeting = null;
     engine.airSupportPrePauseStatus = null;
     engine.airCamTarget = null;
+    engine.airStrikeCooldown = 0;
+    engine.airRepairCooldown = 0;
     for (const m of engine.airSupportMissions || []) {
       this.disposeMissionVisuals(m);
     }

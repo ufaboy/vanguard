@@ -4,6 +4,7 @@ import {
   APS,
   CANNON_AMMO,
   MISSILE,
+  SMOKE,
   TRACK_UPGRADE_COSTS,
   UPGRADE_MAX_LEVEL,
   getMaxApsAmmo,
@@ -334,9 +335,9 @@ export class GarageOps {
     return { success: true, total: newTotal, reason: t('+1 APS charge purchased ({newTotal}/{maxAps}).', { newTotal, maxAps }) };
   }
 
-  buyReconDrone(allowInBattle = false) {
+  buyReconDrone() {
     const e = this.engine;
-    if (!allowInBattle && !e.isGarageOpen) {
+    if (!e.isGarageOpen) {
       return { success: false, reason: t('Open the garage to purchase the Recon Drone.') };
     }
     if (e.reconDroneOwned) {
@@ -345,9 +346,7 @@ export class GarageOps {
     const cost = DRONE_CONFIGS.RECON_DRONE.creditPrice;
     const { ok, inBattle } = this.spendForPurchase(cost);
     if (!ok) {
-      const msg = t('Insufficient Credits (Need ${cost}).', { cost });
-      if (allowInBattle) e.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost }), 2.0);
-      return { success: false, reason: msg };
+      return { success: false, reason: t('Insufficient Credits (Need ${cost}).', { cost }) };
     }
     e.reconDroneOwned = true;
     if (!inBattle) {
@@ -412,6 +411,29 @@ export class GarageOps {
     return { success: true, reason: t('ATGM pod installed.') };
   }
 
+  buySmokeModule() {
+    const e = this.engine;
+    if (!e.isGarageOpen) return { success: false, reason: t('Open the garage to install the Smoke module.') };
+    if (e.smokeOwned) return { success: false, reason: t('Smoke module is already installed.') };
+    const cost = SMOKE.MODULE_CREDIT_PRICE || 500;
+    const { ok, inBattle } = this.spendForPurchase(cost);
+    if (!ok) {
+      return { success: false, reason: t('Insufficient Credits (Need ${cost}).', { cost }) };
+    }
+    e.smokeOwned = true;
+    e.smokeCharges = SMOKE.MAX_CHARGES;
+    e.smokeCooldown = 0;
+    if (!inBattle && e.playerSave) {
+      e.syncCampaignCredits?.();
+      e.saveRepo?.savePlayerSave?.(e.playerSave);
+      e.saveProgress?.();
+    }
+    sound.playPowerUp();
+    e.setStatusBanner(t('SMOKE MODULE INSTALLED! (-${cost})', { cost }), 2.5);
+    e.emitHudUpdate();
+    return { success: true, reason: t('Smoke module installed.') };
+  }
+
   upgradeHqNode(nodeId) {
     const e = this.engine;
     const hqTree = e.getHqTree();
@@ -451,6 +473,12 @@ export class GarageOps {
     }
     if (nodeId === 'RECON_OPTICS') {
       e.recomputePlayerStats?.(true);
+    }
+    if (nodeId === 'REPAIR' && e.repairKitState) {
+      const nextMax = getHqBonuses(e.hqTree).repairMaxCharges;
+      e.repairKitState.maxCharges = nextMax;
+      e.repairKitState.charges = Math.min(nextMax, (e.repairKitState.charges || 0) + 1);
+      e.playerController?.persistRepairKitCharges?.();
     }
 
     const spec = getHqNodeSpec(nodeId);

@@ -162,7 +162,7 @@ export default {
   // Power-ups
   "Field Repair Kit": "Feldreparaturkit",
   "Hull Repair / Standalone Module": "Wannenreparatur / Eigenständiges Modul",
-  "Restores +20 HP (can overheal hull up to 140% of Max HP). If collected at full health, adds one RM-1 charge (maximum 2). Press [1] to restore damaged components and regenerate 25 HP over 10 seconds.": "Stellt +20 TP wieder her (Überheilung bis 140% der Max-TP). Bei voller Gesundheit wird eine RM-1-Ladung hinzugefügt (max. 2). Drücke [1], um beschädigte Komponenten wiederherzustellen und 25 TP in 10s zu regenerieren.",
+  "Restores +20 HP (can overheal hull up to 140% of Max HP). If collected at full health, adds +1 Air Repair Drone charge (up to your HQ limit). Press [1] to deploy the Air Repair Drone to restore damaged components and hull HP.": "Stellt +20 TP wieder her (Überheilung bis 140% der Max-TP). Bei voller Gesundheit wird +1 Luft-Reparaturdrohnen-Ladung hinzugefügt (bis zum HQ-Limit). Drücke [1], um die Luft-Reparaturdrohne zur Wiederherstellung beschädigter Komponenten und Wannen-TP anzufordern.",
   "CRATE CODE": "KISTENCODE",
   "EFFECT DURATION": "WIRKDAUER",
   "FIELD LIFETIME": "FELDDAUER",

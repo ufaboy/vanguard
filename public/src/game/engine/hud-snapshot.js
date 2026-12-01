@@ -1,6 +1,7 @@
 /** Builds the HUD snapshot payload emitted to the UI layer. */
 
 import {
+  AIR_SUPPORT,
   PLAYER_UPGRADES,
   RADAR_RANGE_CELLS,
   TRACK_UPGRADE_COSTS,
@@ -162,10 +163,16 @@ export function buildHudSnapshot(engine) {
     apsOwned: Boolean(engine.apsOwned),
     atgmOwned: Boolean(engine.atgmOwned),
     reconDroneOwned: Boolean(engine.reconDroneOwned),
+    smokeOwned: Boolean(engine.smokeOwned),
     reconDroneCooldown: Math.max(0, engine.reconDroneCooldown || 0),
     reconDroneActiveTimer: Math.max(0, engine.reconDroneActiveTimer || 0),
     reconDronePhase: engine.reconDroneMission?.phase || null,
     airStrikeActive: (engine.airSupportMissions || []).some(isActiveAirStrikeMission),
+    airStrikeCooldown: Math.max(0, Number(engine.airStrikeCooldown) || 0),
+    airRepairActive: (engine.airSupportMissions || []).some((m) => m.kind === 'REPAIR_DRONE'),
+    airRepairCooldown: Math.max(0, Number(engine.airRepairCooldown) || 0),
+    airDropCost: engine.airSupportController?.getAirDropCost?.() ?? AIR_SUPPORT.AIRDROP.cost,
+    airDropShells: engine.getHqBonuses?.()?.airdropShells ?? AIR_SUPPORT.AIRDROP.shells,
     repairKitCount: engine.repairKitCount,
     empTimer: engine.empTimer,
     radarJammed,

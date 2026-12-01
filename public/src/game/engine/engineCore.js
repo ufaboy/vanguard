@@ -162,7 +162,8 @@ export class TankGameEngine {
     };
     this.smokeClouds = [];
     this.inSmoke = false;
-    this.smokeCharges = 3;
+    this.smokeOwned = false;
+    this.smokeCharges = 0;
     this.smokeCooldown = 0;
     this.priorityTargetId = null;
     this.sensorContacts = new Map();
@@ -243,6 +244,8 @@ export class TankGameEngine {
     this.airSupportTargeting = null;
     this.airSupportPrePauseStatus = null;
     this.airCamTarget = null;
+    this.airStrikeCooldown = 0;
+    this.airRepairCooldown = 0;
     this.burningForests = [];
     this.burningOilCells = [];
     this.enemySpawner.clearPendingTimeouts();
@@ -965,6 +968,7 @@ export class TankGameEngine {
   buyMaxSupplyInGarage(kind) { return this.garageOps.buyMaxSupply(kind); }
   buyApsModuleInGarage() { return this.garageOps.buyApsModule(); }
   buyAtgmModuleInGarage() { return this.garageOps.buyAtgmModule(); }
+  buySmokeModuleInGarage() { return this.garageOps.buySmokeModule(); }
 
   buyCannonAmmoInGarage() { return this.garageOps.buyCannonAmmo(); }
 
@@ -972,11 +976,12 @@ export class TankGameEngine {
 
   buyApsChargeInGarage() { return this.garageOps.buyApsCharge(); }
 
-  buyReconDroneInGarage() { return this.garageOps.buyReconDrone(false); }
+  buyReconDroneInGarage() { return this.garageOps.buyReconDrone(); }
 
   activateReconDroneAction() {
     if (!this.reconDroneOwned) {
-      return this.garageOps.buyReconDrone(true).success;
+      this.setStatusBanner(t('[3] RECON DRONE: INSTALL MODULE IN GARAGE'), 2.0);
+      return false;
     }
     return this.launchReconDrone(this.aimWorld.x, this.aimWorld.z);
   }
@@ -1140,6 +1145,7 @@ export class TankGameEngine {
     this.preBattleReconDroneOwned = Boolean(this.reconDroneOwned);
     this.preBattleApsOwned = Boolean(this.apsOwned);
     this.preBattleAtgmOwned = Boolean(this.atgmOwned);
+    this.preBattleSmokeOwned = Boolean(this.smokeOwned);
   }
 
   /** Restores temporaryCredits from persistent playerSave.credits and reverts mid-battle permanent purchases. */
@@ -1156,8 +1162,10 @@ export class TankGameEngine {
     this.reconDroneOwned = Boolean(this.preBattleReconDroneOwned);
     this.apsOwned = Boolean(this.preBattleApsOwned);
     this.atgmOwned = Boolean(this.preBattleAtgmOwned);
+    this.smokeOwned = Boolean(this.preBattleSmokeOwned);
     if (!this.apsOwned) this.apsAmmo = [0, 0, 0, 0];
     if (!this.atgmOwned) this.missileAmmo = 0;
+    if (!this.smokeOwned) this.smokeCharges = 0;
     if (this.playerSave) {
       if (this.profileMode === 'campaign') {
         this.playerSave.hqTree = normalizeHqTree(this.hqTree);

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { parseBattleShareChallenge } from '../sim/achievements.js';
 
 const RIVETS_HTML = `<span class="btn-rivet top-left" aria-hidden="true"></span><span class="btn-rivet top-right" aria-hidden="true"></span><span class="btn-rivet bottom-left" aria-hidden="true"></span><span class="btn-rivet bottom-right" aria-hidden="true"></span>`;
@@ -8,8 +9,8 @@ function renderAchievementsList(achievements) {
   if (!achievements || achievements.length === 0) {
     return `
       <div class="challenge-ach-section">
-        <div class="challenge-ach-heading">CHALLENGER MEDALS</div>
-        <p class="challenge-ach-desc">No medals were earned on this sortie — beat their benchmark and claim your own commendations!</p>
+        <div class="challenge-ach-heading">${t('CHALLENGER MEDALS')}</div>
+        <p class="challenge-ach-desc">${t('No medals were earned on this sortie — beat their benchmark and claim your own commendations!')}</p>
       </div>
     `;
   }
@@ -31,7 +32,7 @@ function renderAchievementsList(achievements) {
 
   return `
     <div class="challenge-ach-section">
-      <div class="challenge-ach-heading">CHALLENGER MEDALS EARNED (${achievements.length})</div>
+      <div class="challenge-ach-heading">${t('CHALLENGER MEDALS EARNED ({count})', { count: achievements.length })}</div>
       <div class="challenge-ach-list">
         ${items}
       </div>
@@ -73,7 +74,7 @@ export function renderChallengeBannerIfPresent({
       ${RIVETS_HTML}
       <div class="challenge-header">
         <div>
-          <div class="challenge-kicker">/// INCOMING BATTLE CHALLENGE</div>
+          <div class="challenge-kicker">${t('/// INCOMING BATTLE CHALLENGE')}</div>
           <h2 class="challenge-title">${challenge.title}</h2>
           <div class="challenge-sub">${challenge.subtitle || ''}</div>
         </div>
@@ -90,7 +91,7 @@ export function renderChallengeBannerIfPresent({
           ${RIVETS_HTML}${ICON_TANK}<span>${challenge.ctaLabel}</span>${ICON_CHEVRONS}
         </button>
         <button type="button" data-action="dismiss-challenge" class="battle-btn-secondary">
-          ${RIVETS_HTML}<span>DISMISS</span>
+          ${RIVETS_HTML}<span>${t('DISMISS')}</span>
         </button>
       </div>
     </div>

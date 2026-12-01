@@ -121,7 +121,8 @@ const state = {
     subsystems: null,
     playerArmorPanels: {},
     repairKitState: null,
-    smokeCharges: 2,
+    smokeOwned: false,
+    smokeCharges: 0,
     smokeCooldown: 0,
     priorityTargetId: null,
     observedTarget: null,
@@ -518,7 +519,7 @@ function initApp() {
       return;
     }
 
-    if (e.code === 'KeyU') {
+    if (e.code === 'KeyG') {
       if (state.hud.status === GameStatus.MENU) return;
       const willOpen = !state.showUpgradeDrawer;
       if (willOpen) {

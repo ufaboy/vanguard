@@ -78,6 +78,12 @@ export const BASE_REPAIR = Object.freeze({
   SPARK_INTERVAL: 0.14, // Interval between visual repair spark effect pulses in seconds
 });
 
+export const SMOKE = Object.freeze({
+  MODULE_CREDIT_PRICE: 500, // Credit cost in Garage to install the Tucha-S Smoke Discharger module
+  MAX_CHARGES: 3, // Smoke charges granted at the start of each mission once installed
+  COOLDOWN_SEC: 25, // Cooldown in seconds between smoke screen deployments
+});
+
 export const APS = Object.freeze({
   START_ROUNDS: 2, // Default APS intercept charges available at sector spawn
   PICKUP_ROUNDS: 4, // Intercept charges added upon collecting an APS field power-up
@@ -572,26 +578,34 @@ export const DEFENSE_TURRET_CONFIGS = Object.freeze({
   }),
 });
 
+const AIR_SUPPORT_AIRDROP_DELIVERY_FEE = 500;
+
+export function computeAirDropCost(shells = 15) {
+  const unitPrice = CANNON_AMMO.CREDIT_PRICE_PER_PACK / CANNON_AMMO.SHELLS_PER_PACK;
+  return Math.max(0, Math.round(shells * unitPrice)) + AIR_SUPPORT_AIRDROP_DELIVERY_FEE;
+}
+
 export const AIR_SUPPORT = Object.freeze({
+  STRIKE_COOLDOWN_SEC: 60,
   STRIKE_BOMBS: Object.freeze({
     ...AIR_ORDNANCE.AIR_BOMB,
     id: 'STRIKE_BOMBS',
     label: N_('3× Light Bombs'),
     shortLabel: N_('3× BOMBS'),
-    cost: 3000,
+    cost: 0,
   }),
   STRIKE_THERMO: Object.freeze({
     ...AIR_ORDNANCE.THERMOBARIC_MISSILE,
     id: 'STRIKE_THERMO',
     label: N_('Thermobaric Missile'),
     shortLabel: N_('THERMO'),
-    cost: 3000,
+    cost: 0,
   }),
   STRIKE_AC130: Object.freeze({
     id: 'STRIKE_AC130',
     label: N_('AC-130 Spooky (15s)'),
     shortLabel: N_('AC-130'),
-    cost: 3000,
+    cost: 0,
     durationSec: 15.0,
     radiusCells: 5.5,
     fireIntervalSec: 0.7,
@@ -601,6 +615,8 @@ export const AIR_SUPPORT = Object.freeze({
     id: 'REPAIR',
     label: N_('Air Repair Drone'),
     cost: 2000,
+    cooldownSec: 20,
+    defaultMaxCharges: 2,
     healAmount: 20,
     durationSec: 3.5,
   }),
@@ -608,16 +624,17 @@ export const AIR_SUPPORT = Object.freeze({
     ...AIR_ORDNANCE.AIR_MINE,
     id: 'MINES',
     label: N_('Carpet Air Mines'),
-    cost: 3000,
+    cost: 0,
   }),
   AIRDROP: Object.freeze({
     id: 'AIRDROP',
     label: N_('Supply Air Drop'),
-    cost: 2000,
-    shells: 25,
-    aps: 4,
-    missiles: 2,
-    repairKits: 1,
+    deliveryFee: AIR_SUPPORT_AIRDROP_DELIVERY_FEE,
+    cost: computeAirDropCost(15),
+    shells: 15,
+    aps: 0,
+    missiles: 0,
+    repairKits: 0,
   }),
 });
 

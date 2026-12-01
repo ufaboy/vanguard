@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  AIR_SUPPORT,
   APS,
   ARTILLERY,
   BASE_REPAIR,
@@ -9,6 +10,7 @@ import {
   MISSILE,
   PLAYER_UPGRADES,
   REPAIR_KIT,
+  SMOKE,
   TANK_HIT_RADIUS,
   TILE_SIZE,
   UPGRADE,
@@ -16,7 +18,6 @@ import {
   getMaxApsAmmo,
   getMaxCannonAmmo,
   getMaxMissileAmmo,
-  getMaxRepairKitCharges,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
 import { PLAYER_TANK_CONFIG } from '../vehicles/tanks.js';
@@ -39,10 +40,8 @@ import { resetBrain } from '../../sim/behavior/index.js';
 import { TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { sampleMissionTerrain } from '../../sim/missions.js';
 import {
-  activateRepairKit,
   computeSubsystemModifiers,
   stepAutomaticTrackRepair,
-  stepRepairKit,
 } from '../../sim/subsystems.js';
 import {
   normalizeAngleSigned,
@@ -177,7 +176,7 @@ export class PlayerController {
   }
 
   getPlayerMaxRepairKitCharges() {
-    return getMaxRepairKitCharges(this.engine.upgrades?.frame || 1);
+    return this.engine.getHqBonuses?.()?.repairMaxCharges ?? AIR_SUPPORT.REPAIR.defaultMaxCharges;
   }
 
   initApsLaunchers(rounds) {
@@ -215,41 +214,15 @@ export class PlayerController {
     if (engine.status !== GameStatus.PLAYING) return;
 
     if (slotNumber === 1) {
-      if ((engine.repairKitState?.charges ?? 0) <= 0) {
-        engine.callAirRepair();
-        return;
-      }
-      const res = activateRepairKit(
-        engine.repairKitState,
-        engine.subsystems,
-        engine.playerHp < engine.playerMaxHp || Object.values(engine.componentDamage).some(Boolean)
-      );
-      if (res.started) {
-        const hp = engine.playerHp;
-        if (engine.restoreAllComponents) {
-          engine.restoreAllComponents();
-        } else {
-          engine.garageOps?.restoreAllComponents?.();
-        }
-        engine.playerHp = hp;
-        if (engine.playerController?.persistRepairKitCharges) {
-          engine.playerController.persistRepairKitCharges();
-        } else {
-          this.persistRepairKitCharges();
-        }
-        sound.playEngineerWeld();
-        engine.setStatusBanner?.(
-          t('RM-1: COMPONENTS RESTORED / REGENERATING 25 HP OVER 10s'),
-          2.2
-        );
-      } else {
-        engine.setStatusBanner?.(t('[1] RM-1 REPAIR KIT: {reason}', { reason: res.reason.toUpperCase() }), 2.0);
-      }
-      engine.emitHudUpdate?.();
+      engine.callAirRepair();
       return;
     }
 
     if (slotNumber === 2) {
+      if (!engine.smokeOwned) {
+        engine.setStatusBanner(t('[2] SMOKE: INSTALL MODULE IN GARAGE'), 2.0);
+        return;
+      }
       if (engine.smokeCharges <= 0 || engine.smokeCooldown > 0) {
         engine.setStatusBanner(
           engine.smokeCharges <= 0 ? t('[2] TUCHA-S SMOKE: NO CHARGES REMAINING') : t('[2] TUCHA-S SMOKE ON COOLDOWN ({smokeCooldown}s)', { smokeCooldown: engine.smokeCooldown.toFixed(1) }),
@@ -258,7 +231,7 @@ export class PlayerController {
         return;
       }
       engine.smokeCharges--;
-      engine.smokeCooldown = 25;
+      engine.smokeCooldown = SMOKE.COOLDOWN_SEC;
       engine.deploySmokeCloud(engine.playerX, engine.playerZ, 9.5, 8.0);
       sound.playFlamethrower();
       engine.setStatusBanner(
@@ -537,17 +510,6 @@ export class PlayerController {
     if (engine.smokeCooldown > 0) engine.smokeCooldown = Math.max(0, engine.smokeCooldown - dt);
 
     stepAutomaticTrackRepair(engine.subsystems, dt);
-    const repairDone = stepRepairKit(engine.repairKitState, engine.subsystems, dt);
-    if (repairDone?.healing && engine.playerHp < engine.playerMaxHp) {
-      engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + repairDone.healing);
-    }
-    if (repairDone?.completed) {
-      sound.playPowerUp();
-      engine.setStatusBanner(
-        t('RM-1 FIELD REPAIR COMPLETE'),
-        2.6
-      );
-    }
 
     const canHover = engine.playerStats.canHover;
     const allTerrain = Boolean(engine.playerStats.allTerrain);
