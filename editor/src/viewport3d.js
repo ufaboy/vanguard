@@ -600,6 +600,10 @@ export class Viewport3D {
         (isTrench(r + 1, c) ? 4 : 0) |
         (isTrench(r, c - 1) ? 8 : 0);
       sMesh = this.modelFactory.createTrenchBlock(x, z, trenchMask);
+    } else if (surface === TileType.RUBBLE && this.modelFactory.createRubbleBlock) {
+      sMesh = this.modelFactory.createRubbleBlock('house2');
+      sMesh.position.set(x, 0, z);
+      sMesh.rotation.y = ((r * 7 + c * 13) % 4) * (Math.PI / 2);
     } else if (surface === TileType.OIL_SLICK && this.modelFactory.createOilSlickBlock) {
       sMesh = this.modelFactory.createOilSlickBlock(x, z);
     } else if (surface === TileType.RAIL && this.modelFactory.createRailBlock && !this.railCurveCellSet?.has(`${r},${c}`)) {
@@ -648,6 +652,8 @@ export class Viewport3D {
     } else if (object === TileType.CRATER && this.modelFactory.createCraterBlock) {
       oMesh = this.modelFactory.createCraterBlock(x, z);
       if (rotDeg) oMesh.rotation.y = rotRad;
+    } else if (object === TileType.OIL_SLICK && this.modelFactory.createOilSlickBlock) {
+      oMesh = this.modelFactory.createOilSlickBlock(x, z);
     } else if (object === TileType.WATER_TOWER && this.modelFactory.createWaterTowerBlock) {
       oMesh = this.modelFactory.createWaterTowerBlock();
       oMesh.position.set(x, 0, z);
@@ -965,6 +971,27 @@ export class Viewport3D {
       this.groundMat.color.set(this.state.environment?.groundColor || '#687478');
     }
     this.groundMat.needsUpdate = true;
+
+    const decoLandmarks = decoration?.landmarks || [];
+    const gravelCells = new Set(
+      decoLandmarks.filter((lm) => lm.kind === 'gravel_road').map((lm) => `${lm.row},${lm.col}`)
+    );
+    const isGravelLink = (rr, cc) =>
+      gravelCells.has(`${rr},${cc}`) || this.state.surfaceGrid[rr]?.[cc] === TileType.ROAD;
+
+    for (const lm of decoLandmarks) {
+      const pos = gridToWorld(lm.row, lm.col, size);
+      if (lm.kind === 'crosswalk' && this.modelFactory.createCrosswalkOverlay) {
+        this.decoGroup.add(this.modelFactory.createCrosswalkOverlay(pos.x, pos.z, lm.rotation || 0));
+      } else if (lm.kind === 'gravel_road' && this.modelFactory.createGravelRoadOverlay) {
+        const mask =
+          (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
+          (isGravelLink(lm.row, lm.col + 1) ? 2 : 0) |
+          (isGravelLink(lm.row + 1, lm.col) ? 4 : 0) |
+          (isGravelLink(lm.row, lm.col - 1) ? 8 : 0);
+        this.decoGroup.add(this.modelFactory.createGravelRoadOverlay(pos.x, pos.z, mask));
+      }
+    }
   }
 
   _pickCell(clientX, clientY) {

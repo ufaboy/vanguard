@@ -363,6 +363,11 @@ export class SectorLoaderController {
             (isTrench(r, c - 1) ? 8 : 0);
           surfaceMesh = engine.modelFactory.createTrenchBlock(x, z, trenchMask);
           engine.mapGroup.add(surfaceMesh);
+        } else if (surface === TileType.RUBBLE && engine.modelFactory.createRubbleBlock) {
+          surfaceMesh = engine.modelFactory.createRubbleBlock('house2');
+          surfaceMesh.position.set(x, 0, z);
+          surfaceMesh.rotation.y = ((r * 7 + c * 13) % 4) * (Math.PI / 2);
+          engine.mapGroup.add(surfaceMesh);
         } else if (surface === TileType.OIL_SLICK && engine.modelFactory.createOilSlickBlock) {
           surfaceMesh = engine.modelFactory.createOilSlickBlock(x, z);
           engine.mapGroup.add(surfaceMesh);
@@ -475,6 +480,10 @@ export class SectorLoaderController {
           mesh = engine.modelFactory.createCraterBlock(x, z);
           if (rotDeg) mesh.rotation.y = rotRad;
           engine.mapGroup.add(mesh);
+        } else if (type === TileType.OIL_SLICK && engine.modelFactory.createOilSlickBlock) {
+          mesh = engine.modelFactory.createOilSlickBlock(x, z);
+          engine.mapGroup.add(mesh);
+          hp = 1;
         } else if (type === TileType.RUBBLE && engine.modelFactory.createRubbleBlock) {
           mesh = engine.modelFactory.createRubbleBlock('house2');
           mesh.position.set(x, 0, z);
@@ -720,6 +729,31 @@ export class SectorLoaderController {
           life: Infinity,
           silent: true,
         });
+      }
+    }
+
+    if (sector.decoration?.landmarks?.length) {
+      const gravelCells = new Set(
+        sector.decoration.landmarks
+          .filter((lm) => lm.kind === 'gravel_road')
+          .map((lm) => `${lm.row},${lm.col}`)
+      );
+      const isGravelLink = (rr, cc) =>
+        gravelCells.has(`${rr},${cc}`) ||
+        (sector.surfaceGrid?.[rr]?.[cc] ?? sector.grid[rr]?.[cc]) === TileType.ROAD;
+
+      for (const lm of sector.decoration.landmarks) {
+        const pos = this.gridToWorld(lm.row, lm.col);
+        if (lm.kind === 'crosswalk' && engine.modelFactory.createCrosswalkOverlay) {
+          engine.mapGroup.add(engine.modelFactory.createCrosswalkOverlay(pos.x, pos.z, lm.rotation || 0));
+        } else if (lm.kind === 'gravel_road' && engine.modelFactory.createGravelRoadOverlay) {
+          const mask =
+            (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
+            (isGravelLink(lm.row, lm.col + 1) ? 2 : 0) |
+            (isGravelLink(lm.row + 1, lm.col) ? 4 : 0) |
+            (isGravelLink(lm.row, lm.col - 1) ? 8 : 0);
+          engine.mapGroup.add(engine.modelFactory.createGravelRoadOverlay(pos.x, pos.z, mask));
+        }
       }
     }
 

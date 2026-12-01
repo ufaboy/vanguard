@@ -17,7 +17,7 @@ const SURFACE_TILE_SET = new Set([
   TileType.STONE,
   TileType.GRASS,
   TileType.SWAMP,
-  TileType.OIL_SLICK,
+  TileType.RUBBLE,
   TileType.RAIL,
   TileType.TRENCH,
   TileType.SNOW,
@@ -35,7 +35,6 @@ const WALL_TILE_SET = new Set([
 const FACILITY_TILE_SET = new Set([
   TileType.HOUSE_1,
   TileType.HOUSE_2,
-  TileType.RUBBLE,
   TileType.WATER_TOWER,
   TileType.BRIDGE,
   TileType.LANDMARK,
@@ -54,6 +53,7 @@ const DECORATION_TILE_SET = new Set([
   TileType.BOXES,
   TileType.TRANSFORMER,
   TileType.SANDBAGS,
+  TileType.OIL_SLICK,
 ]);
 
 const DRY_SOLID_SURFACES = new Set([
@@ -62,6 +62,7 @@ const DRY_SOLID_SURFACES = new Set([
   TileType.STONE,
   TileType.GRASS,
   TileType.ROAD,
+  TileType.RUBBLE,
   TileType.RAIL,
   TileType.SNOW,
   TileType.GRAVEL,
@@ -132,7 +133,7 @@ export function canPlaceOnSurface(objectType, surfaceType) {
   }
   if (isFacilityType(objectType)) return FACILITY_SURFACES.has(surfaceType);
   if (objectType === TileType.FOREST) return FOREST_SURFACES.has(surfaceType);
-  if (objectType === TileType.BARREL) return BARREL_SURFACES.has(surfaceType);
+  if (objectType === TileType.BARREL || objectType === TileType.OIL_SLICK) return BARREL_SURFACES.has(surfaceType);
   if (isWallType(objectType) || isDecorationType(objectType)) {
     return DRY_SOLID_SURFACES.has(surfaceType);
   }

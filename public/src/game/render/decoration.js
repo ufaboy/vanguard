@@ -16,6 +16,7 @@ export const DECORATION_SURFACES = Object.freeze({
   dirt: '#695a43', gravel: '#66665b', sand: '#ae956c', snow: '#b5bfbd',
 });
 const DECORATION_LANDMARKS = Object.freeze([
+  'gravel_road',
   'crosswalk',
   'parking',
   'manhole',

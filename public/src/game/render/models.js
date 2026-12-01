@@ -3345,49 +3345,189 @@ export class ModelFactory extends TextureGenerator {
     return this.createSeamlessSurfacePatch(x, z, this.gravelPatchMats, 0.007);
   }
 
-  /** Seamless wet churning mud surface patch at world (x, z). */
+  /** Seamless wet churning mud surface patch with tank ruts & shiny puddles at world (x, z). */
   createMudBlock(x = 0, z = 0) {
     if (!this.mudPatchMats) {
+      const size = 256;
       const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 256;
+      c.width = size;
+      c.height = size;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#473623';
-      ctx.fillRect(0, 0, 256, 256);
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = size;
+      roughCanvas.height = size;
+      const rCtx = roughCanvas.getContext('2d');
+
+      // Base damp loam
+      ctx.fillStyle = '#382a1d';
+      ctx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#d8d8d8';
+      rCtx.fillRect(0, 0, size, size);
+
       let seed = 6617;
       const rand = () => {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         return seed / 4294967296;
       };
-      for (let i = 0; i < 85; i++) {
-        const px = rand() * 256;
-        const py = rand() * 256;
-        const r = 8 + rand() * 22;
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(42, 30, 18, 0.45)' : 'rgba(88, 66, 42, 0.35)';
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
+
+      const wrapDraw = (fn) => {
+        for (const ox of [-size, 0, size]) {
+          for (const oy of [-size, 0, size]) {
+            fn(ox, oy);
+          }
+        }
+      };
+
+      // Organic soil clods & damp hollows
+      for (let i = 0; i < 140; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        const rad = 6 + rand() * 18;
+        const raised = i % 2 === 0;
+        wrapDraw((ox, oy) => {
+          ctx.fillStyle = raised ? 'rgba(84, 63, 42, 0.34)' : 'rgba(34, 24, 15, 0.38)';
+          ctx.beginPath();
+          ctx.arc(px + ox, py + oy, rad, 0, Math.PI * 2);
+          ctx.fill();
+
+          bCtx.fillStyle = raised ? 'rgba(210, 210, 210, 0.28)' : 'rgba(65, 65, 65, 0.28)';
+          bCtx.beginPath();
+          bCtx.arc(px + ox, py + oy, rad, 0, Math.PI * 2);
+          bCtx.fill();
+        });
       }
-      for (let i = 0; i < 30; i++) {
-        const px = rand() * 256;
-        const py = rand() * 256;
-        ctx.fillStyle = 'rgba(28, 22, 16, 0.4)';
-        ctx.fillRect(px, py, 14 + rand() * 18, 3);
+
+      // Churned tank-track ruts with raised mud berms and tread marks
+      const ruts = [
+        { x0: 20, y0: -10, x1: 276, y1: 118, w: 15 },
+        { x0: 20, y0: 46, x1: 276, y1: 174, w: 15 },
+        { x0: -10, y0: 148, x1: 266, y1: 248, w: 13 },
+        { x0: -10, y0: 196, x1: 266, y1: 296, w: 13 },
+      ];
+      for (const rut of ruts) {
+        const dx = rut.x1 - rut.x0;
+        const dy = rut.y1 - rut.y0;
+        const len = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        wrapDraw((ox, oy) => {
+          // Outer displaced mud ridge
+          ctx.save();
+          ctx.translate(rut.x0 + ox, rut.y0 + oy);
+          ctx.rotate(angle);
+          ctx.fillStyle = 'rgba(92, 70, 47, 0.55)';
+          ctx.fillRect(0, -rut.w * 0.8, len, rut.w * 1.6);
+          ctx.fillStyle = 'rgba(28, 20, 13, 0.72)';
+          ctx.fillRect(0, -rut.w * 0.45, len, rut.w * 0.9);
+          // Tread bars inside rut
+          ctx.fillStyle = 'rgba(18, 13, 9, 0.55)';
+          for (let t = 0; t < len; t += 10) {
+            ctx.fillRect(t, -rut.w * 0.42, 4, rut.w * 0.84);
+          }
+          ctx.restore();
+
+          bCtx.save();
+          bCtx.translate(rut.x0 + ox, rut.y0 + oy);
+          bCtx.rotate(angle);
+          bCtx.fillStyle = 'rgba(235, 235, 235, 0.45)';
+          bCtx.fillRect(0, -rut.w * 0.8, len, rut.w * 1.6);
+          bCtx.fillStyle = 'rgba(35, 35, 35, 0.75)';
+          bCtx.fillRect(0, -rut.w * 0.45, len, rut.w * 0.9);
+          bCtx.restore();
+
+          rCtx.save();
+          rCtx.translate(rut.x0 + ox, rut.y0 + oy);
+          rCtx.rotate(angle);
+          rCtx.fillStyle = 'rgba(65, 65, 65, 0.65)';
+          rCtx.fillRect(0, -rut.w * 0.4, len, rut.w * 0.8);
+          rCtx.restore();
+        });
       }
+
+      // Shiny standing muddy water puddles
+      const puddles = [
+        { x: 64, y: 74, rx: 28, ry: 16, rot: 0.35 },
+        { x: 184, y: 152, rx: 34, ry: 18, rot: -0.25 },
+        { x: 112, y: 212, rx: 24, ry: 14, rot: 0.15 },
+      ];
+      for (const p of puddles) {
+        wrapDraw((ox, oy) => {
+          // Wet dark mud rim
+          ctx.save();
+          ctx.translate(p.x + ox, p.y + oy);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = 'rgba(32, 23, 15, 0.75)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.rx * 1.25, p.ry * 1.25, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Glossy muddy water pool
+          ctx.fillStyle = 'rgba(26, 24, 18, 0.9)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          bCtx.save();
+          bCtx.translate(p.x + ox, p.y + oy);
+          bCtx.rotate(p.rot);
+          bCtx.fillStyle = '#202020';
+          bCtx.beginPath();
+          bCtx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+          bCtx.fill();
+          bCtx.restore();
+
+          rCtx.save();
+          rCtx.translate(p.x + ox, p.y + oy);
+          rCtx.rotate(p.rot);
+          rCtx.fillStyle = '#222222';
+          rCtx.beginPath();
+          rCtx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+          rCtx.fill();
+          rCtx.restore();
+        });
+      }
+
+      // Fine clod & pebble grain
+      for (let i = 0; i < 420; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        const s = 1 + rand() * 2;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(104, 80, 54, 0.45)' : 'rgba(22, 16, 10, 0.4)';
+        ctx.fillRect(px, py, s, s);
+      }
+
       const mudTex = this.configureColorTexture(new THREE.CanvasTexture(c));
       mudTex.wrapS = THREE.RepeatWrapping;
       mudTex.wrapT = THREE.RepeatWrapping;
+
+      const mudBump = new THREE.CanvasTexture(bumpCanvas);
+      mudBump.wrapS = THREE.RepeatWrapping;
+      mudBump.wrapT = THREE.RepeatWrapping;
+
+      const mudRough = new THREE.CanvasTexture(roughCanvas);
+      mudRough.wrapS = THREE.RepeatWrapping;
+      mudRough.wrapT = THREE.RepeatWrapping;
 
       this.mudPatchMats = Array.from({ length: SAND_PATCH_VARIANTS }, (_, variant) => {
         const mask = new THREE.CanvasTexture(createSandPatchMask(128, variant, SAND_PATCH_CELL_FRACTION));
         mask.channel = 1;
         return applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
           map: mudTex,
+          bumpMap: mudBump,
+          bumpScale: 0.14,
+          roughnessMap: mudRough,
+          roughness: 0.85,
+          metalness: 0.08,
           alphaMap: mask,
           transparent: true,
           depthWrite: false,
-          roughness: 0.42,
-          metalness: 0.08,
           polygonOffset: true,
           polygonOffsetUnits: -1,
         }));
@@ -3445,89 +3585,256 @@ export class ModelFactory extends TextureGenerator {
     return mesh;
   }
 
-  /** Anti-tank trench / ditch tile at world (x, z) with neighbor connection mask (1=N, 2=E, 4=S, 8=W). */
+  /** Anti-tank trench / deep ditch tile at world (x, z) with neighbor connection mask (1=N, 2=E, 4=S, 8=W). */
   createTrenchBlock(x = 0, z = 0, mask = 0) {
-    if (!this.trenchBedMat) {
-      this.trenchBedMat = new THREE.MeshStandardMaterial({
-        color: 0x1c1917,
-        roughness: 0.96,
-        metalness: 0.02,
-        polygonOffset: true,
-        polygonOffsetUnits: -1,
+    if (!this.trenchBedMats) {
+      this.trenchBedMats = Array.from({ length: 16 }, (_, m) => {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+
+        // Outer rim earth
+        ctx.fillStyle = '#3b3026';
+        ctx.fillRect(0, 0, 128, 128);
+
+        const hasN = Boolean(m & 1);
+        const hasE = Boolean(m & 2);
+        const hasS = Boolean(m & 4);
+        const hasW = Boolean(m & 8);
+
+        const paintCut = (inset, color) => {
+          const x0 = hasW ? 0 : inset;
+          const y0 = hasN ? 0 : inset;
+          const x1 = hasE ? 128 : 128 - inset;
+          const y1 = hasS ? 128 : 128 - inset;
+          ctx.fillStyle = color;
+          ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        };
+
+        // Stepped inner slope shadow down to deep ravine floor
+        paintCut(10, '#2a2119');
+        paintCut(20, '#1a1410');
+        paintCut(30, '#0e0b09');
+        paintCut(38, '#070605');
+
+        // Sunken wooden cross-ties / duckboards at the bottom of the ravine
+        ctx.fillStyle = '#2d1e12';
+        if ((hasN || hasS) && !(hasE || hasW)) {
+          for (let py = 8; py < 128; py += 18) ctx.fillRect(42, py, 44, 6);
+        } else if ((hasE || hasW) && !(hasN || hasS)) {
+          for (let px = 8; px < 128; px += 18) ctx.fillRect(px, 42, 6, 44);
+        } else {
+          for (let py = 42; py <= 80; py += 16) ctx.fillRect(42, py, 44, 6);
+        }
+
+        const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
+        return new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.96,
+          metalness: 0.02,
+          polygonOffset: true,
+          polygonOffsetUnits: -1,
+        });
       });
+
       this.trenchBankMat = new THREE.MeshStandardMaterial({
-        color: 0x574838,
-        roughness: 0.92,
-        metalness: 0.04,
+        color: 0x5c4b3a,
+        roughness: 0.93,
+        metalness: 0.03,
+      });
+      this.trenchInnerWallMat = new THREE.MeshStandardMaterial({
+        color: 0x2a1f16,
+        roughness: 0.95,
+        metalness: 0.02,
       });
       this.trenchTimberMat = new THREE.MeshStandardMaterial({
         color: 0x452d1a,
         roughness: 0.88,
         metalness: 0.05,
       });
-      this.trenchBedGeo = new THREE.PlaneGeometry(TILE_SIZE * 0.94, TILE_SIZE * 0.94);
+      this.trenchBedGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
       this.trenchBedGeo.rotateX(-Math.PI / 2);
-      this.trenchBankNSGeo = new THREE.BoxGeometry(TILE_SIZE, 0.22, 0.28);
-      this.trenchBankEWGeo = new THREE.BoxGeometry(0.28, 0.22, TILE_SIZE);
-      this.trenchTimberNSGeo = new THREE.BoxGeometry(TILE_SIZE * 0.92, 0.26, 0.08);
-      this.trenchTimberEWGeo = new THREE.BoxGeometry(0.08, 0.26, TILE_SIZE * 0.92);
+      this.trenchBankNSGeo = new THREE.BoxGeometry(TILE_SIZE, 0.32, 0.24);
+      this.trenchBankEWGeo = new THREE.BoxGeometry(0.24, 0.32, TILE_SIZE);
+      this.trenchWallNSGeo = new THREE.BoxGeometry(TILE_SIZE * 0.94, 0.36, 0.1);
+      this.trenchWallEWGeo = new THREE.BoxGeometry(0.1, 0.36, TILE_SIZE * 0.94);
+      this.trenchPostGeo = new THREE.BoxGeometry(0.09, 0.42, 0.09);
     }
 
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    const bed = new THREE.Mesh(this.trenchBedGeo, this.trenchBedMat);
+    const bed = new THREE.Mesh(this.trenchBedGeo, this.trenchBedMats[mask & 15]);
     bed.position.y = 0.008;
     bed.receiveShadow = true;
     group.add(bed);
 
-    const edge = TILE_SIZE * 0.5 - 0.14;
-    const timberEdge = TILE_SIZE * 0.5 - 0.26;
-    if (!(mask & 1)) {
-      const bankN = new THREE.Mesh(this.trenchBankNSGeo, this.trenchBankMat);
-      bankN.position.set(0, 0.11, -edge);
-      bankN.castShadow = true;
-      bankN.receiveShadow = true;
-      group.add(bankN);
-      const beamN = new THREE.Mesh(this.trenchTimberNSGeo, this.trenchTimberMat);
-      beamN.position.set(0, 0.13, -timberEdge);
-      beamN.castShadow = true;
-      group.add(beamN);
-    }
-    if (!(mask & 4)) {
-      const bankS = new THREE.Mesh(this.trenchBankNSGeo, this.trenchBankMat);
-      bankS.position.set(0, 0.11, edge);
-      bankS.castShadow = true;
-      bankS.receiveShadow = true;
-      group.add(bankS);
-      const beamS = new THREE.Mesh(this.trenchTimberNSGeo, this.trenchTimberMat);
-      beamS.position.set(0, 0.13, timberEdge);
-      beamS.castShadow = true;
-      group.add(beamS);
-    }
-    if (!(mask & 2)) {
-      const bankE = new THREE.Mesh(this.trenchBankEWGeo, this.trenchBankMat);
-      bankE.position.set(edge, 0.11, 0);
-      bankE.castShadow = true;
-      bankE.receiveShadow = true;
-      group.add(bankE);
-      const beamE = new THREE.Mesh(this.trenchTimberEWGeo, this.trenchTimberMat);
-      beamE.position.set(timberEdge, 0.13, 0);
-      beamE.castShadow = true;
-      group.add(beamE);
-    }
-    if (!(mask & 8)) {
-      const bankW = new THREE.Mesh(this.trenchBankEWGeo, this.trenchBankMat);
-      bankW.position.set(-edge, 0.11, 0);
-      bankW.castShadow = true;
-      bankW.receiveShadow = true;
-      group.add(bankW);
-      const beamW = new THREE.Mesh(this.trenchTimberEWGeo, this.trenchTimberMat);
-      beamW.position.set(-timberEdge, 0.13, 0);
-      beamW.castShadow = true;
-      group.add(beamW);
-    }
+    const edge = TILE_SIZE * 0.5 - 0.12;
+    const wallEdge = TILE_SIZE * 0.5 - 0.27;
+    const addSide = (isNS, sign) => {
+      const bank = new THREE.Mesh(
+        isNS ? this.trenchBankNSGeo : this.trenchBankEWGeo,
+        this.trenchBankMat
+      );
+      bank.position.set(isNS ? 0 : sign * edge, 0.16, isNS ? sign * edge : 0);
+      bank.castShadow = true;
+      bank.receiveShadow = true;
+      group.add(bank);
+
+      const wall = new THREE.Mesh(
+        isNS ? this.trenchWallNSGeo : this.trenchWallEWGeo,
+        this.trenchInnerWallMat
+      );
+      wall.position.set(isNS ? 0 : sign * wallEdge, 0.18, isNS ? sign * wallEdge : 0);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      group.add(wall);
+
+      for (const offset of [-0.55, 0, 0.55]) {
+        const post = new THREE.Mesh(this.trenchPostGeo, this.trenchTimberMat);
+        post.position.set(
+          isNS ? offset : sign * (wallEdge - 0.04),
+          0.21,
+          isNS ? sign * (wallEdge - 0.04) : offset
+        );
+        post.castShadow = true;
+        group.add(post);
+      }
+    };
+
+    if (!(mask & 1)) addSide(true, -1);
+    if (!(mask & 4)) addSide(true, 1);
+    if (!(mask & 2)) addSide(false, 1);
+    if (!(mask & 8)) addSide(false, -1);
     return group;
+  }
+
+  /** Flat zebra-stripe crosswalk decal overlay for ROAD cells at world (x, z). */
+  createCrosswalkOverlay(x = 0, z = 0, rotationDeg = 0) {
+    if (!this.crosswalkOverlayMat) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(232, 236, 240, 0.88)';
+      const stripes = 5;
+      const pad = 10;
+      const span = (128 - pad * 2) / stripes;
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillRect(pad + i * span + 3, 18, span - 6, 92);
+      }
+      const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      this.crosswalkOverlayMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.85,
+        metalness: 0.02,
+        polygonOffset: true,
+        polygonOffsetUnits: -2,
+      });
+      this.overlayPlaneGeo ||= new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+    }
+    const mesh = new THREE.Mesh(this.overlayPlaneGeo, this.crosswalkOverlayMat);
+    mesh.rotation.x = -Math.PI / 2;
+    if (rotationDeg) mesh.rotation.z = (rotationDeg * Math.PI) / 180;
+    mesh.position.set(x, 0.015, z);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Connected gravel road overlay for Ground/Sand/Grass/Pavers/Swamp/Mud cells at world (x, z) with neighbor mask (1=N, 2=E, 4=S, 8=W). */
+  createGravelRoadOverlay(x = 0, z = 0, mask = 0) {
+    if (!this.gravelRoadOverlayMats) {
+      this.gravelRoadOverlayMats = Array.from({ length: 16 }, (_, m) => {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+
+        const drawStrip = (x0, y0, w, h, featherX, featherY) => {
+          ctx.save();
+          ctx.fillStyle = 'rgba(122, 115, 102, 0.94)';
+          ctx.beginPath();
+          ctx.roundRect(x0, y0, w, h, 14);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(92, 86, 76, 0.45)';
+          ctx.lineWidth = 6;
+          ctx.stroke();
+          ctx.restore();
+          if (featherX) {
+            // Subtle wheel ruts along vertical strip
+            ctx.fillStyle = 'rgba(82, 76, 67, 0.42)';
+            ctx.fillRect(x0 + w * 0.24, y0, w * 0.14, h);
+            ctx.fillRect(x0 + w * 0.62, y0, w * 0.14, h);
+          } else if (featherY) {
+            // Subtle wheel ruts along horizontal strip
+            ctx.fillStyle = 'rgba(82, 76, 67, 0.42)';
+            ctx.fillRect(x0, y0 + h * 0.24, w, h * 0.14);
+            ctx.fillRect(x0, y0 + h * 0.62, w, h * 0.14);
+          }
+        };
+
+        const pad = 22;
+        const span = 128 - pad * 2;
+        const hasN = Boolean(m & 1);
+        const hasE = Boolean(m & 2);
+        const hasS = Boolean(m & 4);
+        const hasW = Boolean(m & 8);
+
+        if (!hasN && !hasE && !hasS && !hasW) {
+          drawStrip(pad, pad, span, span, false, false);
+        } else {
+          if (hasN || hasS) {
+            const top = hasN ? -8 : pad;
+            const bottom = hasS ? 136 : 128 - pad;
+            drawStrip(pad, top, span, bottom - top, true, false);
+          }
+          if (hasW || hasE) {
+            const left = hasW ? -8 : pad;
+            const right = hasE ? 136 : 128 - pad;
+            drawStrip(left, pad, right - left, span, false, true);
+          }
+        }
+
+        // Speckled gravel aggregate
+        let seed = 3141 + m * 97;
+        const rand = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        ctx.globalCompositeOperation = 'source-atop';
+        for (let i = 0; i < 360; i++) {
+          const px = rand() * 128;
+          const py = rand() * 128;
+          const s = 1.5 + rand() * 2;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(164, 156, 142, 0.62)' : 'rgba(72, 68, 60, 0.55)';
+          ctx.fillRect(px, py, s, s);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+
+        const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
+        return new THREE.MeshStandardMaterial({
+          map: tex,
+          transparent: true,
+          depthWrite: false,
+          roughness: 0.94,
+          metalness: 0.03,
+          polygonOffset: true,
+          polygonOffsetUnits: -2,
+        });
+      });
+      this.overlayPlaneGeo ||= new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+    }
+    const mesh = new THREE.Mesh(this.overlayPlaneGeo, this.gravelRoadOverlayMats[mask & 15]);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.016, z);
+    mesh.renderOrder = 2;
+    mesh.receiveShadow = true;
+    return mesh;
   }
 
   /** Seamless compacted stone & rocky bedrock surface patch at world (x, z). */

@@ -1,11 +1,11 @@
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 import { TileType } from '/public/src/game/terrains/surfaces.js';
+import { canPlaceOnSurface } from '/public/src/game/terrains/layers.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
 import { validateRailroadLayout } from '/public/src/game/terrains/rail-rules.js';
 import {
   DECORATIONS,
   LANDMARKS,
-  MARKERS,
   OBJECTS,
   OBJECT_BY_TILE,
   SURFACES,
@@ -40,7 +40,6 @@ class MapEditorApp {
     this.hoveredCell = null;
     this.selectedSurface = TileType.ROAD;
     this.selectedObject = TileType.BRICK;
-    this.selectedMarker = 'playerSpawn';
     this.selectedLandmark = 'CONCORDE_OBELISK';
     this.selectedDecoration = 'crosswalk';
 
@@ -409,20 +408,12 @@ class MapEditorApp {
         list.splice(idx, 1);
         return true;
       }
-      if (this.activeTab === 'markers') {
-        const list = this.state.powerups;
-        const idx = list.findIndex((p) => p.row === r && p.col === c);
-        if (idx >= 0) {
-          list.splice(idx, 1);
-          return true;
-        }
-        const props = this.state.props || [];
-        const pIdx = props.findIndex((p) => p.row === r && p.col === c);
-        if (pIdx >= 0) {
-          props.splice(pIdx, 1);
-          return true;
-        }
-        return false;
+      const props = this.state.props || [];
+      const pIdx = props.findIndex((p) => p.row === r && p.col === c);
+      if (pIdx >= 0) {
+        props.splice(pIdx, 1);
+        this._erasedProp = true;
+        return true;
       }
       const hadObj = this.state.objectGrid[r][c] !== null;
       const hadSurf = this.state.surfaceGrid[r][c] !== TileType.EMPTY;
@@ -486,6 +477,31 @@ class MapEditorApp {
       if (this.selectedDecoration === null) {
         return this._clearDecorationsAt(r, c);
       }
+      const surf = this.state.surfaceGrid[r][c];
+      if (this.selectedDecoration === 'oil') {
+        if (!canPlaceOnSurface(TileType.OIL_SLICK, surf) || this.state.objectGrid[r][c] === TileType.OIL_SLICK) {
+          return false;
+        }
+        this.state.objectGrid[r][c] = TileType.OIL_SLICK;
+        this.viewport.updateCell(r, c, false);
+        return true;
+      }
+      if (
+        this.selectedDecoration === 'gravel_road' &&
+        ![
+          TileType.GROUND,
+          TileType.SAND,
+          TileType.GRASS,
+          TileType.PAVERS,
+          TileType.SWAMP,
+          TileType.MUD,
+        ].includes(surf)
+      ) {
+        return false;
+      }
+      if (this.selectedDecoration === 'crosswalk' && surf !== TileType.ROAD) {
+        return false;
+      }
       if (!this.state.decoration) {
         this.state.decoration = {
           version: 1,
@@ -498,12 +514,24 @@ class MapEditorApp {
         this.state.decoration.landmarks = [];
       }
       const list = this.state.decoration.landmarks;
-      const existing = list.find((d) => d.row === r && d.col === c);
+      const placeR =
+        this.selectedDecoration === 'helipad' ? Math.min(r, size - 2) + 0.5 : r;
+      const placeC =
+        this.selectedDecoration === 'helipad' ? Math.min(c, size - 2) + 0.5 : c;
+      const decoSize = this.selectedDecoration === 'helipad' ? 2 : 1;
+      const existing = list.find(
+        (d) => Math.abs(d.row - placeR) < 0.01 && Math.abs(d.col - placeC) < 0.01
+      );
       if (existing) {
-        if (existing.kind === this.selectedDecoration && (existing.rotation || 0) === this.placementRotation) {
+        if (
+          existing.kind === this.selectedDecoration &&
+          existing.size === decoSize &&
+          (existing.rotation || 0) === this.placementRotation
+        ) {
           return false;
         }
         existing.kind = this.selectedDecoration;
+        existing.size = decoSize;
         if (this.placementRotation) existing.rotation = this.placementRotation;
         else delete existing.rotation;
         if (this.selectedDecoration === 'label' && !existing.text) existing.text = 'SECTOR';
@@ -513,13 +541,13 @@ class MapEditorApp {
         this._toast('Max 64 decoration landmarks per map');
         return false;
       }
-      const id = `deco-${this.selectedDecoration.replace(/_/g, '-')}-${r}-${c}`;
+      const id = `deco-${this.selectedDecoration.replace(/_/g, '-')}-${Math.floor(placeR)}-${Math.floor(placeC)}`;
       const entry = {
         id,
         kind: this.selectedDecoration,
-        row: r,
-        col: c,
-        size: 1,
+        row: placeR,
+        col: placeC,
+        size: decoSize,
         ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
       };
       if (this.selectedDecoration === 'label') entry.text = 'SECTOR';
@@ -531,6 +559,38 @@ class MapEditorApp {
   }
 
   _applyBrushAt(centerCell, mode) {
+    if (mode === 'brush' && this.activeTab === 'objects' && this.selectedObject === 'baseCell') {
+      this.state.baseCell = {
+        row: centerCell.row,
+        col: Math.min(centerCell.col, this.state.size - 2),
+      };
+      this.viewport.rebuildMarkers();
+      return true;
+    }
+    if (
+      mode === 'brush' &&
+      this.activeTab === 'objects' &&
+      typeof this.selectedObject === 'string' &&
+      this.selectedObject.startsWith('prop:')
+    ) {
+      const kind = this.selectedObject.slice('prop:'.length);
+      this.state.props ||= [];
+      const existingIdx = this.state.props.findIndex(
+        (p) => p.row === centerCell.row && p.col === centerCell.col
+      );
+      if (existingIdx >= 0) {
+        this.state.props.splice(existingIdx, 1);
+      } else {
+        this.state.props.push({
+          kind,
+          row: centerCell.row,
+          col: centerCell.col,
+          ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
+        });
+      }
+      this.viewport.rebuildMarkers();
+      return true;
+    }
     if (
       mode === 'brush' &&
       this.activeTab === 'objects' &&
@@ -566,6 +626,7 @@ class MapEditorApp {
       return true;
     }
 
+    this._erasedProp = false;
     let changed = false;
     for (let dr = 0; dr < this.brushSize; dr++) {
       for (let dc = 0; dc < this.brushSize; dc++) {
@@ -575,14 +636,14 @@ class MapEditorApp {
       }
     }
     if (changed) {
+      if (this._erasedProp) {
+        this.viewport.rebuildMarkers();
+      }
       if (this.activeTab === 'decorations') {
         this.viewport.rebuildDecorations();
         this._syncLists();
       } else if (this.activeTab === 'landmarks') {
         this.viewport.rebuildLandmarks();
-        this._syncLists();
-      } else if (this.activeTab === 'markers') {
-        this.viewport.rebuildMarkers();
         this._syncLists();
       } else {
         if (
@@ -765,48 +826,9 @@ class MapEditorApp {
     this._commitSnapshot(prev);
   }
 
-  _placeMarkerOrLandmark(cell) {
+  _placeLandmark(cell) {
     const prev = this._snapshot();
-    if (this.activeTab === 'markers') {
-      if (this.selectedMarker === 'playerSpawn') {
-        this.state.playerSpawnCell = { row: cell.row, col: cell.col };
-      } else if (this.selectedMarker === 'baseCell') {
-        this.state.baseCell = { row: cell.row, col: Math.min(cell.col, this.state.size - 2) };
-      } else if (this.selectedMarker.startsWith('powerup:')) {
-        const type = MARKERS.find((m) => m.id === this.selectedMarker)?.powerupType || 'REPAIR';
-        const existingIdx = this.state.powerups.findIndex(
-          (p) => p.row === cell.row && p.col === cell.col
-        );
-        if (existingIdx >= 0) {
-          this.state.powerups.splice(existingIdx, 1);
-        } else {
-          if (this.state.powerups.length >= 16) {
-            this._toast('Max 16 powerups per map');
-            return;
-          }
-          this.state.powerups.push({ type, row: cell.row, col: cell.col });
-        }
-      } else if (this.selectedMarker.startsWith('prop:')) {
-        const kind = MARKERS.find((m) => m.id === this.selectedMarker)?.propKind || 'lamp';
-        this.state.props ||= [];
-        const existingIdx = this.state.props.findIndex(
-          (p) => p.row === cell.row && p.col === cell.col
-        );
-        if (existingIdx >= 0) {
-          this.state.props.splice(existingIdx, 1);
-        } else {
-          this.state.props.push({
-            kind,
-            row: cell.row,
-            col: cell.col,
-            ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
-          });
-        }
-      }
-      this.viewport.rebuildMarkers();
-      this._syncLists();
-      this._commitSnapshot(prev);
-    } else if (this.activeTab === 'landmarks') {
+    if (this.activeTab === 'landmarks') {
       const existingIdx = this.state.landmarks3d.findIndex(
         (l) => l.row === cell.row && l.col === cell.col
       );
@@ -821,39 +843,6 @@ class MapEditorApp {
         });
       }
       this.viewport.rebuildLandmarks();
-      this._syncLists();
-      this._commitSnapshot(prev);
-    } else if (this.activeTab === 'decorations') {
-      if (!this.state.decoration) {
-        this.state.decoration = {
-          version: 1,
-          seed: 1,
-          theme: this.state.environment.theme || 'urban',
-          landmarks: [],
-        };
-      }
-      if (!Array.isArray(this.state.decoration.landmarks)) {
-        this.state.decoration.landmarks = [];
-      }
-      const list = this.state.decoration.landmarks;
-      const existingIdx = list.findIndex((d) => d.row === cell.row && d.col === cell.col);
-      if (existingIdx >= 0) {
-        list.splice(existingIdx, 1);
-      } else {
-        const id = `deco-${this.selectedDecoration.replace(/_/g, '-')}-${cell.row}-${cell.col}`;
-        const entry = {
-          id,
-          kind: this.selectedDecoration,
-          row: cell.row,
-          col: cell.col,
-          size: 1,
-        };
-        if (this.selectedDecoration === 'label') {
-          entry.text = 'SECTOR';
-        }
-        list.push(entry);
-      }
-      this.viewport.rebuildDecorations();
       this._syncLists();
       this._commitSnapshot(prev);
     }
@@ -1282,8 +1271,8 @@ class MapEditorApp {
       this._toggleRailPieceAt(this.selectedSurface, cell);
       return;
     }
-    if ((this.activeTab === 'markers' || this.activeTab === 'landmarks') && this.activeTool !== 'eraser') {
-      this._placeMarkerOrLandmark(cell);
+    if (this.activeTab === 'landmarks' && this.activeTool !== 'eraser') {
+      this._placeLandmark(cell);
       return;
     }
     if (this.activeTool === 'fill') {
@@ -1682,6 +1671,14 @@ class MapEditorApp {
   }
 
   _syncBrushFootprint() {
+    if (this.activeTab === 'objects' && this.selectedObject === 'baseCell') {
+      this.viewport.setBrushFootprint(2, 1);
+      return;
+    }
+    if (this.activeTab === 'decorations' && this.selectedDecoration === 'helipad') {
+      this.viewport.setBrushFootprint(2, 2);
+      return;
+    }
     const fixedObject = this.activeTab === 'objects' &&
       (this.selectedObject === TileType.CONTAINER || this.selectedObject === TileType.LOCOMOTIVE);
     if (fixedObject) {
@@ -1710,21 +1707,10 @@ class MapEditorApp {
       }
     } else if (this.activeTab === 'objects') {
       for (const o of OBJECTS) {
-        const btn = this._makePaletteItem(o.name, `Token: '${o.char}'`, o.color, o.tile === this.selectedObject);
+        const btn = this._makePaletteItem(o.name, o.sub || `Token: '${o.char}'`, o.color, o.tile === this.selectedObject);
         btn.onclick = () => {
           this.selectedObject = o.tile;
           this._syncBrushFootprint();
-          this._setTool('brush');
-          this._renderPalette();
-          this._updateStatusActive();
-        };
-        list.appendChild(btn);
-      }
-    } else if (this.activeTab === 'markers') {
-      for (const m of MARKERS) {
-        const btn = this._makePaletteItem(m.name, m.sub, m.color, m.id === this.selectedMarker);
-        btn.onclick = () => {
-          this.selectedMarker = m.id;
           this._setTool('brush');
           this._renderPalette();
           this._updateStatusActive();
@@ -1748,6 +1734,7 @@ class MapEditorApp {
         const btn = this._makePaletteItem(d.name, sub, d.color, d.kind === this.selectedDecoration);
         btn.onclick = () => {
           this.selectedDecoration = d.kind;
+          this._syncBrushFootprint();
           this._setTool('brush');
           this._renderPalette();
           this._updateStatusActive();
@@ -1778,8 +1765,6 @@ class MapEditorApp {
     } else if (this.activeTab === 'objects') {
       const o = OBJECT_BY_TILE.get(this.selectedObject);
       label = `Object: ${o?.name} (${o?.char})`;
-    } else if (this.activeTab === 'markers') {
-      label = `Marker: ${this.selectedMarker}`;
     } else if (this.activeTab === 'landmarks') {
       label = `Landmark: ${this.selectedLandmark}`;
     } else {
@@ -1790,8 +1775,13 @@ class MapEditorApp {
   }
 
   _clearDecorationsAt(r, c) {
-    if (!this.state.decoration) return false;
     let removed = false;
+    if (this.state.objectGrid[r]?.[c] === TileType.OIL_SLICK) {
+      this.state.objectGrid[r][c] = null;
+      this.viewport.updateCell(r, c, false);
+      removed = true;
+    }
+    if (!this.state.decoration) return removed;
     const decals = this.state.decoration.landmarks;
     if (Array.isArray(decals)) {
       for (let i = decals.length - 1; i >= 0; i--) {
@@ -2263,26 +2253,6 @@ class MapEditorApp {
   }
 
   _syncLists() {
-    $('powerup-count').textContent = String(this.state.powerups.length);
-    const pList = $('powerup-list');
-    pList.innerHTML = '';
-    this.state.powerups.forEach((p, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.innerHTML = `<span>${p.type} (${p.row}, ${p.col})</span>`;
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        this.state.powerups.splice(idx, 1);
-        this.viewport.rebuildMarkers();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      row.appendChild(del);
-      pList.appendChild(row);
-    });
-
     const trainCountEl = $('train-count');
     const trainListEl = $('train-list');
     if (trainCountEl && trainListEl) {
