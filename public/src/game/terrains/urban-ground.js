@@ -1,7 +1,6 @@
 /** Procedural canvas texture generator for urban and tactical ground decals. */
 
 import * as THREE from 'three';
-import { createSandCanvas, paintSandZone } from './sand.js';
 import { TileType } from '../types.js';
 import {
   DECORATION_SURFACES,
@@ -462,8 +461,6 @@ export function paintDecoration(ctx, sector, options = {}, size = 1024) {
     return pattern;
   };
 
-  const hasSand = plan && [...plan.config.zones, ...plan.config.paths].some(item => item.surface === 'sand');
-  const sandPattern = hasSand ? ctx.createPattern(createSandCanvas(size, gridSize, seed), 'repeat') : null;
   ctx.fillStyle = getSurfaceFill('ground', theme.ground || '#5c5d57');
   ctx.fillRect(0, 0, size, size);
 
@@ -476,28 +473,6 @@ export function paintDecoration(ctx, sector, options = {}, size = 1024) {
     }
     ctx.clip();
   };
-  ctx.save();
-  clipCells(false);
-
-  if (plan?.config?.zones?.length) {
-    for (const zone of plan.config.zones) {
-      if (zone.surface === 'sand' && sandPattern) {
-        paintSandZone(ctx, zone.bounds, unit, sandPattern);
-        continue;
-      }
-      const [r0, c0, r1, c1] = zone.bounds;
-      const surfaceFill = getSurfaceFill(zone.surface, DECORATION_SURFACES[zone.surface] || '#40474a');
-      for (let row = r0; row <= r1; row++) {
-        for (let col = c0; col <= c1; col++) {
-          if (!decorationCellAllowed(sector, row, col, false)) continue;
-          ctx.fillStyle = surfaceFill;
-          ctx.fillRect(col * unit, row * unit, unit, unit);
-        }
-      }
-    }
-  }
-
-  ctx.restore();
   ctx.save();
   clipCells(true);
 

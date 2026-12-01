@@ -10,6 +10,7 @@ import { isTilePassable } from '../../game/terrains/layers.js';
 // Mirrors TileType in game/terrains/surfaces.js (tests assert they match).
 export const NAV_TILE = Object.freeze({
   EMPTY: 0,
+  GROUND: 0,
   BRICK: 1,
   CONCRETE: 2,
   FOREST: 3,
@@ -33,6 +34,11 @@ export const NAV_TILE = Object.freeze({
   HOUSE_2: 22,
   STONE: 23,
   GRASS: 24,
+  TRENCH: 32,
+  SNOW: 33,
+  GRAVEL: 34,
+  MUD: 35,
+  PAVERS: 36,
 });
 
 export function tileTypeAt(grid, row, col) {

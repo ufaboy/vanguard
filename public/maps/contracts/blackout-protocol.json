@@ -72,41 +72,16 @@
     "version": 1,
     "seed": 40202,
     "theme": "industrial",
-    "zones": [
-      {
-        "id": "west-listening-array",
-        "bounds": [5,4,26,11],
-        "surface": "concrete",
-        "density": 0.3,
-        "details": ["cracks","patches","oil"]
-      },
-      {"id":"central-citadel-court","bounds":[11,16,23,23],"surface":"pavers","density":0.25,"details":["cracks","patches"]},
-      {
-        "id": "east-uplink-compound",
-        "bounds": [5,27,26,35],
-        "surface": "concrete",
-        "density": 0.35,
-        "details": ["tracks","rubble","oil"]
-      },
-      {"id":"south-extraction-apron","bounds":[33,16,38,23],"surface":"pavers","density":0.2,"details":["patches"]},
-      {"id":"edge-west-north","bounds":[0,0,19,3],"surface":"concrete","density":0.45,"details":["oil","tracks","rubble"]},
-      {"id":"edge-west-south","bounds":[20,0,39,3],"surface":"gravel","density":0.45,"details":["tracks","rubble","cracks"]},
-      {"id":"edge-east-north","bounds":[0,36,19,39],"surface":"gravel","density":0.45,"details":["oil","tracks","rubble"]},
-      {
-        "id": "edge-east-south",
-        "bounds": [20,36,39,39],
-        "surface": "concrete",
-        "density": 0.45,
-        "details": ["tracks","rubble","cracks"]
-      }
-    ],
     "paths": [],
     "exclusions": [{"id":"clear-extraction-pad","bounds":[34,18,36,21]}]
   },
   "terrain": {
+    "stone": [[0,0,3,4],[3,2,17,2],[4,1,2,1],[5,0,15,1],[5,4,2,8],[5,27,3,9],[7,4,10,2],[7,9,1,3],[8,9,15,1],[8,11,19,1],[8,29,19,7],[9,6,7,2],[9,10,18,1],[10,27,2,2],[11,1,8,1],[12,28,15,1],[16,7,4,1],[16,27,11,1],[17,4,10,1],[17,6,10,1],[18,5],[20,5,2,1],[21,7,2,1],[23,5,4,1],[23,8,4,1],[24,7,3,1],[24,36,10,4],[34,36,6,2],[35,38,5,2]],
+    "gravel": [[0,36,4,4],[4,36,6,2],[5,38,5,2],[12,36,8,4],[20,0,8,4],[31,0,1,4],[32,2,8,2],[34,0,6,1],[37,1,3,1]],
     "road": [[4,20,4,1],[6,1,5,1],[7,8,16,1],[12,19,4,1],[23,9,6,1],[34,1,3,1]],
     "oil": [[6,18],[8,10],[8,17],[8,20],[9,19],[14,22],[16,6],[17,5],[19,5],[20,7],[22,5],[23,7],[38,12]],
     "swamp": [[8,14],[11,22]],
+    "pavers": [[11,16,1,6],[11,23,9,1],[12,16,12,3],[12,20,2,3],[14,20,10,2],[15,22,9,1],[16,19,8,1],[33,16,6,8]],
     "water": [[12,25,4,3],[20,23,6,4]],
     "boxes": [[1,1],[1,38],[19,19],[19,37],[20,1],[36,21],[38,1],[38,38]],
     "water_tower": [[1,15],[11,10],[38,9]],

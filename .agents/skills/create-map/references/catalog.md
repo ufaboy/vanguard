@@ -11,12 +11,17 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 
 | Char | Surface | Driving | Use it for |
 | --- | --- | --- | --- |
-| `.` / `G` | Ground (asphalt / dirt) | normal | yards, plazas, dirt fields, generic ground |
-| `R` | Road | faster (×1.2) | the road network only, never scattered |
+| `.` / `G` | Ground (soil / dirt) | normal | dirt fields, yards, open natural ground |
+| `R` | Road | faster (×1.2) | the paved road network only, never scattered |
+| `P` | Pavers | faster (×1.12) | cobblestone squares, urban plazas, station forecourts |
+| `g` | Gravel | slightly slow (×0.94) | gravel yards, rail sidings, quarry roads |
 | `V` | Grass | normal | meadows, verges, parks, forest floor |
 | `S` / `N` | Sand | slow (×0.78) | deserts, beaches, riverbanks, construction sites |
+| `*` | Snow | slow (×0.84, light drift) | alpine snowfields, winter battlefields |
+| `m` | Mud | slow (×0.68) | churned front-line tracks, wet earth |
 | `^` | Stone | top speed capped (1.5 cells/s) | rocky ground, scree, quarries, mountain slopes |
-| `M` | Swamp / mud | very slow (×0.58) | marshes, wet riverbanks, flooded fields |
+| `M` | Swamp / bog | very slow (×0.58) | marshes, wet riverbanks, flooded fields |
+| `t` | Anti-tank trench | impassable (CH4 slow, CH5 / bridge cross) | fortified defensive ditches, anti-tank barriers |
 | `I` | Ice | slippery for the player | frozen lakes and rivers, glaciers, iced roads |
 | `L` | Oil slick | slightly slow, flammable (chain-ignites) | spills at depots, under and around barrels, wrecked vehicles |
 | `W` | Water | impassable (CH4 / CH5 and hover enemies cross it) | rivers, lakes, sea, canals, docks |

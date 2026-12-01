@@ -60,9 +60,13 @@ export function computeBridgeLayout(objectGrid, surfaceGrid = null) {
           isSurface(r + dr, c - 1, TileType.WATER) +
           isSurface(r + dr, c - 1, TileType.ICE) +
           isSurface(r + dr, c - 1, TileType.SWAMP) +
+          isSurface(r + dr, c - 1, TileType.TRENCH) +
+          isSurface(r + dr, c - 1, TileType.MUD) +
           isSurface(r + dr, c + width, TileType.WATER) +
           isSurface(r + dr, c + width, TileType.ICE) +
-          isSurface(r + dr, c + width, TileType.SWAMP);
+          isSurface(r + dr, c + width, TileType.SWAMP) +
+          isSurface(r + dr, c + width, TileType.TRENCH) +
+          isSurface(r + dr, c + width, TileType.MUD);
       }
       let gapNS = 0;
       for (let dc = 0; dc < width; dc++) {
@@ -70,9 +74,13 @@ export function computeBridgeLayout(objectGrid, surfaceGrid = null) {
           isSurface(r - 1, c + dc, TileType.WATER) +
           isSurface(r - 1, c + dc, TileType.ICE) +
           isSurface(r - 1, c + dc, TileType.SWAMP) +
+          isSurface(r - 1, c + dc, TileType.TRENCH) +
+          isSurface(r - 1, c + dc, TileType.MUD) +
           isSurface(r + height, c + dc, TileType.WATER) +
           isSurface(r + height, c + dc, TileType.ICE) +
-          isSurface(r + height, c + dc, TileType.SWAMP);
+          isSurface(r + height, c + dc, TileType.SWAMP) +
+          isSurface(r + height, c + dc, TileType.TRENCH) +
+          isSurface(r + height, c + dc, TileType.MUD);
       }
 
       let orientation;

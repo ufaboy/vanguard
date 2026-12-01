@@ -337,6 +337,32 @@ export class SectorLoaderController {
         } else if (surface === TileType.SWAMP && engine.modelFactory.createSwampBlock) {
           surfaceMesh = engine.modelFactory.createSwampBlock(x, z);
           engine.mapGroup.add(surfaceMesh);
+        } else if (surface === TileType.SNOW && engine.modelFactory.createSnowBlock) {
+          surfaceMesh = engine.modelFactory.createSnowBlock(x, z);
+          engine.mapGroup.add(surfaceMesh);
+        } else if (surface === TileType.GRAVEL && engine.modelFactory.createGravelBlock) {
+          surfaceMesh = engine.modelFactory.createGravelBlock(x, z);
+          engine.mapGroup.add(surfaceMesh);
+        } else if (surface === TileType.MUD && engine.modelFactory.createMudBlock) {
+          surfaceMesh = engine.modelFactory.createMudBlock(x, z);
+          engine.mapGroup.add(surfaceMesh);
+        } else if (surface === TileType.PAVERS && engine.modelFactory.createPaversBlock) {
+          surfaceMesh = engine.modelFactory.createPaversBlock(x, z);
+          engine.mapGroup.add(surfaceMesh);
+        } else if (surface === TileType.TRENCH && engine.modelFactory.createTrenchBlock) {
+          const isTrench = (rr, cc) =>
+            rr >= 0 &&
+            rr < GRID_SIZE &&
+            cc >= 0 &&
+            cc < GRID_SIZE &&
+            (sector.surfaceGrid?.[rr]?.[cc] ?? sector.grid[rr][cc]) === TileType.TRENCH;
+          const trenchMask =
+            (isTrench(r - 1, c) ? 1 : 0) |
+            (isTrench(r, c + 1) ? 2 : 0) |
+            (isTrench(r + 1, c) ? 4 : 0) |
+            (isTrench(r, c - 1) ? 8 : 0);
+          surfaceMesh = engine.modelFactory.createTrenchBlock(x, z, trenchMask);
+          engine.mapGroup.add(surfaceMesh);
         } else if (surface === TileType.OIL_SLICK && engine.modelFactory.createOilSlickBlock) {
           surfaceMesh = engine.modelFactory.createOilSlickBlock(x, z);
           engine.mapGroup.add(surfaceMesh);

@@ -6,6 +6,7 @@
 import { TileType } from './surfaces.js';
 
 const SURFACE_NAME_TO_TILE = Object.freeze({
+  ground: TileType.GROUND,
   road: TileType.ROAD,
   water: TileType.WATER,
   ice: TileType.ICE,
@@ -15,6 +16,11 @@ const SURFACE_NAME_TO_TILE = Object.freeze({
   swamp: TileType.SWAMP,
   oil: TileType.OIL_SLICK,
   rail: TileType.RAIL,
+  trench: TileType.TRENCH,
+  snow: TileType.SNOW,
+  gravel: TileType.GRAVEL,
+  mud: TileType.MUD,
+  pavers: TileType.PAVERS,
 });
 
 const OBJECT_NAME_TO_TILE = Object.freeze({

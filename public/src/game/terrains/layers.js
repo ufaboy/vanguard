@@ -9,7 +9,7 @@
 import { TileType, SURFACE_TYPES, SURFACE_CONFIGS } from './surfaces.js';
 
 const SURFACE_TILE_SET = new Set([
-  TileType.EMPTY,
+  TileType.GROUND,
   TileType.ROAD,
   TileType.WATER,
   TileType.ICE,
@@ -19,6 +19,11 @@ const SURFACE_TILE_SET = new Set([
   TileType.SWAMP,
   TileType.OIL_SLICK,
   TileType.RAIL,
+  TileType.TRENCH,
+  TileType.SNOW,
+  TileType.GRAVEL,
+  TileType.MUD,
+  TileType.PAVERS,
 ]);
 
 const WALL_TILE_SET = new Set([
@@ -52,32 +57,43 @@ const DECORATION_TILE_SET = new Set([
 ]);
 
 const DRY_SOLID_SURFACES = new Set([
-  TileType.EMPTY,
+  TileType.GROUND,
   TileType.SAND,
   TileType.STONE,
   TileType.GRASS,
   TileType.ROAD,
   TileType.RAIL,
+  TileType.SNOW,
+  TileType.GRAVEL,
+  TileType.PAVERS,
 ]);
 
 const FACILITY_SURFACES = new Set([
-  TileType.EMPTY,
+  TileType.GROUND,
   TileType.STONE,
   TileType.GRASS,
+  TileType.SNOW,
+  TileType.GRAVEL,
+  TileType.PAVERS,
 ]);
 
 const FOREST_SURFACES = new Set([
-  TileType.EMPTY,
+  TileType.GROUND,
   TileType.GRASS,
+  TileType.SNOW,
 ]);
 
 const BARREL_SURFACES = new Set([
-  TileType.EMPTY,
+  TileType.GROUND,
   TileType.SAND,
   TileType.STONE,
   TileType.GRASS,
   TileType.ROAD,
   TileType.OIL_SLICK,
+  TileType.SNOW,
+  TileType.GRAVEL,
+  TileType.MUD,
+  TileType.PAVERS,
 ]);
 
 const BRIDGE_SURFACES = new Set([
@@ -86,6 +102,8 @@ const BRIDGE_SURFACES = new Set([
   TileType.STONE,
   TileType.SWAMP,
   TileType.RUBBLE,
+  TileType.TRENCH,
+  TileType.MUD,
 ]);
 
 export function isSurfaceType(tileType) {
@@ -187,6 +205,11 @@ const TILE_TYPE_TO_CONFIG = Object.freeze({
   [TileType.SANDBAGS]: SURFACE_CONFIGS[SURFACE_TYPES.SANDBAGS],
   [TileType.RAIL_CAR]: SURFACE_CONFIGS[SURFACE_TYPES.RAIL_CAR],
   [TileType.LOCOMOTIVE]: SURFACE_CONFIGS[SURFACE_TYPES.LOCOMOTIVE],
+  [TileType.TRENCH]: SURFACE_CONFIGS[SURFACE_TYPES.TRENCH],
+  [TileType.SNOW]: SURFACE_CONFIGS[SURFACE_TYPES.SNOW],
+  [TileType.GRAVEL]: SURFACE_CONFIGS[SURFACE_TYPES.GRAVEL],
+  [TileType.MUD]: SURFACE_CONFIGS[SURFACE_TYPES.MUD],
+  [TileType.PAVERS]: SURFACE_CONFIGS[SURFACE_TYPES.PAVERS],
 });
 
 /** Catalog config for a numeric TileType, or null for unknown types. */
@@ -204,7 +227,7 @@ export function isTilePassable(tileType, canCrossWater = false, canCrushSandbags
   if (!cfg) return false;
   if (cfg.passableByTracks) return true;
   if (canCrushSandbags && tileType === TileType.SANDBAGS) return true;
-  return canCrossWater && tileType === TileType.WATER;
+  return canCrossWater && (tileType === TileType.WATER || tileType === TileType.TRENCH);
 }
 
 /**
@@ -233,6 +256,7 @@ function movementApplies(cfg, tileType, chassis) {
   if (!hasMovement(cfg)) return false;
   if (chassis.isEnemy && cfg.playerOnlyTraction) return false;
   if (chassis.isBoss && tileType === TileType.RUBBLE) return false;
+  if (tileType === TileType.TRENCH) return !chassis.canHover;
   if (cfg.affectsAllTerrain) return true;
   if (chassis.allTerrain || chassis.canHover) return cfg.speedMultiplier > 1;
   return true;

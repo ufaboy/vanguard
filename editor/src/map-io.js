@@ -178,8 +178,8 @@ export function serializeMapState(state) {
   if (state.decoration) {
     const deco = structuredClone(state.decoration);
     delete deco.landmarks;
+    delete deco.zones;
     const hasProcedural =
-      (Array.isArray(deco.zones) && deco.zones.length > 0) ||
       (Array.isArray(deco.paths) && deco.paths.length > 0) ||
       (Array.isArray(deco.exclusions) && deco.exclusions.length > 0);
     if (hasProcedural) {

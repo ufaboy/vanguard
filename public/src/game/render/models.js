@@ -3251,6 +3251,285 @@ export class ModelFactory extends TextureGenerator {
     return this.createSeamlessSurfacePatch(x, z, this.grassPatchMats, 0.007);
   }
 
+  /** Seamless packed snowfield surface patch at world (x, z). */
+  createSnowBlock(x = 0, z = 0) {
+    if (!this.snowPatchMats) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, 256, 256);
+      let seed = 4421;
+      const rand = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 80; i++) {
+        const px = rand() * 256;
+        const py = rand() * 256;
+        const r = 12 + rand() * 28;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(241, 245, 249, 0.45)' : 'rgba(186, 200, 214, 0.35)';
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 120; i++) {
+        const px = rand() * 256;
+        const py = rand() * 256;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fillRect(px, py, 2, 2);
+      }
+      const snowTex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      snowTex.wrapS = THREE.RepeatWrapping;
+      snowTex.wrapT = THREE.RepeatWrapping;
+
+      this.snowPatchMats = Array.from({ length: SAND_PATCH_VARIANTS }, (_, variant) => {
+        const mask = new THREE.CanvasTexture(createSandPatchMask(128, variant, SAND_PATCH_CELL_FRACTION));
+        mask.channel = 1;
+        return applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+          map: snowTex,
+          alphaMap: mask,
+          transparent: true,
+          depthWrite: false,
+          roughness: 0.78,
+          metalness: 0.04,
+          polygonOffset: true,
+          polygonOffsetUnits: -1,
+        }));
+      });
+    }
+    return this.createSeamlessSurfacePatch(x, z, this.snowPatchMats, 0.008);
+  }
+
+  /** Seamless crushed gravel aggregate surface patch at world (x, z). */
+  createGravelBlock(x = 0, z = 0) {
+    if (!this.gravelPatchMats) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#6c6a61';
+      ctx.fillRect(0, 0, 256, 256);
+      let seed = 5519;
+      const rand = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 900; i++) {
+        const px = rand() * 256;
+        const py = rand() * 256;
+        const s = 1.5 + rand() * 2.5;
+        ctx.fillStyle = i % 3 === 0 ? '#8c887d' : i % 3 === 1 ? '#57554d' : '#9c978b';
+        ctx.fillRect(px, py, s, s);
+      }
+      const gravelTex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      gravelTex.wrapS = THREE.RepeatWrapping;
+      gravelTex.wrapT = THREE.RepeatWrapping;
+
+      this.gravelPatchMats = Array.from({ length: SAND_PATCH_VARIANTS }, (_, variant) => {
+        const mask = new THREE.CanvasTexture(createSandPatchMask(128, variant, SAND_PATCH_CELL_FRACTION));
+        mask.channel = 1;
+        return applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+          map: gravelTex,
+          alphaMap: mask,
+          transparent: true,
+          depthWrite: false,
+          roughness: 0.94,
+          metalness: 0.04,
+          polygonOffset: true,
+          polygonOffsetUnits: -1,
+        }));
+      });
+    }
+    return this.createSeamlessSurfacePatch(x, z, this.gravelPatchMats, 0.007);
+  }
+
+  /** Seamless wet churning mud surface patch at world (x, z). */
+  createMudBlock(x = 0, z = 0) {
+    if (!this.mudPatchMats) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#473623';
+      ctx.fillRect(0, 0, 256, 256);
+      let seed = 6617;
+      const rand = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 85; i++) {
+        const px = rand() * 256;
+        const py = rand() * 256;
+        const r = 8 + rand() * 22;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(42, 30, 18, 0.45)' : 'rgba(88, 66, 42, 0.35)';
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 30; i++) {
+        const px = rand() * 256;
+        const py = rand() * 256;
+        ctx.fillStyle = 'rgba(28, 22, 16, 0.4)';
+        ctx.fillRect(px, py, 14 + rand() * 18, 3);
+      }
+      const mudTex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      mudTex.wrapS = THREE.RepeatWrapping;
+      mudTex.wrapT = THREE.RepeatWrapping;
+
+      this.mudPatchMats = Array.from({ length: SAND_PATCH_VARIANTS }, (_, variant) => {
+        const mask = new THREE.CanvasTexture(createSandPatchMask(128, variant, SAND_PATCH_CELL_FRACTION));
+        mask.channel = 1;
+        return applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+          map: mudTex,
+          alphaMap: mask,
+          transparent: true,
+          depthWrite: false,
+          roughness: 0.42,
+          metalness: 0.08,
+          polygonOffset: true,
+          polygonOffsetUnits: -1,
+        }));
+      });
+    }
+    return this.createSeamlessSurfacePatch(x, z, this.mudPatchMats, 0.008);
+  }
+
+  /** Interlocking cobblestone & urban paver plaza tile at world (x, z). */
+  createPaversBlock(x = 0, z = 0) {
+    if (!this.paversMat) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#525654';
+      ctx.fillRect(0, 0, 256, 256);
+      const rows = 16;
+      const cols = 8;
+      const bh = 256 / rows;
+      const bw = 256 / cols;
+      let seed = 9187;
+      const rand = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (bw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const shade = 92 + Math.floor(rand() * 24);
+          ctx.fillStyle = `rgb(${shade + 2}, ${shade}, ${shade - 4})`;
+          ctx.fillRect(col * bw + offset + 1, r * bh + 1, bw - 2, bh - 2);
+        }
+      }
+      const paversTex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      paversTex.wrapS = THREE.RepeatWrapping;
+      paversTex.wrapT = THREE.RepeatWrapping;
+      this.paversMat = applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+        map: paversTex,
+        roughness: 0.85,
+        metalness: 0.05,
+        polygonOffset: true,
+        polygonOffsetUnits: -1,
+      }));
+    }
+    if (!this.paversGeo) {
+      this.paversGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+      this.paversGeo.rotateX(-Math.PI / 2);
+      this.paversGeo.setAttribute('uv1', this.paversGeo.attributes.uv);
+    }
+    const mesh = new THREE.Mesh(this.paversGeo, this.paversMat);
+    mesh.position.set(x, 0.01, z);
+    mesh.receiveShadow = true;
+    mesh.userData.batchKey = 'pavers';
+    return mesh;
+  }
+
+  /** Anti-tank trench / ditch tile at world (x, z) with neighbor connection mask (1=N, 2=E, 4=S, 8=W). */
+  createTrenchBlock(x = 0, z = 0, mask = 0) {
+    if (!this.trenchBedMat) {
+      this.trenchBedMat = new THREE.MeshStandardMaterial({
+        color: 0x1c1917,
+        roughness: 0.96,
+        metalness: 0.02,
+        polygonOffset: true,
+        polygonOffsetUnits: -1,
+      });
+      this.trenchBankMat = new THREE.MeshStandardMaterial({
+        color: 0x574838,
+        roughness: 0.92,
+        metalness: 0.04,
+      });
+      this.trenchTimberMat = new THREE.MeshStandardMaterial({
+        color: 0x452d1a,
+        roughness: 0.88,
+        metalness: 0.05,
+      });
+      this.trenchBedGeo = new THREE.PlaneGeometry(TILE_SIZE * 0.94, TILE_SIZE * 0.94);
+      this.trenchBedGeo.rotateX(-Math.PI / 2);
+      this.trenchBankNSGeo = new THREE.BoxGeometry(TILE_SIZE, 0.22, 0.28);
+      this.trenchBankEWGeo = new THREE.BoxGeometry(0.28, 0.22, TILE_SIZE);
+      this.trenchTimberNSGeo = new THREE.BoxGeometry(TILE_SIZE * 0.92, 0.26, 0.08);
+      this.trenchTimberEWGeo = new THREE.BoxGeometry(0.08, 0.26, TILE_SIZE * 0.92);
+    }
+
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+
+    const bed = new THREE.Mesh(this.trenchBedGeo, this.trenchBedMat);
+    bed.position.y = 0.008;
+    bed.receiveShadow = true;
+    group.add(bed);
+
+    const edge = TILE_SIZE * 0.5 - 0.14;
+    const timberEdge = TILE_SIZE * 0.5 - 0.26;
+    if (!(mask & 1)) {
+      const bankN = new THREE.Mesh(this.trenchBankNSGeo, this.trenchBankMat);
+      bankN.position.set(0, 0.11, -edge);
+      bankN.castShadow = true;
+      bankN.receiveShadow = true;
+      group.add(bankN);
+      const beamN = new THREE.Mesh(this.trenchTimberNSGeo, this.trenchTimberMat);
+      beamN.position.set(0, 0.13, -timberEdge);
+      beamN.castShadow = true;
+      group.add(beamN);
+    }
+    if (!(mask & 4)) {
+      const bankS = new THREE.Mesh(this.trenchBankNSGeo, this.trenchBankMat);
+      bankS.position.set(0, 0.11, edge);
+      bankS.castShadow = true;
+      bankS.receiveShadow = true;
+      group.add(bankS);
+      const beamS = new THREE.Mesh(this.trenchTimberNSGeo, this.trenchTimberMat);
+      beamS.position.set(0, 0.13, timberEdge);
+      beamS.castShadow = true;
+      group.add(beamS);
+    }
+    if (!(mask & 2)) {
+      const bankE = new THREE.Mesh(this.trenchBankEWGeo, this.trenchBankMat);
+      bankE.position.set(edge, 0.11, 0);
+      bankE.castShadow = true;
+      bankE.receiveShadow = true;
+      group.add(bankE);
+      const beamE = new THREE.Mesh(this.trenchTimberEWGeo, this.trenchTimberMat);
+      beamE.position.set(timberEdge, 0.13, 0);
+      beamE.castShadow = true;
+      group.add(beamE);
+    }
+    if (!(mask & 8)) {
+      const bankW = new THREE.Mesh(this.trenchBankEWGeo, this.trenchBankMat);
+      bankW.position.set(-edge, 0.11, 0);
+      bankW.castShadow = true;
+      bankW.receiveShadow = true;
+      group.add(bankW);
+      const beamW = new THREE.Mesh(this.trenchTimberEWGeo, this.trenchTimberMat);
+      beamW.position.set(-timberEdge, 0.13, 0);
+      beamW.castShadow = true;
+      group.add(beamW);
+    }
+    return group;
+  }
+
   /** Seamless compacted stone & rocky bedrock surface patch at world (x, z). */
   createStoneBlock(x = 0, z = 0) {
     if (!this.stonePatchMats) {

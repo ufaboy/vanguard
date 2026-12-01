@@ -507,7 +507,10 @@ export class Viewport3D {
         const nc = c + dc;
         if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
         const isOrtho = Math.abs(dr) + Math.abs(dc) === 1;
-        if (this.state.surfaceGrid[nr][nc] === TileType.ROAD || (isOrtho && this.isRailCell(nr, nc))) {
+        if (
+          this.state.surfaceGrid[nr][nc] === TileType.ROAD ||
+          (isOrtho && (this.isRailCell(nr, nc) || this.state.surfaceGrid[nr][nc] === TileType.TRENCH))
+        ) {
           this.updateCell(nr, nc, false);
         }
       }
@@ -580,6 +583,23 @@ export class Viewport3D {
       sMesh = this.modelFactory.createStoneBlock(x, z);
     } else if (surface === TileType.SWAMP && this.modelFactory.createSwampBlock) {
       sMesh = this.modelFactory.createSwampBlock(x, z);
+    } else if (surface === TileType.SNOW && this.modelFactory.createSnowBlock) {
+      sMesh = this.modelFactory.createSnowBlock(x, z);
+    } else if (surface === TileType.GRAVEL && this.modelFactory.createGravelBlock) {
+      sMesh = this.modelFactory.createGravelBlock(x, z);
+    } else if (surface === TileType.MUD && this.modelFactory.createMudBlock) {
+      sMesh = this.modelFactory.createMudBlock(x, z);
+    } else if (surface === TileType.PAVERS && this.modelFactory.createPaversBlock) {
+      sMesh = this.modelFactory.createPaversBlock(x, z);
+    } else if (surface === TileType.TRENCH && this.modelFactory.createTrenchBlock) {
+      const isTrench = (rr, cc) =>
+        rr >= 0 && rr < size && cc >= 0 && cc < size && this.state.surfaceGrid[rr][cc] === TileType.TRENCH;
+      const trenchMask =
+        (isTrench(r - 1, c) ? 1 : 0) |
+        (isTrench(r, c + 1) ? 2 : 0) |
+        (isTrench(r + 1, c) ? 4 : 0) |
+        (isTrench(r, c - 1) ? 8 : 0);
+      sMesh = this.modelFactory.createTrenchBlock(x, z, trenchMask);
     } else if (surface === TileType.OIL_SLICK && this.modelFactory.createOilSlickBlock) {
       sMesh = this.modelFactory.createOilSlickBlock(x, z);
     } else if (surface === TileType.RAIL && this.modelFactory.createRailBlock && !this.railCurveCellSet?.has(`${r},${c}`)) {

@@ -253,6 +253,10 @@ export function normalizeMapDefinition(rawMap, index = 0) {
           TileType.SWAMP,
           TileType.OIL_SLICK,
           TileType.CRATER,
+          TileType.SNOW,
+          TileType.GRAVEL,
+          TileType.MUD,
+          TileType.PAVERS,
         ].includes(grid[row]?.[col]) || pickupCells.has(key)) {
       throw new Error(`${rawMap.mapId}: invalid or blocked authored powerup at ${key}`);
     }

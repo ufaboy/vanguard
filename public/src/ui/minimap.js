@@ -171,8 +171,23 @@ function renderOffscreenTerrain(grid) {
       if (surf === TileType.ROAD || type === TileType.BRIDGE) {
         ctx.fillStyle = '#3f4a35';
         ctx.fillRect(x, y, s, s);
+      } else if (surf === TileType.PAVERS) {
+        ctx.fillStyle = '#3c4338';
+        ctx.fillRect(x, y, s, s);
+      } else if (surf === TileType.GRAVEL) {
+        ctx.fillStyle = '#363b34';
+        ctx.fillRect(x, y, s, s);
       } else if (surf === TileType.SAND) {
         ctx.fillStyle = '#3c4028';
+        ctx.fillRect(x, y, s, s);
+      } else if (surf === TileType.SNOW) {
+        ctx.fillStyle = '#536266';
+        ctx.fillRect(x, y, s, s);
+      } else if (surf === TileType.MUD) {
+        ctx.fillStyle = '#2a2718';
+        ctx.fillRect(x, y, s, s);
+      } else if (surf === TileType.TRENCH) {
+        ctx.fillStyle = '#181a18';
         ctx.fillRect(x, y, s, s);
       } else if (surf === TileType.SWAMP) {
         ctx.fillStyle = '#1b2b23';

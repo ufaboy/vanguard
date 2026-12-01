@@ -492,34 +492,7 @@ class MapEditorApp {
           seed: 1,
           theme: this.state.environment.theme || 'urban',
           landmarks: [],
-          zones: [],
         };
-      }
-      if (String(this.selectedDecoration).startsWith('zone:')) {
-        const surface = String(this.selectedDecoration).slice('zone:'.length);
-        this.state.decoration.zones ||= [];
-        const zones = this.state.decoration.zones;
-        const already = zones.some(
-          (z) =>
-            z.surface === surface &&
-            z.bounds?.[0] === r &&
-            z.bounds?.[1] === c &&
-            z.bounds?.[2] === r &&
-            z.bounds?.[3] === c
-        );
-        if (already) return false;
-        if (zones.length >= 64) {
-          this._toast('Max 64 decoration zones per map');
-          return false;
-        }
-        zones.push({
-          id: `zone-${surface}-${r}-${c}-${Date.now().toString(36).slice(-4)}`,
-          bounds: [r, c, r, c],
-          surface,
-          density: 0.35,
-          details: ['cracks'],
-        });
-        return true;
       }
       if (!Array.isArray(this.state.decoration.landmarks)) {
         this.state.decoration.landmarks = [];
@@ -1349,34 +1322,6 @@ class MapEditorApp {
       const r1 = Math.max(this.rectStartCell.row, cell.row);
       const c0 = Math.min(this.rectStartCell.col, cell.col);
       const c1 = Math.max(this.rectStartCell.col, cell.col);
-      if (this.activeTab === 'decorations' && String(this.selectedDecoration).startsWith('zone:')) {
-        const surface = String(this.selectedDecoration).slice('zone:'.length);
-        this.state.decoration ||= {
-          version: 1,
-          seed: 1,
-          theme: this.state.environment.theme || 'urban',
-          landmarks: [],
-          zones: [],
-        };
-        this.state.decoration.zones ||= [];
-        if (this.state.decoration.zones.length >= 64) {
-          this._toast('Max 64 decoration zones per map');
-        } else {
-          this.state.decoration.zones.push({
-            id: `zone-${surface}-${r0}-${c0}-${Date.now().toString(36).slice(-4)}`,
-            bounds: [r0, c0, r1, c1],
-            surface,
-            density: 0.35,
-            details: ['cracks'],
-          });
-          this.viewport.rebuildDecorations();
-          this._syncLists();
-          this._commitSnapshot(this.strokeSnapshot);
-        }
-        this.rectStartCell = null;
-        this.strokeSnapshot = null;
-        return;
-      }
       if (
         this.activeTab === 'objects' &&
         (this.selectedObject === TileType.CONTAINER || this.selectedObject === TileType.LOCOMOTIVE)
@@ -1858,16 +1803,6 @@ class MapEditorApp {
         }
       }
     }
-    const zones = this.state.decoration.zones;
-    if (Array.isArray(zones)) {
-      for (let i = zones.length - 1; i >= 0; i--) {
-        const b = zones[i].bounds;
-        if (b && r >= b[0] && r <= b[2] && c >= b[1] && c <= b[3]) {
-          zones.splice(i, 1);
-          removed = true;
-        }
-      }
-    }
     const paths = this.state.decoration.paths;
     if (Array.isArray(paths)) {
       for (let i = paths.length - 1; i >= 0; i--) {
@@ -1907,11 +1842,8 @@ class MapEditorApp {
 
   _getCellDecorations(row, col) {
     const dec = this.state.decoration;
-    if (!dec) return { decals: [], zones: [], paths: [], exclusions: [] };
+    if (!dec) return { decals: [], paths: [], exclusions: [] };
     const decals = (dec.landmarks || []).filter((d) => Math.round(d.row) === row && Math.round(d.col) === col);
-    const zones = (dec.zones || []).filter(
-      (z) => z.bounds && row >= z.bounds[0] && row <= z.bounds[2] && col >= z.bounds[1] && col <= z.bounds[3]
-    );
     const paths = (dec.paths || []).filter((p) => {
       const pts = p.points || [];
       const halfW = Math.max(0.6, (p.width || 1) * 0.5);
@@ -1929,7 +1861,7 @@ class MapEditorApp {
     const exclusions = (dec.exclusions || []).filter(
       (ex) => ex.bounds && row >= ex.bounds[0] && row <= ex.bounds[2] && col >= ex.bounds[1] && col <= ex.bounds[3]
     );
-    return { decals, zones, paths, exclusions };
+    return { decals, paths, exclusions };
   }
 
   _clearPickedItem() {
@@ -2310,7 +2242,6 @@ class MapEditorApp {
     const cellDeco = this._getCellDecorations(cell.row, cell.col);
     const decoParts = [
       ...cellDeco.decals.map((d) => `decal:${d.kind}`),
-      ...cellDeco.zones.map((z) => `zone:${z.surface}`),
       ...cellDeco.paths.map((p) => `path:${p.surface}${p.marking && p.marking !== 'none' ? `(${p.marking})` : ''}`),
       ...cellDeco.exclusions.map(() => 'excl'),
     ];
@@ -2515,10 +2446,9 @@ class MapEditorApp {
     });
 
     const decos = this.state.decoration?.landmarks || [];
-    const zones = this.state.decoration?.zones || [];
     const paths = this.state.decoration?.paths || [];
     const exclusions = this.state.decoration?.exclusions || [];
-    $('deco-count').textContent = String(decos.length + zones.length + paths.length + exclusions.length);
+    $('deco-count').textContent = String(decos.length + paths.length + exclusions.length);
     const dList = $('deco-list');
     dList.innerHTML = '';
     decos.forEach((d, idx) => {
@@ -2550,22 +2480,6 @@ class MapEditorApp {
       actions.appendChild(rotBtn);
       actions.appendChild(del);
       row.appendChild(actions);
-      dList.appendChild(row);
-    });
-    zones.forEach((z, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.innerHTML = `<span>[zone] ${z.surface} [${(z.bounds || []).join(',')}]</span>`;
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        zones.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      row.appendChild(del);
       dList.appendChild(row);
     });
     paths.forEach((p, idx) => {
