@@ -1390,7 +1390,7 @@ export class AirSupportController {
     }
 
     if (m.timer <= 0) {
-      this.resolveAirMineLanding(m.targetX, m.targetZ);
+      this.resolveAirMineLanding(m.targetX, m.targetZ, m.airStrikeId || null);
       return true;
     }
     return false;
@@ -1425,7 +1425,7 @@ export class AirSupportController {
    * - Empty open surface (no tank/turret/base/mine/obstacle): plants neutral mine.
    * - Anything else (wall, box, forest, tank, turret, base, mine): detonates immediately!
    */
-  resolveAirMineLanding(x, z) {
+  resolveAirMineLanding(x, z, airStrikeId = null) {
     const { engine } = this;
     const gridPos = engine.worldToGrid ? engine.worldToGrid(x, z) : null;
     const cell =
@@ -1459,7 +1459,7 @@ export class AirSupportController {
       !occupiedByMine;
 
     if (isEmptyCell) {
-      engine.explosions?.plantMineAt(x, z, { neutral: true, armTimer: 0.4, discovered: true, isAirSupport: true, airStrikeId: m.airStrikeId || null });
+      engine.explosions?.plantMineAt(x, z, { neutral: true, armTimer: 0.4, discovered: true, isAirSupport: true, airStrikeId });
     } else {
       const blastRadius = LAND_MINE.BLAST_RADIUS_CELLS * TILE_SIZE;
       engine.fx?.shockwave?.(x, 0.1, z, 0.35, blastRadius, 0xff5a14, 0.48);
@@ -1473,7 +1473,7 @@ export class AirSupportController {
         true,
         LAND_MINE.PENETRATION,
         'AIR_MINE',
-        m.airStrikeId || null
+        airStrikeId
       );
       this.applyFriendlyFireBlast(
         x,

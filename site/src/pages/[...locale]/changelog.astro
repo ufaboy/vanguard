@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.25.3 // AIR MINE DROP FIX")}</span>
+            <strong>{t("Fixed Air Mine Landing Crash")}</strong>
+            <p>{t("Fixed a ReferenceError crash when Carpet Mines air support mines landed by passing the airStrikeId parameter into resolveAirMineLanding instead of referencing an undefined variable.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.25.2 // ENGINE &amp; TECH PAGE")}</span>
             <strong>{t("Moved &amp; Updated Engine &amp; Tech Page to /tech")}</strong>
             <p>{t("Moved the legacy /webgl-tank-game page to /tech to match the footer navigation, updated its copy to cover the Three.js zero-bundler runtime and Astro static site architecture, and synchronized links, sitemap, llms.txt, and all localized dictionaries.")}</p>
