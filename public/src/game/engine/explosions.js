@@ -399,7 +399,7 @@ export class ExplosionsController {
         } else if (cell.type === TileType.BASE && !fromPlayer) {
           baseHitDmg = Math.max(baseHitDmg, tileDmg);
         } else if (cell.type === TileType.ENEMY_BASE && fromPlayer) {
-          engine.damageEnemyBase(cell, tileDmg, pos.x, pos.z);
+          engine.damageEnemyBase(cell, Math.max(2, Math.round(tileDmg * 0.25)), pos.x, pos.z);
         }
       }
     }
@@ -433,6 +433,13 @@ export class ExplosionsController {
     engine.terrainDestruction?.crushPropsNear?.(x, z, searchSpan);
 
     if (fromPlayer) {
+      this.damageDefenseTurretsInRadius(
+        x,
+        z,
+        radius,
+        (dist) => computeThermobaricDamage(damage, dist, radius),
+        25
+      );
       const targets = [...engine.enemies];
       for (let i = targets.length - 1; i >= 0; i--) {
         const e = targets[i];
@@ -542,7 +549,7 @@ export class ExplosionsController {
           } else if (cell.type === TileType.BASE && !fromPlayer && !isEnvironmental) {
             hitCommandBase = true;
           } else if (cell.type === TileType.ENEMY_BASE && fromPlayer) {
-            engine.damageEnemyBase(cell, 12, pos.x, pos.z);
+            engine.damageEnemyBase(cell, 2, pos.x, pos.z);
           }
         }
       }
@@ -571,6 +578,13 @@ export class ExplosionsController {
     engine.terrainDestruction?.crushPropsNear?.(x, z, searchSpan);
 
     if (fromPlayer) {
+      this.damageDefenseTurretsInRadius(
+        x,
+        z,
+        radius,
+        (dist) => damage * (dist > radius * 0.5 ? ARTILLERY.EDGE_DAMAGE_RATIO : 1.0),
+        penetration
+      );
       const targets = [...engine.enemies];
       for (let i = targets.length - 1; i >= 0; i--) {
         const e = targets[i];
@@ -614,6 +628,28 @@ export class ExplosionsController {
         );
         engine.damagePlayer(eff, componentHit, sourceWeapon);
       }
+    }
+  }
+
+  /** Applies blast splash damage to alive defense turrets within explosion reach. */
+  damageDefenseTurretsInRadius(x, z, radius, getRawDamage, penetration) {
+    const { engine } = this;
+    const turrets = engine.defenseTurrets;
+    if (!turrets || turrets.length === 0 || !engine.defenseTurretsCtrl) return;
+    for (const turret of [...turrets]) {
+      if (!turret?.alive) continue;
+      const hitRadius = turret.radius || 0.88;
+      const dist = Math.hypot(turret.x - x, turret.z - z);
+      if (dist > radius + hitRadius) continue;
+      const rawDmg = getRawDamage(dist);
+      if (!(rawDmg > 0)) continue;
+      engine.defenseTurretsCtrl.damage(turret, {
+        x: turret.x,
+        z: turret.z,
+        damage: rawDmg,
+        penetration,
+        isExplosion: true,
+      });
     }
   }
 
