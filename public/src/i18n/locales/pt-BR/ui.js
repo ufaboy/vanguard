@@ -566,4 +566,9 @@ export default {
   "MISSION FAILED — PRE-BATTLE BALANCE RESTORED": "MISSÃO FRACASSADA — SALDO PRÉ-BATALHA RESTAURADO",
   "Delivered cargo (+${amount}) preserved · Pre-battle balance &amp; loadout restored.": "Carga entregue (+${amount}) preservada · Saldo &amp; equipamento restaurados.",
   "Loadout &amp; pre-battle credits restored · In-battle earnings and purchases reverted.": "Equipamento &amp; créditos pré-batalha restaurados · Compras em batalha revertidas.",
+  "CHALLENGER MEDALS": "MEDALHAS DO DESAFIANTE",
+  "No medals were earned on this sortie — beat their benchmark and claim your own commendations!": "Nenhuma medalha foi conquistada nesta saída — supere a marca e conquiste suas próprias condecorações!",
+  "CHALLENGER MEDALS EARNED ({count})": "MEDALHAS CONQUISTADAS PELO DESAFIANTE ({count})",
+  "/// INCOMING BATTLE CHALLENGE": "/// DESAFIO DE BATALHA RECEBIDO",
+  "DISMISS": "DISPENSAR",
 };

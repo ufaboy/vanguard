@@ -566,4 +566,9 @@ export default {
   "MISSION FAILED — PRE-BATTLE BALANCE RESTORED": "MISSION ÉCHOUÉE — SOLDE D'AVANT-COMBAT RESTAURÉ",
   "Delivered cargo (+${amount}) preserved · Pre-battle balance &amp; loadout restored.": "Cargaison livrée (+${amount}) conservée · Solde &amp; équipement restaurés.",
   "Loadout &amp; pre-battle credits restored · In-battle earnings and purchases reverted.": "Équipement &amp; crédits d'avant-combat restaurés · Achats en combat annulés.",
+  "CHALLENGER MEDALS": "MÉDAILLES DU CHALLENGER",
+  "No medals were earned on this sortie — beat their benchmark and claim your own commendations!": "Aucune médaille obtenue lors de cette sortie — battez leur record et décrochez vos propres distinctions !",
+  "CHALLENGER MEDALS EARNED ({count})": "MÉDAILLES DU CHALLENGER OBTENUES ({count})",
+  "/// INCOMING BATTLE CHALLENGE": "/// DÉFI DE BATAILLE ENTRANT",
+  "DISMISS": "FERMER",
 };

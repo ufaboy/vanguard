@@ -210,7 +210,7 @@ export default {
   "Striker": "Lance-missiles",
   "Holds 7–10 cell line-of-sight lanes to launch guided missiles, shifting sideways after each salvo. Counter with APS or smoke.": "Tient les lignes de vue à 7–10 cases pour lancer des missiles guidés en se décalant après chaque salve. Contre : APS ou fumigène.",
   "Stealth camouflaged sniper enemy tank 3D model": "Modèle 3D du char sniper furtif camouflé",
-  "SNIPER // CAMOUFLAGE": "SNIPER // CAMOUFLAGE",
+  "SNIPER // CAMOUFLAGE": "TIREUR D'ÉLITE // CAMOUFLAGE",
   "Stealth": "Furtif",
   "Overwatches from 8–11 cells with full camouflage while stationary, firing a single high-velocity shot before slipping into cover.": "Surveille à 8–11 cases totalement camouflé à l'arrêt, tire un obus rapide et se remet à couvert.",
   "Armored Train Units": "Unités du train blindé",

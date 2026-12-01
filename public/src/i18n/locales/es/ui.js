@@ -563,4 +563,9 @@ export default {
   "Smoke Screen": "Cortina de Humo",
   "Install Smoke Screen module in Garage [G]": "Instala el módulo de Cortina de Humo en el Garaje [G]",
   "Install Tactical Recon Drone in Garage [G]": "Instala el Dron de Reconocimiento Táctico en el Garaje [G]",
+  "CHALLENGER MEDALS": "MEDALLAS DEL RETADOR",
+  "No medals were earned on this sortie — beat their benchmark and claim your own commendations!": "No se obtuvieron medallas en esta salida — ¡supera su marca y consigue tus propias condecoraciones!",
+  "CHALLENGER MEDALS EARNED ({count})": "MEDALLAS OBTENIDAS POR EL RETADOR ({count})",
+  "/// INCOMING BATTLE CHALLENGE": "/// DESAFÍO DE BATALLA ENTRANTE",
+  "DISMISS": "DESCARTAR",
 };
