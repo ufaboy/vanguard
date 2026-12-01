@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.25.2 // ENGINE &amp; TECH PAGE")}</span>
+            <strong>{t("Moved &amp; Updated Engine &amp; Tech Page to /tech")}</strong>
+            <p>{t("Moved the legacy /webgl-tank-game page to /tech to match the footer navigation, updated its copy to cover the Three.js zero-bundler runtime and Astro static site architecture, and synchronized links, sitemap, llms.txt, and all localized dictionaries.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.25.1 // AIR STRIKE BALANCE")}</span>
             <strong>{t("Air Strike Splash vs. Defense Turrets &amp; Reduced Enemy HQ Blast Damage")}</strong>
             <p>{t("Updated Air Strike and Thermobaric explosions so bombs and fuel-air blasts weakly damage fortified defense turrets within their blast radius instead of dealing zero damage, while reducing explosion damage against the Enemy HQ so direct tank fire remains essential to destroy fortified strongholds.")}</p>
@@ -548,7 +554,7 @@ const jsonLd = [
           <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 1.30.0 // FULL SPANISH SITE")}</span>
             <strong>{t("All Game Modes, Guides &amp; Info Pages in Spanish")}</strong>
-            <p>{t("Added Spanish versions under")} <code>{t("/es/")}</code> {t("for 13 more pages:")} <a href={h("./es/campaign")}>{t("Campaign")}</a>, <a href={h("./es/survival")}>{t("Survival")}</a>, <a href={h("./es/contracts")}>{t("Contracts")}</a>, <a href={h("./es/how-to-play")}>{t("How to Play")}</a>, <a href={h("./es/campaign/walkthrough")}>{t("Walkthrough")}</a>, <a href={h("./es/arsenal")}>{t("Arsenal")}</a>, <a href={h("./es/destructible-terrain")}>{t("Destructible Terrain")}</a>, <a href={h("./es/games-like-battle-city")}>{t("Games Like Battle City")}</a>, <a href={h("./es/webgl-tank-game")}>{t("Under the Hood")}</a>, <a href={h("./es/about")}>{t("About")}</a>, <a href={h("./es/privacy-policy")}>{t("Privacy Policy")}</a>, <a href={h("./es/terms")}>{t("Terms")}</a> {t("and")} <a href={h("./es/contact")}>{t("Contact")}</a>{t(", complete with")} <code>{t("hreflang")}</code> {t("links and sitemap entries.")}</p>
+            <p>{t("Added Spanish versions under")} <code>{t("/es/")}</code> {t("for 13 more pages:")} <a href={h("./es/campaign")}>{t("Campaign")}</a>, <a href={h("./es/survival")}>{t("Survival")}</a>, <a href={h("./es/contracts")}>{t("Contracts")}</a>, <a href={h("./es/how-to-play")}>{t("How to Play")}</a>, <a href={h("./es/campaign/walkthrough")}>{t("Walkthrough")}</a>, <a href={h("./es/arsenal")}>{t("Arsenal")}</a>, <a href={h("./es/destructible-terrain")}>{t("Destructible Terrain")}</a>, <a href={h("./es/games-like-battle-city")}>{t("Games Like Battle City")}</a>, <a href={h("./es/tech")}>{t("Under the Hood")}</a>, <a href={h("./es/about")}>{t("About")}</a>, <a href={h("./es/privacy-policy")}>{t("Privacy Policy")}</a>, <a href={h("./es/terms")}>{t("Terms")}</a> {t("and")} <a href={h("./es/contact")}>{t("Contact")}</a>{t(", complete with")} <code>{t("hreflang")}</code> {t("links and sitemap entries.")}</p>
           </article>
 
           <article class="menu-card" style="cursor:default">
@@ -578,7 +584,7 @@ const jsonLd = [
           <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 1.27.0 // NEW GUIDES &amp; TERMS OF SERVICE")}</span>
             <strong>{t("Destructible Terrain Guide, Battle City Comparison, Tech Page &amp; Terms")}</strong>
-            <p>{t("Added four new pages: a")} <a href={h("./destructible-terrain")}>{t("Destructible Terrain guide")}</a> {t("covering every wall, surface and explosive object;")} <a href={h("./games-like-battle-city")}>{t("Games Like Battle City")}</a>{t(", comparing BATTLE TANK with the 1985 arcade classic;")} <a href={h("./webgl-tank-game")}>{t("Under the Hood")}</a>{t(", explaining the Three.js and WebGL engine; and")} <a href={h("./terms")}>{t("Terms of Service")}</a>{t(". Every page footer now links to all guides. The game is now described as \"inspired by Battle City\" instead of a remake, and between-mission ad breaks are limited to one every 120 seconds.")}</p>
+            <p>{t("Added four new pages: a")} <a href={h("./destructible-terrain")}>{t("Destructible Terrain guide")}</a> {t("covering every wall, surface and explosive object;")} <a href={h("./games-like-battle-city")}>{t("Games Like Battle City")}</a>{t(", comparing BATTLE TANK with the 1985 arcade classic;")} <a href={h("./tech")}>{t("Under the Hood")}</a>{t(", explaining the Three.js and WebGL engine; and")} <a href={h("./terms")}>{t("Terms of Service")}</a>{t(". Every page footer now links to all guides. The game is now described as \"inspired by Battle City\" instead of a remake, and between-mission ad breaks are limited to one every 120 seconds.")}</p>
           </article>
 
           <article class="menu-card" style="cursor:default">

@@ -27,6 +27,7 @@ export default {
   "Destructible Terrain": "Terreno destructible",
   "Compared to Battle City": "Comparado con Battle City",
   "Three.js &amp; WebGL Tech": "Tecnología Three.js y WebGL",
+  "Engine & Tech": "Motor y tecnología",
   "Three Tactical Game Modes": "Tres modos de juego tácticos",
   "Whether you want a structured single-player campaign, endless wave defense, or focused tactical contracts, every mode uses the same physics-driven ballistics, directional armor, and destructible cover.": "Tanto si prefieres una campaña para un jugador, defensa infinita por oleadas o contratos tácticos específicos, cada modo usa la misma balística física, blindaje direccional y cobertura destructible.",
   "35-MISSION CAMPAIGN": "CAMPAÑA DE 35 MISIONES",

@@ -1,5 +1,5 @@
 /**
- * German translations for guide pages: how-to-play, walkthrough, arsenal, destructible-terrain, games-like-battle-city, webgl-tank-game.
+ * German translations for guide pages: how-to-play, walkthrough, arsenal, destructible-terrain, games-like-battle-city, tech.
  */
 export default {
   // How to Play
@@ -335,19 +335,19 @@ export default {
   "Play the Campaign →": "Kampagne spielen →",
   "BATTLE TANK is a free 3D isometric tank game in the browser inspired by Battle City (Tank 1990): defend your HQ, break brick walls and play 35 missions. It is an independent game, not affiliated with Bandai Namco.": "BATTLE TANK ist ein kostenloses isometrisches 3D-Panzerspiel im Browser inspiriert von Battle City (Tank 1990): HQ verteidigen, Ziegelmauern brechen und 35 Missionen spielen. Unabhängiges Spiel ohne Verbindung zu Bandai Namco.",
 
-  // WebGL Tank Game
-  "WebGL Tank Game Built With Three.js — BATTLE TANK": "WebGL-Panzerspiel mit Three.js — BATTLE TANK",
-  "How BATTLE TANK runs a 3D tank game in the browser: Three.js and WebGL, vanilla JavaScript ES modules with no bundler, instanced terrain, KTX2 and Draco models.": "Wie BATTLE TANK ein 3D-Panzerspiel im Browser ausführt: Three.js und WebGL, reines JavaScript mit ES-Modulen ohne Bundler, instanziiertes Gelände, KTX2 und Draco.",
-  "WebGL &amp; Three.js Tech": "WebGL- &amp; Three.js-Technik",
-  "Under the Hood: a Three.js WebGL Tank Game": "Unter der Haube: Ein Three.js-WebGL-Panzerspiel",
+  // Engine & Tech
+  "Engine &amp; Tech Architecture — BATTLE TANK": "Engine- &amp; Technik-Architektur — BATTLE TANK",
+  "How BATTLE TANK runs a 3D isometric tank game in the browser: Three.js, zero-bundler ES modules, instanced terrain, Web Worker textures, KTX2 and Draco models, and grid AI.": "Wie BATTLE TANK ein isometrisches 3D-Panzerspiel im Browser ausführt: Three.js, ES-Module ohne Bundler, instanziiertes Gelände, Web-Worker-Texturen, KTX2- und Draco-Modelle sowie Raster-KI.",
+  "Engine &amp; Tech": "Engine &amp; Technik",
+  "Under the Hood: Engine &amp; Tech": "Unter der Haube: Engine &amp; Technik",
   "BATTLE TANK is a": "BATTLE TANK ist ein",
-  "that runs entirely in the browser. This page explains how it is built: a Three.js and WebGL renderer, plain JavaScript modules without a bundler, and a set of techniques that keep a destructible 1,600-cell arena running smoothly on ordinary laptops.": ", das komplett im Browser läuft. Diese Seite erklärt die Architektur: Three.js/WebGL-Renderer, reine JavaScript-Module ohne Bundler und Techniken für flüssige 1.600-Felder-Arenen auch auf einfachen Laptops.",
-  "A Zero-Bundler Vanilla JavaScript Stack": "Reiner JavaScript-Stack ohne Bundler",
-  "The game is written in plain JavaScript using native ES modules, loaded directly by the browser through an import map. There is no framework, no TypeScript and no build step: the files you download are the files we edit. The only runtime dependency is": "Das Spiel ist in reinem JavaScript mit nativen ES-Modulen über eine Import-Map geschrieben. Kein Framework, kein TypeScript, kein Build-Schritt für das Spiel. Einzige Laufzeitabhängigkeit ist",
-  ", and a small script copies just the Three.js modules the game actually imports into the site, so players never download unused code.": ", und ein kleines Skript kopiert nur die tatsächlich genutzten Three.js-Module, sodass Spieler keinen unnötigen Code laden.",
-  "The whole site is static HTML served from a CDN. Every page outside the battlefield, including this one, is a normal HTML document with its text in the markup, so it loads instantly and is easy for search engines to read. Only the battlefield page starts the WebGL engine.": "Die gesamte Website besteht aus statischem HTML über ein CDN. Jede Seite außerhalb des Schlachtfelds ist ein normales HTML-Dokument — nur die Schlachtfeld-Seite startet die WebGL-Engine.",
+  "that runs directly in the browser. This page explains the engineering behind it: a Three.js renderer, zero-bundler native ES modules, and the performance techniques that keep a 40×40 destructible arena running smoothly on everyday hardware.": "das direkt im Browser läuft. Diese Seite erklärt die Technik dahinter: ein Three.js-Renderer, native ES-Module ohne Bundler und Optimierungen für eine flüssige, zerstörbare 40×40-Arena auf normaler Hardware.",
+  "Zero-Bundler Runtime &amp; Static Site": "Laufzeit ohne Bundler &amp; Statische Website",
+  "The battlefield runtime is written in plain JavaScript using native ES modules, loaded directly by the browser through an import map. There is no TypeScript, no client framework, and no runtime bundler: the files served to the browser are the exact modules we edit. The sole runtime dependency is": "Die Gefechts-Laufzeitumgebung ist in reinem JavaScript mit nativen ES-Modulen über eine Import-Map geschrieben. Kein TypeScript, kein Client-Framework und kein Laufzeit-Bundler: Die an den Browser ausgelieferten Dateien sind exakt die Module, die wir bearbeiten. Einzige Laufzeitabhängigkeit ist",
+  ", with only the required modules synced into the public vendor directory.": ", wobei nur die tatsächlich benötigten Module in das öffentliche Vendor-Verzeichnis synchronisiert werden.",
+  "The surrounding site is pre-rendered into static HTML with zero client-side hydration overhead, so every guide and menu page loads instantly and stays easy for search engines to index. Only the battlefield page boots the 3D engine.": "Die übrige Website wird als statisches HTML ohne Client-Hydration vorgerendert, sodass jede Guide- und Menüseite sofort lädt und gut indexierbar bleibt. Erst die Schlachtfeld-Seite startet die 3D-Engine.",
   "Rendering a Destructible Arena": "Rendering einer zerstörbaren Arena",
-  "Three.js WebGL render of a 3D isometric tank battle with destructible walls": "Three.js-WebGL-Darstellung eines isometrischen 3D-Panzergefechts mit zerstörbaren Mauern",
+  "Three.js 3D isometric render of a tank battle with destructible walls": "Isometrische 3D-Darstellung mit Three.js eines Panzergefechts mit zerstörbaren Mauern",
   "Each 40x40 arena is drawn with instanced meshes, so thousands of wall blocks and decorations cost only a few draw calls.": "Jede 40x40-Arena wird mit Instanced Meshes gezeichnet — Tausende Blöcke kosten nur wenige Draw Calls.",
   "INSTANCING": "INSTANZIIERUNG",
   "Batched Terrain Tiles": "Gebündelte Geländefelder",
@@ -374,7 +374,7 @@ export default {
   "Changelog": "Änderungen",
   ", and bug reports are welcome on the": ", und Fehlerberichte sind willkommen auf der",
   "About the Game": "Über das Spiel",
-  "BATTLE TANK is a 3D tank game built with Three.js, WebGL and vanilla JavaScript ES modules with no bundler, served as a static site.": "BATTLE TANK ist ein 3D-Panzerspiel mit Three.js, WebGL und reinen JavaScript-ES-Modulen ohne Bundler.",
+  "BATTLE TANK is a 3D isometric tank game built with Three.js and zero-bundler vanilla JavaScript ES modules.": "BATTLE TANK ist ein isometrisches 3D-Panzerspiel mit Three.js und reinen JavaScript-ES-Modulen ohne Bundler.",
   "Call Air Support (Strike / Repair / Mines / Drop)": "Luftunterstützung anfordern (Schlag / Reparatur / Minen / Abwurf)",
   "1 / 2 / 3 (Air Targeting)": "1 / 2 / 3 (Luftzielerfassung)",
   "Switch Air Strike variant (Bombs / Thermo / AC-130)": "Luftschlag-Variante wechseln (Bomben / Thermo / AC-130)",

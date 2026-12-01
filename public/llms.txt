@@ -27,7 +27,7 @@
 - [Arsenal & Upgrades](https://battletank.online/arsenal.md): Complete breakdown of cannons, chassis, frames, engines, armor tiers, and optional modules.
 - [Destructible Terrain](https://battletank.online/destructible-terrain.md): Wall durability, cover, water, ice, mud, explosive objects, and HQ defense.
 - [Games Like Battle City](https://battletank.online/games-like-battle-city.md): How BATTLE TANK compares to the 1985 arcade classic it is inspired by.
-- [WebGL & Three.js Tech](https://battletank.online/webgl-tank-game.md): How the game is built with Three.js, WebGL, and zero-bundler vanilla JavaScript.
+- [Engine & Tech](https://battletank.online/tech.md): How the game is built with Three.js, zero-bundler vanilla JavaScript ES modules, instanced terrain, and grid AI.
 
 ## Project & Support
 

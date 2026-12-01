@@ -24,7 +24,7 @@ const DICTIONARIES = { es, 'pt-br': ptBr, de, fr };
  */
 export const LOCALIZED_SLUGS = Object.freeze([
   '', 'enemies', 'campaign', 'campaign/walkthrough', 'survival', 'contracts', 'how-to-play', 'arsenal',
-  'destructible-terrain', 'games-like-battle-city', 'webgl-tank-game', 'about', 'privacy-policy', 'terms', 'contact',
+  'destructible-terrain', 'games-like-battle-city', 'tech', 'about', 'privacy-policy', 'terms', 'contact',
 ]);
 const TWINS = new Set(LOCALIZED_SLUGS);
 
