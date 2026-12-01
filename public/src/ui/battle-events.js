@@ -249,17 +249,6 @@ export function setupDelegatedEvents(
         }
         break;
       }
-      case 'open-hq-garage': {
-        if (state.hud.status === GameStatus.MENU) break;
-        const ok = engine ? engine.setGarageOpen(true) : false;
-        if (ok) {
-          state.showUpgradeDrawer = true;
-          state.garageTrack = 'hq';
-          state.garageFeedback = '';
-          renderUI(true);
-        }
-        break;
-      }
       case 'upgrade-track': {
         const track = btn.getAttribute('data-track');
         if (track && engine) {
@@ -359,6 +348,16 @@ export function setupDelegatedEvents(
           const res = engine.buyAtgmModuleInGarage();
           if (res.success) {
             analyticsManager.trackEvent('supply_purchase', { item: 'atgm_module' });
+          }
+          state.garageFeedback = res.reason;
+          renderUI(true);
+        }
+        break;
+      case 'buy-smoke-module':
+        if (engine) {
+          const res = engine.buySmokeModuleInGarage();
+          if (res.success) {
+            analyticsManager.trackEvent('supply_purchase', { item: 'smoke_module' });
           }
           state.garageFeedback = res.reason;
           renderUI(true);

@@ -556,4 +556,11 @@ export default {
   "ACT": "ACT",
   "Air Strike on cooldown ({sec}s)": "Ataque Aéreo en enfriamiento ({sec}s)",
   "Call Supply Air Drop (+{shells} shells, ${cost}) [Key 5]": "Llamar Lanzamiento Aéreo de Suministros (+{shells} proyectiles, ${cost}) [Tecla 5]",
+  "Open the garage to install the Smoke module.": "Abre el garaje para instalar el módulo de humo.",
+  "Smoke module is already installed.": "El módulo de humo ya está instalado.",
+  "SMOKE MODULE INSTALLED! (-${cost})": "¡MÓDULO DE HUMO INSTALADO! (-${cost})",
+  "Smoke module installed.": "Módulo de humo instalado.",
+  "Smoke Screen": "Cortina de Humo",
+  "Install Smoke Screen module in Garage [G]": "Instala el módulo de Cortina de Humo en el Garaje [G]",
+  "Install Tactical Recon Drone in Garage [G]": "Instala el Dron de Reconocimiento Táctico en el Garaje [G]",
 };

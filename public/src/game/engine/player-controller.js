@@ -10,6 +10,7 @@ import {
   MISSILE,
   PLAYER_UPGRADES,
   REPAIR_KIT,
+  SMOKE,
   TANK_HIT_RADIUS,
   TILE_SIZE,
   UPGRADE,
@@ -219,6 +220,10 @@ export class PlayerController {
     }
 
     if (slotNumber === 2) {
+      if (!engine.smokeOwned) {
+        engine.setStatusBanner(t('[2] SMOKE: INSTALL MODULE IN GARAGE'), 2.0);
+        return;
+      }
       if (engine.smokeCharges <= 0 || engine.smokeCooldown > 0) {
         engine.setStatusBanner(
           engine.smokeCharges <= 0 ? t('[2] TUCHA-S SMOKE: NO CHARGES REMAINING') : t('[2] TUCHA-S SMOKE ON COOLDOWN ({smokeCooldown}s)', { smokeCooldown: engine.smokeCooldown.toFixed(1) }),
@@ -227,7 +232,7 @@ export class PlayerController {
         return;
       }
       engine.smokeCharges--;
-      engine.smokeCooldown = 25;
+      engine.smokeCooldown = SMOKE.COOLDOWN_SEC;
       engine.deploySmokeCloud(engine.playerX, engine.playerZ, 9.5, 8.0);
       sound.playFlamethrower();
       engine.setStatusBanner(

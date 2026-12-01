@@ -163,6 +163,7 @@ export function buildHudSnapshot(engine) {
     apsOwned: Boolean(engine.apsOwned),
     atgmOwned: Boolean(engine.atgmOwned),
     reconDroneOwned: Boolean(engine.reconDroneOwned),
+    smokeOwned: Boolean(engine.smokeOwned),
     reconDroneCooldown: Math.max(0, engine.reconDroneCooldown || 0),
     reconDroneActiveTimer: Math.max(0, engine.reconDroneActiveTimer || 0),
     reconDronePhase: engine.reconDroneMission?.phase || null,

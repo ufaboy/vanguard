@@ -14,6 +14,7 @@ import {
   CANNON_AMMO,
   MISSILE,
   RADAR_RANGE_CELLS,
+  SMOKE,
   computeTankStats,
   getMaxApsAmmo,
   getMaxCannonAmmo,
@@ -74,9 +75,11 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const apsOwned = Boolean(hud.apsOwned);
   const atgmOwned = Boolean(hud.atgmOwned);
   const reconDroneOwned = Boolean(hud.reconDroneOwned);
+  const smokeOwned = Boolean(hud.smokeOwned);
   const apsModulePrice = APS.MODULE_CREDIT_PRICE || 3000;
   const atgmModulePrice = MISSILE.MODULE_CREDIT_PRICE || 3500;
   const reconDronePrice = DRONE_CONFIGS.RECON_DRONE.creditPrice;
+  const smokeModulePrice = SMOKE.MODULE_CREDIT_PRICE || 500;
   const radarRangeCells = hud.radarRangeCells ?? RADAR_RANGE_CELLS;
 
   const faults = hud.componentDamage || {};
@@ -118,11 +121,13 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       ? '<path d="M12 2.5C8 6 8 12 9 15.5H15C16 12 16 6 12 2.5Z"/><path d="M9 12L5 16.5V19.5L10 17M15 12L19 16.5V19.5L14 17M10.5 19L12 22L13.5 19"/>'
       : kind === 'recon'
       ? '<circle cx="12" cy="12" r="2.5"/><path d="M5 5l3.5 3.5M19 5l-3.5 3.5M5 19l3.5-3.5M19 19l-3.5-3.5"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>'
+      : kind === 'smoke'
+      ? '<path d="M6.5 18h11a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.2 9.5 3.5 3.5 0 0 0 6.5 18z"/>'
       : '<path d="M9 19V9L12 3L15 9V19H9Z"/><path d="M8 19H16"/>';
     const glyph = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icon}</svg>`;
 
-    if (kind === 'recon' || (kind === 'aps' && !apsOwned) || (kind === 'missile' && !atgmOwned)) {
-      const modOwned = kind === 'recon' ? full : false;
+    if (kind === 'recon' || kind === 'smoke' || (kind === 'aps' && !apsOwned) || (kind === 'missile' && !atgmOwned)) {
+      const modOwned = (kind === 'recon' || kind === 'smoke') ? full : false;
       const modPrice = kind === 'aps' ? apsModulePrice : kind === 'missile' ? atgmModulePrice : unitPrice;
       const modAction = kind === 'aps' ? 'buy-aps-module' : kind === 'missile' ? 'buy-atgm-module' : action;
       const modAffordable = credits >= modPrice;
@@ -250,6 +255,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
         ${supplyCard('aps', N_('APS'), apsTotal, apsMax, apsPrice, 1, 'buy-aps-charge', '+1')}
         ${supplyCard('missile', N_('Missile'), missileTotal, missileMax, MISSILE.CREDIT_PRICE, 1, 'buy-missile', '+1')}
         ${supplyCard('recon', N_('Recon Drone'), reconDroneOwned ? 1 : 0, 1, reconDronePrice, 1, 'buy-recon-drone', t('BUY'))}
+        ${supplyCard('smoke', N_('Smoke Screen'), smokeOwned ? 1 : 0, 1, smokeModulePrice, 1, 'buy-smoke-module', t('BUY'))}
       </div>
     </section>
   `;

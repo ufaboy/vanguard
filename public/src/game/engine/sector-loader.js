@@ -8,6 +8,7 @@ import {
   HYDRA,
   INFERNO,
   MAMMOTH,
+  SMOKE,
   TITAN,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
@@ -833,7 +834,9 @@ export class SectorLoaderController {
     };
     engine.smokeClouds = [];
     engine.inSmoke = false;
-    engine.smokeCharges = 3;
+    engine.smokeOwned = isIsolatedSector ? false : Boolean(engine.smokeOwned);
+    engine.preBattleSmokeOwned = engine.smokeOwned;
+    engine.smokeCharges = engine.smokeOwned ? SMOKE.MAX_CHARGES : 0;
     engine.smokeCooldown = 0;
     engine.priorityTargetId = null;
     engine.sensorContacts.clear();

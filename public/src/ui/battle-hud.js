@@ -1,6 +1,5 @@
 import { AIR_SUPPORT, POWERUP, getMaxMissileAmmo } from '../game/constants.js';
 import { isAirStrikeVariantUnlocked } from '../sim/medals.js';
-import { DRONE_CONFIGS } from '../game/vehicles/drones.js';
 import { renderPowerUpBadgeSvg } from '../game/icons.js';
 import { GameStatus } from '../game/types.js';
 import { formatNumber, t } from '../i18n/index.js';
@@ -131,19 +130,6 @@ export function renderBattlefieldHud({
         >
           <span>⚙</span>
           <span class="hidden sm:inline">${t('GARAGE [U]')}</span>
-        </button>
-
-        <button
-          data-action="open-hq-garage"
-          class="flex items-center gap-1.5 bg-[#0B0F17]/95 hover:bg-slate-800 border ${
-            hud.inBaseRepairZone
-              ? 'border-sky-400 text-sky-300'
-              : 'border-sky-500/50 text-sky-300'
-          } px-2.5 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer"
-          title="${t('HQ Command Skill Tree')}"
-        >
-          <span>★</span>
-          <span class="hidden sm:inline">${t('HQ')}</span>
         </button>
 
         <button
@@ -419,15 +405,31 @@ export function renderBattlefieldHud({
         ? t('Deploy Air Repair Drone ({charges} left) [Key 1]', { charges: rkCharges })
         : t('Call Emergency Air Repair Drone (${cost}) [Key 1]', { cost: rkDroneCost });
 
-      const smokeCharges = hud.smokeCharges ?? 2;
-      const smokeOnCd = (hud.smokeCooldown || 0) > 0;
-      const smokeValue = smokeOnCd ? `${Math.ceil(hud.smokeCooldown)}s` : `${smokeCharges}`;
-      const smokeStateClass = smokeOnCd
+      const smokeOwned = Boolean(hud.smokeOwned);
+      const smokeCharges = hud.smokeCharges ?? 0;
+      const smokeOnCd = smokeOwned && (hud.smokeCooldown || 0) > 0;
+      const smokeValue = !smokeOwned
+        ? '—'
+        : smokeOnCd
+        ? `${Math.ceil(hud.smokeCooldown)}s`
+        : `${smokeCharges}`;
+      const smokeStateClass = !smokeOwned
+        ? 'is-empty'
+        : smokeOnCd
         ? 'is-cooldown'
         : smokeCharges > 0
         ? 'tone-sky is-ready'
         : 'is-empty';
-      const smokeIconColor = smokeOnCd ? '#fbbf24' : smokeCharges > 0 ? '#38bdf8' : '#64748b';
+      const smokeIconColor = !smokeOwned
+        ? '#64748b'
+        : smokeOnCd
+        ? '#fbbf24'
+        : smokeCharges > 0
+        ? '#38bdf8'
+        : '#64748b';
+      const smokeTitle = smokeOwned
+        ? t('Deploy Aerosol Smoke Screen [Key 2]')
+        : t('Install Smoke Screen module in Garage [G]');
 
       const atgmOwned = Boolean(hud.atgmOwned);
       const canFireMissile = atgmOwned && hud.missileAmmo > 0 && hud.missileCooldown <= 0;
@@ -435,15 +437,13 @@ export function renderBattlefieldHud({
       const missileStateClass = canFireMissile ? 'tone-amber is-ready' : 'is-empty';
 
       const reconOwned = Boolean(hud.reconDroneOwned);
-      const reconPrice = DRONE_CONFIGS.RECON_DRONE.creditPrice;
       const reconCd = hud.reconDroneCooldown || 0;
       const reconPhase = hud.reconDronePhase || null;
       const reconDeployed = Boolean(reconPhase);
       const reconActive = reconPhase === 'orbit' && (hud.reconDroneActiveTimer || 0) > 0;
-      const reconCanBuy = !reconOwned && credits >= reconPrice;
-      const reconReady = reconOwned ? !reconDeployed && reconCd <= 0 : reconCanBuy;
+      const reconReady = reconOwned && !reconDeployed && reconCd <= 0;
       const reconValue = !reconOwned
-        ? `$${reconPrice}`
+        ? '—'
         : reconPhase === 'approach'
         ? t('FLY')
         : reconActive
@@ -454,16 +454,12 @@ export function renderBattlefieldHud({
         ? `${Math.ceil(reconCd)}s`
         : t('RDY');
       const reconStateClass = !reconOwned
-        ? reconCanBuy
-          ? 'tone-sky is-ready'
-          : 'is-empty'
+        ? 'is-empty'
         : reconDeployed || reconCd > 0
         ? 'is-cooldown'
         : 'tone-sky is-ready';
       const reconIconColor = !reconOwned
-        ? reconCanBuy
-          ? '#38bdf8'
-          : '#64748b'
+        ? '#64748b'
         : reconDeployed
         ? '#22d3ee'
         : reconCd > 0
@@ -471,7 +467,7 @@ export function renderBattlefieldHud({
         : '#38bdf8';
       const reconTitle = reconOwned
         ? t('Launch Tactical Recon Drone to cursor [Key 3 / R]')
-        : t('Buy & Install Tactical Recon Drone (${cost}) [Key 3 / R]', { cost: reconPrice });
+        : t('Install Tactical Recon Drone in Garage [G]');
 
       const apsOwned = Boolean(hud.apsOwned);
       const apsTotal = apsOwned ? (hud.apsTotal ?? 0) : 0;
@@ -644,7 +640,7 @@ export function renderBattlefieldHud({
       const dropCost = hud.airDropCost ?? AIR_SUPPORT.AIRDROP.cost;
       const dropShells = hud.airDropShells ?? AIR_SUPPORT.AIRDROP.shells;
       const canDrop = credits >= dropCost;
-      const staticKey = `${rkValue}|${rkStateClass}|${rkTitle}|${rkActive}|${rkCd}|${smokeValue}|${smokeStateClass}|${reconValue}|${reconStateClass}|${reconReady}|${canStrike}|${strikeBusy}|${strikeCd}|${canDrop}|${dropCost}|${dropShells}|${airTargetingType}|${profileMode}|${playerRankId}`;
+      const staticKey = `${rkValue}|${rkStateClass}|${rkTitle}|${rkActive}|${rkCd}|${smokeOwned}|${smokeValue}|${smokeStateClass}|${reconValue}|${reconStateClass}|${reconReady}|${canStrike}|${strikeBusy}|${strikeCd}|${canDrop}|${dropCost}|${dropShells}|${airTargetingType}|${profileMode}|${playerRankId}`;
 
       if (centerSection.__staticKey === staticKey) {
         return;
@@ -704,8 +700,9 @@ export function renderBattlefieldHud({
             <button
               data-action="activate-module-slot"
               data-slot="2"
+              ${smokeOwned ? '' : 'disabled'}
               class="hud-mod-tile ${smokeStateClass}"
-              title="${t('Deploy Aerosol Smoke Screen [Key 2]')}"
+              title="${smokeTitle}"
             >
               <div class="hud-mod-top">
                 <span class="hud-mod-key">2</span>

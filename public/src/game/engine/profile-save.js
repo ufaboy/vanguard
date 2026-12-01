@@ -3,7 +3,7 @@ import { CONTRACT_CONFIG } from '../../sim/contract.js';
 import { createDefaultHqTree, normalizeHqTree } from '../../sim/hq-tree.js';
 import { createRepairKitState } from '../../sim/subsystems.js';
 import { SURVIVAL_CONFIG } from '../../sim/survival.js';
-import { getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, getMaxRepairKitCharges, UPGRADE_MAX_LEVEL } from '../constants.js';
+import { SMOKE, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, getMaxRepairKitCharges, UPGRADE_MAX_LEVEL } from '../constants.js';
 import { distributeApsRounds } from './player-controller.js';
 
 /** Manages player profile persistence, mode saves, upgrades, and credit grants. */
@@ -62,6 +62,8 @@ export class ProfileSaveController {
       engine.apsOwned = Boolean(parsed?.apsOwned);
       engine.atgmOwned = Boolean(parsed?.atgmOwned);
       engine.reconDroneOwned = Boolean(parsed?.reconDroneOwned);
+      engine.smokeOwned = Boolean(parsed?.smokeOwned);
+      engine.smokeCharges = engine.smokeOwned ? SMOKE.MAX_CHARGES : 0;
       if (engine.apsOwned) {
         const maxAps = engine.getPlayerMaxApsAmmo ? engine.getPlayerMaxApsAmmo() : getMaxApsAmmo(frameTier);
         engine.apsAmmo = [0, 0, 0, 0];
@@ -107,6 +109,7 @@ export class ProfileSaveController {
         apsOwned: Boolean(inBattle ? engine.preBattleApsOwned : engine.apsOwned),
         atgmOwned: Boolean(inBattle ? engine.preBattleAtgmOwned : engine.atgmOwned),
         reconDroneOwned: Boolean(inBattle ? engine.preBattleReconDroneOwned : engine.reconDroneOwned),
+        smokeOwned: Boolean(inBattle ? engine.preBattleSmokeOwned : engine.smokeOwned),
       };
       if (engine.profileMode === 'campaign') {
         storage?.setItem(key, JSON.stringify(tankState));
@@ -142,6 +145,8 @@ export class ProfileSaveController {
     engine.apsOwned = false;
     engine.atgmOwned = false;
     engine.reconDroneOwned = false;
+    engine.smokeOwned = false;
+    engine.smokeCharges = 0;
     engine.apsAmmo = [0, 0, 0, 0];
     engine.missileAmmo = 0;
     engine.cannonAmmo = getMaxCannonAmmo(1);

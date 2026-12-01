@@ -78,6 +78,12 @@ export const BASE_REPAIR = Object.freeze({
   SPARK_INTERVAL: 0.14, // Interval between visual repair spark effect pulses in seconds
 });
 
+export const SMOKE = Object.freeze({
+  MODULE_CREDIT_PRICE: 500, // Credit cost in Garage to install the Tucha-S Smoke Discharger module
+  MAX_CHARGES: 3, // Smoke charges granted at the start of each mission once installed
+  COOLDOWN_SEC: 25, // Cooldown in seconds between smoke screen deployments
+});
+
 export const APS = Object.freeze({
   START_ROUNDS: 2, // Default APS intercept charges available at sector spawn
   PICKUP_ROUNDS: 4, // Intercept charges added upon collecting an APS field power-up
