@@ -19,6 +19,7 @@ export function renderBattlefieldHud({
   const topCompass = document.getElementById('top-compass');
   const topControls = document.getElementById('top-controls');
   const bossBanner = document.getElementById('boss-banner');
+  const helicopterBanner = document.getElementById('helicopter-banner');
   const targetBadge = document.getElementById('target-badge');
   const statusToast = document.getElementById('status-toast');
   const modifiersStrip = document.getElementById('modifiers-strip');
@@ -270,6 +271,32 @@ export function renderBattlefieldHud({
       `);
     } else {
       setHidden(bossBanner, true);
+    }
+  }
+
+  // 3a. Enemy Attack Helicopter Air-Threat Badge
+  if (helicopterBanner) {
+    if (hud.status === GameStatus.PLAYING && hud.helicopterActive) {
+      setHidden(helicopterBanner, false);
+      const apsCur = hud.helicopterAps || 0;
+      const apsMax = hud.helicopterApsMax || 2;
+      const hpCur = hud.helicopterHp || 0;
+      const hpMax = hud.helicopterMaxHp || 2;
+      const apsPips = Array.from({ length: apsMax }, (_, idx) =>
+        idx < apsCur ? '<span class="text-cyan-400">●</span>' : '<span class="text-slate-600">○</span>'
+      ).join('');
+      const hullPips = Array.from({ length: hpMax }, (_, idx) =>
+        idx < hpCur ? '<span class="text-red-400">■</span>' : '<span class="text-slate-600">□</span>'
+      ).join('');
+      setHtml(helicopterBanner, `
+        <div class="flex items-center gap-4 text-[11px] font-mono uppercase tracking-wider">
+          <span class="text-amber-400 font-bold">✦ ${t('GUNSHIP')}</span>
+          <span class="text-slate-300">APS ${apsPips} <span class="text-cyan-300">${apsCur}/${apsMax}</span></span>
+          <span class="text-slate-300">${t('HULL')} ${hullPips} <span class="text-red-300">${hpCur}/${hpMax}</span></span>
+        </div>
+      `);
+    } else {
+      setHidden(helicopterBanner, true);
     }
   }
 

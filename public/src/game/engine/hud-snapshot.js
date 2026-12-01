@@ -79,7 +79,10 @@ export function buildHudSnapshot(engine) {
   const hqBonuses = engine.getHqBonuses?.();
   const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
   const radarRangeCells = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) + (hqBonuses?.radarBonusCells || 0);
-  const sensorContactsList = radarJammed
+  const activeHeli = (engine.enemyHelicopters || []).find(
+    (h) => h && h.phase !== 'crashing' && h.phase !== 'depart' && h.hullHitsRemaining > 0
+  );
+  const baseContactsList = radarJammed
     ? applyRadarJamming(rawSensorContacts, {
         playerX: engine.playerX,
         playerZ: engine.playerZ,
@@ -88,6 +91,20 @@ export function buildHudSnapshot(engine) {
         halfArena: (GRID_SIZE * TILE_SIZE) / 2,
       })
     : rawSensorContacts;
+  const sensorContactsList = [
+    ...baseContactsList,
+    ...(engine.enemyHelicopters || [])
+      .filter((h) => h && h.phase !== 'crashing' && h.hullHitsRemaining > 0)
+      .map((h) => ({
+        enemyId: h.id,
+        x: h.x,
+        z: h.z,
+        active: true,
+        age: 0,
+        source: 'air',
+        kind: 'helicopter',
+      })),
+  ];
 
   return {
     status: engine.status,
@@ -173,6 +190,11 @@ export function buildHudSnapshot(engine) {
     airRepairCooldown: Math.max(0, Number(engine.airRepairCooldown) || 0),
     airDropCost: engine.airSupportController?.getAirDropCost?.() ?? AIR_SUPPORT.AIRDROP.cost,
     airDropShells: engine.getHqBonuses?.()?.airdropShells ?? AIR_SUPPORT.AIRDROP.shells,
+    helicopterActive: Boolean(activeHeli),
+    helicopterHp: activeHeli?.hullHitsRemaining ?? 0,
+    helicopterMaxHp: activeHeli?.hullHitsMax ?? 2,
+    helicopterAps: activeHeli?.apsCharges ?? 0,
+    helicopterApsMax: activeHeli?.apsMaxCharges ?? 2,
     repairKitCount: engine.repairKitCount,
     empTimer: engine.empTimer,
     radarJammed,

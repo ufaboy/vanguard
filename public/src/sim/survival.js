@@ -336,6 +336,7 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
   const wave = Math.max(1, Math.floor(waveNumber));
   const attackEdge = getSurvivalWaveEdge(wave);
   const isBossWave = isSurvivalBossWave(wave);
+  const helicopterRaid = wave >= 4 && (wave - 4) % 3 === 0;
   const maxConcurrentEnemies = Math.min(9, 4 + Math.floor(wave / 2));
   const maxAttackers = wave <= 2 ? 2 : wave <= 6 ? 3 : wave <= 14 ? 4 : 5;
   const spawnIntervalSec = Math.max(1.05, Number((2.25 - wave * 0.065).toFixed(2)));
@@ -368,6 +369,7 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
       maxAttackers,
       spawnIntervalSec,
       waveRewardCredits,
+      helicopterRaid,
     };
   }
 
@@ -387,6 +389,7 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
       maxAttackers,
       spawnIntervalSec,
       waveRewardCredits,
+      helicopterRaid,
     };
   }
 
@@ -411,6 +414,7 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
     maxAttackers,
     spawnIntervalSec,
     waveRewardCredits,
+    helicopterRaid,
   };
 }
 

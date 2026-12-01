@@ -435,6 +435,65 @@ export class SoundManager {
     }
   }
 
+  /** Starts a synthesized pulsing rotor thump loop for an active enemy attack helicopter. */
+  startHelicopterLoop(pos = null) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this._enabled) return null;
+    try {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(24, ctx.currentTime);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(160, ctx.currentTime);
+
+      const gainNode = ctx.createGain();
+      const dist = this.getDistance(pos);
+      const vol = this.paused ? 0 : Math.max(0.02, 0.16 * Math.pow(0.96, Math.max(0, dist - 6)));
+      gainNode.gain.setValueAtTime(vol, ctx.currentTime);
+
+      osc.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(this.compressor || ctx.destination);
+      osc.start(ctx.currentTime);
+      return { osc, filter, gainNode, baseVol: 0.16 };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Updates helicopter rotor volume based on distance to the listener. */
+  updateHelicopterLoop(handle, pos) {
+    if (!handle || !this.ctx || !handle.gainNode) return;
+    if (this.paused || !this._enabled) {
+      handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      return;
+    }
+    const dist = this.getDistance(pos);
+    const vol = Math.max(0.015, (handle.baseVol || 0.16) * Math.pow(0.96, Math.max(0, dist - 6)));
+    handle.gainNode.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+  }
+
+  /** Stops the helicopter rotor loop when the gunship crashes or departs. */
+  stopHelicopterLoop(handle) {
+    if (!handle || !this.ctx || !handle.osc) return;
+    try {
+      if (handle.gainNode) {
+        handle.gainNode.gain.setValueAtTime(handle.gainNode.gain.value, this.ctx.currentTime);
+        handle.gainNode.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.08);
+      }
+      handle.osc.stop(this.ctx.currentTime + 0.08);
+    } catch {
+      try { handle.osc.stop(); } catch {}
+    }
+  }
+
+  /** Plays a rapid unguided rocket salvo launch cue. */
+  playRocketSalvo(pos = null) {
+    this.playMissileLaunch(pos);
+  }
+
   // Starts or ensures the continuous player tank diesel engine loop
   startEngineLoop() {
     this.engineActive = true;

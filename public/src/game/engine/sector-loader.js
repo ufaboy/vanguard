@@ -196,6 +196,7 @@ export class SectorLoaderController {
     engine.tileBatcher.reset();
     engine.airSupportController?.clear?.();
     engine.reconDroneController?.clear?.();
+    engine.helicopterController?.clear?.();
     engine.clearGroup(engine.entityGroup);
     engine.clearGroup(engine.fxGroup);
     engine.fx.clear();
@@ -1097,6 +1098,13 @@ export class SectorLoaderController {
     } else {
       engine.status = GameStatus.MENU;
       engine.syncAudioPauseState();
+    }
+
+    if (sector.helicopterRaid?.enabled) {
+      engine.helicopterController?.configureRaid?.(sector.helicopterRaid);
+      engine.helicopterController?.preloadGlbModel?.();
+    } else if (isSurvivalSector) {
+      engine.helicopterController?.preloadGlbModel?.();
     }
 
     engine.modelFactory?.prewarmCombatAssets?.();

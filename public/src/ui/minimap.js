@@ -406,16 +406,20 @@ export function renderNorthUpSensorMinimap(hud) {
   const contactNodes = syncPool(mm.contacts, 'g', contacts.length);
   contacts.forEach((c, i) => {
     const node = contactNodes[i];
-    if (!node.__built) {
+    const isHeli = c.kind === 'helicopter';
+    if (!node.__built || node.__isHeli !== isHeli) {
       node.__built = true;
-      node.innerHTML =
-        '<polygon points="0,-4.4 4.4,0 0,4.4 -4.4,0" stroke="#1a0505" stroke-width="0.7" />' +
-        '<polygon points="0,-8.8 3.2,-5.8 1.6,-5.8 0,-7.3 -1.6,-5.8 -3.2,-5.8" />';
+      node.__isHeli = isHeli;
+      node.innerHTML = isHeli
+        ? '<polygon points="0,-6 5.5,0 0,6 -5.5,0" stroke="#fef08a" stroke-width="0.9" />' +
+          '<path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#fef08a" stroke-width="1.1" stroke-linecap="round" />'
+        : '<polygon points="0,-4.4 4.4,0 0,4.4 -4.4,0" stroke="#1a0505" stroke-width="0.7" />' +
+          '<polygon points="0,-8.8 3.2,-5.8 1.6,-5.8 0,-7.3 -1.6,-5.8 -3.2,-5.8" />';
     }
     const pos = toRadar(c.x, c.z);
     const baseOpacity = c.active ? 1.0 : Math.max(0.28, 1 - (c.age || 0) / 5.0);
     const opacity = pos.clamped ? baseOpacity * 0.78 : baseOpacity;
-    const fill = c.active ? '#ef4444' : '#f97316';
+    const fill = isHeli ? '#f59e0b' : c.active ? '#ef4444' : '#f97316';
     setAttr(node, 'transform', `translate(${fmt(pos.x)}, ${fmt(pos.y)})`);
     setAttr(node, 'fill', fill);
     setAttr(node, 'opacity', opacity.toFixed(2));

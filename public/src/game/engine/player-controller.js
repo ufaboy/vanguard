@@ -386,6 +386,7 @@ export class PlayerController {
       playerX: engine.playerX,
       playerZ: engine.playerZ,
       enemies: engine.enemies,
+      helicopters: engine.enemyHelicopters,
       enemyBaseAlive: engine.enemyBaseAlive,
       enemyBaseCenter: engine.getEnemyBaseCenter?.() || null,
       hasLineOfSight: (x0, z0, x1, z1) =>
@@ -393,6 +394,7 @@ export class PlayerController {
         engine.hasLineOfSight?.(x0, z0, x1, z1) ??
         true,
       isEnemyVisible: (e) => engine.isEnemyVisibleToPlayer?.(e) ?? true,
+      isHelicopterVisible: (h) => engine.helicopterController?.isVisibleToPlayer?.(h) ?? false,
       isBaseRevealed: (x, z) =>
         Boolean(engine.isPointRevealedByPlayerBase?.(x, z) || engine.isPointRevealedByReconDrone?.(x, z)),
     });
@@ -436,6 +438,7 @@ export class PlayerController {
       life: MISSILE.MAX_LIFETIME,
       isHeavy: true,
       isMissile: true,
+      targetHelicopter: initialSelection.targetHelicopter || null,
       targetEnemy: initialSelection.targetEnemy || null,
       targetBase: Boolean(initialSelection.targetBase),
       lastKnownTarget: initialSelection.lastKnownTarget || null,

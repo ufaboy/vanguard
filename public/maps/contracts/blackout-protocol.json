@@ -12,6 +12,7 @@
   "playerSpawnCell": {"row":36,"col":16},
   "baseCell": {"row":39,"col":19},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
+  "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
   "completionReward": {"credits":3000},
   "environment": {"theme":"industrial","tint":"#a855f7","fogColor":"#0c1220","groundColor":"#353c46"},
   "design": {
