@@ -15,8 +15,8 @@ export const DECORATION_SURFACES = Object.freeze({
   asphalt: '#343e44', pavers: '#696b61', concrete: '#72766e',
   dirt: '#695a43', gravel: '#66665b', sand: '#ae956c', snow: '#b5bfbd',
 });
-const DECORATION_DETAILS = Object.freeze(['cracks', 'patches', 'oil', 'leaves', 'rubble', 'tracks', 'weeds']);
 const DECORATION_LANDMARKS = Object.freeze([
+  'gravel_road',
   'crosswalk',
   'parking',
   'manhole',
@@ -37,14 +37,14 @@ export function normalizeDecoration(rawMap) {
   }
   if (raw === undefined) return null;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('expected an object');
-  for (const key of Object.keys(raw)) if (!['version','seed','theme','zones','paths','landmarks','exclusions'].includes(key)) fail(`unsupported field ${key}`);
+  for (const key of Object.keys(raw)) if (!['version','seed','theme','paths','landmarks','exclusions'].includes(key)) fail(`unsupported field ${key}`);
   if (raw.version !== 1) fail('version must be 1');
   if (!Number.isInteger(raw.seed) || raw.seed < 0 || raw.seed > 0xffffffff) fail('seed must be an unsigned 32-bit integer');
   if (!has(DECORATION_THEMES, raw.theme)) fail('unknown theme');
   const size = rawMap.gridSize || 40;
   const list = key => {
     const items = raw[key] ?? [];
-    if (!Array.isArray(items) || items.length > 64) fail(`${key} must be an array with at most 64 entries`);
+    if (!Array.isArray(items) || items.length > 256) fail(`${key} must be an array with at most 256 entries`);
     return items;
   };
   const ids = new Set();
@@ -58,15 +58,6 @@ export function normalizeDecoration(rawMap) {
     if (!Array.isArray(value) || value.length !== 4 || !value.every(n => Number.isInteger(n) && coordinate(n)) || value[0] > value[2] || value[1] > value[3]) fail('bounds must be inclusive [row0,col0,row1,col1] cell coordinates');
     return [...value];
   };
-  const zones = list('zones').map(item => {
-    identity(item); fields(item,['id','bounds','surface','density','details']);
-    if (!has(DECORATION_SURFACES,item.surface)) fail(`unknown surface in ${item.id}`);
-    const density = item.density ?? 0.3;
-    if (!Number.isFinite(density) || density < 0 || density > 1) fail('density must be between 0 and 1');
-    const details = item.details ?? ['cracks'];
-    if (!Array.isArray(details) || details.length > 7 || details.some(kind => !DECORATION_DETAILS.includes(kind))) fail('unknown detail kind');
-    return {id:item.id,bounds:bounds(item.bounds),surface:item.surface,density,details:[...new Set(details)]};
-  });
   const paths = list('paths').map(item => {
     identity(item); fields(item,['id','points','width','surface','marking']);
     if (!Array.isArray(item.points) || item.points.length < 2 || item.points.length > 64 || item.points.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(coordinate))) fail(`invalid path ${item.id}`);
@@ -93,7 +84,7 @@ export function normalizeDecoration(rawMap) {
   };
   protect(rawMap.playerSpawnCell,1); protect(rawMap.baseCell,2);
   for (const entry of rawMap.enemies?.entrances || []) protect(entry,1);
-  return {version:1,seed:raw.seed,theme:raw.theme,zones,paths,landmarks,exclusions};
+  return {version:1,seed:raw.seed,theme:raw.theme,paths,landmarks,exclusions};
 }
 
 export function decorationCellAllowed(sector,row,col,details=false) {
@@ -103,51 +94,8 @@ export function decorationCellAllowed(sector,row,col,details=false) {
   if (details && tile!==TileType.EMPTY && tile!==TileType.FOREST && tile!==TileType.CRATER) return false;
   return !sector.decoration.exclusions.some(({bounds:[r0,c0,r1,c1]})=>row>=r0&&row<=r1&&col>=c0&&col<=c1);
 }
-function randomFor(seed,id) {
-  let state=seed>>>0;
-  for(const char of id)state=Math.imul(state^char.charCodeAt(0),16777619)>>>0;
-  return () => { state=(state+0x6d2b79f5)>>>0;let t=Math.imul(state^(state>>>15),1|state);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296; };
-}
-function nearestPath(paths,row,col) {
-  let nearest={distance:Infinity,angle:0,width:0};
-  for(const path of paths)for(let i=1;i<path.points.length;i++) {
-    const [r0,c0]=path.points[i-1], [r1,c1]=path.points[i];
-    const dr=r1-r0,dc=c1-c0;const length=dr*dr+dc*dc;
-    const t=length?Math.max(0,Math.min(1,((row-r0)*dr+(col-c0)*dc)/length)):0;
-    const distance=Math.hypot(row-r0-t*dr,col-c0-t*dc);
-    if(distance<nearest.distance)nearest={distance,angle:Math.atan2(dr,dc),width:path.width};
-  }
-  return nearest;
-}
-export function buildDecorationPlan(sector,{lowQuality=false}={}) {
+export function buildDecorationPlan(sector) {
   const config=sector.decoration;
   if(!config)return null;
-  const details=[];
-  let totalPlaced=0;
-  for(const zone of config.zones) {
-    if(!zone.details.length)continue;
-    const rng=randomFor(config.seed,zone.id);
-    const [r0,c0,r1,c1]=zone.bounds;
-    const count=Math.min(256,Math.floor((r1-r0+1)*(c1-c0+1)*zone.density*2));
-    let placed=0;
-    for(let attempt=0;attempt<count*10&&placed<count&&totalPlaced<2048;attempt++) {
-      const row=r0+rng()*(r1-r0+1)-0.5,col=c0+rng()*(c1-c0+1)-0.5;
-      const kind=zone.details[Math.floor(rng()*zone.details.length)];
-      const scale=0.16+rng()*0.34;
-      const cellRow=Math.floor(row+0.5),cellCol=Math.floor(col+0.5);
-      let fits=true;
-      for(let r=Math.floor(row+0.5-scale);r<=Math.floor(row+0.5+scale);r++)for(let c=Math.floor(col+0.5-scale);c<=Math.floor(col+0.5+scale);c++)if(!decorationCellAllowed(sector,r,c,true))fits=false;
-      if(!fits)continue;
-      const edge=[[1,0],[-1,0],[0,1],[0,-1]].some(([dr,dc])=>[TileType.BRICK,TileType.CONCRETE].includes(sector.grid[cellRow+dr]?.[cellCol+dc]));
-      if(['leaves','rubble','weeds'].includes(kind)&&!edge&&rng()<0.8)continue;
-      const path=nearestPath(config.paths,row,col);
-      if(kind==='tracks'&&path.distance>path.width/2)continue;
-      const angle=kind==='tracks'?path.angle:rng()*Math.PI*2;
-      const variant=rng();
-      const item={zone:zone.id,kind,row,col,scale,angle,variant};
-      if(!lowQuality || placed%2===0)details.push(item);
-      placed++; totalPlaced++;
-    }
-  }
-  return {config,details};
+  return {config,details:[]};
 }

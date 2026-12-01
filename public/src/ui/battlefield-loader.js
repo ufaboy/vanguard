@@ -279,8 +279,13 @@ function drawSectorMinimap(canvas, sector) {
 
       if (surf === TileType.WATER) color = '#1d4ed8';
       else if (surf === TileType.ICE) color = '#38bdf8';
+      else if (surf === TileType.SNOW) color = '#cbd5e1';
       else if (surf === TileType.ROAD) color = '#293548';
+      else if (surf === TileType.PAVERS) color = '#64748b';
+      else if (surf === TileType.GRAVEL) color = '#78716c';
       else if (surf === TileType.SAND) color = '#856434';
+      else if (surf === TileType.MUD) color = '#713f12';
+      else if (surf === TileType.TRENCH) color = '#1c1917';
       else if (surf === TileType.SWAMP) color = '#3f6212';
       else if (surf === TileType.BRIDGE || surf === TileType.RAIL_BRIDGE) color = '#d97706';
 

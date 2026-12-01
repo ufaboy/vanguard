@@ -53,6 +53,9 @@ const EMPTY_MINE_SURFACES = new Set([
   TileType.STONE,
   TileType.RUBBLE,
   TileType.CRATER,
+  TileType.SNOW,
+  TileType.GRAVEL,
+  TileType.PAVERS,
 ]);
 
 const AC130_DESTRUCTIBLE_TILES = new Set([

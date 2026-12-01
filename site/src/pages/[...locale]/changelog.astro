@@ -47,6 +47,12 @@ const jsonLd = [
 
         <div class="menu-grid" style="margin-top:24px;">
           <article class="menu-card" style="cursor:default">
+            <span class="menu-kicker">{t("VERSION 4.26.0 // TERRAINS &amp; MAP EDITOR")}</span>
+            <strong>{t("New Tactical Surfaces, Editor Rework &amp; Map Cleanup")}</strong>
+            <p>{t("Replaced legacy ground decoration zones with dedicated GROUND, TRENCH (anti-tank ditch), SNOW, GRAVEL, MUD, and PAVERS surfaces, moved RUBBLE to surfaces and OIL_SLICK to decorations, added 3D overlays for gravel roads, crosswalks, and 2×2 helipads, stripped pre-authored craters and 1-cell road/crosswalk defects across all maps, and added direct disk saving via the local producer server.")}</p>
+          </article>
+
+          <article class="menu-card" style="cursor:default">
             <span class="menu-kicker">{t("VERSION 4.25.3 // AIR MINE DROP FIX")}</span>
             <strong>{t("Fixed Air Mine Landing Crash")}</strong>
             <p>{t("Fixed a ReferenceError crash when Carpet Mines air support mines landed by passing the airStrikeId parameter into resolveAirMineLanding instead of referencing an undefined variable.")}</p>

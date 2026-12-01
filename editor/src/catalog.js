@@ -1,25 +1,28 @@
 /** Editor palette catalog and char/TileType mappings matching public/src/game/levels.js. */
 import { TileType } from '/public/src/game/terrains/surfaces.js';
 import { PLACEABLE_LANDMARKS } from '/public/src/game/terrains/landmarks.js';
-import { POWERUP } from '/public/src/game/powerups.js';
 
 export const GRID_SIZE = 40;
 export const TILE_SIZE = 2.0;
 
 export const SURFACES = [
-  { tile: TileType.EMPTY, char: '.', name: 'Ground / Asphalt', color: '#64748b' },
-  { tile: TileType.ROAD, char: 'R', name: 'Paved Road', color: '#334155' },
-  { tile: TileType.WATER, char: 'W', name: 'Deep Water', color: '#0284c7' },
-  { tile: TileType.ICE, char: 'I', name: 'Glacial Ice', color: '#bae6fd' },
-  { tile: TileType.SAND, char: 'S', name: 'Desert Sand', color: '#eab308' },
-  { tile: TileType.STONE, char: '^', name: 'Cobble / Stone', color: '#78716c' },
+  { tile: TileType.GROUND, char: '.', name: 'Ground', color: '#64748b' },
+  { tile: TileType.SAND, char: 'S', name: 'Sand', color: '#eab308' },
+  { tile: TileType.SNOW, char: '*', name: 'Snow', color: '#e2e8f0' },
+  { tile: TileType.WATER, char: 'W', name: 'Water', color: '#0284c7' },
+  { tile: TileType.ICE, char: 'I', name: 'Ice', color: '#bae6fd' },
+  { tile: TileType.MUD, char: 'm', name: 'Mud', color: '#713f12' },
   { tile: TileType.GRASS, char: 'V', name: 'Grassland', color: '#16a34a' },
-  { tile: TileType.SWAMP, char: 'M', name: 'Swamp / Mud', color: '#4d7c0f' },
-  { tile: TileType.OIL_SLICK, char: 'L', name: 'Oil Slick', color: '#1e1b4b' },
-  { tile: TileType.RAIL, char: '#', name: 'Railroad Track', color: '#52525b' },
+  { tile: TileType.PAVERS, char: 'P', name: 'Pavers', color: '#9ca3af' },
+  { tile: TileType.STONE, char: '^', name: 'Rock', color: '#78716c' },
+  { tile: TileType.SWAMP, char: 'M', name: 'Swamp', color: '#4d7c0f' },
+  { tile: TileType.RUBBLE, char: 'U', name: 'Rubble', color: '#71717a' },
+  { tile: TileType.ROAD, char: 'R', name: 'Road', color: '#334155' },
+  { tile: TileType.RAIL, char: '#', name: 'Railroad', color: '#52525b' },
+  { tile: 'railTJunction', char: 'T3', name: 'Rail T-Junction Right', sub: 'Straight + 90° right turnout (Space to rotate)', color: '#71717a' },
+  { tile: 'railTJunctionLeft', char: 'T3L', name: 'Rail T-Junction Left', sub: 'Straight + 90° left turnout (Space to rotate)', color: '#71717a' },
+  { tile: TileType.TRENCH, char: 't', name: 'Trench', color: '#292524' },
   { tile: 'railCurve', char: 'C3', name: 'Rail Curve (3×3)', sub: 'Gentle 90° track turn (Space to rotate)', color: '#71717a' },
-  { tile: 'railTJunction', char: 'T3', name: 'Rail T-Junction Right (3×3)', sub: 'Straight + 90° right turnout (Space to rotate)', color: '#71717a' },
-  { tile: 'railTJunctionLeft', char: 'T3L', name: 'Rail T-Junction Left (3×3)', sub: 'Straight + 90° left turnout (Space to rotate)', color: '#71717a' },
 ];
 
 export const OBJECTS = [
@@ -34,7 +37,6 @@ export const OBJECTS = [
   { tile: TileType.WATER_TOWER, char: 'T', name: 'Water Tower', color: '#0ea5e9' },
   { tile: TileType.BRIDGE, char: '=', name: 'Bridge', color: '#a16207' },
   { tile: TileType.RAIL_BRIDGE, char: 'RB', name: 'Railroad Bridge', sub: 'Steel through-truss railway deck', color: '#64748b' },
-  { tile: TileType.RUBBLE, char: 'U', name: 'Rubble', color: '#71717a' },
   { tile: TileType.HOUSE_1, char: 'A', name: 'Building Type 1', color: '#b45309' },
   { tile: TileType.HOUSE_2, char: 'P', name: 'Building Type 2', color: '#9a3412' },
   { tile: TileType.CONTAINER, char: 'J', name: 'Shipping Container (8 HP)', color: '#2563eb' },
@@ -43,6 +45,12 @@ export const OBJECTS = [
   { tile: TileType.RAIL_CAR, char: 'V', name: 'Freight Rail Car (10 HP)', color: '#7c2d12' },
   { tile: TileType.LOCOMOTIVE, char: 'M', name: 'Diesel Locomotive (16 HP)', color: '#1e3a5f' },
   { tile: TileType.ENEMY_BASE, char: 'E', name: 'Enemy Stronghold', color: '#ef4444' },
+  { tile: 'baseCell', char: 'H', name: 'Allied HQ (2×1)', sub: 'Sets baseCell anchor', color: '#3b82f6' },
+  { tile: 'prop:lamp', char: 'PL', name: 'Prop: Streetlamp', sub: 'Crushable 3D Prop', color: '#fde047' },
+  { tile: 'prop:fence', char: 'PF', name: 'Prop: Fence', sub: 'Crushable 3D Prop', color: '#a16207' },
+  { tile: 'prop:car', char: 'PC', name: 'Prop: Abandoned Car', sub: 'Crushable 3D Prop', color: '#64748b' },
+  { tile: 'prop:shrub', char: 'PS', name: 'Prop: Shrub / Lavender', sub: 'Crushable 3D Prop', color: '#4ade80' },
+  { tile: 'prop:barricade', char: 'PB', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
 ];
 
 export const PROPS = [
@@ -53,22 +61,6 @@ export const PROPS = [
   { kind: 'barricade', name: 'Prop: Road Barricade', color: '#ef4444' },
 ];
 
-export const MARKERS = [
-  { id: 'playerSpawn', name: 'Player Spawn', sub: 'Sets playerSpawnCell', color: '#22c55e' },
-  { id: 'baseCell', name: 'Allied HQ (2×1)', sub: 'Sets baseCell anchor', color: '#3b82f6' },
-  { id: `powerup:${POWERUP.REPAIR}`, powerupType: 'REPAIR', name: 'Crate: Repair', sub: 'Field Repair Kit', color: '#22c55e' },
-  { id: `powerup:${POWERUP.EMP}`, powerupType: 'EMP', name: 'Crate: EMP', sub: 'EMP Blast (10s)', color: '#06b6d4' },
-  { id: `powerup:${POWERUP.BASE_RESTORE}`, powerupType: 'BASE_RESTORE', name: 'Crate: Base Restore', sub: 'Fortify HQ', color: '#60a5fa' },
-  { id: `powerup:${POWERUP.APS}`, powerupType: 'APS', name: 'Crate: APS', sub: 'Active Protection', color: '#a855f7' },
-  { id: `powerup:${POWERUP.MISSILE}`, powerupType: 'MISSILE', name: 'Crate: ATGM', sub: 'Guided Missiles', color: '#f97316' },
-  { id: `powerup:${POWERUP.AMMO}`, powerupType: 'AMMO', name: 'Crate: Ammo', sub: 'Shell Resupply', color: '#eab308' },
-  { id: 'prop:lamp', propKind: 'lamp', name: 'Prop: Streetlamp', sub: 'Crushable 3D Prop', color: '#fde047' },
-  { id: 'prop:fence', propKind: 'fence', name: 'Prop: Fence', sub: 'Crushable 3D Prop', color: '#a16207' },
-  { id: 'prop:car', propKind: 'car', name: 'Prop: Abandoned Car', sub: 'Crushable 3D Prop', color: '#64748b' },
-  { id: 'prop:shrub', propKind: 'shrub', name: 'Prop: Shrub / Lavender', sub: 'Crushable 3D Prop', color: '#4ade80' },
-  { id: 'prop:barricade', propKind: 'barricade', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
-];
-
 export const LANDMARKS = PLACEABLE_LANDMARKS.map((kind) => ({
   kind,
   name: kind.replace(/_/g, ' '),
@@ -76,38 +68,38 @@ export const LANDMARKS = PLACEABLE_LANDMARKS.map((kind) => ({
 }));
 
 export const DECORATIONS = [
-  { kind: null, group: 'clear', name: 'Empty (Clear Deco)', sub: 'Clear decal / zone on cell', color: '#1e293b' },
-  { kind: 'crosswalk', group: 'decal', name: 'Crosswalk', color: '#e2e8f0' },
+  { kind: null, group: 'clear', name: 'Empty (Clear Deco)', sub: 'Clear decal on cell', color: '#1e293b' },
+  { kind: 'gravel_road', group: 'decal', name: 'Gravel Road', sub: 'Ground, Sand, Grass, Pavers, Swamp, Mud', color: '#78716c' },
+  { kind: 'crosswalk', group: 'decal', name: 'Crosswalk', sub: 'Road only', color: '#e2e8f0' },
+  { kind: 'oil', tile: TileType.OIL_SLICK, group: 'object_deco', name: 'Oil', sub: 'Flammable slip hazard', color: '#1e1b4b' },
   { kind: 'parking', group: 'decal', name: 'Parking Bay', color: '#94a3b8' },
   { kind: 'manhole', group: 'decal', name: 'Manhole', color: '#475569' },
   { kind: 'loading', group: 'decal', name: 'Loading Zone', color: '#f59e0b' },
-  { kind: 'helipad', group: 'decal', name: 'Helipad', color: '#38bdf8' },
+  { kind: 'helipad', group: 'decal', name: 'Helipad (2×2)', sub: '2×2 landing pad decal', color: '#38bdf8' },
   { kind: 'hazard_zone', group: 'decal', name: 'Hazard Zone', color: '#eab308' },
   { kind: 'chevron', group: 'decal', name: 'Chevron', color: '#fb923c' },
   { kind: 'drain_grate', group: 'decal', name: 'Drain Grate', color: '#64748b' },
   { kind: 'label', group: 'decal', name: 'District Label', color: '#a855f7' },
-  { kind: 'zone:asphalt', group: 'zone', surface: 'asphalt', name: 'Zone: Asphalt', color: '#343e44' },
-  { kind: 'zone:pavers', group: 'zone', surface: 'pavers', name: 'Zone: Pavers', color: '#696b61' },
-  { kind: 'zone:concrete', group: 'zone', surface: 'concrete', name: 'Zone: Concrete', color: '#72766e' },
-  { kind: 'zone:dirt', group: 'zone', surface: 'dirt', name: 'Zone: Dirt', color: '#695a43' },
-  { kind: 'zone:gravel', group: 'zone', surface: 'gravel', name: 'Zone: Gravel', color: '#66665b' },
-  { kind: 'zone:sand', group: 'zone', surface: 'sand', name: 'Zone: Sand', color: '#ae956c' },
-  { kind: 'zone:snow', group: 'zone', surface: 'snow', name: 'Zone: Snow', color: '#b5bfbd' },
 ];
 
 export const SURFACE_CHAR_TO_TILE = {
-  '.': TileType.EMPTY,
-  _: TileType.EMPTY,
-  ' ': TileType.EMPTY,
-  G: TileType.EMPTY,
+  '.': TileType.GROUND,
+  _: TileType.GROUND,
+  ' ': TileType.GROUND,
+  G: TileType.GROUND,
   R: TileType.ROAD,
+  P: TileType.PAVERS,
+  g: TileType.GRAVEL,
   W: TileType.WATER,
   I: TileType.ICE,
+  '*': TileType.SNOW,
   S: TileType.SAND,
   N: TileType.SAND,
   '^': TileType.STONE,
   V: TileType.GRASS,
+  m: TileType.MUD,
   M: TileType.SWAMP,
+  t: TileType.TRENCH,
   L: TileType.OIL_SLICK,
   '#': TileType.RAIL,
 };

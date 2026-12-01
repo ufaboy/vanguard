@@ -49,7 +49,7 @@ Write `surfaceLayout` and `objectLayout` directly (40 strings of 40 characters e
 3. Road network (and bridges where roads cross water).
 4. Building blocks fronting the roads; yards; industrial plots (avoid enclosed interior `core` cells on non-industrial `A`/`P` buildings — use courtyards or L/U/T/cross shapes; see `realism.md` and `buildings.md`).
 5. Vegetation masses, tree lines, parks.
-6. Context objects (barrels, oil, crates, water tower) and the **war layer** (defence lines, hedgehogs, craters, rubble, damaged blocks).
+6. Context objects (barrels, oil, crates, water tower) and the **war layer** (defence lines, hedgehogs, rubble, damaged blocks; do not place `crater` tiles in map files—craters are created dynamically by combat explosions).
 7. Player base, player spawn, enemy entrances, enemy base (stronghold mode), BOX caches.
 8. `decoration` (zones, paths, labels, markings) with a unique `seed`; `landmarks3d` only when an existing kind fits.
 9. `enemies`, `design`, `environment`, `rules`, `completionReward`.

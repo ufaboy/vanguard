@@ -6,6 +6,7 @@
 import { TileType } from './surfaces.js';
 
 const SURFACE_NAME_TO_TILE = Object.freeze({
+  ground: TileType.GROUND,
   road: TileType.ROAD,
   water: TileType.WATER,
   ice: TileType.ICE,
@@ -13,8 +14,13 @@ const SURFACE_NAME_TO_TILE = Object.freeze({
   stone: TileType.STONE,
   grass: TileType.GRASS,
   swamp: TileType.SWAMP,
-  oil: TileType.OIL_SLICK,
+  rubble: TileType.RUBBLE,
   rail: TileType.RAIL,
+  trench: TileType.TRENCH,
+  snow: TileType.SNOW,
+  gravel: TileType.GRAVEL,
+  mud: TileType.MUD,
+  pavers: TileType.PAVERS,
 });
 
 const OBJECT_NAME_TO_TILE = Object.freeze({
@@ -27,7 +33,7 @@ const OBJECT_NAME_TO_TILE = Object.freeze({
   crater: TileType.CRATER,
   water_tower: TileType.WATER_TOWER,
   bridge: TileType.BRIDGE,
-  rubble: TileType.RUBBLE,
+  oil: TileType.OIL_SLICK,
   house1: TileType.HOUSE_1,
   house2: TileType.HOUSE_2,
   enemy_base: TileType.ENEMY_BASE,
@@ -395,8 +401,10 @@ export function unpackTerrain(terrain, size = 40) {
         const decalSize = Number(tup[3]) || 1;
         const text = tup[4];
         const rot = Number(tup[5]) || 0;
+        const safeR = String(r).replace(/\./g, '-');
+        const safeC = String(c).replace(/\./g, '-');
         decals.push({
-          id: `deco-${String(kind).replace(/_/g, '-')}-${r}-${c}`,
+          id: `deco-${String(kind).replace(/_/g, '-')}-${safeR}-${safeC}`,
           kind,
           row: r,
           col: c,
