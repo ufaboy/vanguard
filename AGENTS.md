@@ -160,6 +160,7 @@ The game and every file it needs reside inside `/public` and are served as writt
 │   ├── build-markdown.mjs  # Markdown for agents: <page>.md for every sitemap page + llms-full.txt (`pnpm run build:md` previews into dist/agent-markdown)
 │   ├── build-itch.mjs      # `pnpm run build:itch`: ad-free, tracker-free itch.io package in dist/itch/
 │   ├── audit-maps.mjs      # Map JSON consistency audit
+│   ├── fix-road-gaps.mjs   # Finds and fixes 1-cell ROAD surface gaps across map JSONs (`--check` for dry-run)
 │   ├── sync-vendor.mjs     # `pnpm run vendor`: copies only the used Three.js files into public/vendor
 │   ├── optimize-models.mjs # `pnpm run optimize-models`: Blender GLBs -> public/models (player atlas, 512 px cap, KTX2, Draco)
 │   ├── browser-smoke.mjs   # `pnpm run smoke <mode> [--software] [--mobile]`: headless-Chrome runner for the page scripts below (bricks, damage, damage-ui, mountains, sand, water, ice, hero, home, garage); output in artifacts/

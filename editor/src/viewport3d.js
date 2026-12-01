@@ -201,7 +201,7 @@ export class Viewport3D {
     if (!this.state) return;
     const { fogColor, groundColor, tint } = this.state.environment;
     this.scene.background = new THREE.Color(fogColor || '#18212a');
-    if (!this.urbanGroundTexture) {
+    if (!this.groundMat.map) {
       this.groundMat.color.set(groundColor || '#687478');
     } else {
       this.groundMat.color.set('#ffffff');
@@ -828,13 +828,37 @@ export class Viewport3D {
     }
 
     if (this.modelFactory.createCrushableProp) {
-      const theme = this.state.environment?.theme || 'urban';
+      const mapId = String(this.state.raw?.mapId || '');
+      const mapName = String(this.state.meta?.name || this.state.raw?.name || '').toLowerCase();
+      const theme =
+        mapId.includes('provence') || mapName.includes('provence')
+          ? 'provence'
+          : this.state.decoration?.theme || this.state.environment?.theme || 'urban';
       for (const p of this.state.props || []) {
         const pos = gridToWorld(p.row, p.col, this.state.size);
         const mesh = this.modelFactory.createCrushableProp(p.kind, theme, p.row * 31 + p.col * 17);
         mesh.position.set(pos.x, 0, pos.z);
         if (p.rotation) mesh.rotation.y = (p.rotation * Math.PI) / 180;
         this.markerGroup.add(mesh);
+      }
+    }
+
+    if (this.modelFactory.landmarkModels) {
+      for (const sign of this.state.mineSigns || []) {
+        const signPos = gridToWorld(sign.row, sign.col, this.state.size);
+        const signMesh = this.modelFactory.landmarkModels.create('MINE_SIGN');
+        signMesh.position.set(signPos.x, 0, signPos.z);
+        if (sign.rotation) signMesh.rotation.y = (sign.rotation * Math.PI) / 180;
+        this.markerGroup.add(signMesh);
+      }
+    }
+
+    if (this.modelFactory.createLandMineMesh) {
+      for (const m of this.state.mines || []) {
+        const minePos = gridToWorld(m.row, m.col, this.state.size);
+        const mineMesh = this.modelFactory.createLandMineMesh();
+        mineMesh.position.set(minePos.x, 0, minePos.z);
+        this.markerGroup.add(mineMesh);
       }
     }
   }
@@ -873,19 +897,19 @@ export class Viewport3D {
 
     if (!this.state) return;
     const size = this.state.size;
-    const theme = this.state.environment?.theme || 'urban';
     const rawDeco = this.state.decoration;
+    const envSource = this.state.raw?.environment || this.state.environment;
     let decoration = null;
-    if (rawDeco) {
-      try {
-        decoration = normalizeDecoration({
-          environment: this.state.environment,
-          decoration: rawDeco,
-        });
-      } catch {
-        decoration = null;
-      }
+    try {
+      decoration = normalizeDecoration({
+        gridSize: size,
+        environment: envSource,
+        ...(rawDeco ? { decoration: rawDeco } : {}),
+      });
+    } catch {
+      decoration = null;
     }
+    const theme = decoration?.theme || this.state.environment?.theme || 'urban';
 
     if (theme === 'urban' || decoration) {
       const grid = Array.from({ length: size }, (_, r) =>
@@ -912,8 +936,9 @@ export class Viewport3D {
       }
     }
 
-    if (this.urbanGroundTexture) {
-      this.groundMat.map = this.urbanGroundTexture;
+    const groundMap = this.urbanGroundTexture || this.modelFactory.groundTex || null;
+    if (groundMap) {
+      this.groundMat.map = groundMap;
       this.groundMat.color.set('#ffffff');
     } else {
       this.groundMat.map = null;

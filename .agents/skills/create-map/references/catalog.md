@@ -33,7 +33,6 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 | `X` / `Z` | Czech hedgehog | yes | no | – | defence lines, road blocks |
 | `D` / `O` | Fuel barrel | yes | yes | 1 | explodes with chain reactions |
 | `Q` | Supply boxes (BOX) | yes | yes | 2 | loot caches; release random power-ups |
-| `K` | Shell crater | no (slow) | no | – | battle damage |
 | `U` | Rubble | no (very slow) | no | 1 | collapsed buildings, ruined walls |
 | `T` | Water tower | yes | yes | 2 | a classic dominant landmark |
 | `=` | Bridge | no (fast) | no | – | only on water, where a road crosses it |
