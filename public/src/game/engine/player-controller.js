@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  AIR_SUPPORT,
   APS,
   ARTILLERY,
   BASE_REPAIR,
@@ -16,7 +17,6 @@ import {
   getMaxApsAmmo,
   getMaxCannonAmmo,
   getMaxMissileAmmo,
-  getMaxRepairKitCharges,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
 import { PLAYER_TANK_CONFIG } from '../vehicles/tanks.js';
@@ -39,7 +39,6 @@ import { resetBrain } from '../../sim/behavior/index.js';
 import { TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { sampleMissionTerrain } from '../../sim/missions.js';
 import {
-  activateRepairKit,
   computeSubsystemModifiers,
   stepAutomaticTrackRepair,
   stepRepairKit,
@@ -177,7 +176,7 @@ export class PlayerController {
   }
 
   getPlayerMaxRepairKitCharges() {
-    return getMaxRepairKitCharges(this.engine.upgrades?.frame || 1);
+    return this.engine.getHqBonuses?.()?.repairMaxCharges ?? AIR_SUPPORT.REPAIR.defaultMaxCharges;
   }
 
   initApsLaunchers(rounds) {
@@ -215,37 +214,7 @@ export class PlayerController {
     if (engine.status !== GameStatus.PLAYING) return;
 
     if (slotNumber === 1) {
-      if ((engine.repairKitState?.charges ?? 0) <= 0) {
-        engine.callAirRepair();
-        return;
-      }
-      const res = activateRepairKit(
-        engine.repairKitState,
-        engine.subsystems,
-        engine.playerHp < engine.playerMaxHp || Object.values(engine.componentDamage).some(Boolean)
-      );
-      if (res.started) {
-        const hp = engine.playerHp;
-        if (engine.restoreAllComponents) {
-          engine.restoreAllComponents();
-        } else {
-          engine.garageOps?.restoreAllComponents?.();
-        }
-        engine.playerHp = hp;
-        if (engine.playerController?.persistRepairKitCharges) {
-          engine.playerController.persistRepairKitCharges();
-        } else {
-          this.persistRepairKitCharges();
-        }
-        sound.playEngineerWeld();
-        engine.setStatusBanner?.(
-          t('RM-1: COMPONENTS RESTORED / REGENERATING 25 HP OVER 10s'),
-          2.2
-        );
-      } else {
-        engine.setStatusBanner?.(t('[1] RM-1 REPAIR KIT: {reason}', { reason: res.reason.toUpperCase() }), 2.0);
-      }
-      engine.emitHudUpdate?.();
+      engine.callAirRepair();
       return;
     }
 

@@ -388,26 +388,27 @@ export function renderBattlefieldHud({
 
       const rk = hud.repairKitState;
       const rkCharges = rk?.charges ?? 0;
-      const rkChanneling = Boolean(rk?.channeling);
-      const rkOnCd = !rkChanneling && (rk?.cooldown || 0) > 0;
+      const rkActive = Boolean(hud.airRepairActive);
+      const rkCd = Math.ceil(hud.airRepairCooldown || 0);
+      const rkOnCd = !rkActive && rkCd > 0;
       const credits = hud.credits ?? 0;
       const rkDroneCost = AIR_SUPPORT.REPAIR.cost;
       const rkCanDrone = rkCharges <= 0 && credits >= rkDroneCost;
-      const rkValue = rkChanneling
-        ? `${Math.max(0, rk.channelDuration - rk.channelProgress).toFixed(1)}s`
+      const rkValue = rkActive
+        ? t('FLY')
         : rkOnCd
-        ? `${Math.ceil(rk.cooldown)}s`
+        ? `${rkCd}s`
         : rkCharges > 0
         ? `${rkCharges}`
         : `$${rkDroneCost}`;
-      const rkStateClass = rkChanneling
+      const rkStateClass = rkActive
         ? 'is-channeling animate-pulse'
         : rkOnCd
         ? 'is-cooldown'
         : rkCharges > 0 || rkCanDrone
         ? 'tone-emerald is-ready'
         : 'is-empty';
-      const rkIconColor = rkChanneling
+      const rkIconColor = rkActive
         ? '#5eead4'
         : rkOnCd
         ? '#fbbf24'
@@ -415,8 +416,8 @@ export function renderBattlefieldHud({
         ? '#34d399'
         : '#64748b';
       const rkTitle = rkCharges > 0
-        ? t('Activate RM-1 Field Repair Kit [Key 1]')
-        : t('Call Repair Drone (+20 HP & Fix Modules) (${cost}) [Key 1]', { cost: rkDroneCost });
+        ? t('Deploy Air Repair Drone ({charges} left) [Key 1]', { charges: rkCharges })
+        : t('Call Emergency Air Repair Drone (${cost}) [Key 1]', { cost: rkDroneCost });
 
       const smokeCharges = hud.smokeCharges ?? 2;
       const smokeOnCd = (hud.smokeCooldown || 0) > 0;
@@ -632,18 +633,18 @@ export function renderBattlefieldHud({
       const profileMode = hud.profileMode || 'campaign';
       const playerRankId = hud.playerRankId || 'recruit';
       const strikeEntries = [
-        ['STRIKE_BOMBS', AIR_SUPPORT.STRIKE_BOMBS.cost],
-        ['STRIKE_THERMO', AIR_SUPPORT.STRIKE_THERMO.cost],
-        ['STRIKE_AC130', AIR_SUPPORT.STRIKE_AC130.cost],
-        ['STRIKE_MINES', AIR_SUPPORT.MINES.cost],
-      ].filter(([id]) => isAirStrikeVariantUnlocked(id, playerRankId, profileMode));
-      const minStrikeCost = strikeEntries.length > 0
-        ? Math.min(...strikeEntries.map(([, cost]) => cost))
-        : AIR_SUPPORT.STRIKE_BOMBS.cost;
+        'STRIKE_BOMBS',
+        'STRIKE_THERMO',
+        'STRIKE_AC130',
+        'STRIKE_MINES',
+      ].filter((id) => isAirStrikeVariantUnlocked(id, playerRankId, profileMode));
       const strikeBusy = Boolean(hud.airStrikeActive);
-      const canStrike = !strikeBusy && credits >= minStrikeCost;
-      const canDrop = credits >= AIR_SUPPORT.AIRDROP.cost;
-      const staticKey = `${rkValue}|${rkStateClass}|${rkTitle}|${smokeValue}|${smokeStateClass}|${reconValue}|${reconStateClass}|${reconReady}|${canStrike}|${strikeBusy}|${canDrop}|${airTargetingType}|${profileMode}|${playerRankId}`;
+      const strikeCd = Math.ceil(hud.airStrikeCooldown || 0);
+      const canStrike = !strikeBusy && strikeCd <= 0 && strikeEntries.length > 0;
+      const dropCost = hud.airDropCost ?? AIR_SUPPORT.AIRDROP.cost;
+      const dropShells = hud.airDropShells ?? AIR_SUPPORT.AIRDROP.shells;
+      const canDrop = credits >= dropCost;
+      const staticKey = `${rkValue}|${rkStateClass}|${rkTitle}|${rkActive}|${rkCd}|${smokeValue}|${smokeStateClass}|${reconValue}|${reconStateClass}|${reconReady}|${canStrike}|${strikeBusy}|${strikeCd}|${canDrop}|${dropCost}|${dropShells}|${airTargetingType}|${profileMode}|${playerRankId}`;
 
       if (centerSection.__staticKey === staticKey) {
         return;
@@ -652,17 +653,32 @@ export function renderBattlefieldHud({
 
       const strikeStateClass = airTargetingType === 'STRIKE'
         ? 'is-channeling'
+        : strikeBusy
+        ? 'is-channeling animate-pulse'
+        : strikeCd > 0
+        ? 'is-cooldown'
         : canStrike
         ? 'tone-red is-ready'
         : 'is-empty';
+      const strikeValue = strikeBusy
+        ? t('ACT')
+        : strikeCd > 0
+        ? `${strikeCd}s`
+        : t('RDY');
       const strikeTitle = strikeBusy
         ? t('Air strike already in progress')
+        : strikeCd > 0
+        ? t('Air Strike on cooldown ({sec}s)', { sec: strikeCd })
         : t('Call Air Strike (Bombs, Thermobaric, AC-130, Mines) [Key 4]');
       const dropStateClass = airTargetingType === 'AIRDROP'
         ? 'is-channeling'
         : canDrop
         ? 'tone-emerald is-ready'
         : 'is-empty';
+      const dropTitle = t('Call Supply Air Drop (+{shells} shells, ${cost}) [Key 5]', {
+        shells: dropShells,
+        cost: dropCost,
+      });
 
       setHtml(centerSection, `
         <div class="hud-center-bar">
@@ -734,7 +750,7 @@ export function renderBattlefieldHud({
                 <span class="hud-mod-name">${t('STRIKE')}</span>
               </div>
               <div class="hud-mod-val-row">
-                <span class="hud-mod-val">$${minStrikeCost}+</span>
+                <span class="hud-mod-val">${strikeValue}</span>
               </div>
             </button>
 
@@ -743,14 +759,14 @@ export function renderBattlefieldHud({
               data-air-type="AIRDROP"
               ${canDrop ? '' : 'disabled'}
               class="hud-mod-tile ${dropStateClass}"
-              title="${t('Call Supply Air Drop [Key 5]')}"
+              title="${dropTitle}"
             >
               <div class="hud-mod-top">
                 <span class="hud-mod-key">5</span>
                 <span class="hud-mod-name">${t('DROP')}</span>
               </div>
               <div class="hud-mod-val-row">
-                <span class="hud-mod-val">$${AIR_SUPPORT.AIRDROP.cost}</span>
+                <span class="hud-mod-val">$${dropCost}</span>
               </div>
             </button>
           </div>

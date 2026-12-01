@@ -452,6 +452,12 @@ export class GarageOps {
     if (nodeId === 'RECON_OPTICS') {
       e.recomputePlayerStats?.(true);
     }
+    if (nodeId === 'REPAIR' && e.repairKitState) {
+      const nextMax = getHqBonuses(e.hqTree).repairMaxCharges;
+      e.repairKitState.maxCharges = nextMax;
+      e.repairKitState.charges = Math.min(nextMax, (e.repairKitState.charges || 0) + 1);
+      e.playerController?.persistRepairKitCharges?.();
+    }
 
     const spec = getHqNodeSpec(nodeId);
     e.setStatusBanner(

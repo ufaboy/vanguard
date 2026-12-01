@@ -2,8 +2,6 @@
  * Mechanical Tank Subsystems (Left/Right Tracks, Engine, Turret Ring, Main Gun Breech, Gyro Stabilizer),
  * Automatic Field Track Repair, and RM-1 Field Repair Kit Channeling.
  */
-import { t } from '../i18n/index.js';
-
 export function createEnemySubsystems(maxHp = 40) {
   const trackHp = Math.max(12, Math.round(maxHp * 0.45));
   const engineHp = Math.max(14, Math.round(maxHp * 0.5));
@@ -272,26 +270,6 @@ export function createRepairKitState(initialCharges = 0, maxCharges = 1) {
     channeling: false, channelProgress: 0, channelDuration: 10,
     restoreAmount: 25,
   };
-}
-
-export function activateRepairKit(state, subsystems, needsRepair = false) {
-  if (!state) return { started: false, reason: t('Unavailable') };
-  if (state.channeling) return { started: false, reason: t('Repair in progress') };
-  if (state.charges <= 0) return { started: false, reason: t('Collect a surplus REPAIR power-up') };
-  if (state.cooldown > 0) return { started: false, reason: t('Cooldown {cooldown}s', { cooldown: state.cooldown.toFixed(1) }) };
-  const damaged = Object.values(subsystems || {}).some(sub => sub.hp < sub.maxHp);
-  if (!needsRepair && !damaged) return { started: false, reason: t('No repairs needed') };
-  for (const sub of Object.values(subsystems || {})) {
-    sub.hp = sub.maxHp;
-    sub.status = 'normal';
-    sub.fieldRepairState = 'idle';
-    sub.fieldRepairTimer = 0;
-    sub.fieldRepairProgress = 0;
-  }
-  state.charges--;
-  state.channeling = true;
-  state.channelProgress = 0;
-  return { started: true };
 }
 
 export function stepRepairKit(state, subsystems, dt) {

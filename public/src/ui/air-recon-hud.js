@@ -100,7 +100,9 @@ export function renderAirReconHud(container, hud) {
   const credits = hud.credits ?? 0;
   const profileMode = hud.profileMode || 'campaign';
   const playerRankId = hud.playerRankId || 'recruit';
-  const renderKey = `${targeting.type}|${targeting.strikeVariant}|${credits}|${profileMode}|${playerRankId}`;
+  const dropCost = hud.airDropCost ?? AIR_SUPPORT.AIRDROP.cost;
+  const dropShells = hud.airDropShells ?? AIR_SUPPORT.AIRDROP.shells;
+  const renderKey = `${targeting.type}|${targeting.strikeVariant}|${credits}|${profileMode}|${playerRankId}|${dropCost}|${dropShells}`;
   if (container.__airReconKey === renderKey) return;
   container.__airReconKey = renderKey;
 
@@ -119,18 +121,19 @@ export function renderAirReconHud(container, hud) {
             const unlocked = isAirStrikeVariantUnlocked(v.id, playerRankId, profileMode);
             const reqRank = getAirStrikeRequiredRank(v.id);
             const active = unlocked && targeting.strikeVariant === v.id;
-            const affordable = credits >= v.cost;
-            const enabled = unlocked && affordable;
+            const enabled = unlocked;
             const stateClass = !unlocked
               ? 'is-locked'
-              : `${active ? 'is-active' : ''}${affordable ? '' : ' is-poor'}`;
+              : active
+              ? 'is-active'
+              : '';
             const statusText = !unlocked
               ? t('LOCKED')
               : active
               ? t('ARMED')
-              : `$${formatNumber(v.cost)}`;
+              : t('READY');
             const footerHtml = unlocked
-              ? `<span class="air-recon-card-cost">$${formatNumber(v.cost)}</span>`
+              ? `<span class="air-recon-card-cost">${t('FREE · 60s CD')}</span>`
               : `<span class="air-recon-card-req">${t('Req: {rank}', { rank: t(reqRank.title) })}</span>`;
 
             return `
@@ -160,7 +163,7 @@ export function renderAirReconHud(container, hud) {
     `;
   } else {
     const dropCfg = AIR_SUPPORT.AIRDROP;
-    const affordable = credits >= dropCfg.cost;
+    const affordable = credits >= dropCost;
     dockHtml = `
       <div class="air-recon-dock pointer-events-auto">
         <div class="air-recon-card is-active is-drop ${affordable ? '' : 'is-poor'}">
@@ -172,8 +175,8 @@ export function renderAirReconHud(container, hud) {
             ${STRIKE_SILHOUETTES.AIRDROP}
           </div>
           <div class="air-recon-card-foot">
-            <span class="air-recon-card-name">${t(dropCfg.label)}</span>
-            <span class="air-recon-card-cost">$${formatNumber(dropCfg.cost)}</span>
+            <span class="air-recon-card-name">${t(dropCfg.label)} (+${dropShells})</span>
+            <span class="air-recon-card-cost">$${formatNumber(dropCost)}</span>
           </div>
         </div>
       </div>

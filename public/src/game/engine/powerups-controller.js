@@ -464,7 +464,7 @@ export class PowerupsController {
           engine.repairKitState.charges++;
           engine.playerController?.persistRepairKitCharges?.();
           engine.setStatusBanner?.(
-            t('RM-1 FIELD REPAIR KIT ACQUIRED / PRESS [1] TO REPAIR'),
+            t('AIR REPAIR DRONE ACQUIRED / PRESS [1] TO DEPLOY'),
             2.6
           );
         } else {

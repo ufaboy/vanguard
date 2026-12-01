@@ -243,6 +243,8 @@ export class TankGameEngine {
     this.airSupportTargeting = null;
     this.airSupportPrePauseStatus = null;
     this.airCamTarget = null;
+    this.airStrikeCooldown = 0;
+    this.airRepairCooldown = 0;
     this.burningForests = [];
     this.burningOilCells = [];
     this.enemySpawner.clearPendingTimeouts();
