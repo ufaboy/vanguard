@@ -537,8 +537,8 @@ class MapEditorApp {
         if (this.selectedDecoration === 'label' && !existing.text) existing.text = 'SECTOR';
         return true;
       }
-      if (list.length >= 64) {
-        this._toast('Max 64 decoration landmarks per map');
+      if (list.length >= 256) {
+        this._toast('Max 256 decoration landmarks per map');
         return false;
       }
       const id = `deco-${this.selectedDecoration.replace(/_/g, '-')}-${Math.floor(placeR)}-${Math.floor(placeC)}`;
@@ -590,6 +590,18 @@ class MapEditorApp {
       }
       this.viewport.rebuildMarkers();
       return true;
+    }
+    if (
+      mode === 'brush' &&
+      this.activeTab === 'decorations' &&
+      this.selectedDecoration === 'helipad'
+    ) {
+      if (this._applyCell(centerCell.row, centerCell.col, mode, false)) {
+        this.viewport.rebuildDecorations();
+        this._syncLists();
+        return true;
+      }
+      return false;
     }
     if (
       mode === 'brush' &&
@@ -2202,7 +2214,8 @@ class MapEditorApp {
     const s = this.state.surfaceGrid[cell.row][cell.col];
     const o = this.state.objectGrid[cell.row][cell.col];
     $('info-surface').textContent = SURFACE_BY_TILE.get(s)?.name || String(s);
-    $('info-object').textContent = o === null ? 'None' : OBJECT_BY_TILE.get(o)?.name || String(o);
+    $('info-object').textContent =
+      o === null || o === TileType.OIL_SLICK ? 'None' : OBJECT_BY_TILE.get(o)?.name || String(o);
 
     const extras = [];
     if (this.state.playerSpawnCell.row === cell.row && this.state.playerSpawnCell.col === cell.col) {
@@ -2231,6 +2244,7 @@ class MapEditorApp {
 
     const cellDeco = this._getCellDecorations(cell.row, cell.col);
     const decoParts = [
+      ...(o === TileType.OIL_SLICK ? ['oil'] : []),
       ...cellDeco.decals.map((d) => `decal:${d.kind}`),
       ...cellDeco.paths.map((p) => `path:${p.surface}${p.marking && p.marking !== 'none' ? `(${p.marking})` : ''}`),
       ...cellDeco.exclusions.map(() => 'excl'),
@@ -2489,7 +2503,12 @@ class MapEditorApp {
   async _saveMap() {
     try {
       const jsonText = serializeMapState(this.state);
-      const res = await saveJsonWithPicker(jsonText, this.currentFileName, this.fileHandle);
+      const res = await saveJsonWithPicker(
+        jsonText,
+        this.currentFileName,
+        this.fileHandle,
+        this.currentMapRelPath
+      );
       if (res.handle) this.fileHandle = res.handle;
       this._setDirty(false);
       if (res.fallbackError) {

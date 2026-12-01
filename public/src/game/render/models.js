@@ -3741,6 +3741,70 @@ export class ModelFactory extends TextureGenerator {
     mesh.rotation.x = -Math.PI / 2;
     if (rotationDeg) mesh.rotation.z = (rotationDeg * Math.PI) / 180;
     mesh.position.set(x, 0.015, z);
+    mesh.renderOrder = 2;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Flat 2x2 helipad landing-zone overlay at world (x, z). */
+  createHelipadOverlay(x = 0, z = 0, sizeCells = 2, rotationDeg = 0) {
+    if (!this.helipadOverlayMat) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+
+      const cx = 128;
+      const cy = 128;
+      const r = 108;
+
+      ctx.fillStyle = 'rgba(20, 26, 30, 0.42)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(234, 179, 8, 0.85)';
+      ctx.lineWidth = 8;
+      ctx.setLineDash([18, 10]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = 'rgba(234, 179, 8, 0.5)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = 'bold 116px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(15, 20, 24, 0.75)';
+      ctx.strokeText('H', cx, cy + 3);
+      ctx.fillStyle = 'rgba(234, 179, 8, 0.9)';
+      ctx.fillText('H', cx, cy + 3);
+
+      const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      this.helipadOverlayMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.85,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetUnits: -2,
+      });
+      this.overlayPlaneGeo ||= new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+    }
+    const mesh = new THREE.Mesh(this.overlayPlaneGeo, this.helipadOverlayMat);
+    mesh.scale.set(sizeCells, sizeCells, 1);
+    mesh.rotation.x = -Math.PI / 2;
+    if (rotationDeg) mesh.rotation.z = (rotationDeg * Math.PI) / 180;
+    mesh.position.set(x, 0.015, z);
+    mesh.renderOrder = 2;
     mesh.receiveShadow = true;
     return mesh;
   }

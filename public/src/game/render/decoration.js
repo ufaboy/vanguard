@@ -44,7 +44,7 @@ export function normalizeDecoration(rawMap) {
   const size = rawMap.gridSize || 40;
   const list = key => {
     const items = raw[key] ?? [];
-    if (!Array.isArray(items) || items.length > 64) fail(`${key} must be an array with at most 64 entries`);
+    if (!Array.isArray(items) || items.length > 256) fail(`${key} must be an array with at most 256 entries`);
     return items;
   };
   const ids = new Set();

@@ -401,8 +401,10 @@ export function unpackTerrain(terrain, size = 40) {
         const decalSize = Number(tup[3]) || 1;
         const text = tup[4];
         const rot = Number(tup[5]) || 0;
+        const safeR = String(r).replace(/\./g, '-');
+        const safeC = String(c).replace(/\./g, '-');
         decals.push({
-          id: `deco-${String(kind).replace(/_/g, '-')}-${r}-${c}`,
+          id: `deco-${String(kind).replace(/_/g, '-')}-${safeR}-${safeC}`,
           kind,
           row: r,
           col: c,

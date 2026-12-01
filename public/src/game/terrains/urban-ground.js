@@ -1,6 +1,7 @@
 /** Procedural canvas texture generator for urban and tactical ground decals. */
 
 import * as THREE from 'three';
+import { createSandCanvas } from './sand.js';
 import { TileType } from '../types.js';
 import {
   DECORATION_SURFACES,
@@ -461,6 +462,8 @@ export function paintDecoration(ctx, sector, options = {}, size = 1024) {
     return pattern;
   };
 
+  const hasSand = plan?.config?.paths?.some(item => item.surface === 'sand');
+  const sandPattern = hasSand ? ctx.createPattern(createSandCanvas(size, gridSize, seed), 'repeat') : null;
   ctx.fillStyle = getSurfaceFill('ground', theme.ground || '#5c5d57');
   ctx.fillRect(0, 0, size, size);
 

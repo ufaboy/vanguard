@@ -219,31 +219,126 @@ export function serializeMapState(state) {
   return formatMapJson(out);
 }
 
-export async function saveJsonWithPicker(jsonText, suggestedName, existingHandle = null) {
+let cachedMapsDirHandle = null;
+
+async function resolveDirForMap(rootDir, relPath, fileName) {
+  const parts = String(relPath || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean);
+  // Find folder like campaign / contracts / survival just before fileName
+  const idx = parts.lastIndexOf(fileName);
+  const subdir = idx > 0 ? parts[idx - 1] : null;
+  if (subdir && rootDir.name !== subdir && ['campaign', 'contracts', 'survival'].includes(subdir)) {
+    try {
+      return await rootDir.getDirectoryHandle(subdir, { create: false });
+    } catch {
+      return rootDir;
+    }
+  }
+  return rootDir;
+}
+
+export async function saveJsonWithPicker(
+  jsonText,
+  suggestedName,
+  existingHandle = null,
+  relPath = null
+) {
   if (!jsonText || jsonText.length < 2) {
     throw new Error('Serialized map JSON is empty');
   }
-  if (!window.showSaveFilePicker) {
+
+  // Try local producer server endpoint first (direct disk write into public/maps/)
+  try {
+    const resp = await fetch('/api/save-map', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ relPath, fileName: suggestedName, jsonText }),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data?.ok) {
+        return { handle: null, method: 'server', savedPath: data.path };
+      }
+    }
+  } catch {
+    // Not running on producer-server.mjs; fall back to browser FS / download
+  }
+
+  if (!window.showSaveFilePicker && !window.showDirectoryPicker) {
     downloadJson(jsonText, suggestedName);
     return { handle: null, method: 'download' };
   }
-  const handle =
-    existingHandle ||
-    (await window.showSaveFilePicker({
-      suggestedName,
-      types: [{ description: 'JSON Map File', accept: { 'application/json': ['.json'] } }],
-    }));
 
-  let writable = null;
+  const writeToHandle = async (targetHandle) => {
+    const writable = await targetHandle.createWritable();
+    try {
+      await writable.write(jsonText);
+      await writable.close();
+    } catch (err) {
+      await writable.abort?.().catch(() => {});
+      throw err;
+    }
+  };
+
+  const ensureWritePerm = async (h) => {
+    if (!h?.queryPermission) return true;
+    let perm = await h.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted' && h.requestPermission) {
+      perm = await h.requestPermission({ mode: 'readwrite' });
+    }
+    return perm === 'granted';
+  };
+
+  let handle = existingHandle;
+  if (handle && (await ensureWritePerm(handle))) {
+    try {
+      await writeToHandle(handle);
+      return { handle, method: 'fs' };
+    } catch (err) {
+      if (err?.name !== 'InvalidStateError' && err?.name !== 'NotFoundError') {
+        console.error('Direct FS save failed:', err);
+        downloadJson(jsonText, suggestedName);
+        return { handle: null, method: 'download', fallbackError: err?.message || String(err) };
+      }
+      handle = null;
+    }
+  }
+
+  if (window.showDirectoryPicker) {
+    if (!cachedMapsDirHandle || !(await ensureWritePerm(cachedMapsDirHandle))) {
+      cachedMapsDirHandle = await window.showDirectoryPicker({
+        id: 'vanguard-maps',
+        mode: 'readwrite',
+      });
+    }
+    try {
+      const targetDir = await resolveDirForMap(cachedMapsDirHandle, relPath, suggestedName);
+      handle = await targetDir.getFileHandle(suggestedName, { create: true });
+      await writeToHandle(handle);
+      return { handle, method: 'fs' };
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      console.error('Direct FS save failed:', err);
+      downloadJson(jsonText, suggestedName);
+      return { handle: null, method: 'download', fallbackError: err?.message || String(err) };
+    }
+  }
+
+  handle = await window.showSaveFilePicker({
+    id: 'vanguard-maps',
+    suggestedName,
+    types: [{ description: 'JSON Map File', accept: { 'application/json': ['.json'] } }],
+  });
+
   try {
-    writable = await handle.createWritable();
-    await writable.write(new TextEncoder().encode(jsonText));
-    await writable.close();
+    await writeToHandle(handle);
     return { handle, method: 'fs' };
   } catch (err) {
-    await writable?.abort?.().catch(() => {});
+    console.error('Direct FS save failed:', err);
     downloadJson(jsonText, suggestedName);
-    return { handle: null, method: 'download', fallbackError: err?.message };
+    return { handle: null, method: 'download', fallbackError: err?.message || String(err) };
   }
 }
 

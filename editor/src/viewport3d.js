@@ -983,6 +983,10 @@ export class Viewport3D {
       const pos = gridToWorld(lm.row, lm.col, size);
       if (lm.kind === 'crosswalk' && this.modelFactory.createCrosswalkOverlay) {
         this.decoGroup.add(this.modelFactory.createCrosswalkOverlay(pos.x, pos.z, lm.rotation || 0));
+      } else if (lm.kind === 'helipad' && this.modelFactory.createHelipadOverlay) {
+        this.decoGroup.add(
+          this.modelFactory.createHelipadOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
+        );
       } else if (lm.kind === 'gravel_road' && this.modelFactory.createGravelRoadOverlay) {
         const mask =
           (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |

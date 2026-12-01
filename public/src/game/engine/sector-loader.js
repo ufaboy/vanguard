@@ -746,6 +746,10 @@ export class SectorLoaderController {
         const pos = this.gridToWorld(lm.row, lm.col);
         if (lm.kind === 'crosswalk' && engine.modelFactory.createCrosswalkOverlay) {
           engine.mapGroup.add(engine.modelFactory.createCrosswalkOverlay(pos.x, pos.z, lm.rotation || 0));
+        } else if (lm.kind === 'helipad' && engine.modelFactory.createHelipadOverlay) {
+          engine.mapGroup.add(
+            engine.modelFactory.createHelipadOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
+          );
         } else if (lm.kind === 'gravel_road' && engine.modelFactory.createGravelRoadOverlay) {
           const mask =
             (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
