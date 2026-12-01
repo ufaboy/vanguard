@@ -42,7 +42,6 @@ import { sampleMissionTerrain } from '../../sim/missions.js';
 import {
   computeSubsystemModifiers,
   stepAutomaticTrackRepair,
-  stepRepairKit,
 } from '../../sim/subsystems.js';
 import {
   normalizeAngleSigned,
@@ -511,17 +510,6 @@ export class PlayerController {
     if (engine.smokeCooldown > 0) engine.smokeCooldown = Math.max(0, engine.smokeCooldown - dt);
 
     stepAutomaticTrackRepair(engine.subsystems, dt);
-    const repairDone = stepRepairKit(engine.repairKitState, engine.subsystems, dt);
-    if (repairDone?.healing && engine.playerHp < engine.playerMaxHp) {
-      engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + repairDone.healing);
-    }
-    if (repairDone?.completed) {
-      sound.playPowerUp();
-      engine.setStatusBanner(
-        t('RM-1 FIELD REPAIR COMPLETE'),
-        2.6
-      );
-    }
 
     const canHover = engine.playerStats.canHover;
     const allTerrain = Boolean(engine.playerStats.allTerrain);

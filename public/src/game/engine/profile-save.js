@@ -3,7 +3,7 @@ import { CONTRACT_CONFIG } from '../../sim/contract.js';
 import { createDefaultHqTree, normalizeHqTree } from '../../sim/hq-tree.js';
 import { createRepairKitState } from '../../sim/subsystems.js';
 import { SURVIVAL_CONFIG } from '../../sim/survival.js';
-import { SMOKE, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, getMaxRepairKitCharges, UPGRADE_MAX_LEVEL } from '../constants.js';
+import { AIR_SUPPORT, SMOKE, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, UPGRADE_MAX_LEVEL } from '../constants.js';
 import { distributeApsRounds } from './player-controller.js';
 
 /** Manages player profile persistence, mode saves, upgrades, and credit grants. */
@@ -74,17 +74,19 @@ export class ProfileSaveController {
       engine.missileAmmo = engine.atgmOwned
         ? (engine.getPlayerMaxMissileAmmo ? engine.getPlayerMaxMissileAmmo() : getMaxMissileAmmo(frameTier))
         : 0;
-      const maxRepair = engine.getPlayerMaxRepairKitCharges ? engine.getPlayerMaxRepairKitCharges() : getMaxRepairKitCharges(frameTier);
-      engine.repairKitState = createRepairKitState(maxRepair, maxRepair);
-      engine.cannonAmmo = engine.getPlayerMaxCannonAmmo
-        ? engine.getPlayerMaxCannonAmmo()
-        : getMaxCannonAmmo(frameTier);
       if (engine.profileMode === 'campaign') {
         engine.hqTree = normalizeHqTree(engine.playerSave?.hqTree);
       } else {
         const parsedHq = parsed?.hqTree;
         engine.hqTree = parsedHq ? normalizeHqTree(parsedHq) : createDefaultHqTree();
       }
+      const maxRepair = engine.getPlayerMaxRepairKitCharges
+        ? engine.getPlayerMaxRepairKitCharges()
+        : AIR_SUPPORT.REPAIR.defaultMaxCharges;
+      engine.repairKitState = createRepairKitState(maxRepair, maxRepair);
+      engine.cannonAmmo = engine.getPlayerMaxCannonAmmo
+        ? engine.getPlayerMaxCannonAmmo()
+        : getMaxCannonAmmo(frameTier);
     } catch {
       engine.hqTree = createDefaultHqTree();
     }
@@ -150,7 +152,8 @@ export class ProfileSaveController {
     engine.apsAmmo = [0, 0, 0, 0];
     engine.missileAmmo = 0;
     engine.cannonAmmo = getMaxCannonAmmo(1);
-    engine.repairKitState = createRepairKitState(0, getMaxRepairKitCharges(1));
+    const defaultRepairCharges = AIR_SUPPORT.REPAIR.defaultMaxCharges;
+    engine.repairKitState = createRepairKitState(defaultRepairCharges, defaultRepairCharges);
   }
 
   setProfileMode(mode = 'campaign', { resetTank = false } = {}) {

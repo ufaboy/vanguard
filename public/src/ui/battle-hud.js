@@ -126,10 +126,10 @@ export function renderBattlefieldHud({
               ? 'border-teal-400 text-teal-300 ring-2 ring-teal-400/50 animate-pulse'
               : 'border-amber-500/60 text-amber-400'
           } px-2.5 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer"
-          title="${t('Allied Base Garage & Upgrades [U]')}"
+          title="${t('Allied Base Garage & Upgrades [G]')}"
         >
           <span>⚙</span>
-          <span class="hidden sm:inline">${t('GARAGE [U]')}</span>
+          <span class="hidden sm:inline">${t('GARAGE [G]')}</span>
         </button>
 
         <button
@@ -335,8 +335,8 @@ export function renderBattlefieldHud({
       if (hud.inBaseRepairZone && !state.showUpgradeDrawer) {
         items.push(`
           <div class="bg-teal-950/95 border border-teal-400 px-3.5 py-1.5 rounded flex items-center gap-2 text-xs font-mono text-teal-200 shadow-xl animate-pulse pointer-events-auto cursor-pointer" data-action="toggle-upgrades">
-            <span class="px-1.5 py-0.5 bg-teal-400 text-slate-950 font-bold rounded">U</span>
-            <span>${t('BASE REPAIR BAY: PRESS [U] TO ENTER GARAGE & UPGRADE')}</span>
+            <span class="px-1.5 py-0.5 bg-teal-400 text-slate-950 font-bold rounded">G</span>
+            <span>${t('BASE REPAIR BAY: PRESS [G] TO ENTER GARAGE & UPGRADE')}</span>
           </div>
         `);
       }

@@ -519,7 +519,7 @@ function initApp() {
       return;
     }
 
-    if (e.code === 'KeyU') {
+    if (e.code === 'KeyG') {
       if (state.hud.status === GameStatus.MENU) return;
       const willOpen = !state.showUpgradeDrawer;
       if (willOpen) {

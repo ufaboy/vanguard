@@ -33,7 +33,7 @@ export const POWERUP_TYPES = Object.freeze({
     colorHex: 0x22c55e,
     accentHex: '#22c55e',
     description:
-      N_('Restores +20 HP (can overheal hull up to 140% of Max HP). If collected at full health, adds one RM-1 charge (maximum 2). Press [1] to restore damaged components and regenerate 25 HP over 10 seconds.'),
+      N_('Restores +20 HP (can overheal hull up to 140% of Max HP). If collected at full health, adds +1 Air Repair Drone charge (up to your HQ limit). Press [1] to deploy the Air Repair Drone to restore damaged components and hull HP.'),
     specs: Object.freeze([
       Object.freeze({ label: N_('CRATE CODE'), value: 'REPAIR' }),
       Object.freeze({ label: N_('EFFECT DURATION'), value: 'Instant / Permanent' }),

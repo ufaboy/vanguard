@@ -1275,7 +1275,7 @@ export class ProjectilesController {
               );
               if (subRes?.destroyed) {
                 engine.setStatusBanner(
-                  t('CRITICAL HIT: {subTarget} DISABLED! AUTO-REPAIR IN 7s OR PRESS [1] RM-1', { subTarget: t(subTarget.toUpperCase()) }),
+                  t('CRITICAL HIT: {subTarget} DISABLED! AUTO-REPAIR IN 7s OR PRESS [1] REPAIR', { subTarget: t(subTarget.toUpperCase()) }),
                   2.8
                 );
               }

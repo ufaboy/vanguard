@@ -4769,6 +4769,7 @@ html.campaign-hydrating .campaign-recon-square > * {
 .garage-supply-card.supply-aps { --supply-color: #7dd3fc; }
 .garage-supply-card.supply-missile { --supply-color: #fbbf75; }
 .garage-supply-card.supply-recon { --supply-color: #34d399; }
+.garage-supply-card.supply-smoke { --supply-color: #94a3b8; }
 
 .garage-supply-card-top {
   display: flex;
