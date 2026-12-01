@@ -60,7 +60,6 @@ export const DURABILITY = Object.freeze({
   LOW_SPEED_MULT: 0.7, // Speed multiplier applied when tank HP drops to/below LOW_RATIO (30% slowdown)
   STAGE_CLEAR_REPAIR: 12, // Flat HP restored to player hull upon clearing a sector stage
   REPAIR_POWERUP: 20, // Flat HP restored when picking up a battlefield Repair power-up
-  OVERHEAL_MAX_RATIO: 1.4, // Maximum allowable HP cap from over-repair (up to 140% of max HP)
 });
 
 export const REPAIR_KIT = Object.freeze({

@@ -13,7 +13,6 @@ export function renderBattlefieldHud({
   currentSector,
   cameraLabels,
   hpPercent,
-  isOverhealed,
   isLowHp,
 }) {
   const topTelemetry = document.getElementById('top-telemetry');
@@ -511,9 +510,7 @@ export function renderBattlefieldHud({
         ];
       }
       const [silhouetteSlot, hpSlot, weaponSlot, defenseSlot, centerSection] = bottomHud.__sections;
-      const activeHpSegs = isOverhealed
-        ? 8
-        : Math.max(0, Math.min(8, Math.ceil((hpPercent / 100) * 8)));
+      const activeHpSegs = Math.max(0, Math.min(8, Math.ceil((hpPercent / 100) * 8)));
       const hpSegsHtml = Array.from(
         { length: 8 },
         (_, idx) => `<span class="${idx < activeHpSegs ? 'is-on' : ''}"></span>`
@@ -539,7 +536,7 @@ export function renderBattlefieldHud({
         silhouetteSlot.__subKey = subKey;
         setHtml(silhouetteSlot, `
           <div class="hud-card hud-silhouette-frame">
-            <div class="hud-hp-segs${isLowHp ? ' is-low' : isOverhealed ? ' is-overhealed' : ''}" aria-hidden="true">${hpSegsHtml}</div>
+            <div class="hud-hp-segs${isLowHp ? ' is-low' : ''}" aria-hidden="true">${hpSegsHtml}</div>
             ${renderTankSilhouette(hud)}
             <div class="hud-reload-segs${reloadReady ? ' is-ready' : ''}" aria-hidden="true">${reloadSegsHtml}</div>
           </div>
@@ -547,7 +544,7 @@ export function renderBattlefieldHud({
       } else {
         const hpSegsEl = silhouetteSlot.querySelector('.hud-hp-segs');
         if (hpSegsEl) {
-          hpSegsEl.className = `hud-hp-segs${isLowHp ? ' is-low' : isOverhealed ? ' is-overhealed' : ''}`;
+          hpSegsEl.className = `hud-hp-segs${isLowHp ? ' is-low' : ''}`;
           for (let idx = 0; idx < hpSegsEl.children.length; idx += 1) {
             hpSegsEl.children[idx].className = idx < activeHpSegs ? 'is-on' : '';
           }
@@ -561,11 +558,11 @@ export function renderBattlefieldHud({
         }
       }
 
-      const hpKey = `${Math.ceil(hud.playerHp)}|${hud.playerMaxHp}|${isLowHp}|${isOverhealed}`;
+      const hpKey = `${Math.ceil(hud.playerHp)}|${hud.playerMaxHp}|${isLowHp}`;
       if (hpSlot.__hpKey !== hpKey) {
         hpSlot.__hpKey = hpKey;
         setHtml(hpSlot, `
-          <div class="hud-card hud-hp-card${isLowHp ? ' is-low' : isOverhealed ? ' is-overhealed' : ''}">
+          <div class="hud-card hud-hp-card${isLowHp ? ' is-low' : ''}">
             <div class="hud-hp-val">${Math.ceil(hud.playerHp)} <small>/ ${hud.playerMaxHp}</small></div>
           </div>
         `);

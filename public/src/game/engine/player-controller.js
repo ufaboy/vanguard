@@ -137,15 +137,9 @@ export class PlayerController {
     if (preserveRatio) {
       const delta = engine.playerMaxHp - prevMax;
       if (delta > 0) {
-        engine.playerHp = Math.min(
-          engine.playerMaxHp * DURABILITY.OVERHEAL_MAX_RATIO,
-          engine.playerHp + delta
-        );
+        engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + delta);
       } else {
-        engine.playerHp = Math.min(
-          engine.playerMaxHp * DURABILITY.OVERHEAL_MAX_RATIO,
-          engine.playerHp
-        );
+        engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp);
       }
     } else {
       engine.playerHp = engine.playerMaxHp;

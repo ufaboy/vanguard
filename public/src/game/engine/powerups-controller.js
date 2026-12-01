@@ -472,13 +472,12 @@ export class PowerupsController {
             2.6
           );
         } else {
-          const maxOverheal = engine.playerMaxHp * DURABILITY.OVERHEAL_MAX_RATIO;
           engine.playerHp = Math.min(
-            maxOverheal,
+            engine.playerMaxHp,
             engine.playerHp + DURABILITY.REPAIR_POWERUP
           );
           engine.setStatusBanner?.(
-            t('HULL REPAIRED: +{REPAIR_POWERUP} HP (OVERHEAL UP TO 140%)', { REPAIR_POWERUP: DURABILITY.REPAIR_POWERUP }),
+            t('HULL REPAIRED: +{REPAIR_POWERUP} HP', { REPAIR_POWERUP: DURABILITY.REPAIR_POWERUP }),
             2.6
           );
         }

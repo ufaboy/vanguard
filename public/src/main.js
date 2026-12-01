@@ -812,9 +812,8 @@ function renderUI(forceModals = false) {
     hud.shotsFired > 0 ? Math.round((hud.shotsHit / hud.shotsFired) * 100) : 100;
   const hpPercent = Math.max(
     0,
-    Math.min(140, (hud.playerHp / Math.max(1, hud.playerMaxHp)) * 100)
+    Math.min(100, (hud.playerHp / Math.max(1, hud.playerMaxHp)) * 100)
   );
-  const isOverhealed = hud.playerHp > hud.playerMaxHp;
   const isLowHp = hud.playerHp / Math.max(1, hud.playerMaxHp) < 0.33;
 
   const upgradeDrawer = document.getElementById('upgrade-drawer');
@@ -878,7 +877,6 @@ function renderUI(forceModals = false) {
     currentSector,
     cameraLabels: CAMERA_LABELS,
     hpPercent,
-    isOverhealed,
     isLowHp,
   });
 

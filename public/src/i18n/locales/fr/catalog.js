@@ -162,7 +162,7 @@ export default {
   // Power-ups
   "Field Repair Kit": "Kit de Réparation de Terrain",
   "Hull Repair / Standalone Module": "Réparation Caisse / Module Autonome",
-  "Restores +20 HP (can overheal hull up to 140% of Max HP). If collected at full health, adds +1 Air Repair Drone charge (up to your HQ limit). Press [1] to deploy the Air Repair Drone to restore damaged components and hull HP.": "Restaure +20 PV (sursoin jusqu'à 140% des PV max). À vie pleine, ajoute +1 charge de drone de réparation aérien (jusqu'à la limite du QG). Appuyez sur [1] pour déployer le drone de réparation afin de restaurer les composants endommagés et les PV de caisse.",
+  "Restores +20 HP (up to Max HP). If collected at full health, adds +1 Air Repair Drone charge (up to your HQ limit). Press [1] to deploy the Air Repair Drone to restore damaged components and hull HP.": "Restaure +20 PV (jusqu'aux PV max). À vie pleine, ajoute +1 charge de drone de réparation aérien (jusqu'à la limite du QG). Appuyez sur [1] pour déployer le drone de réparation afin de restaurer les composants endommagés et les PV de caisse.",
   "CRATE CODE": "CODE CAISSE",
   "EFFECT DURATION": "DURÉE D'EFFET",
   "FIELD LIFETIME": "DURÉE AU SOL",

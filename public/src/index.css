@@ -3524,10 +3524,6 @@ html.campaign-hydrating .campaign-recon-square > * {
   border-left-color: #ef4444;
 }
 
-.hud-hp-card.is-overhealed {
-  border-left-color: #22d3ee;
-}
-
 .hud-icon-box {
   display: flex;
   align-items: center;
@@ -3597,11 +3593,6 @@ html.campaign-hydrating .campaign-recon-square > * {
   background: #ef4444;
   border-color: #fca5a5;
   box-shadow: 0 0 6px rgba(239, 68, 68, 0.5);
-}
-
-.hud-hp-segs.is-overhealed span.is-on {
-  background: #22d3ee;
-  border-color: #a5f3fc;
 }
 
 .hud-hp-val {

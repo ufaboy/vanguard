@@ -162,7 +162,7 @@ export default {
   // Power-ups
   "Field Repair Kit": "Kit de reparación de campo",
   "Hull Repair / Standalone Module": "Reparación del casco / módulo independiente",
-  "Restores +20 HP (can overheal hull up to 140% of Max HP). If collected at full health, adds +1 Air Repair Drone charge (up to your HQ limit). Press [1] to deploy the Air Repair Drone to restore damaged components and hull HP.": "Restaura +20 PV (puede sobrecurar el casco hasta el 140% de los PV máximos). Si se recoge con la salud completa, añade +1 carga de dron de reparación aéreo (hasta tu límite de CG). Pulsa [1] para desplegar el dron de reparación aéreo y restaurar los componentes dañados y los PV del casco.",
+  "Restores +20 HP (up to Max HP). If collected at full health, adds +1 Air Repair Drone charge (up to your HQ limit). Press [1] to deploy the Air Repair Drone to restore damaged components and hull HP.": "Restaura +20 PV (hasta los PV máximos). Si se recoge con la salud completa, añade +1 carga de dron de reparación aéreo (hasta tu límite de CG). Pulsa [1] para desplegar el dron de reparación aéreo y restaurar los componentes dañados y los PV del casco.",
   "CRATE CODE": "CÓDIGO DE CAJA",
   "EFFECT DURATION": "DURACIÓN DEL EFECTO",
   "FIELD LIFETIME": "TIEMPO EN EL CAMPO",
