@@ -134,7 +134,7 @@ The game and every file it needs reside inside `/public` and are served as writt
 ├── docs/                   # Engineering notes, SEO audit and map design notes (dev/docs)
 ├── codex/                  # Dev-only 3D Codex viewer for tanks, surfaces and effects (`pnpm run producer`, then `/codex/` on port 3001)
 ├── editor/                 # Dev-only 3D map editor (`pnpm run producer`, then `/editor/` on port 3001; `/editor/?map=/public/maps/<file>.json` opens any map JSON)
-├── showcase/               # Dev-only promo reel: 6 staged scenes driven by `ScenarioDirector` (`public/src/game/scenario/`) with scripted `actor` tanks (`pnpm run producer`, then `/showcase/?scene=N&lock=1&hard=1` on port 3001; never touches browser storage)
+├── showcase/               # Dev-only promo reel: 9 staged scenes (tank fights, gunships, an armored train, the Mammoth boss) driven by `ScenarioDirector` (`public/src/game/scenario/`) with scripted `actor` tanks (`pnpm run producer`, then `/showcase/?scene=N&lock=1&hard=1` on port 3001; never touches browser storage)
 ├── .agents/skills/         # Agent skills, discovered by Codex (create-map: realistic themed map JSON from a theme; `.claude/skills/create-map/` is a thin Claude Code wrapper)
 ├── site/                   # Astro sources of the static SEO pages (`pnpm run build:site` -> dist/site; see site/README.md)
 │   ├── astro.config.mjs    # publicDir ../public, outDir ../dist/site, build.format 'preserve'

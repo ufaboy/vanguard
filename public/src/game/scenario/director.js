@@ -3,6 +3,8 @@ import { isAutonomous } from '../../sim/behavior/index.js';
 import { fireAbilityWeapon, performAbilitySpecial } from '../abilities/index.js';
 import { ENEMY_VISIBILITY, TANK_RIDE_HEIGHT } from '../constants.js';
 import { TILE_SIZE } from '../levels.js';
+import { AIRCRAFT_CONFIGS } from '../vehicles/aircraft.js';
+import { TRAIN_FACTIONS } from '../vehicles/trains.js';
 
 /**
  * Scenario director: scripted control of enemy tanks for staged scenes (the showcase reel now,
@@ -245,6 +247,66 @@ export class ScenarioDirector {
   barrage(tank, row, col) {
     if (!this.isLive(tank)) return;
     this.engine.enemyCombat.triggerEnemyArtilleryBarrage(tank, this.cellToWorld(row, col));
+  }
+
+  /**
+   * Calls in an enemy attack helicopter raid. It flies in from cell (`fromRow`, `fromCol`), which
+   * may lie outside the map, to its first hover point (`hoverRow`, `hoverCol`), then runs its own
+   * attack cycles (engine/helicopter-controller.js). Without cells it uses the raid defaults.
+   * @returns {object|null} the helicopter
+   */
+  callHelicopter({ fromRow = null, fromCol = null, hoverRow = null, hoverCol = null } = {}) {
+    const heli = this.engine.helicopterController.spawnRaid();
+    if (!heli) return null;
+    if (fromRow !== null && fromCol !== null) {
+      const from = this.cellToWorld(fromRow, fromCol);
+      heli.x = from.x;
+      heli.z = from.z;
+    }
+    if (hoverRow !== null && hoverCol !== null) {
+      const hover = this.cellToWorld(hoverRow, hoverCol);
+      heli.targetX = hover.x;
+      heli.targetZ = hover.z;
+    }
+    // Enter at cruise speed with the nose along the new course.
+    const cruise = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER.cruiseSpeed;
+    heli.yaw = Math.atan2(heli.targetX - heli.x, heli.targetZ - heli.z);
+    heli.vx = Math.sin(heli.yaw) * cruise;
+    heli.vz = Math.cos(heli.yaw) * cruise;
+    return heli;
+  }
+
+  /** Enemy helicopters still in the air (crashing ones included until they hit the ground). */
+  helicoptersAloft() {
+    return this.engine.enemyHelicopters?.length ?? 0;
+  }
+
+  /** Takes every train off the map (scenes that must not be crossed by the railway). */
+  holdTrains() {
+    this.engine.trainController.holdAllTrains();
+  }
+
+  /** The first enemy armored train still in the fight (not wrecked, not held offscreen). */
+  enemyArmoredTrain() {
+    return this.engine.trainController.trains.find(
+      (train) => train.isArmored && train.faction === TRAIN_FACTIONS.ENEMY && !train.destroyed && !train.held
+    ) ?? null;
+  }
+
+  /**
+   * Stops a train where it is (`halt`) or sends it on along its track. A train with a wrecked
+   * locomotive stays where it is.
+   */
+  setTrainHalted(train, halt) {
+    if (!train || train.destroyed || !train.locomotiveAlive) return;
+    train.motion = halt ? 0 : train.direction;
+  }
+
+  /** Grid column of the train's locomotive (front of the consist). */
+  trainHeadCol(train) {
+    const loco = train?.units?.[0];
+    if (!loco) return null;
+    return this.engine.worldToGrid(loco.x, loco.z)?.col ?? null;
   }
 
   /** Homing ATGM salvo from a boss at the player (`count` / `spreadRad` default to the engine's). */

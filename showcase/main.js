@@ -162,6 +162,7 @@ async function initShowcase() {
   await engine.waitForSectorModels(showcaseSectorIndex);
   engine.airSupportController?.preloadGlbModels?.();
   engine.reconDroneController?.preloadGlbModel?.();
+  await engine.helicopterController.preloadGlbModel();
 
   const sceneParam = Number.parseInt(params.get('scene') || '', 10);
   const hasSceneParam = Number.isInteger(sceneParam) && sceneParam >= 1;
