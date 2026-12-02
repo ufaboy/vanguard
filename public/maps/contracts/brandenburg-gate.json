@@ -66,8 +66,7 @@
     "seed": 1989,
     "theme": "urban",
     "paths": [
-      {"id":"lake-promenade","points":[[14,4],[13,9]],"width":1,"surface":"gravel","marking":"none"},
-      {"id":"reichstag-walk","points":[[11,26],[11,30]],"width":1,"surface":"pavers","marking":"none"}
+      {"id":"lake-promenade","points":[[14,4],[13,9]],"width":1,"surface":"gravel","marking":"none"}
     ]
   },
   "enemies": {

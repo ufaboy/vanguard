@@ -57,8 +57,7 @@
     "paths": [
       {"id":"west-patrol-trail","points":[[2,4],[8,4],[13,6]],"width":2,"surface":"gravel","marking":"none"},
       {"id":"east-depot-link","points":[[20,33],[28,34],[35,34]],"width":2,"surface":"gravel","marking":"none"},
-      {"id":"south-west-alley","points":[[22,6],[28,6]],"width":2,"surface":"asphalt","marking":"none"},
-      {"id":"north-market-lane","points":[[5,14],[5,25]],"width":2,"surface":"pavers","marking":"none"}
+      {"id":"south-west-alley","points":[[22,6],[28,6]],"width":2,"surface":"asphalt","marking":"none"}
     ]
   },
   "terrain": {

@@ -379,7 +379,12 @@ async function optimize(name) {
  * Small attachments seen at tank scale do not need 1024 px maps; a 512 px KTX2 map takes
  * a quarter of the VRAM. Files not listed keep their exported texture size.
  */
-const WORLD_TEXTURE_CAP = { 'player_radar.glb': MAX_TEXTURE };
+const WORLD_TEXTURE_CAP = {
+  'player_radar.glb': MAX_TEXTURE,
+  // Gunship covers ~100 px on screen: its 1024 px fuselage bake gains nothing in game
+  'air_helicopter.glb': MAX_TEXTURE,
+  'air_helicopter_wreck.glb': MAX_TEXTURE,
+};
 
 /** Shrinks PNG/JPEG textures larger than `cap` (KTX2 textures cannot be resized here). */
 async function capTextures(doc, cap) {

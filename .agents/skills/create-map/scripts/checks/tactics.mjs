@@ -1,25 +1,24 @@
 // Read-only tactical heuristics for a 40x40 map: empty areas, single-spot overwatch, ambush cover per sector.
-// Usage: node .agents/skills/create-map/scripts/tactics-check.mjs <map-json-path>
-import fs from 'node:fs';
-import { effectiveLayout } from './layered-layout.mjs';
+import { cellInfo } from '../layered-layout.mjs';
+import { TileType } from '../../../../../public/src/game/terrains/surfaces.js';
 
 const SIZE = 40;
 const SIGHT_CELLS = 14; // player sight 28 world units / 2 per cell (vehicles/tanks.js)
 const FOREST_SIGHT_CELLS = 4; // ENEMY_VISIBILITY.FOREST_SIGHT_RADIUS 7.5 world units
-const PASSABLE = '.FIVSNRMLK^_ =U';
-const BLOCKS_SHOTS = 'BCAPDQTEH#'; // '#': cells blocked by a 3D landmark
 const OPEN_SQUARE_LIMIT = 7; // an object-free square this large or larger is flagged
 const OVERWATCH_LIMIT = 0.5; // one cell seeing this share of all route cells is flagged
 
 export function tacticsCheck(map) {
-  const L = effectiveLayout(map);
-  const obj = map.objectLayout;
-  const at = (r, c) => (r >= 0 && c >= 0 && r < SIZE && c < SIZE ? L[r][c] : null);
-  const passable = (r, c) => PASSABLE.includes(at(r, c) ?? '#');
+  // Cell facts come from the runtime tile catalog (isTilePassable, blocksProjectiles), so new tiles are judged correctly.
+  const info = cellInfo(map);
+  const at = (r, c) => (r >= 0 && c >= 0 && r < SIZE && c < SIZE ? info[r][c] : null);
+  const passable = (r, c) => Boolean(at(r, c)?.passable);
+  const blocksShots = (r, c) => Boolean(at(r, c)?.blocksShots);
+  const forest = (r, c) => Boolean(at(r, c)?.forest);
   const key = (r, c) => r * SIZE + c;
 
   // 1. Largest object-free land squares (water counts as filled: it is a feature, not empty ground).
-  const empty = (r, c) => obj[r][c] === '.' && map.surfaceLayout[r][c] !== 'W' && L[r][c] !== '#';
+  const empty = (r, c) => info[r][c].empty;
   const dp = Array.from({ length: SIZE }, () => new Array(SIZE).fill(0));
   const openAreas = [];
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
@@ -62,15 +61,14 @@ export function tacticsCheck(map) {
     const d = Math.hypot(r1 - r0, c1 - c0);
     if (d > SIGHT_CELLS) return false;
     const steps = Math.ceil(d * 2);
-    let forest = at(r1, c1) === 'F';
+    let inForest = forest(r1, c1);
     for (let s = 1; s < steps; s++) {
       const r = Math.round(r0 + ((r1 - r0) * s) / steps), c = Math.round(c0 + ((c1 - c0) * s) / steps);
       if ((r === r0 && c === c0) || (r === r1 && c === c1)) continue;
-      const t = at(r, c);
-      if (BLOCKS_SHOTS.includes(t)) return false;
-      if (t === 'F') forest = true;
+      if (blocksShots(r, c)) return false;
+      if (forest(r, c)) inForest = true;
     }
-    return !forest || d <= FOREST_SIGHT_CELLS;
+    return !inForest || d <= FOREST_SIGHT_CELLS;
   };
   const routeCells = [...new Set(routes.flatMap((rt) => [...rt.cells]))];
   let best = null;
@@ -91,8 +89,8 @@ export function tacticsCheck(map) {
   for (const k of routeCells) routeSectors.add(sectorOf(Math.floor(k / SIZE), k % SIZE));
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
     if (!passable(r, c) || !nearRoute(r, c)) continue;
-    const hugsCover = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => BLOCKS_SHOTS.includes(at(r + dr, c + dc) ?? '.'));
-    if (at(r, c) !== 'F' && !hugsCover) continue;
+    const hugsCover = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => blocksShots(r + dr, c + dc));
+    if (!forest(r, c) && !hugsCover) continue;
     const name = sectorOf(r, c);
     sectors[name] = (sectors[name] || 0) + 1;
   }
@@ -108,17 +106,10 @@ export function tacticsCheck(map) {
 
   // 5. HQ cover: authored CONCRETE row two rows north of the HQ, an open drive-up row between, reachable from a side.
   const span = [bc - 1, bc, bc + 1, bc + 2];
-  const missingWall = span.filter((c) => c >= 0 && c < SIZE && obj[br - 2]?.[c] !== 'C');
+  const missingWall = span.filter((c) => c >= 0 && c < SIZE && at(br - 2, c)?.object !== TileType.CONCRETE);
   if (missingWall.length) issues.push(`[hq_cover] row ${br - 2} needs CONCRETE at cols ${missingWall.join(', ')} to shield the HQ from the north`);
   const blockedGap = span.filter((c) => c >= 0 && c < SIZE && !passable(br - 1, c));
   if (blockedGap.length) issues.push(`[hq_cover] drive-up row ${br - 1} is blocked at cols ${blockedGap.join(', ')}`);
   if (!passable(br - 1, bc - 2) && !passable(br - 1, bc + 3)) issues.push(`[hq_cover] drive-up row ${br - 1} has no open side entry (cols ${bc - 2} / ${bc + 3})`);
   return { routes: routes.map(({ id, length, reachesBase }) => ({ id, length, reachesBase })), bestOverwatch: best, coverBySector: sectors, issues };
-}
-
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'))) {
-  const map = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-  const res = tacticsCheck(map);
-  console.log(JSON.stringify({ ...res, bestOverwatch: res.bestOverwatch && { ...res.bestOverwatch, share: +res.bestOverwatch.share.toFixed(2), perRoute: res.bestOverwatch.perRoute.map((s) => +s.toFixed(2)) } }, null, 1));
-  console.log(`${res.issues.length} issue(s)`);
 }

@@ -73,6 +73,9 @@ export class SurvivalDirector {
     const entry = { state, wave, ready: false };
     this.wavePreload = entry;
     const classes = survivalWaveEnemyClasses(buildSurvivalWaveSpec(wave));
+    if (buildSurvivalWaveSpec(wave).helicopterRaid) {
+      e.helicopterController?.preloadGlbModel?.();
+    }
     const loading = e.modelFactory?.ensureEnemyModels?.(classes);
     if (!loading || e.isSoftwareGl) {
       entry.ready = true;
@@ -171,6 +174,15 @@ export class SurvivalDirector {
         SURVIVAL_CONFIG.SUPPLY_CRATES_PER_WAVE,
         SURVIVAL_CONFIG.BARRELS_PER_WAVE
       );
+    }
+
+    if (spec.helicopterRaid) {
+      e.helicopterController?.configureRaid?.({
+        enabled: true,
+        firstDelaySec: 8,
+        repeatIntervalSec: 0,
+        maxRaids: 1,
+      });
     }
 
     const openingBatch = Math.min(3, spec.maxConcurrentEnemies, e.enemiesRemainingToSpawn);

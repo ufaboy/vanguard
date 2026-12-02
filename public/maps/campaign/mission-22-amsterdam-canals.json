@@ -67,8 +67,6 @@
     "seed": 221665,
     "theme": "urban",
     "paths": [
-      {"id":"prinsengracht-west-quay","points":[[11,9],[22,9]],"width":1,"surface":"pavers","marking":"none"},
-      {"id":"prinsengracht-east-quay","points":[[11,30],[22,30]],"width":1,"surface":"pavers","marking":"none"}
     ],
     "exclusions": [{"id":"hq-clear-lane","bounds":[36,17,39,22]}]
   },

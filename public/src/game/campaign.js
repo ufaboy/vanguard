@@ -28,7 +28,7 @@ export const CAMPAIGN_CHAPTERS = [
         "layout": N_("Our coastal net worked: Kaelen bypassed the Ligurian coast and plunged his heavy haulers straight into the Apennine limestone passes. Our forward engineering corps threw a field repair depot across a narrow stone bridge at the gorge mouth, but seismic sensors show a heavy Consortium column reversing direction. They know if our armor refuels here, we ride their rear bumpers all the way into Lombardy. The gorge walls are sheer rock; any artillery echo sounds like rolling thunder."),
         "difficulty": N_("Low"),
         "status": "available",
-        "enemyRoster": [{"type":"SCOUT","count":3,"phase":"regular"},{"type":"STANDARD","count":10,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":3,"phase":"regular"},{"type":"ARMOR","count":4,"phase":"regular"},{"type":"HOWITZER","count":1,"phase":"regular"}],
+        "enemyRoster": [{"type":"SCOUT","count":3,"phase":"regular"},{"type":"STANDARD","count":11,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":3,"phase":"regular"},{"type":"ARMOR","count":2,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"}],
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
@@ -40,7 +40,7 @@ export const CAMPAIGN_CHAPTERS = [
         "layout": N_("Our satellite feeds outside Bologna just dissolved into phantom static. The Consortium spun up an electronic-warfare hub inside Milan's industrial belt, wedged between the Naviglio canal and the beltway freight yards. Sawtooth brick roofs, rusting train cars, and three high-output encrypted broadcast masts are spewing ghost convoy signals across northern Italy. While we chase shadows, the real haulers are slipping east toward Lake Garda."),
         "difficulty": N_("Low"),
         "status": "available",
-        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":8,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":2,"phase":"regular"},{"type":"ENGINEER","count":2,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"ARMOR","count":3,"phase":"regular"}],
+        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":8,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":2,"phase":"regular"},{"type":"ENGINEER","count":2,"phase":"regular"},{"type":"HOWITZER","count":3,"phase":"regular"},{"type":"ARMOR","count":2,"phase":"regular"}],
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
@@ -360,7 +360,7 @@ export const CAMPAIGN_CHAPTERS = [
         "name": N_("Paris: Champs-Élysées"),
         "objective": N_("Destroy the Consortium armored column on the Champs-Élysées"),
         "briefing": N_("Kaelen is running at full throttle for the Mediterranean. He threw an armored division into central Paris to tie us down while his haulers sprint down the Rhône corridor. Advance along the Champs-Élysées, flank their barricades at the Arc de Triomphe, and wipe out their blocking armor. Break their line in the capital—we have to stay on their heels!"),
-        "layout": N_("From the Arc de Triomphe down to Place de la Concorde, Paris's grand axis is a smoking battleground. Across the Seine, the Eiffel Tower stands silent witness to an armored breakout. Desperate to secure the southern autoroutes toward Lyon, Kaelen threw a heavy screening division straight down the Champs-Élysées, using monuments, gardens, and metro plazas as defensive barricades."),
+        "layout": N_("From the Arc de Triomphe down to Place de la Concorde, Paris's grand axis is a smoking battleground. On the Seine quay, the Eiffel Tower rises over the Trocadéro gardens, now a contested strongpoint. Desperate to secure the southern autoroutes toward Lyon, Kaelen threw a heavy screening division straight down the Champs-Élysées, using monuments, gardens, and metro plazas as defensive barricades."),
         "difficulty": N_("Very high"),
         "status": "available",
         "enemyRoster": [{"type":"SCOUT","count":3,"phase":"regular"},{"type":"STANDARD","count":7,"phase":"regular"},{"type":"HOVER","count":2,"phase":"regular"},{"type":"SAPPER","count":1,"phase":"regular"},{"type":"ARMOR","count":3,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"FLAMETHROWER","count":2,"phase":"regular"},{"type":"STRIKER","count":2,"phase":"regular"},{"type":"JAMMER","count":2,"phase":"regular"},{"type":"STEALTH","count":1,"phase":"regular"},{"type":"ENGINEER","count":1,"phase":"regular"}],

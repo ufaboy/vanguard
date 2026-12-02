@@ -14,12 +14,23 @@ Follow the repository's AGENTS.md. Treat current code as the runtime contract; d
 - **Theme** (required): a real place or a generic setting.
 - **Game mode** (required): `extermination`, `stronghold_assault` or `base_defense`. If the user did not give one, **ask** in the brief step — never guess.
 - **Output path** (optional): default `public/maps/drafts/<slug>.json` (kebab-case slug of the map name).
+- **Rewrite of an existing map** (only when the user asks): the output path is that map's file. Keep its `mapId`, `id`, `name`, `subtitle`, `objective`, `gameMode` and reward unless the user asks otherwise. Keep the encounter `label` texts when they still fit (they are translated in `public/src/i18n/locales/*/maps.js`; changed text needs new entries). Match the roster and deployment to the mission's `enemyRoster` / `deploymentPlan` in `public/src/game/campaign.js` (`check-map.mjs` checks this). If the mission's `briefing` / `layout` text in `campaign.js` describes the old layout, say so and offer to update it in English and every locale.
+
+## Map file formats
+
+- **Shipped map** (what the game, the editor and `scripts/bake-map.mjs` load): the compact `terrain` object, e.g. `"road": [[row, col, height, width], ...]`, `"house2": [[row, col, h, w, style], ...]`, `"bridge"`, `"landmark"`, `"decal"`, `"prop"`. The loader **rejects** `surfaceLayout` / `objectLayout`. The HQ is not stored in `terrain`; `baseCell` places it.
+- **Authoring draft** (only while you work; keep it in your scratchpad, never ship it): the same JSON with `surfaceLayout` and `objectLayout` (40 strings of 40 tokens, see catalog.md) instead of `terrain`, plus optional top-level `landmarks3d`, `decals`, `props`, `mines`, `mineSigns`, `railCurves`, `railTJunctions`, `railTJunctionsLeft` (the shapes `unpackTerrain` returns). Writing the grid by hand (or with a small generator script that fills rectangles) is how you author.
+- **Convert** with `scripts/pack-map.mjs`:
+  - `node .agents/skills/create-map/scripts/pack-map.mjs <draft.json> <map.json>`: draft → shipped map (bridge spans and building styles recomputed like the editor).
+  - `node .agents/skills/create-map/scripts/pack-map.mjs --unpack <map.json> <draft.json>`: shipped map → draft, to rewrite an existing map. Rail bridges, containers / locomotives and authored powerups are not round-tripped; it warns when a map has them.
+  - After packing, always run `node scripts/bake-map.mjs <map.json>` and then `node scripts/bake-map.mjs --check <map.json>`.
+- `check-map.mjs` (step 8) accepts either format and judges cells with the game's tile catalog (`isTilePassable`, `blocksProjectiles`), so run it on the draft while you iterate and on the shipped file at the end.
 
 ## Workflow
 
 ### 1. Load the vocabulary
 
-Read [catalog.md](references/catalog.md) (tile characters, what may stand on what, buildings, landmarks, map JSON fields), [realism.md](references/realism.md) (realism rules, scale, theme palettes), [buildings.md](references/buildings.md) (approved building footprint templates) and [decoration.md](references/decoration.md) (the 2D `decoration` contract). Open one recent map of the same mode in `public/maps/` as a format example — copy its structure, not its layout. Before using a field or token, confirm it still exists in `public/src/game/levels.js` / `terrains/layers.js`; never invent keys.
+Read [catalog.md](references/catalog.md) (tile characters, what may stand on what, buildings, landmarks, map JSON fields), [realism.md](references/realism.md) (realism rules, scale, theme palettes), [buildings.md](references/buildings.md) (approved building footprint templates) and [decoration.md](references/decoration.md) (the 2D `decoration` contract). Open one recent map of the same mode in `public/maps/` as a format example — copy its structure, not its layout (to read its grid, unpack it with `pack-map.mjs --unpack`). Before using a field or token, confirm it still exists in `public/src/game/terrains/terrain-format.js` (`terrain` keys), `terrains/layers.js` (`canPlaceOnSurface`, `isTilePassable`), `terrains/surfaces.js` (`SURFACE_CONFIGS`) and `render/decoration.js`; never invent keys.
 
 ### 2. Research the place
 
@@ -42,16 +53,16 @@ Do not continue until the user approves or corrects it.
 
 ### 4. Author the map by hand
 
-Write `surfaceLayout` and `objectLayout` directly (40 strings of 40 characters each). Build in this order and keep every layer consistent with the place's logic:
+Write the draft's `surfaceLayout` and `objectLayout` (40 strings of 40 characters each). Build in this order and keep every layer consistent with the place's logic:
 
 1. Base ground and natural terrain (grass, sand, stone, swamp, snow-type ice areas).
 2. Water bodies with natural banks.
 3. Road network (and bridges where roads cross water).
 4. Building blocks fronting the roads; yards; industrial plots (avoid enclosed interior `core` cells on non-industrial `A`/`P` buildings — use courtyards or L/U/T/cross shapes; see `realism.md` and `buildings.md`).
 5. Vegetation masses, tree lines, parks.
-6. Context objects (barrels, oil, crates, water tower) and the **war layer** (defence lines, hedgehogs, rubble, damaged blocks; do not place `crater` tiles in map files—craters are created dynamically by combat explosions).
+6. Context objects (barrels, oil, crates, water tower) and the **war layer** (defence lines, hedgehogs, sandbags, rubble, damaged blocks; do not place `crater` tiles in map files—craters are created dynamically by combat explosions). Hedgehogs (`X`) and sandbags (`S`) stop tanks but **not shells**, and forest stops neither: only walls, buildings, barrels, crates, containers and landmarks break a sightline. Keep them beside the carriageway (or across it with a gap beside), since `audit-map` flags objects that cut a road.
 7. Player base, player spawn, enemy entrances, enemy base (stronghold mode), BOX caches.
-8. `decoration` (zones, paths, labels, markings) with a unique `seed`; `landmarks3d` only when an existing kind fits.
+8. Labels and markings as draft `decals` (stored in `terrain.decal`), `decoration` (`paths`, `landmarks`, `exclusions`) with a unique `seed`, and `landmarks3d` only when an existing kind fits.
 9. `enemies`, `design`, `environment`, `rules`, `completionReward`.
 
 Fill in `design` with `enemySide: "north"`, `tacticalIdentity`, `breaches`, and a `reference` object: `{ "place": "...", "kind": "real" | "generic", "kept": [...], "simplified": [...] }`.
@@ -99,24 +110,28 @@ Gameplay wins over realism, but resolve conflicts by moving, compressing or addi
 ### 8. Verify with scripts
 
 ```text
-node .agents/skills/create-map/scripts/inspect-map.mjs . <map-json-path>
-node .agents/skills/create-map/scripts/audit-map.mjs <map-json-path>
-node .agents/skills/create-map/scripts/tactics-check.mjs <map-json-path>
+node .agents/skills/create-map/scripts/check-map.mjs <draft-or-map-json-path> [--json]
 ```
 
-All three must report no errors / issues. `tactics-check` measures the tactical minimum: object-free squares (`open_area`), the best single overwatch cell in the player half (`overwatch`, using player sight and shot-blocking tiles), and ambush cover near routes per sector (`ambush`). It is a heuristic: if you keep a flagged feature on purpose, say why in the delivery report. Also check by reading the grid: entrance gaps on row 0, no full-width water line, breaches listed in `design` really exist. Scripts are evidence, not proof of realism or fun.
+It runs three sections and exits 1 on any error or issue (warnings do not fail):
+
+- **contract** (`checks/contract.mjs`): the map works in the game: player spawn and HQ, entrances / patrol / opening cells passable and reachable, no cut-off water, breaches made of brick or concrete that really shorten a route, roster and deployment limits vs `campaign.js`, `decoration` accepted by the renderer, stronghold base fortified.
+- **layout** (`checks/layout.mjs`): the map is drawn cleanly: no 1–2 cell road stubs, no object cutting a road, decoration paths and markings not on solid tiles, helipads clear, railroad rules.
+- **tactics** (`checks/tactics.mjs`): it plays well (heuristics, see below).
+
+Iterate on the draft until it prints `OK`, then pack it (`pack-map.mjs`), bake it (`scripts/bake-map.mjs`, then `--check`), and run `check-map.mjs` once more on the shipped file. For a campaign map, `node scripts/audit-maps.mjs` compares it with every other campaign map (empty squares, cover overlap with other maps, identical patrol routes). The **tactics** section measures the tactical minimum: object-free squares (`open_area`), the best single overwatch cell in the player half (`overwatch`, using player sight and shot-blocking tiles), and ambush cover near routes per sector (`ambush`). It is a heuristic: if you keep a flagged feature on purpose, say why in the delivery report. Also check by reading the grid: entrance gaps on row 0, no full-width water line, breaches listed in `design` really exist. Scripts are evidence, not proof of realism or fun.
 
 ### 9. Verify visually in the editor (required)
 
-1. Start the dev map editor: `pnpm run producer` serves the repository root on port 3001 (add a `.claude/launch.json` entry `npx --yes serve . -l 3001` if `preview_start` needs one).
-2. Open `http://localhost:3001/editor/?map=/<map-json-path>` in the built-in browser — the `?map=` parameter loads any JSON under the repository root.
+1. Start the dev map editor: `pnpm run producer` serves the repository root on port 3001; in the Claude desktop app use `preview_start` with the `vanguard-editor` entry of `.claude/launch.json` (port 3002).
+2. Open `http://localhost:<port>/editor/?map=/<map-json-path>` in the built-in browser — the `?map=` parameter loads any **shipped** (`terrain`) JSON under the repository root, so pack the draft first. Widen the viewport (e.g. 1600×1000) so the map is not cropped; `T` toggles the top view.
 3. Take screenshots from the top view and the isometric 3D view. Check: does it read as the intended place? Are roads continuous, buildings plausible, water banks natural, vegetation organic, the dominant landmark visible? Are firing lanes, entrances and the base readable?
 4. Fix what looks wrong in the JSON, reload, repeat. Show the final screenshots to the user.
 
-The editor's 3D view renders tiles, buildings and landmarks but **not** the 2D `decoration` layer (zones, paths, markings, labels), and its viewport crops the map edges (zoom out with the mouse wheel; top view via `Iso / Top`). Say which decoration you could not see instead of calling it verified.
+The editor's 3D view renders tiles, buildings, bridges and landmarks but **not** the 2D `decoration` layer (paths, markings, labels), and its viewport crops the map edges (zoom out with the mouse wheel; top view via `Iso / Top`). Say which decoration you could not see instead of calling it verified.
 
 If the browser is unavailable, say plainly that no visual check happened.
 
 ## Deliver
 
-Report: file path, the place and what was simplified, mode, dominant landmark, routes and breaches, BOX pockets (inside / outside the HQ safe zone), roster summary, script results, screenshots, and what still needs a real playtest. Do not create additional maps, change existing maps, or edit game code unless asked.
+Report: file path, the place and what was simplified, mode, dominant landmark, routes and breaches, BOX pockets (inside / outside the HQ safe zone), roster summary, script results, screenshots, and what still needs a real playtest. Do not create additional maps, change existing maps, or edit game code unless asked. Do not ship the draft: the delivered file has `terrain` and no `surfaceLayout` / `objectLayout`.

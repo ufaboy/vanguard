@@ -19,6 +19,7 @@ import { ForestFireController } from '../terrains/forest-fire.js';
 import { ProfileSaveController } from './profile-save.js';
 import { PowerupsController } from './powerups-controller.js';
 import { AirSupportController } from './air-support-controller.js';
+import { HelicopterController } from './helicopter-controller.js';
 import { ReconDroneController } from './recon-drone-controller.js';
 import { DEFAULT_CAMERA_AZIMUTH, InputCameraController } from './input-camera.js';
 import { PhysicsController } from './physics.js';
@@ -236,6 +237,7 @@ export class TankGameEngine {
     autoDisposeOwned(this.fxGroup);
 
     this.enemies = [];
+    this.enemyHelicopters = [];
     this.projectiles = [];
     this.mines = [];
     this.lasers = [];
@@ -1215,6 +1217,9 @@ export class TankGameEngine {
   get reconDroneController() {
     return (this._reconDroneController ||= new ReconDroneController(this));
   }
+  get helicopterController() {
+    return (this._helicopterController ||= new HelicopterController(this));
+  }
 
   launchReconDrone(x, z) {
     return this.reconDroneController.launch(x, z);
@@ -1436,6 +1441,7 @@ export class TankGameEngine {
         this.powerupsController.updateAirDrops(dt, elapsed);
         this.airSupportController.update(dt, elapsed);
         this.reconDroneController.update(dt, elapsed);
+        this.helicopterController.update(dt, elapsed);
         this.playerController.updateSmokeAndLoot(dt);
         this.updateBarrelExplosions(dt);
         this.terrainDestruction.updateTransformerPulses(dt);
@@ -1929,6 +1935,7 @@ export class TankGameEngine {
 
   dispose() {
     this.isDisposed = true;
+    this._helicopterController?.clear?.();
     this.saveRepo?.flushPendingSave?.();
     this.perfMonitor?.dispose();
     // Off-scene objects kept alive only so their shader programs stay compiled.

@@ -336,6 +336,14 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     powerups,
     encounters,
     trains: Array.isArray(rawMap.trains) ? rawMap.trains : [],
+    helicopterRaid: rawMap.helicopterRaid
+      ? Object.freeze({
+          enabled: rawMap.helicopterRaid.enabled !== false,
+          firstDelaySec: Number(rawMap.helicopterRaid.firstDelaySec ?? 25),
+          repeatIntervalSec: Number(rawMap.helicopterRaid.repeatIntervalSec ?? 0),
+          maxRaids: Number(rawMap.helicopterRaid.maxRaids ?? 1),
+        })
+      : null,
     entrances: enemiesCfg.entrances || [],
     nextWave: normalizeNextWave(enemiesCfg.nextWave, rawMap.mapId),
     bossName: bossCfg.name || rawMap.bossName || 'MAMMOTH MK-V',
