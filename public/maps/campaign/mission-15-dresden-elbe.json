@@ -53,13 +53,7 @@
       ]
     }
   },
-  "decoration": {
-    "version": 1,
-    "seed": 15042026,
-    "theme": "urban",
-    "paths": [],
-    "exclusions": [{"id":"hq-clear","bounds":[37,17,39,22]}]
-  },
+  "decoration": {"version":1,"seed":15042026,"theme":"urban","paths":[],"exclusions":[{"id":"hq-clear","bounds":[37,17,39,22]}]},
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 8,

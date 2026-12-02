@@ -65,9 +65,7 @@
     "version": 1,
     "seed": 372026,
     "theme": "coast",
-    "paths": [
-      {"id":"miramar-walk","points":[[17,21],[17,25]],"width":1.5,"surface":"gravel","marking":"none"}
-    ],
+    "paths": [{"id":"miramar-walk","points":[[17,21],[17,25]],"width":1.5,"surface":"gravel","marking":"none"}],
     "exclusions": [{"id":"hq-apron","bounds":[37,17,39,22]}]
   },
   "enemies": {

@@ -59,9 +59,7 @@
     "version": 1,
     "seed": 320401,
     "theme": "coast",
-    "paths": [
-      {"id":"quai-des-etats-unis","points":[[30,28],[30,32]],"width":2,"surface":"asphalt","marking":"none"}
-    ],
+    "paths": [{"id":"quai-des-etats-unis","points":[[30,28],[30,32]],"width":2,"surface":"asphalt","marking":"none"}],
     "exclusions": [{"id":"hq-clear","bounds":[37,17,39,22]}]
   },
   "enemies": {

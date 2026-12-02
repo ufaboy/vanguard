@@ -127,7 +127,7 @@
     "house1": [[9,26,2,2,0],[11,3,2,2,11],[14,36,2,2,6],[17,3,2,2,7],[20,24,2,3,9],[30,23,2,1,7],[31,3,2,2,10]],
     "house2": [[16,22,1,4,9],[17,22,2,1,9],[17,25,2,1,9]],
     "rail_curve": [[28,15,90]],
-    "fixed_object": [["container",31,21,"ew"],["container",31,18,"ew"],["container",31,15,"ew"],["container",27,17,"ns"],["container",27,19,"ns"],["container",27,20,"ns"]],
+    "fixed_object": [["container",31,21,"ew",2],["container",31,18,"ew",3],["container",31,15,"ew",0],["container",27,17,"ns",2],["container",27,19,"ns",0],["container",27,20,"ns",0]],
     "rotations": [[9,26,1,2,180],[11,14,180],[12,17,180],[27,17,2,5,180],[30,23,2,1,180],[31,17,90],[31,20,90]],
     "decal": [["label",21,20,3,"BROCKENBAHN STATION"],["label",11,6,2.5,"GRANITE TOR"],["label",34,19,2.5,"VALLEY OUTPOST HQ"],["hazard_zone",19,22,1.2],["gravel_road",15,34,1,null,90],["parking",18,24,1,null,90],["parking",17,24,1,null,90],["parking",17,23,1,null,90],["parking",18,23,1,null,90],["parking",22,23,1,null,90],["gravel_road",15,35,1,null,90]]
   }

@@ -64,9 +64,7 @@
     "version": 1,
     "seed": 1989,
     "theme": "urban",
-    "paths": [
-      {"id":"lake-promenade","points":[[14,4],[13,9]],"width":1,"surface":"gravel","marking":"none"}
-    ]
+    "paths": [{"id":"lake-promenade","points":[[14,4],[13,9]],"width":1,"surface":"gravel","marking":"none"}]
   },
   "enemies": {
     "initialSpawnCount": 5,
