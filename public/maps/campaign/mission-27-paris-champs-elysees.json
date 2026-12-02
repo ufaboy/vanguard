@@ -15,61 +15,65 @@
   "environment": {"theme":"capital","tint":"#f1e6cf","fogColor":"#1f2630","groundColor":"#5f6770"},
   "design": {
     "enemySide": "north",
-    "tacticalIdentity": "A capital-district battle along the Axe Historique from the Arc de Triomphe to Place de la Concorde. The grand avenue is broken by the Rond-Point fountain island and war barricades, flanked by the wooded Jardins des Champs-Élysées and Grand Palais to the west, Haussmannian side streets to the east, and the Seine with three bridges leading to the Eiffel Tower on the Left Bank.",
+    "tacticalIdentity": "A capital-district battle along the Axe Historique from the Arc de Triomphe to Place de la Concorde. The Champs-Élysées is the open kill lane, broken by the Rond-Point barricade. To the west the Seine quay runs past the Eiffel Tower in the Trocadéro gardens, the Grand Palais and the wooded Jardins; to the east Avenue de Wagram leads through Parc Monceau and the walled Élysée Palace park. Every flank holds supply caches and cover, so the player has to leave the Concorde to clear artillery and take the caches.",
     "reference": {
       "place": "Paris — Champs-Élysées (France)",
       "kind": "real",
       "kept": [
         "Axe Historique from Place Charles de Gaulle (Arc de Triomphe) down Avenue des Champs-Élysées to Place de la Concorde (Obelisk)",
-        "Rond-Point des Champs-Élysées breaking the avenue into two segments",
-        "Jardins des Champs-Élysées and Grand Palais / Petit Palais on the western flank",
-        "Haussmannian blocks and Rue du Colisée side streets on the eastern flank",
-        "The Seine with stone quays and three bridges (Pont de l'Alma, Pont Alexandre III, Pont de la Concorde) leading to the Eiffel Tower on the Left Bank"
+        "Rond-Point des Champs-Élysées breaking the avenue in two",
+        "The Seine with Pont d'Iéna and Pont Alexandre III south-west of the axis",
+        "Grand Palais, Petit Palais and the Jardins des Champs-Élysées between the avenue and the river",
+        "Élysée Palace with its walled park on Avenue de Marigny and Avenue Gabriel",
+        "Parc Monceau north-east of the Étoile, Avenue de Wagram, Avenue de Friedland, Avenue Kléber",
+        "Hôtel de la Marine on the Concorde and the Tuileries (Orangerie, Jeu de Paume) behind it"
       ],
       "simplified": [
-        "Rotated so Place Charles de Gaulle is north (enemy entry) and Place de la Concorde is south (Allied HQ)",
-        "Compressed the Left Bank / Champ de Mars and Eiffel Tower to the eastern edge across the Seine",
-        "Merged smaller side streets between Avenue Foch and Rue du Faubourg Saint-Honoré into two flanking corridors"
+        "Rotated so the Étoile is north (enemy entry) and the Concorde south (Allied HQ at the Tuileries gate); the Seine runs along the west edge",
+        "The Eiffel Tower is pulled across the river into the Trocadéro gardens so it stands inside the battlefield; the Left Bank is off the map",
+        "Parc Monceau and the Élysée moved closer to the axis; small streets between Avenue Foch and Faubourg Saint-Honoré merged"
       ]
     },
     "breaches": [
       {
         "name": "Rond-Point Barricade",
-        "cells": [{"row":15,"col":18},{"row":15,"col":19}],
-        "start": {"row":14,"col":18},
-        "end": {"row":16,"col":18},
-        "purpose": "Blast through the brick barricade north of the Rond-Point to push straight down the Champs-Élysées without swinging wide."
+        "cells": [{"row":15,"col":19},{"row":15,"col":20}],
+        "start": {"row":14,"col":19},
+        "end": {"row":16,"col":19},
+        "purpose": "Blast the brick barricade north of the Rond-Point to drive straight down the Champs-Élysées instead of detouring by Rue de Bassano or Rue de Berri."
       },
       {
-        "name": "Grand Palais Garden Wall",
-        "cells": [{"row":20,"col":9},{"row":20,"col":10}],
-        "start": {"row":19,"col":9},
-        "end": {"row":21,"col":9},
-        "purpose": "Breach the stone-and-brick garden wall to link the Jardins des Champs-Élysées directly to the Grand Palais esplanade."
+        "name": "Grand Palais Esplanade Wall",
+        "cells": [{"row":24,"col":13},{"row":25,"col":13}],
+        "start": {"row":25,"col":12},
+        "end": {"row":25,"col":14},
+        "purpose": "Open the wall between the Grand Palais courts and the Jardins to cross from the quay side into the gardens without using Avenue Winston Churchill."
       },
       {
-        "name": "Rue du Colisée Courtyard Gate",
-        "cells": [{"row":15,"col":26},{"row":15,"col":27}],
-        "start": {"row":14,"col":26},
-        "end": {"row":16,"col":26},
-        "purpose": "Smash the courtyard gate between Haussmannian blocks to open an eastern bypass parallel to the avenue."
+        "name": "Marigny Park Gate",
+        "cells": [{"row":26,"col":27},{"row":27,"col":27}],
+        "start": {"row":26,"col":26},
+        "end": {"row":26,"col":28},
+        "purpose": "Break into the Élysée park from Avenue de Marigny to reach its cache or hit tanks hiding in the park."
       },
       {
-        "name": "Concorde Tuileries Gate",
-        "cells": [{"row":29,"col":23},{"row":29,"col":24}],
-        "start": {"row":28,"col":23},
-        "end": {"row":30,"col":23},
-        "purpose": "Open the eastern Concorde perimeter wall to flank units holding the Obelisk plaza."
+        "name": "Avenue Gabriel Gate",
+        "cells": [{"row":29,"col":30},{"row":29,"col":31}],
+        "start": {"row":28,"col":30},
+        "end": {"row":30,"col":30},
+        "purpose": "The short way from the Élysée park down to Avenue Gabriel and the Concorde, skipping the Rue d'Anjou detour."
       }
     ]
   },
   "decoration": {
     "version": 1,
-    "seed": 27042026,
+    "seed": 27120226,
     "theme": "capital",
     "paths": [
-      {"id":"jardins-promenade","points":[[13,6],[26,6]],"width":1,"surface":"gravel","marking":"none"},
-      {"id":"concorde-apron","points":[[31,16],[31,23]],"width":2,"surface":"pavers","marking":"none"}
+      {"id":"trocadero-walk","points":[[6,7],[11,7]],"width":1,"surface":"gravel","marking":"none"},
+      {"id":"monceau-walk","points":[[8,32],[12,35],[16,36]],"width":1,"surface":"gravel","marking":"none"},
+      {"id":"elysee-walk","points":[[24,31],[28,31]],"width":1,"surface":"gravel","marking":"none"},
+      {"id":"tuileries-walk","points":[[37,5],[37,11]],"width":1,"surface":"gravel","marking":"none"}
     ],
     "exclusions": [{"id":"excl-hq","bounds":[37,17,39,22]}]
   },
@@ -77,63 +81,61 @@
     "initialSpawnCount": 4,
     "maxConcurrent": 8,
     "spawnIntervalSec": 4,
-    "entrances": [{"id":"west-foch","row":1,"col":6},{"id":"center-etoile","row":1,"col":19},{"id":"east-seine-quay","row":1,"col":30}],
+    "entrances": [{"id":"west-quai","row":0,"col":4},{"id":"center-etoile","row":0,"col":19},{"id":"east-wagram","row":0,"col":30}],
     "encounters": [
       {
         "id": "etoile-vanguard",
         "label": "ÉTOILE VANGUARD: Consortium scouts and hovercraft are advancing from the Arc de Triomphe and the Seine.",
         "enemies": ["SCOUT","STANDARD","SCOUT","STANDARD","HOVER","STANDARD","SAPPER","SCOUT"],
-        "initialCells": [{"row":1,"col":6},{"row":1,"col":19},{"row":1,"col":30},{"row":7,"col":19}],
-        "entrances": ["west-foch","center-etoile","east-seine-quay"],
-        "patrolRoute": [{"row":10,"col":19},{"row":16,"col":16},{"row":21,"col":19},{"row":28,"col":19},{"row":35,"col":20}],
+        "initialCells": [{"row":0,"col":4},{"row":0,"col":19},{"row":0,"col":30},{"row":3,"col":23}],
+        "entrances": ["west-quai","center-etoile","east-wagram"],
+        "patrolRoute": [{"row":5,"col":22},{"row":12,"col":24},{"row":19,"col":26},{"row":30,"col":26},{"row":35,"col":21}],
         "recoverySec": 0
       },
       {
         "id": "champs-elysees-column",
         "label": "AVENUE COLUMN: Armored tanks, howitzers and flamethrowers are pushing through the Jardins and Rond-Point.",
         "enemies": ["STANDARD","ARMOR","HOWITZER","FLAMETHROWER","STANDARD","HOVER","STRIKER","JAMMER","STANDARD"],
-        "entrances": ["west-foch","center-etoile"],
-        "patrolRoute": [{"row":10,"col":11},{"row":21,"col":11},{"row":28,"col":14},{"row":35,"col":14}],
+        "entrances": ["west-quai","center-etoile"],
+        "patrolRoute": [{"row":5,"col":8},{"row":12,"col":10},{"row":19,"col":8},{"row":27,"col":5},{"row":33,"col":10},{"row":35,"col":18}],
         "recoverySec": 8
       },
       {
         "id": "concorde-breakthrough",
         "label": "CONCORDE BREAKTHROUGH: Heavy armor, missile strikers and stealth units are converging across the bridges and side streets.",
         "enemies": ["ARMOR","STRIKER","HOWITZER","STEALTH","ENGINEER","ARMOR","JAMMER","FLAMETHROWER","STANDARD"],
-        "entrances": ["center-etoile","east-seine-quay"],
+        "entrances": ["center-etoile","east-wagram"],
         "patrolRoute": [
-          {"row":10,"col":30},
-          {"row":21,"col":30},
-          {"row":21,"col":38},
-          {"row":33,"col":38},
-          {"row":33,"col":28},
-          {"row":35,"col":20}
+          {"row":5,"col":31},
+          {"row":11,"col":33},
+          {"row":19,"col":33},
+          {"row":26,"col":31},
+          {"row":30,"col":30},
+          {"row":33,"col":30},
+          {"row":35,"col":22}
         ],
         "recoverySec": 8
       }
     ]
   },
   "terrain": {
-    "road": [[0,5,12,2],[0,18,17,3],[0,29,35,2],[4,0,1,5],[4,7,2,11],[4,21,2,8],[10,7,2,11],[10,21,2,8],[10,31,2,2],[10,36,2,4],[12,6,11,1],[12,11,18,2],[16,16,1,2],[16,21,1,2],[17,16,4,1],[17,22,6,1],[20,17,4,5],[21,23,2,6],[21,31,2,2],[21,36,2,4],[22,0,1,6],[23,5,6,1],[24,17,4,4],[28,6,2,5],[30,6,7,2],[33,21,2,8],[33,31,2,2],[33,36,2,4],[35,8,2,15]],
-    "stone": [[0,32,10,1],[2,15,2,3],[2,21,2,3],[6,15,2,3],[6,21,1,3],[7,21,1,2],[12,32,9,1],[17,17,3,5],[23,32,10,1],[28,16,4,9],[30,15,5,1],[32,17,1,8],[33,16,2,5],[35,32,5,1]],
-    "water": [[0,33,40,3]],
-    "grass": [[0,36,10,4],[6,1,8,4],[6,7,1,8],[7,7,3,5],[7,13,3,2],[8,12,2,1],[12,5,4,1],[12,7,11,4],[12,13,16,2],[12,36,9,4],[14,1,8,2],[16,3,3,2],[17,5,5,1],[21,3,1,2],[23,1,7,4],[23,6,4,2],[23,9,1,2],[23,36,10,4],[24,9,3,1],[26,8],[27,6],[27,10],[29,5],[31,1,7,5],[31,8,4,4],[35,36,5,4],[37,6,1,6]],
-    "pavers": [[1,14,1,4],[1,21,1,8],[1,31,9,1],[2,14,2,1],[2,24,2,5],[6,24,4,5],[7,23,3,1],[8,15,1,2],[9,22],[12,22,3,7],[12,31,9,1],[15,23,1,6],[16,24,5,4],[17,23,4,1],[18,28,3,1],[23,22,5,1],[23,24,4,5],[23,31,10,1],[24,23,4,1],[27,24,1,3],[28,25,4,4],[32,26,1,3],[36,24,1,2]],
-    "rubble": [[7,12],[15,22],[23,23],[27,15],[32,25]],
-    "gravel": [[14,3,2,2],[16,5],[19,3,2,2],[23,8,3,1],[24,10,3,1],[27,7,1,3]],
-    "forest": [[1,36,4,1],[6,1,1,3],[6,7],[6,11,1,2],[6,36,3,1],[7,1,3,2],[8,3],[9,7],[9,9],[9,11,1,2],[9,14],[10,4],[12,1,1,3],[12,7,1,4],[12,21,3,1],[13,8,1,2],[13,14,3,2],[13,36,6,1],[17,1],[17,7,1,2],[19,7,1,3],[20,7,1,2],[21,14,6,1],[22,15,3,1],[23,6,1,2],[24,6,2,1],[24,21,3,1],[27,2,1,3],[27,10],[27,13],[28,2,1,2],[29,36,3,1],[30,13,4,1],[31,14,2,1],[36,36,3,1]],
-    "boxes": [[1,38],[2,12],[14,28],[17,4],[28,38],[30,15],[37,23],[38,1]],
-    "concrete": [[2,32,3,1],[6,32,3,1],[13,32,3,1],[17,32,3,1],[18,19],[24,32,3,1],[28,32,3,1],[36,32,2,1],[37,18,1,4]],
-    "hedgehog": [[3,17],[3,21],[9,31],[17,17],[17,21],[20,31],[28,17],[28,21],[30,17],[30,21],[32,31]],
-    "barrel": [[8,17],[8,21],[16,28,2,1],[18,14,2,1],[27,27,1,2],[32,16],[32,22]],
-    "oil": [[8,22]],
-    "brick": [[15,18,1,2],[15,26,1,2],[17,18,1,3],[18,18,2,1],[18,20,2,1],[19,19],[20,9,1,2],[29,23,1,2],[32,17],[32,21],[34,16,1,2]],
-    "sandbags": [[22,24],[28,16],[28,23]],
-    "bridge": [[10,33,2,3,"ew"],[21,33,2,3,"ew"],[33,33,2,3,"ew"]],
-    "house2": [[1,1,1,3,6],[1,8,3,1,2],[1,11,3,1,2],[1,22,3,1,11],[1,25,2,1,11],[2,1,2,1,6],[2,3,2,1,6],[2,23,1,2,11],[3,2,1,1,6],[3,9,1,2,2],[3,24,1,1,11],[6,23,1,3,4],[7,13,2,4,9],[7,24,2,2,4],[8,26,1,1,4],[13,2,1,4,6],[13,23,3,3,0],[14,2,3,1,6],[14,5,3,1,6],[16,3,1,2,6],[17,24,3,1,3],[17,27,3,1,3],[18,2,1,4,5],[19,2,3,1,5],[19,5,3,1,5],[19,25,1,2,3],[21,3,1,2,5],[24,7,3,1,1],[24,9,3,1,1],[24,23,3,4,2],[26,8,1,1,1],[29,26,1,3,11],[30,26,2,1,11],[31,2,4,2,4],[31,27,1,2,11],[32,1,2,1,4],[32,4,2,1,4],[35,37,2,3,1],[37,8,2,4,0],[37,25,2,4,8]],
-    "house1": [[1,13,2,4,1],[1,27,3,2,0],[6,8,3,3,5],[7,28,2,1,2],[13,27,1,2,11],[14,27,1,1,11],[15,7,2,3,4],[17,9,2,1,4],[18,7,1,2,4],[23,2,4,3,9],[24,28,3,1,1],[31,9,1,3,5],[32,9,2,1,5],[32,11,2,1,5],[33,10,1,1,5],[36,24,1,3,8],[37,2,2,4,6],[37,13,1,3,7],[37,30,2,2,5]],
-    "landmark": [["ARC_DE_TRIOMPHE",4,18],["CONCORDE_OBELISK",31,19],["EIFFEL_TOWER",24,37]],
-    "decal": [["label",3,19,1.5,"PLACE DE L ETOILE"],["label",23,19,1.5,"CHAMPS ELYSEES"],["label",14,11,1.3,"GRAND PALAIS"],["label",32,19,1.5,"CONCORDE"],["label",21,34,1.3,"PONT ALEXANDRE III"],["parking",27,7],["parking",27,8],["parking",27,9],["parking",26,10],["parking",25,10],["parking",24,10]],
-    "prop": [["lamp",18,17],["lamp",18,22],["car",24,18,90],["shrub",20,14],["shrub",20,25]]
+    "water": [[0,0,40,3]],
+    "grass": [[0,3,8,1],[1,33,3,3],[6,5,6,5],[8,32,9,8],[10,3,16,1],[14,23,2,2],[17,17,4,2],[17,21,4,2],[20,13,6,3],[22,16,4,3],[22,21,5,5],[24,27,5,9],[28,3,12,1],[28,8,3,3],[28,13,2,6],[34,5,6,8],[36,13,4,4],[36,23,4,6]],
+    "road": [[0,4,40,1],[0,19,2,2],[0,30,13,2],[1,14,1,5],[1,21,1,5],[2,14,7,1],[2,25,7,1],[4,5,2,9],[4,26,2,4],[4,32,2,8],[6,10,14,1],[8,3,2,1],[8,15,1,10],[9,19,21,2],[12,11,1,8],[12,21,1,9],[13,26,17,1],[16,16,1,3],[16,21,1,3],[17,16,5,1],[17,23,5,1],[18,5,2,5],[18,11,2,5],[18,24,2,2],[18,27,2,10],[20,36,14,1],[21,17,1,2],[21,21,1,2],[26,3,2,1],[26,5,2,14],[32,5,2,8],[32,27,2,9],[32,37,2,3]],
+    "pavers": [[2,15,6,10],[21,30,2,4],[30,13,6,14]],
+    "rubble": [[10,25,2,1],[14,21,2,1],[25,12]],
+    "forest": [[0,15,1,3],[0,22,1,3],[1,3,3,1],[1,39],[2,38,2,1],[3,6],[3,8],[3,11],[3,13],[6,5],[6,9],[7,13],[8,33,2,2],[9,13,2,1],[9,35,2,1],[9,38,2,1],[10,5,2,2],[10,34],[10,39],[11,3,3,1],[11,7,1,2],[11,36,1,2],[12,37,2,2],[13,36],[14,32,2,2],[15,27,1,2],[15,30],[15,34,2,1],[15,38,2,1],[16,3,2,1],[16,8,1,2],[16,28,1,2],[16,33],[16,39],[17,5],[17,37],[20,3,4,1],[20,6],[20,9],[20,12,1,3],[20,37],[21,13,1,3],[22,14,2,3],[22,22,1,2],[23,17,2,1],[23,21,1,2],[23,24],[24,15,1,2],[24,22,1,2],[24,28,3,1],[24,35],[25,14,1,2],[25,29,2,1],[25,34],[26,22,1,2],[26,30],[26,37],[27,33,1,2],[28,13,2,2],[28,32,1,2],[29,3,3,1],[29,15],[30,8],[30,10],[31,28],[31,31],[31,34],[34,38],[35,3,4,1],[35,6],[35,8],[35,10],[36,7],[36,9],[37,37],[38,6],[38,8],[38,10],[38,35],[39,7],[39,9]],
+    "hedgehog": [[2,17],[2,22],[7,16],[7,23],[30,16],[30,23],[34,16],[34,23]],
+    "barrel": [[2,29],[3,16],[6,24],[7,32]],
+    "boxes": [[2,34],[10,9],[12,34],[22,17],[26,32],[29,9]],
+    "sandbags": [[3,29],[14,4],[21,26],[22,4],[25,36],[26,8],[27,11],[30,4]],
+    "brick": [[15,19,1,2],[22,13,4,1],[24,27,6,1],[29,28,1,8]],
+    "concrete": [[17,17],[17,22],[18,18],[19,21],[20,17],[20,22],[32,15],[33,24],[37,18,1,4]],
+    "bridge": [[8,0,2,3,"ew"],[26,0,2,3,"ew"]],
+    "house2": [[0,6,2,4,0],[0,32,1,5,10],[1,32,3,1,10],[1,36,3,1,10],[6,11,6,2,6],[6,26,2,3,2],[9,21,2,4,0],[13,12,1,6,11],[13,22,1,4,4],[14,14,2,2,11],[14,22,2,1,4],[14,25,2,1,4],[18,38,5,2,1],[21,6,1,7,10],[21,29,3,1,2],[21,34,3,1,2],[22,6,3,2,10],[22,9,1,1,10],[22,11,3,2,10],[23,30,1,4,2],[28,6,4,2,8],[28,11,4,2,8],[28,21,2,5,7],[29,38,3,2,4],[31,8,1,3,8],[35,29,2,8,9]],
+    "house1": [[0,11,3,2,7],[0,26,2,3,3],[2,26,2,1,3],[6,33,1,4,3],[9,15,2,3,10],[9,26,2,3,7],[11,26,1,1,7],[13,6,2,4,0],[13,27,2,3,3],[15,6,2,2,0],[24,24,2,2,4],[24,38,4,2,3],[28,16,2,2,2],[37,12,2,4,0],[37,24,2,4,5],[38,30,2,4,3]],
+    "landmark": [["ARC_DE_TRIOMPHE",4,18],["EIFFEL_TOWER",7,6],["CONCORDE_OBELISK",32,19]],
+    "decal": [["label",1,19,1.5,"PLACE DE L ETOILE"],["label",11,7,1.3,"TROCADERO"],["label",14,35,1.3,"PARC MONCEAU"],["label",24,19,1.5,"CHAMPS ELYSEES"],["label",25,9,1.3,"GRAND PALAIS"],["label",20,31,1.3,"ELYSEE"],["label",31,19,1.5,"CONCORDE"],["label",27,3,1.1,"PONT ALEXANDRE III"],["crosswalk",13,19,2],["parking",34,30],["parking",34,31],["parking",34,32],["crosswalk",13,20]],
+    "prop": [["lamp",9,18],["lamp",9,21],["lamp",22,18],["lamp",25,21],["lamp",35,13],["lamp",35,26],["car_wreck",11,20,90],["car",33,36,90],["car_wreck",19,11,90],["barricade",8,19]]
   }
 }

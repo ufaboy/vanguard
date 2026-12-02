@@ -58,8 +58,7 @@
     "seed": 11112026,
     "theme": "forest",
     "paths": [
-      {"id":"west-cave-track","points":[[19,4],[19,7],[19,9]],"width":1.4,"surface":"gravel","marking":"none"},
-      {"id":"abyss-overlook-apron","points":[[21,22],[23,23],[24,24]],"width":2,"surface":"pavers","marking":"none"}
+      {"id":"west-cave-track","points":[[19,4],[19,7],[19,9]],"width":1.4,"surface":"gravel","marking":"none"}
     ],
     "exclusions": [{"id":"hq-lane","bounds":[36,17,39,22]}]
   },

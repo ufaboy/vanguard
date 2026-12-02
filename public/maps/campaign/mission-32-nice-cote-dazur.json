@@ -67,7 +67,6 @@
     "seed": 320401,
     "theme": "coast",
     "paths": [
-      {"id":"cours-saleya-lane","points":[[19,13],[19,21]],"width":2,"surface":"pavers","marking":"none"},
       {"id":"quai-des-etats-unis","points":[[30,28],[30,32]],"width":2,"surface":"asphalt","marking":"none"}
     ],
     "exclusions": [{"id":"hq-clear","bounds":[37,17,39,22]}]

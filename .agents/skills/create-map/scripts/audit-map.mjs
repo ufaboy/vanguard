@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { effectiveLayout } from './layered-layout.mjs';
+import { effectiveLayout, cellInfo, toTerrainMap } from './layered-layout.mjs';
 import { unpackTerrain } from '../../../../public/src/game/terrains/terrain-format.js';
 import { validateRailroadLayout } from '../../../../public/src/game/terrains/rail-rules.js';
 
-const SOLID_BLOCKS = new Set(['B', 'C', 'W', 'H', 'X', 'D', 'T', 'Q', 'E']);
-const PASSABLE_ROAD_BASE = new Set(['.', 'R', 'K', 'L', 'M', 'I', 'S', 'P', '^']);
+// Flat ground a decal may sit on (effectiveLayout tokens): ground, road, pavers, gravel, crater, oil, swamp, ice, sand, stone, snow, mud.
+const DECAL_GROUND = new Set(['.', 'R', 'p', 'g', 'K', 'L', 'M', 'I', 'S', '^', '*', 'm']);
 
 function getCell(layout, r, c) {
   if (r < 0 || r >= layout.length || c < 0 || c >= layout[r].length) return null;
@@ -55,6 +55,9 @@ function traceSegmentCells(r0, c0, r1, c1) {
 export function auditMap(filePath) {
   const map = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   const layout = effectiveLayout(map);
+  const info = cellInfo(map);
+  // Blocks stock tracks: walls, buildings, props, water, landmarks (runtime isTilePassable).
+  const solidAt = (r, c) => r >= 0 && c >= 0 && r < info.length && c < info[r].length && !info[r][c].passable;
   const N = layout.length;
   const issues = [];
   const breachCells = new Set();
@@ -81,16 +84,16 @@ export function auditMap(filePath) {
         const g1 = getCell(layout, r + dr, c + dc);
         const g2 = getCell(layout, r + 2 * dr, c + 2 * dc);
         const g3 = getCell(layout, r + 3 * dr, c + 3 * dc);
-        if (g1 && SOLID_BLOCKS.has(g1) && g2 === 'R' && !breachCells.has(`${r + dr},${c + dc}`)) {
+        if (g1 && solidAt(r + dr, c + dc) && g2 === 'R' && !breachCells.has(`${r + dr},${c + dc}`)) {
           issues.push({
             type: 'road_blocked',
             message: `ROAD at (${r},${c})->(${r + 2 * dr},${c + 2 * dc}) blocked by '${g1}' at (${r + dr},${c + dc})`,
           });
         } else if (
           g1 &&
-          SOLID_BLOCKS.has(g1) &&
+          solidAt(r + dr, c + dc) &&
           g2 &&
-          SOLID_BLOCKS.has(g2) &&
+          solidAt(r + 2 * dr, c + 2 * dc) &&
           g3 === 'R' &&
           !breachCells.has(`${r + dr},${c + dc}`) &&
           !breachCells.has(`${r + 2 * dr},${c + 2 * dc}`)
@@ -113,7 +116,7 @@ export function auditMap(filePath) {
       const [r1, c1] = p.points[i + 1];
       for (const [r, c] of traceSegmentCells(r0, c0, r1, c1)) {
         const ch = getCell(layout, r, c);
-        if (ch && SOLID_BLOCKS.has(ch)) {
+        if (ch && solidAt(r, c)) {
           blocked.push(`(${r},${c}):'${ch}'`);
         }
       }
@@ -137,7 +140,7 @@ export function auditMap(filePath) {
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const cell = getCell(layout, r + dr, c + dc);
-          if (cell !== '.' && cell !== 'P') {
+          if (cell !== '.' && cell !== 'p') {
             bad.push(`(${r + dr},${c + dc}):'${cell}'`);
           }
         }
@@ -163,14 +166,14 @@ export function auditMap(filePath) {
         });
       }
     } else if (lm.kind === 'label') {
-      if (ch && SOLID_BLOCKS.has(ch)) {
+      if (ch && solidAt(r, c)) {
         issues.push({
           type: 'landmark_on_solid',
           message: `Label '${lm.id}' ("${lm.text}") at (${r},${c}) is under solid tile '${ch}'`,
         });
       }
     } else {
-      if (ch && !PASSABLE_ROAD_BASE.has(ch)) {
+      if (ch && !DECAL_GROUND.has(ch)) {
         issues.push({
           type: 'landmark_on_solid',
           message: `Landmark '${lm.id}' (${lm.kind}) at (${r},${c}) is on '${ch}'`,
@@ -179,8 +182,9 @@ export function auditMap(filePath) {
     }
   }
 
-  if (map.terrain && !Array.isArray(map.terrain)) {
-    const railCheck = validateRailroadLayout(unpackTerrain(map.terrain, map.gridSize || 40));
+  const shipped = toTerrainMap(map);
+  if (shipped.terrain && !Array.isArray(shipped.terrain)) {
+    const railCheck = validateRailroadLayout(unpackTerrain(shipped.terrain, map.gridSize || 40));
     for (const iss of railCheck.issues) {
       issues.push({ type: iss.code, message: iss.message });
     }

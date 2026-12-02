@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { effectiveLayout as flattenLayout } from './layered-layout.mjs';
+import { effectiveLayout as flattenLayout, cellInfo, toTerrainMap } from './layered-layout.mjs';
 
-// Read-only checks for the currently authored Vanguard JSON format.
+// Read-only checks for a shipped map (`terrain`) or an authoring draft (`surfaceLayout` / `objectLayout`).
 export async function inspectMap(projectRoot, mapPath) {
   const filename = path.resolve(projectRoot, mapPath);
   const map = JSON.parse(await fs.readFile(filename, 'utf8'));
@@ -13,19 +13,22 @@ export async function inspectMap(projectRoot, mapPath) {
   const size = map.gridSize ?? 40;
   check(size === 40, 'Expected the current 40x40 map contract; review the helper for other formats.');
   check((map.tileSize ?? 2) === 2, 'Expected two world units per tile.');
-  const hasLayered = Array.isArray(map.surfaceLayout) && Array.isArray(map.objectLayout);
-  const validLayered = hasLayered
-    && map.surfaceLayout.length === size
-    && map.objectLayout.length === size
-    && map.surfaceLayout.every(row => typeof row === 'string' && row.length === size && /^[GRWISNVML^_. ]+$/.test(row))
-    && map.objectLayout.every(row => typeof row === 'string' && row.length === size && /^[.BCFXDOQKT=UAPHE_ ]+$/.test(row));
-  check(validLayered, 'surfaceLayout and objectLayout must each contain 40 equal-width rows using known tile tokens.');
-  if (!validLayered) return { mapId: map.mapId, errors, warnings };
-  const effectiveLayout = flattenLayout(map);
+  // Accepts a shipped map (`terrain`) or an authoring draft (`surfaceLayout` / `objectLayout`).
+  let effectiveLayout;
+  let info;
+  try {
+    effectiveLayout = flattenLayout(map);
+    info = cellInfo(map);
+  } catch (error) {
+    errors.push(error.message);
+    return { mapId: map.mapId, errors, warnings };
+  }
   const inside = c => c && Number.isInteger(c.row) && Number.isInteger(c.col) && c.row >= 0 && c.col >= 0 && c.row < size && c.col < size;
   const key = c => `${c.row},${c.col}`;
-  const passable = c => inside(c) && '.FIVSNRMLK^_ ='.includes(effectiveLayout[c.row][c.col]);
-  const breachable = c => inside(c) && '.FIVSNRMLK^_ BCEHQTAP='.includes(effectiveLayout[c.row][c.col]);
+  // Stock tracks: no water crossing, no sandbag crushing (runtime isTilePassable).
+  const passable = c => inside(c) && info[c.row][c.col].passable;
+  // Passable, or an obstacle the player can shoot away (destructible in the tile catalog).
+  const breachable = c => inside(c) && (info[c.row][c.col].passable || info[c.row][c.col].destructible);
   check(passable(map.playerSpawnCell), 'Player spawn must be an open stock-track cell.');
   check(inside(map.baseCell) && effectiveLayout[map.baseCell.row].slice(map.baseCell.col, map.baseCell.col + 2) === 'HH', 'baseCell and its right neighbour must be the two H tiles.');
   const reached = new Set();
@@ -68,7 +71,7 @@ export async function inspectMap(projectRoot, mapPath) {
   const { EnemyClass } = await import(pathToFileURL(path.join(projectRoot, 'public/src/game/vehicles/tanks.js')));
   const { CAMPAIGN_MISSIONS } = await import(pathToFileURL(path.join(projectRoot, 'public/src/game/campaign.js')));
   const { normalizeMapDefinition } = await import(pathToFileURL(path.join(projectRoot, 'public/src/game/levels.js')));
-  const runtime = normalizeMapDefinition(map);
+  const runtime = normalizeMapDefinition(toTerrainMap(map));
   const canonical = type => EnemyClass[type] || (Object.values(EnemyClass).includes(type) ? type : null);
   const tally = list => {
     const counts = {};
@@ -150,7 +153,7 @@ export async function inspectMap(projectRoot, mapPath) {
       return dist;
     };
     for (const breach of map.design.breaches) {
-      check(Array.isArray(breach.cells) && breach.cells.length > 0 && breach.cells.every(c => inside(c) && effectiveLayout[c.row][c.col] === 'B'), `Breach ${breach.name} must contain only B cells.`);
+      check(Array.isArray(breach.cells) && breach.cells.length > 0 && breach.cells.every(c => inside(c) && 'BC'.includes(effectiveLayout[c.row][c.col])), `Breach ${breach.name} must contain only brick (B) or concrete (C) cells.`);
       if (breach.start && breach.end) {
         const before = bfs(breach.start).get(key(breach.end));
         const after = bfs(breach.start, breach.cells || []).get(key(breach.end));

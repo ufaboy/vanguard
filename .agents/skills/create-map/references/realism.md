@@ -71,7 +71,7 @@ The grid is small, so pick the 3–5 most characteristic elements of the place a
 | `desert` | `S` `^` `.` `R` | `A` flat-roof compounds, `B` mud walls, `C` bunkers, `D`, `L` | forest, swamp, ice |
 | `alpine` | `I` `^` `V` `.` `R` | `F` conifer belts, `A` chalets/huts, `C` galleries/dams, `T` | sand, oil fields |
 
-Use `decoration.zones` surfaces (`asphalt`, `pavers`, `concrete`, `dirt`, `gravel`, `sand`, `snow`) to strengthen the setting: snow on alpine ground, pavers on squares, gravel at rail yards, asphalt in depots.
+Use the real surfaces to strengthen the setting: snow (`*`) on alpine ground, pavers (`P`) on squares, gravel (`g`) at rail yards and quarries, mud (`m`) on churned tracks. `decoration.paths` (`asphalt`, `pavers`, `concrete`, `dirt`, `gravel`, `sand`, `snow`) add flat ribbons such as park walks and aprons.
 
 ## Self-check before the visual pass
 

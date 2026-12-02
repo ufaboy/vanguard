@@ -60,7 +60,7 @@
     "version": 1,
     "seed": 360198,
     "theme": "urban",
-    "paths": [{"id":"rambla-promenade","points":[[1,14],[33,14]],"width":2,"surface":"pavers","marking":"none"}],
+    "paths": [],
     "exclusions": [{"id":"hq-clear-lane","bounds":[36,17,39,22]}]
   },
   "enemies": {

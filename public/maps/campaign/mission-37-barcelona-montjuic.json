@@ -66,7 +66,6 @@
     "seed": 372026,
     "theme": "coast",
     "paths": [
-      {"id":"olympic-promenade","points":[[14,15],[19,15]],"width":2,"surface":"pavers","marking":"none"},
       {"id":"miramar-walk","points":[[17,21],[17,25]],"width":1.5,"surface":"gravel","marking":"none"}
     ],
     "exclusions": [{"id":"hq-apron","bounds":[37,17,39,22]}]

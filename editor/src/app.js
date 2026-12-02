@@ -453,6 +453,19 @@ class MapEditorApp {
       }
       const prevObj = this.state.objectGrid[r][c];
       const curRot = this.state.objectRotations?.[r]?.[c] || 0;
+      if (this.selectedObject === null) {
+        const props = this.state.props || [];
+        let removedProp = false;
+        for (let i = props.length - 1; i >= 0; i--) {
+          if (props[i].row === r && props[i].col === c) {
+            props.splice(i, 1);
+            removedProp = true;
+          }
+        }
+        if (removedProp) this._erasedProp = true;
+        const removedObj = prevObj != null ? this._clearObjectCell(r, c, updateNeighbors) : false;
+        return removedProp || removedObj;
+      }
       if (prevObj === this.selectedObject && curRot === this.placementRotation) {
         return false;
       }
@@ -460,9 +473,6 @@ class MapEditorApp {
         if (prevObj === TileType.CONTAINER || prevObj === TileType.LOCOMOTIVE || prevObj === TileType.RAIL_BRIDGE) {
           this._clearObjectCell(r, c, false);
         }
-      }
-      if (this.selectedObject === null) {
-        return prevObj != null ? this._clearObjectCell(r, c, updateNeighbors) : false;
       }
       this.state.objectGrid[r][c] = this.selectedObject;
       if (this.state.objectRotations?.[r]) {
