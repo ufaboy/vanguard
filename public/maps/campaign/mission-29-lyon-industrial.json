@@ -71,7 +71,7 @@
       {"id":"north-west-corridor","row":0,"col":12},
       {"id":"north-east-siding","row":0,"col":26},
       {"id":"north-east-refinery","row":0,"col":35},
-      {"id":"upper-west-quay","row":8,"col":2},
+      {"id":"upper-west-quay","row":8,"col":3},
       {"id":"upper-east-gate","row":8,"col":38}
     ],
     "encounters": [

@@ -30,13 +30,6 @@
         "purpose": "Breach the terrace wall directly into Neumarkt and the Frauenkirche plaza."
       },
       {
-        "name": "Zwinger Courtyard Wall",
-        "cells": [{"row":24,"col":12},{"row":24,"col":13}],
-        "start": {"row":22,"col":12},
-        "end": {"row":26,"col":13},
-        "purpose": "Punch through the Zwinger garden wall to flank between the western avenue and central square."
-      },
-      {
         "name": "Neumarkt Barricade",
         "cells": [{"row":29,"col":26},{"row":29,"col":27}],
         "start": {"row":27,"col":26},

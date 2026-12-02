@@ -32,9 +32,9 @@
       },
       {
         "name": "East Siding Yard Wall",
-        "cells": [{"row":25,"col":28},{"row":25,"col":29}],
-        "start": {"row":23,"col":28},
-        "end": {"row":27,"col":28},
+        "cells": [{"row":25,"col":26},{"row":25,"col":27}],
+        "start": {"row":23,"col":26},
+        "end": {"row":27,"col":26},
         "purpose": "Punch through the brick yard wall to cut between the East Lock Road and the south-east gantry yard."
       }
     ],
@@ -87,7 +87,7 @@
         "label": "QUAY PRESSURE: Hovercraft cross the Scheldt basins while artillery shells the workshop.",
         "enemies": ["HOVER","STANDARD","HOWITZER","SAPPER","HOVER","FLAMETHROWER","STANDARD","HOVER","STRIKER","ENGINEER"],
         "entrances": ["central-pier","east-rail-gate"],
-        "patrolRoute": [{"row":10,"col":34},{"row":21,"col":34},{"row":29,"col":28},{"row":33,"col":24},{"row":36,"col":21}],
+        "patrolRoute": [{"row":10,"col":34},{"row":21,"col":34},{"row":29,"col":27},{"row":33,"col":24},{"row":36,"col":21}],
         "recoverySec": 8
       },
       {

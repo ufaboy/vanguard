@@ -37,13 +37,6 @@
         "start": {"row":17,"col":27},
         "end": {"row":17,"col":31},
         "purpose": "Punch through the brick bund wall between the central container yard and the eastern oil tank farm."
-      },
-      {
-        "name": "South Marshaling Yard Wall",
-        "cells": [{"row":27,"col":13},{"row":27,"col":14}],
-        "start": {"row":29,"col":13},
-        "end": {"row":25,"col":13},
-        "purpose": "Open a southern shortcut from the western container yard into the central terminal approach."
       }
     ],
     "reference": {

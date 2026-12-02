@@ -105,7 +105,7 @@
         "label": "SUMMIT ESCORT: Heavy armour, rocket strikers, and jammer support converging from all three slopes.",
         "enemies": ["ARMOR","STANDARD","STEALTH","HOWITZER","STRIKER","FLAMETHROWER","JAMMER","ARMOR","SCOUT"],
         "entrances": ["west-ridge","central-track","east-logging"],
-        "patrolRoute": [{"row":14,"col":20},{"row":23,"col":20},{"row":31,"col":19}],
+        "patrolRoute": [{"row":14,"col":20},{"row":23,"col":20},{"row":32,"col":19}],
         "recoverySec": 10
       }
     ],
