@@ -40,9 +40,9 @@
       },
       {
         "name": "Botanical Slope Wall",
-        "cells": [{"row":27,"col":23},{"row":27,"col":24}],
-        "start": {"row":29,"col":23},
-        "end": {"row":25,"col":23},
+        "cells": [{"row":27,"col":24},{"row":27,"col":25}],
+        "start": {"row":28,"col":24},
+        "end": {"row":25,"col":24},
         "purpose": "Open a shortcut through the botanical garden wall into the mid-hill cross road."
       }
     ],

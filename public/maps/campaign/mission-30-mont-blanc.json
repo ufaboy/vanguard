@@ -25,13 +25,6 @@
         "purpose": "Breach the southern brick sally wall of the fortified high col radar station for direct fire on the command core."
       },
       {
-        "name": "West Moraine Retaining Wall",
-        "cells": [{"row":18,"col":9},{"row":19,"col":9}],
-        "start": {"row":18,"col":7},
-        "end": {"row":18,"col":11},
-        "purpose": "Blast through the moraine retaining wall to cut between the west cable-car road and the central glacier valley."
-      },
-      {
         "name": "East Avalanche Barrier",
         "cells": [{"row":23,"col":29},{"row":23,"col":30}],
         "start": {"row":25,"col":29},

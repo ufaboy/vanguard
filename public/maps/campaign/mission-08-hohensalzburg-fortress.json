@@ -82,7 +82,7 @@
         "label": "SALZACH ASSAULT: Hover armor and artillery pushing across the bridges and river.",
         "enemies": ["STANDARD","HOVER","HOWITZER","ARMOR","STANDARD","HOVER","FLAMETHROWER","SCOUT","ENGINEER"],
         "entrances": ["fortress-courtyard","east-slope","west-gate"],
-        "patrolRoute": [{"row":10,"col":20},{"row":13,"col":20},{"row":23,"col":20},{"row":32,"col":20},{"row":35,"col":19}],
+        "patrolRoute": [{"row":10,"col":20},{"row":13,"col":20},{"row":23,"col":20},{"row":33,"col":20},{"row":35,"col":19}],
         "recoverySec": 9
       },
       {

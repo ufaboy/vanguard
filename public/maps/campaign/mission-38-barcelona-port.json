@@ -62,13 +62,6 @@
         "purpose": "Breach the northern container stack to open a direct central lane to the freighter yard."
       },
       {
-        "name": "West Customs Yard Wall",
-        "cells": [{"row":17,"col":12},{"row":18,"col":12}],
-        "start": {"row":17,"col":10},
-        "end": {"row":17,"col":14},
-        "purpose": "Shortcut between the West Port Vell quay road and the central container terminal."
-      },
-      {
         "name": "East Freighter Siding Wall",
         "cells": [{"row":15,"col":27},{"row":16,"col":27}],
         "start": {"row":15,"col":25},
@@ -115,7 +108,7 @@
         "recoverySec": 0,
         "entrances": ["west-quay-gate","nw-terminal-gate","central-freighter-ramp"],
         "initialCells": [{"row":5,"col":5},{"row":6,"col":14},{"row":6,"col":22},{"row":5,"col":34}],
-        "patrolRoute": [{"row":11,"col":5},{"row":23,"col":5},{"row":28,"col":14},{"row":34,"col":19}],
+        "patrolRoute": [{"row":11,"col":5},{"row":23,"col":5},{"row":29,"col":14},{"row":34,"col":19}],
         "enemies": ["SCOUT","STANDARD","HOVER","STANDARD","SAPPER","SCOUT","ARMOR"]
       },
       {

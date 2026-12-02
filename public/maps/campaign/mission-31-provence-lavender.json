@@ -30,13 +30,6 @@
         "start": {"row":23,"col":23},
         "end": {"row":23,"col":27},
         "purpose": "Breach the eastern village yard wall to flank into the dry riverbed without looping south."
-      },
-      {
-        "name": "South Quarry Retaining Wall",
-        "cells": [{"row":30,"col":14}],
-        "start": {"row":30,"col":12},
-        "end": {"row":30,"col":16},
-        "purpose": "Open the quarry retaining wall to link the lower lavender lane directly to the southern HQ road."
       }
     ],
     "reference": {

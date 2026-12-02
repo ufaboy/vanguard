@@ -33,9 +33,9 @@
     "breaches": [
       {
         "name": "North-West Timber Wall",
-        "cells": [{"row":14,"col":12},{"row":14,"col":13},{"row":14,"col":14}],
-        "start": {"row":13,"col":13},
-        "end": {"row":15,"col":13},
+        "cells": [{"row":15,"col":16},{"row":15,"col":17}],
+        "start": {"row":14,"col":16},
+        "end": {"row":16,"col":16},
         "purpose": "Shortcut between the west logging road and the central highway north of the sawmill."
       },
       {

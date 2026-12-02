@@ -28,7 +28,7 @@ export const CAMPAIGN_CHAPTERS = [
         "layout": N_("Our coastal net worked: Kaelen bypassed the Ligurian coast and plunged his heavy haulers straight into the Apennine limestone passes. Our forward engineering corps threw a field repair depot across a narrow stone bridge at the gorge mouth, but seismic sensors show a heavy Consortium column reversing direction. They know if our armor refuels here, we ride their rear bumpers all the way into Lombardy. The gorge walls are sheer rock; any artillery echo sounds like rolling thunder."),
         "difficulty": N_("Low"),
         "status": "available",
-        "enemyRoster": [{"type":"SCOUT","count":3,"phase":"regular"},{"type":"STANDARD","count":10,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":3,"phase":"regular"},{"type":"ARMOR","count":4,"phase":"regular"},{"type":"HOWITZER","count":1,"phase":"regular"}],
+        "enemyRoster": [{"type":"SCOUT","count":3,"phase":"regular"},{"type":"STANDARD","count":11,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":3,"phase":"regular"},{"type":"ARMOR","count":2,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"}],
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
@@ -40,7 +40,7 @@ export const CAMPAIGN_CHAPTERS = [
         "layout": N_("Our satellite feeds outside Bologna just dissolved into phantom static. The Consortium spun up an electronic-warfare hub inside Milan's industrial belt, wedged between the Naviglio canal and the beltway freight yards. Sawtooth brick roofs, rusting train cars, and three high-output encrypted broadcast masts are spewing ghost convoy signals across northern Italy. While we chase shadows, the real haulers are slipping east toward Lake Garda."),
         "difficulty": N_("Low"),
         "status": "available",
-        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":8,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":2,"phase":"regular"},{"type":"ENGINEER","count":2,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"ARMOR","count":3,"phase":"regular"}],
+        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":8,"phase":"regular"},{"type":"HOVER","count":3,"phase":"regular"},{"type":"SAPPER","count":2,"phase":"regular"},{"type":"ENGINEER","count":2,"phase":"regular"},{"type":"HOWITZER","count":3,"phase":"regular"},{"type":"ARMOR","count":2,"phase":"regular"}],
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {

@@ -36,12 +36,12 @@
         "name": "East Siding Partition",
         "cells": [{"row":18,"col":29},{"row":19,"col":29}],
         "start": {"row":18,"col":27},
-        "end": {"row":18,"col":31},
+        "end": {"row":18,"col":30},
         "purpose": "Cut between the central freight yard and the eastern warehouse avenue."
       },
       {
         "name": "South Freight Yard Wall",
-        "cells": [{"row":27,"col":14},{"row":27,"col":15}],
+        "cells": [{"row":27,"col":14}],
         "start": {"row":29,"col":14},
         "end": {"row":25,"col":14},
         "purpose": "Open a southern shortcut from the western marshaling lane into the central rail yard."
@@ -92,7 +92,7 @@
         "label": "WALL LINE RECONNAISSANCE",
         "recoverySec": 0,
         "entrances": ["north-west-factory","north-west-rail","north-east-rail"],
-        "initialCells": [{"row":3,"col":4},{"row":4,"col":13},{"row":4,"col":26},{"row":3,"col":34}],
+        "initialCells": [{"row":3,"col":4},{"row":4,"col":12},{"row":4,"col":26},{"row":3,"col":34}],
         "patrolRoute": [{"row":12,"col":4},{"row":20,"col":4},{"row":29,"col":10}],
         "enemies": ["SCOUT","STANDARD","SCOUT","SAPPER","STANDARD","ENGINEER","STANDARD"]
       },

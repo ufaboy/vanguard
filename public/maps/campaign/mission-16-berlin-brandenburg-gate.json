@@ -48,7 +48,7 @@
         "name": "French embassy courtyard",
         "cells": [{"row":22,"col":27},{"row":23,"col":27}],
         "start": {"row":22,"col":26},
-        "end": {"row":22,"col":32},
+        "end": {"row":22,"col":29},
         "purpose": "The embassy courtyard wall links Pariser Platz to Wilhelmstrasse; breaching it shortens the east flank to the HQ."
       },
       {

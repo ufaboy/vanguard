@@ -32,13 +32,6 @@
         "purpose": "Clear the war-layer barricade blocking the mid-Promenade des Anglais."
       },
       {
-        "name": "Port Lympia Customs Gate",
-        "cells": [{"row":14,"col":29},{"row":14,"col":30}],
-        "start": {"row":14,"col":27},
-        "end": {"row":14,"col":31},
-        "purpose": "Breach the port customs wall to access the Port Lympia yacht piers and breakwater supply cache."
-      },
-      {
         "name": "Castle Hill Bastion Cut",
         "cells": [{"row":26,"col":21},{"row":26,"col":22}],
         "start": {"row":27,"col":21},

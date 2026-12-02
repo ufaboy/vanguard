@@ -106,7 +106,7 @@
         "label": "IXELLES PONDS: Tanks circle the ponds to hit your flank. The arch garrison is thinning.",
         "enemies": ["STANDARD","SCOUT","STANDARD","STANDARD","SCOUT"],
         "entrances": ["nerviens","heysel"],
-        "patrolRoute": [{"row":13,"col":34},{"row":22,"col":37},{"row":27,"col":33},{"row":33,"col":30},{"row":27,"col":20}],
+        "patrolRoute": [{"row":13,"col":34},{"row":22,"col":37},{"row":27,"col":33},{"row":34,"col":30},{"row":27,"col":20}],
         "recoverySec": 0
       },
       {
