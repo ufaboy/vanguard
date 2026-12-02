@@ -3819,29 +3819,6 @@ export class ModelFactory extends TextureGenerator {
         const ctx = c.getContext('2d');
         ctx.clearRect(0, 0, 128, 128);
 
-        const drawStrip = (x0, y0, w, h, featherX, featherY) => {
-          ctx.save();
-          ctx.fillStyle = 'rgba(122, 115, 102, 0.94)';
-          ctx.beginPath();
-          ctx.roundRect(x0, y0, w, h, 14);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(92, 86, 76, 0.45)';
-          ctx.lineWidth = 6;
-          ctx.stroke();
-          ctx.restore();
-          if (featherX) {
-            // Subtle wheel ruts along vertical strip
-            ctx.fillStyle = 'rgba(82, 76, 67, 0.42)';
-            ctx.fillRect(x0 + w * 0.24, y0, w * 0.14, h);
-            ctx.fillRect(x0 + w * 0.62, y0, w * 0.14, h);
-          } else if (featherY) {
-            // Subtle wheel ruts along horizontal strip
-            ctx.fillStyle = 'rgba(82, 76, 67, 0.42)';
-            ctx.fillRect(x0, y0 + h * 0.24, w, h * 0.14);
-            ctx.fillRect(x0, y0 + h * 0.62, w, h * 0.14);
-          }
-        };
-
         const pad = 22;
         const span = 128 - pad * 2;
         const hasN = Boolean(m & 1);
@@ -3849,20 +3826,124 @@ export class ModelFactory extends TextureGenerator {
         const hasS = Boolean(m & 4);
         const hasW = Boolean(m & 8);
 
+        // Pass 1: Draw outer verge/border for all active shapes first, then unified road fill on top
+        // so corners, T-junctions, and crossroads never show overlapping border seams.
+        const shapes = [];
         if (!hasN && !hasE && !hasS && !hasW) {
-          drawStrip(pad, pad, span, span, false, false);
+          shapes.push({ x: pad, y: pad, w: span, h: span, r: 14 });
         } else {
-          if (hasN || hasS) {
-            const top = hasN ? -8 : pad;
-            const bottom = hasS ? 136 : 128 - pad;
-            drawStrip(pad, top, span, bottom - top, true, false);
-          }
-          if (hasW || hasE) {
-            const left = hasW ? -8 : pad;
-            const right = hasE ? 136 : 128 - pad;
-            drawStrip(left, pad, right - left, span, false, true);
-          }
+          shapes.push({ x: pad, y: pad, w: span, h: span, r: 14 });
+          if (hasN) shapes.push({ x: pad, y: -8, w: span, h: pad + 16, r: 0 });
+          if (hasS) shapes.push({ x: pad, y: 128 - pad - 8, w: span, h: pad + 16, r: 0 });
+          if (hasW) shapes.push({ x: -8, y: pad, w: pad + 16, h: span, r: 0 });
+          if (hasE) shapes.push({ x: 128 - pad - 8, y: pad, w: pad + 16, h: span, r: 0 });
         }
+
+        const fillShapes = (expand, color) => {
+          ctx.fillStyle = color;
+          for (const s of shapes) {
+            ctx.beginPath();
+            if (s.r > 0) {
+              ctx.roundRect(s.x - expand, s.y - expand, s.w + expand * 2, s.h + expand * 2, s.r + expand);
+            } else {
+              ctx.rect(s.x - expand, s.y - expand, s.w + expand * 2, s.h + expand * 2);
+            }
+            ctx.fill();
+          }
+        };
+
+        fillShapes(3, 'rgba(92, 86, 76, 0.52)');
+        fillShapes(0, 'rgba(122, 115, 102, 0.95)');
+
+        // Pass 2: Continuous wheel ruts tailored to straight, corner, T-junction, and crossroad topologies.
+        const rutW = span * 0.14;
+        const rut1 = pad + span * 0.31; // 48.04
+        const rut2 = pad + span * 0.69; // 79.96
+        const rutColor = 'rgba(82, 76, 67, 0.42)';
+
+        const strokeRutArc = (cx, cy, radius, startA, endA) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, startA, endA, false);
+          ctx.stroke();
+        };
+
+        ctx.save();
+        ctx.strokeStyle = rutColor;
+        ctx.fillStyle = rutColor;
+        ctx.lineWidth = rutW;
+        ctx.lineCap = 'butt';
+
+        const count = (hasN ? 1 : 0) + (hasE ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0);
+        if (count === 1) {
+          // Dead-end stub
+          if (hasN) {
+            ctx.fillRect(rut1 - rutW / 2, 0, rutW, 68);
+            ctx.fillRect(rut2 - rutW / 2, 0, rutW, 68);
+          } else if (hasS) {
+            ctx.fillRect(rut1 - rutW / 2, 60, rutW, 68);
+            ctx.fillRect(rut2 - rutW / 2, 60, rutW, 68);
+          } else if (hasW) {
+            ctx.fillRect(0, rut1 - rutW / 2, 68, rutW);
+            ctx.fillRect(0, rut2 - rutW / 2, 68, rutW);
+          } else if (hasE) {
+            ctx.fillRect(60, rut1 - rutW / 2, 68, rutW);
+            ctx.fillRect(60, rut2 - rutW / 2, 68, rutW);
+          }
+        } else if (hasN && hasS && !hasE && !hasW) {
+          // Straight N-S
+          ctx.fillRect(rut1 - rutW / 2, 0, rutW, 128);
+          ctx.fillRect(rut2 - rutW / 2, 0, rutW, 128);
+        } else if (hasW && hasE && !hasN && !hasS) {
+          // Straight W-E
+          ctx.fillRect(0, rut1 - rutW / 2, 128, rutW);
+          ctx.fillRect(0, rut2 - rutW / 2, 128, rutW);
+        } else if (count === 2) {
+          // 90-degree turns: smooth concentric arcs connecting vertical and horizontal ruts
+          if (hasN && hasE) {
+            strokeRutArc(128, 0, rut1, Math.PI / 2, Math.PI);
+            strokeRutArc(128, 0, rut2, Math.PI / 2, Math.PI);
+          } else if (hasE && hasS) {
+            strokeRutArc(128, 128, rut1, Math.PI, Math.PI * 1.5);
+            strokeRutArc(128, 128, rut2, Math.PI, Math.PI * 1.5);
+          } else if (hasS && hasW) {
+            strokeRutArc(0, 128, rut1, Math.PI * 1.5, Math.PI * 2);
+            strokeRutArc(0, 128, rut2, Math.PI * 1.5, Math.PI * 2);
+          } else if (hasW && hasN) {
+            strokeRutArc(0, 0, rut1, 0, Math.PI / 2);
+            strokeRutArc(0, 0, rut2, 0, Math.PI / 2);
+          }
+        } else if (count >= 3) {
+          // T-junctions and 4-way crossroads: draw arm ruts cleanly to the hub + curved turn blends
+          if (hasN) {
+            ctx.fillRect(rut1 - rutW / 2, 0, rutW, pad + 10);
+            ctx.fillRect(rut2 - rutW / 2, 0, rutW, pad + 10);
+          }
+          if (hasS) {
+            ctx.fillRect(rut1 - rutW / 2, 128 - pad - 10, rutW, pad + 10);
+            ctx.fillRect(rut2 - rutW / 2, 128 - pad - 10, rutW, pad + 10);
+          }
+          if (hasW) {
+            ctx.fillRect(0, rut1 - rutW / 2, pad + 10, rutW);
+            ctx.fillRect(0, rut2 - rutW / 2, pad + 10, rutW);
+          }
+          if (hasE) {
+            ctx.fillRect(128 - pad - 10, rut1 - rutW / 2, pad + 10, rutW);
+            ctx.fillRect(128 - pad - 10, rut2 - rutW / 2, pad + 10, rutW);
+          }
+          if (hasN && hasS) {
+            ctx.fillRect(rut1 - rutW / 2, 0, rutW, 128);
+            ctx.fillRect(rut2 - rutW / 2, 0, rutW, 128);
+          }
+          if (hasW && hasE) {
+            ctx.fillRect(0, rut1 - rutW / 2, 128, rutW);
+            ctx.fillRect(0, rut2 - rutW / 2, 128, rutW);
+          }
+          if (hasN && hasE) strokeRutArc(128, 0, rut1, Math.PI / 2, Math.PI);
+          if (hasE && hasS) strokeRutArc(128, 128, rut1, Math.PI, Math.PI * 1.5);
+          if (hasS && hasW) strokeRutArc(0, 128, rut1, Math.PI * 1.5, Math.PI * 2);
+          if (hasW && hasN) strokeRutArc(0, 0, rut1, 0, Math.PI / 2);
+        }
+        ctx.restore();
 
         // Speckled gravel aggregate
         let seed = 3141 + m * 97;
