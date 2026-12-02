@@ -28,9 +28,9 @@ function clipRow(entries, row) {
 }
 
 /**
- * Builds the 40x40 Showcase Map on top of Mission 16 (Berlin: Brandenburg Gate),
- * featuring the Brandenburg Gate, Victory Column, Tiergarten forest & lake,
- * wide avenues and a railway along the north edge for the showcase highlights.
+ * Builds the 40x40 Showcase Map on top of Mission 16 (Berlin: Brandenburg Gate): Tiergarten
+ * forest & lake, wide avenues and a railway along the north edge for the showcase highlights.
+ * The mission's landmarks (Brandenburg Gate, Victory Column) are left out.
  */
 export function buildShowcaseMapDefinition() {
   const terrain = {};
@@ -39,6 +39,8 @@ export function buildShowcaseMapDefinition() {
   }
   // No sandbags: two of the mission's sandbag walls sit on the scene 1 convoy avenue (row 18).
   terrain.sandbags = [];
+  // No landmarks: the showcase map keeps only ordinary city blocks, parks and roads.
+  terrain.landmark = [];
   // An edge-to-edge railway is a transit track: the armored train enters from one map edge and
   // leaves through the other (TrainController).
   terrain.rail = [[SHOWCASE_RAIL_ROW, 0, 1, 40]];

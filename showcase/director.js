@@ -55,15 +55,20 @@ export class ShowcaseDirector extends ScenarioDirector {
     const { engine } = this;
     engine.setHardMode(this.hardMode);
     engine.setMissileFpvEnabled(Boolean(missileFpv));
-    engine.missileAmmo = missiles;
-    engine.apsAmmo = [0, 0, 0, 0];
-    if (aps > 0) engine.addApsRounds(aps);
+    // A scene with missiles or APS charges also installs the ATGM pod / APS module: without the
+    // module the ammunition cannot be used (and the pod is missing from the tank model).
+    engine.atgmOwned = missiles > 0;
+    engine.apsOwned = aps > 0;
     engine.reconDroneOwned = reconDrone;
     engine.reconDroneCooldown = 0;
-    engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
     engine.temporaryCredits = SHOWCASE_CREDITS;
     engine.applyUpgrades({ cannon, chassis, frame, engine: eng, armor });
     engine.recomputePlayerStats(false);
+    // Magazines are filled after the frame is fitted, since the frame sets their capacity.
+    engine.missileAmmo = Math.min(missiles, engine.getPlayerMaxMissileAmmo());
+    engine.apsAmmo = [0, 0, 0, 0];
+    if (aps > 0) engine.addApsRounds(Math.min(aps, engine.getPlayerMaxApsAmmo()));
+    engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
     engine.playerHp = engine.playerMaxHp;
     engine.syncApsVisuals?.();
     engine.emitHudUpdate?.();
@@ -113,6 +118,10 @@ export class ShowcaseDirector extends ScenarioDirector {
     }
     if ((engine.cannonAmmo ?? 0) < 10) {
       engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
+    }
+    // The ATGM magazine refills once empty, so a gunship can always be brought down.
+    if (engine.atgmOwned && (engine.missileAmmo ?? 0) <= 0) {
+      engine.missileAmmo = engine.getPlayerMaxMissileAmmo();
     }
 
     if (this.fadeState === 'fading_out') {
@@ -329,11 +338,11 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    // 5. Oil Depot Raid (east: fuel barrels and oil slicks at rows 14..15, walled courtyard rows 9..13)
+    // 5. Oil Depot Raid (east: fuel barrels and oil slicks at rows 14..15, forest behind them at cols 33..35)
     // An ARMOR guards the depot next to the barrels, an ENGINEER pulls up behind it (once the fight
-    // starts its support AI welds the damaged guard) and a STANDARD covers from the north. A JAMMER hides in the walled courtyard where no gun can reach it: the
-    // recon drone finds it and an air strike finishes it. Shooting the barrels sets off a chain
-    // explosion and burning oil.
+    // starts its support AI welds the damaged guard) and a STANDARD covers from the north. A JAMMER
+    // hides in the trees behind the barrels: the recon drone finds it and an air strike finishes it.
+    // Shooting the barrels sets off a chain explosion and burning oil.
     const oilDepotRaid = {
       setup: () => {
         this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, aps: 4, reconDrone: true });
@@ -342,14 +351,14 @@ export class ShowcaseDirector extends ScenarioDirector {
         this.spawnActor('guard', EnemyClass.ARMOR, 14, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
         this.spawnActor('welder', EnemyClass.ENGINEER, 12, 28, { hullAngle: Math.PI / 2 });
         this.spawnActor('std', EnemyClass.STANDARD, 8, 31, { hullAngle: Math.PI, fireDelay: 1.0 });
-        this.spawnActor('jammer', EnemyClass.JAMMER, 10, 33, { hullAngle: 0 });
+        this.spawnActor('jammer', EnemyClass.JAMMER, 15, 35, { hullAngle: -Math.PI / 2 });
         engine.setStatusBanner('HIGHLIGHT 05 // OIL DEPOT RAID: RECON DRONE [3] & AIR STRIKE [4]', 3.0);
       },
       update: (t, dt) => {
         const { guard, welder, std } = this.actors;
         const squad = [guard, welder, std];
         const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
-        // The jammer stays put in its courtyard; the depot crew fights on with its own AI.
+        // The jammer stays put in the trees; the depot crew fights on with its own AI.
         if (contact || t > 12) this.once('depot_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
 
         this.aimAndAutoFireActor(guard, 1.7, dt);
@@ -360,7 +369,7 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    // 6. Gunship Hunt (Pariser Platz, east of the Brandenburg Gate)
+    // 6. Gunship Hunt (Pariser Platz)
     // A lone attack helicopter sweeps in from the south-east and rocket-strikes the square. Its APS
     // stops the first ATGMs; two hits bring it down (helicopter-controller.js). A STANDARD comes
     // up the boulevard behind it to keep the player moving.
@@ -382,8 +391,8 @@ export class ShowcaseDirector extends ScenarioDirector {
     };
 
     // 7. Armored Train on the Stadtbahn (railway along the north edge, row 0)
-    // An enemy armored train rolls in from the west, halts across from the player at the Victory
-    // Column for a gun duel, then rolls on; it comes back from the west until every car is wrecked.
+    // An enemy armored train rolls in from the west, halts across from the player at the Grosser
+    // Stern for a gun duel, then rolls on; it comes back from the west until every car is wrecked.
     // Its APS cars stop ATGMs, so air strikes and the cannon do the heavy work.
     let rail = null;
     const armoredTrain = {
