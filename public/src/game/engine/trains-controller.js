@@ -257,6 +257,17 @@ export class TrainController {
   }
 
   /**
+   * Scripted scenes (scenario director): takes every train off the map until the sector is loaded
+   * again. Held trains are marked `held` and never return.
+   */
+  holdAllTrains() {
+    for (const train of this.trains) {
+      this._holdOffscreen(train);
+      train.held = true;
+    }
+  }
+
+  /**
    * Called when a dispatched train leaves the map or is wrecked: the next live train in the
    * rotation (possibly the same one) enters after the leaving train's `respawnSec` pause.
    */

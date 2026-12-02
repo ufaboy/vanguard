@@ -10,7 +10,10 @@ import { EnemyClass, GameStatus, TileType } from '../public/src/game/types.js';
  *   when they have line-of-sight; some are handed to their own AI mid-scene.
  * - Showcase-only rules: player HP never drops below 30%, cannon ammo refills, every air support is
  *   unlocked (top rank, recon drone owned) and battle credits never run out.
- * - Transitions to the next highlight 3.0 seconds after the last enemy tank in the scene is destroyed.
+ * - Gunship scenes call in enemy attack helicopters; the armored train runs on the railway along the
+ *   north edge only in its own scene (every other scene holds it offscreen).
+ * - Transitions to the next highlight 3.0 seconds after the last enemy (tank, gunship or armored
+ *   train) in the scene is gone.
  */
 /** Battle credits for the reel: enough to call every kind of air support again and again. */
 const SHOWCASE_CREDITS = 1_000_000;
@@ -52,15 +55,20 @@ export class ShowcaseDirector extends ScenarioDirector {
     const { engine } = this;
     engine.setHardMode(this.hardMode);
     engine.setMissileFpvEnabled(Boolean(missileFpv));
-    engine.missileAmmo = missiles;
-    engine.apsAmmo = [0, 0, 0, 0];
-    if (aps > 0) engine.addApsRounds(aps);
+    // A scene with missiles or APS charges also installs the ATGM pod / APS module: without the
+    // module the ammunition cannot be used (and the pod is missing from the tank model).
+    engine.atgmOwned = missiles > 0;
+    engine.apsOwned = aps > 0;
     engine.reconDroneOwned = reconDrone;
     engine.reconDroneCooldown = 0;
-    engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
     engine.temporaryCredits = SHOWCASE_CREDITS;
     engine.applyUpgrades({ cannon, chassis, frame, engine: eng, armor });
     engine.recomputePlayerStats(false);
+    // Magazines are filled after the frame is fitted, since the frame sets their capacity.
+    engine.missileAmmo = Math.min(missiles, engine.getPlayerMaxMissileAmmo());
+    engine.apsAmmo = [0, 0, 0, 0];
+    if (aps > 0) engine.addApsRounds(Math.min(aps, engine.getPlayerMaxApsAmmo()));
+    engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
     engine.playerHp = engine.playerMaxHp;
     engine.syncApsVisuals?.();
     engine.emitHudUpdate?.();
@@ -94,6 +102,8 @@ export class ShowcaseDirector extends ScenarioDirector {
     engine.cameraPreset = 'ISOMETRIC';
 
     const scene = this.scenes[this.sceneIndex];
+    // The railway along the north edge stays quiet except in the armored train scene.
+    if (!scene.armoredTrain) this.holdTrains();
     scene.setup();
     engine.emitHudUpdate?.();
   }
@@ -108,6 +118,10 @@ export class ShowcaseDirector extends ScenarioDirector {
     }
     if ((engine.cannonAmmo ?? 0) < 10) {
       engine.cannonAmmo = engine.getPlayerMaxCannonAmmo?.() ?? 36;
+    }
+    // The ATGM magazine refills once empty, so a gunship can always be brought down.
+    if (engine.atgmOwned && (engine.missileAmmo ?? 0) <= 0) {
+      engine.missileAmmo = engine.getPlayerMaxMissileAmmo();
     }
 
     if (this.fadeState === 'fading_out') {
@@ -136,8 +150,11 @@ export class ShowcaseDirector extends ScenarioDirector {
     this.sceneElapsed += dt;
     scene.update(this.sceneElapsed, dt);
 
-    // Transition 3.0 seconds after the last enemy tank in the scene is destroyed
-    const anyAlive = engine.enemies.some((e) => e && e.hp > 0 && !e._removed);
+    // Transition 3.0 seconds after the last enemy (tank, gunship or armored train) in the scene is gone
+    const anyAlive =
+      engine.enemies.some((e) => e && e.hp > 0 && !e._removed) ||
+      this.helicoptersAloft() > 0 ||
+      Boolean(this.enemyArmoredTrain());
     if (!anyAlive && this.sceneElapsed > 0.5) {
       this.clearTimer += dt;
       if (this.clearTimer >= this.clearDelaySec && this.fadeState === 'idle') {
@@ -321,11 +338,11 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    // 5. Oil Depot Raid (east: fuel barrels and oil slicks at rows 14..15, walled courtyard rows 9..13)
+    // 5. Oil Depot Raid (east: fuel barrels and oil slicks at rows 14..15, forest behind them at cols 33..35)
     // An ARMOR guards the depot next to the barrels, an ENGINEER pulls up behind it (once the fight
-    // starts its support AI welds the damaged guard) and a STANDARD covers from the north. A JAMMER hides in the walled courtyard where no gun can reach it: the
-    // recon drone finds it and an air strike finishes it. Shooting the barrels sets off a chain
-    // explosion and burning oil.
+    // starts its support AI welds the damaged guard) and a STANDARD covers from the north. A JAMMER
+    // hides in the trees behind the barrels: the recon drone finds it and an air strike finishes it.
+    // Shooting the barrels sets off a chain explosion and burning oil.
     const oilDepotRaid = {
       setup: () => {
         this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, aps: 4, reconDrone: true });
@@ -334,14 +351,14 @@ export class ShowcaseDirector extends ScenarioDirector {
         this.spawnActor('guard', EnemyClass.ARMOR, 14, 30, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
         this.spawnActor('welder', EnemyClass.ENGINEER, 12, 28, { hullAngle: Math.PI / 2 });
         this.spawnActor('std', EnemyClass.STANDARD, 8, 31, { hullAngle: Math.PI, fireDelay: 1.0 });
-        this.spawnActor('jammer', EnemyClass.JAMMER, 10, 33, { hullAngle: 0 });
+        this.spawnActor('jammer', EnemyClass.JAMMER, 15, 35, { hullAngle: -Math.PI / 2 });
         engine.setStatusBanner('HIGHLIGHT 05 // OIL DEPOT RAID: RECON DRONE [3] & AIR STRIKE [4]', 3.0);
       },
       update: (t, dt) => {
         const { guard, welder, std } = this.actors;
         const squad = [guard, welder, std];
         const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
-        // The jammer stays put in its courtyard; the depot crew fights on with its own AI.
+        // The jammer stays put in the trees; the depot crew fights on with its own AI.
         if (contact || t > 12) this.once('depot_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
 
         this.aimAndAutoFireActor(guard, 1.7, dt);
@@ -352,7 +369,89 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    // 6. BOSS_MAMMOTH & Escort Climax Duel (Unter den Linden Boulevard rows 25..26)
+    // 6. Gunship Hunt (Pariser Platz)
+    // A lone attack helicopter sweeps in from the south-east and rocket-strikes the square. Its APS
+    // stops the first ATGMs; two hits bring it down (helicopter-controller.js). A STANDARD comes
+    // up the boulevard behind it to keep the player moving.
+    const gunshipHunt = {
+      setup: () => {
+        this.configureLoadout({ cannon: 4, chassis: 4, frame: 4, engine: 4, armor: 4, aps: 8, missiles: 10 });
+        this.placePlayer(23, 20, Math.PI, Math.PI);
+        this.frameCamera(Math.PI * 0.25, 30);
+        this.spawnActor('std', EnemyClass.STANDARD, 25, 34, { hullAngle: -Math.PI / 2, fireDelay: 1.4 });
+        engine.setStatusBanner('HIGHLIGHT 06 // GUNSHIP HUNT: ATGM [RIGHT CLICK / SPACE]', 3.0);
+      },
+      update: (t, dt) => {
+        const { std } = this.actors;
+        if (t > 1.0) this.once('gunship', () => this.callHelicopter({ fromRow: 34, fromCol: 48, hoverRow: 30, hoverCol: 26 }));
+        if (std && (std.hp < std.maxHp || t > 14)) this.once('std_fight', () => this.setBehavior(std, 'default'));
+        if (t > 5.0) this.followActorRoute(std, [[25, 24]], dt, 0.55);
+        this.aimAndAutoFireActor(std, 1.6, dt);
+      },
+    };
+
+    // 7. Armored Train on the Stadtbahn (railway along the north edge, row 0)
+    // An enemy armored train rolls in from the west, halts across from the player at the Grosser
+    // Stern for a gun duel, then rolls on; it comes back from the west until every car is wrecked.
+    // Its APS cars stop ATGMs, so air strikes and the cannon do the heavy work.
+    let rail = null;
+    const armoredTrain = {
+      armoredTrain: true,
+      setup: () => {
+        rail = { pass: 0, haltedPass: -1, haltUntil: null };
+        this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 4, armor: 5, aps: 8, missiles: 6 });
+        this.placePlayer(3, 20, Math.PI, Math.PI);
+        this.frameCamera(Math.PI * 0.25, 30);
+        // Start with the locomotive just inside the west edge instead of a long run-in.
+        const train = this.enemyArmoredTrain();
+        if (train) train.headDist = 6;
+        engine.setStatusBanner('HIGHLIGHT 07 // ARMORED TRAIN: CANNON & AIR STRIKE [4]', 3.0);
+      },
+      update: (t) => {
+        const train = this.enemyArmoredTrain();
+        if (!train) return;
+        // Every pass the train halts with its locomotive east of the player, then rolls on.
+        const headCol = this.trainHeadCol(train);
+        if (train.motion !== 0 && headCol !== null && headCol >= 24 && headCol <= 27 && rail.haltedPass !== rail.pass) {
+          rail.haltedPass = rail.pass;
+          rail.haltUntil = t + 9.0;
+          this.setTrainHalted(train, true);
+          engine.setStatusBanner('ARMORED TRAIN HALTED // ENGAGE!', 1.8);
+        } else if (train.motion === 0 && rail.haltUntil !== null && t >= rail.haltUntil) {
+          rail.haltUntil = null;
+          this.setTrainHalted(train, false);
+        }
+        // A new pass starts once the train has left the map.
+        if (train.offscreen && rail.haltedPass === rail.pass) rail.pass += 1;
+      },
+    };
+
+    // 8. Air-Land Assault (Unter den Linden, west end)
+    // A STANDARD and an ARMOR push west down the boulevard while a gunship covers them from the
+    // air. On contact the tanks fight on with their own AI.
+    const airLandAssault = {
+      setup: () => {
+        this.configureLoadout({ cannon: 5, chassis: 4, frame: 4, engine: 5, armor: 4, aps: 10, missiles: 10, missileFpv: true });
+        this.placePlayer(26, 6, Math.PI / 2, Math.PI / 2);
+        this.frameCamera(Math.PI * 0.25, 29);
+        this.spawnActor('std', EnemyClass.STANDARD, 25, 28, { hullAngle: -Math.PI / 2, fireDelay: 1.2 });
+        this.spawnActor('armor', EnemyClass.ARMOR, 26, 31, { hullAngle: -Math.PI / 2, fireDelay: 1.5 });
+        engine.setStatusBanner('HIGHLIGHT 08 // AIR-LAND ASSAULT: ATGM FPV [V]', 3.0);
+      },
+      update: (t, dt) => {
+        const { std, armor } = this.actors;
+        const squad = [std, armor];
+        const contact = squad.some((tank) => tank && (tank.hp < tank.maxHp || !this.isLive(tank)));
+        if (contact || t > 16) this.once('assault_fight', () => squad.forEach((tank) => this.setBehavior(tank, 'default')));
+        if (t > 3.0) this.once('gunship', () => this.callHelicopter({ fromRow: 18, fromCol: 48, hoverRow: 31, hoverCol: 13 }));
+        this.followActorRoute(std, [[25, 15]], dt, 0.55);
+        this.aimAndAutoFireActor(std, 1.5, dt);
+        if (t > 1.5) this.followActorRoute(armor, [[26, 18]], dt, 0.5);
+        this.aimAndAutoFireActor(armor, 1.8, dt);
+      },
+    };
+
+    // 9. BOSS_MAMMOTH & Escort Climax Duel (Unter den Linden Boulevard rows 25..26)
     const bossMammoth = {
       setup: () => {
         this.configureLoadout({
@@ -395,6 +494,6 @@ export class ShowcaseDirector extends ScenarioDirector {
       },
     };
 
-    return [forestAmbush, urbanBreach, tiergartenFire, hqSiege, oilDepotRaid, bossMammoth];
+    return [forestAmbush, urbanBreach, tiergartenFire, hqSiege, oilDepotRaid, gunshipHunt, armoredTrain, airLandAssault, bossMammoth];
   }
 }

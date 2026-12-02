@@ -118,6 +118,27 @@ function wallEntryPoint(engine, cell, p) {
   return { x: centre.x + entry.dx, z: centre.z + entry.dz };
 }
 
+const HOMING_SEEKER_HALF_ANGLE = Math.PI * 0.55;
+
+/**
+ * Steers a homing missile toward `(tx, tz)` while the target remains within its
+ * forward seeker cone; drops homing lock on overshoot so missed missiles fly
+ * straight past instead of orbiting the target.
+ */
+function steerHomingProjectile(engine, p, tx, tz, dt, turnGain = 2.4) {
+  const curAngle = Math.atan2(p.vx, p.vz);
+  const targetAngle = Math.atan2(tx - p.x, tz - p.z);
+  const diff = Math.atan2(Math.sin(targetAngle - curAngle), Math.cos(targetAngle - curAngle));
+  if (Math.abs(diff) > HOMING_SEEKER_HALF_ANGLE) {
+    p.isHoming = false;
+    return;
+  }
+  const nextAngle = engine.lerpAngle(curAngle, targetAngle, turnGain * dt);
+  p.vx = Math.sin(nextAngle) * p.speed;
+  p.vz = Math.cos(nextAngle) * p.speed;
+  p.mesh.rotation.y = nextAngle;
+}
+
 /** Manages projectiles, homing missiles, trails, impact resolution, and laser fadeout. */
 export class ProjectilesController {
   constructor(engine) {
@@ -699,12 +720,7 @@ export class ProjectilesController {
           p.targetX != null &&
           p.targetZ != null
         ) {
-          const curAngle = Math.atan2(p.vx, p.vz);
-          const targetAngle = Math.atan2(p.targetX - p.x, p.targetZ - p.z);
-          const nextAngle = engine.lerpAngle(curAngle, targetAngle, 2.4 * dt);
-          p.vx = Math.sin(nextAngle) * p.speed;
-          p.vz = Math.cos(nextAngle) * p.speed;
-          p.mesh.rotation.y = nextAngle;
+          steerHomingProjectile(engine, p, p.targetX, p.targetZ, dt);
         } else if (
           !p.fromPlayer &&
           p.isHoming &&
@@ -712,15 +728,7 @@ export class ProjectilesController {
           !engine.inSmoke &&
           !engine.isPointInSmoke(p.x, p.z)
         ) {
-          const curAngle = Math.atan2(p.vx, p.vz);
-          const targetAngle = Math.atan2(
-            engine.playerX - p.x,
-            engine.playerZ - p.z
-          );
-          const nextAngle = engine.lerpAngle(curAngle, targetAngle, 2.4 * dt);
-          p.vx = Math.sin(nextAngle) * p.speed;
-          p.vz = Math.cos(nextAngle) * p.speed;
-          p.mesh.rotation.y = nextAngle;
+          steerHomingProjectile(engine, p, engine.playerX, engine.playerZ, dt);
         }
         let turn = Math.atan2(p.vx, p.vz) - headingBefore;
         turn = Math.atan2(Math.sin(turn), Math.cos(turn));
