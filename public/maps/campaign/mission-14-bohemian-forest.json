@@ -10,6 +10,7 @@
   "playerSpawnCell": {"row":35,"col":19},
   "baseCell": {"row":39,"col":19},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
+  "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
   "completionReward": {"credits":680},
   "environment": {"theme":"forest","tint":"#a8b8c0","fogColor":"#3a4850","groundColor":"#566454"},
   "design": {

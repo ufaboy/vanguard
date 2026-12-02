@@ -11,6 +11,7 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":4,"col":19},"name":"Montjuic Castle Battery","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
+  "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
   "completionReward": {"credits":1300},
   "environment": {"theme":"coast","tint":"#d2dfd6","fogColor":"#455863","groundColor":"#6e7a6d"},
   "design": {
