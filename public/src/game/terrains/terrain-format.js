@@ -21,6 +21,7 @@ const SURFACE_NAME_TO_TILE = Object.freeze({
   gravel: TileType.GRAVEL,
   mud: TileType.MUD,
   pavers: TileType.PAVERS,
+  oil: TileType.OIL_SLICK,
 });
 
 const OBJECT_NAME_TO_TILE = Object.freeze({
@@ -33,7 +34,6 @@ const OBJECT_NAME_TO_TILE = Object.freeze({
   crater: TileType.CRATER,
   water_tower: TileType.WATER_TOWER,
   bridge: TileType.BRIDGE,
-  oil: TileType.OIL_SLICK,
   house1: TileType.HOUSE_1,
   house2: TileType.HOUSE_2,
   enemy_base: TileType.ENEMY_BASE,

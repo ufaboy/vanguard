@@ -21,6 +21,7 @@ const TILE_TO_SURFACE_NAME = new Map([
   [TileType.GRAVEL, 'gravel'],
   [TileType.MUD, 'mud'],
   [TileType.PAVERS, 'pavers'],
+  [TileType.OIL_SLICK, 'oil'],
 ]);
 
 const TILE_TO_OBJECT_NAME = new Map([
@@ -33,7 +34,6 @@ const TILE_TO_OBJECT_NAME = new Map([
   [TileType.CRATER, 'crater'],
   [TileType.WATER_TOWER, 'water_tower'],
   [TileType.BRIDGE, 'bridge'],
-  [TileType.OIL_SLICK, 'oil'],
   [TileType.HOUSE_1, 'house1'],
   [TileType.HOUSE_2, 'house2'],
   [TileType.CONTAINER, 'container'],

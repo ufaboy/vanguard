@@ -5,7 +5,17 @@ import { PLACEABLE_LANDMARKS } from '/public/src/game/terrains/landmarks.js';
 export const GRID_SIZE = 40;
 export const TILE_SIZE = 2.0;
 
-export const SURFACES = [
+/** Sort palette entries alphabetically by `name`, keeping `Empty` clearers (`tile === null` / `kind === null`) first. */
+function sortPalette(items) {
+  return [...items].sort((a, b) => {
+    const aEmpty = a.tile === null || a.kind === null;
+    const bEmpty = b.tile === null || b.kind === null;
+    if (aEmpty !== bEmpty) return aEmpty ? -1 : 1;
+    return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+  });
+}
+
+export const SURFACES = sortPalette([
   { tile: TileType.GROUND, char: '.', name: 'Ground', color: '#64748b' },
   { tile: TileType.SAND, char: 'S', name: 'Sand', color: '#eab308' },
   { tile: TileType.SNOW, char: '*', name: 'Snow', color: '#e2e8f0' },
@@ -22,10 +32,11 @@ export const SURFACES = [
   { tile: 'railTJunction', char: 'T3', name: 'Rail T-Junction Right', sub: 'Straight + 90° right turnout (Space to rotate)', color: '#71717a' },
   { tile: 'railTJunctionLeft', char: 'T3L', name: 'Rail T-Junction Left', sub: 'Straight + 90° left turnout (Space to rotate)', color: '#71717a' },
   { tile: TileType.TRENCH, char: 't', name: 'Trench', color: '#292524' },
+  { tile: TileType.OIL_SLICK, char: 'L', name: 'Oil', sub: 'Flammable slip hazard', color: '#1e1b4b' },
   { tile: 'railCurve', char: 'C3', name: 'Rail Curve (3×3)', sub: 'Gentle 90° track turn (Space to rotate)', color: '#71717a' },
-];
+]);
 
-export const OBJECTS = [
+export const OBJECTS = sortPalette([
   { tile: null, char: '.', name: 'Empty (Clear Object)', color: '#1e293b' },
   { tile: TileType.BRICK, char: 'B', name: 'Brick Wall (4 HP)', color: '#d97706' },
   { tile: TileType.CONCRETE, char: 'C', name: 'Concrete Wall (16 HP)', color: '#94a3b8' },
@@ -51,7 +62,7 @@ export const OBJECTS = [
   { tile: 'prop:car', char: 'PC', name: 'Prop: Abandoned Car', sub: 'Crushable 3D Prop', color: '#64748b' },
   { tile: 'prop:shrub', char: 'PS', name: 'Prop: Shrub / Lavender', sub: 'Crushable 3D Prop', color: '#4ade80' },
   { tile: 'prop:barricade', char: 'PB', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
-];
+]);
 
 export const PROPS = [
   { kind: 'lamp', name: 'Prop: Streetlamp', color: '#fde047' },
@@ -61,17 +72,18 @@ export const PROPS = [
   { kind: 'barricade', name: 'Prop: Road Barricade', color: '#ef4444' },
 ];
 
-export const LANDMARKS = PLACEABLE_LANDMARKS.map((kind) => ({
-  kind,
-  name: kind.replace(/_/g, ' '),
-  color: '#f59e0b',
-}));
+export const LANDMARKS = sortPalette(
+  PLACEABLE_LANDMARKS.map((kind) => ({
+    kind,
+    name: kind.replace(/_/g, ' '),
+    color: '#f59e0b',
+  }))
+);
 
-export const DECORATIONS = [
+export const DECORATIONS = sortPalette([
   { kind: null, group: 'clear', name: 'Empty (Clear Deco)', sub: 'Clear decal on cell', color: '#1e293b' },
   { kind: 'gravel_road', group: 'decal', name: 'Gravel Road', sub: 'Ground, Sand, Grass, Pavers, Swamp, Mud', color: '#78716c' },
   { kind: 'crosswalk', group: 'decal', name: 'Crosswalk', sub: 'Road only', color: '#e2e8f0' },
-  { kind: 'oil', tile: TileType.OIL_SLICK, group: 'object_deco', name: 'Oil', sub: 'Flammable slip hazard', color: '#1e1b4b' },
   { kind: 'parking', group: 'decal', name: 'Parking Bay', color: '#94a3b8' },
   { kind: 'manhole', group: 'decal', name: 'Manhole', color: '#475569' },
   { kind: 'loading', group: 'decal', name: 'Loading Zone', color: '#f59e0b' },
@@ -80,7 +92,7 @@ export const DECORATIONS = [
   { kind: 'chevron', group: 'decal', name: 'Chevron', color: '#fb923c' },
   { kind: 'drain_grate', group: 'decal', name: 'Drain Grate', color: '#64748b' },
   { kind: 'label', group: 'decal', name: 'District Label', color: '#a855f7' },
-];
+]);
 
 export const SURFACE_CHAR_TO_TILE = {
   '.': TileType.GROUND,

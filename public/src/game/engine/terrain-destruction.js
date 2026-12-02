@@ -502,6 +502,9 @@ export class TerrainDestructionController {
     cell.hp = 0;
     engine.blocksDestroyed++;
     this.convertCellToCrater(cell);
+    if (cell.surface === TileType.OIL_SLICK && !cell.isBurning) {
+      this.igniteOilSlick(cell);
+    }
 
     sound.playEnvironmentalExplosion({ x, z });
     engine.screenShake = Math.max(engine.screenShake, 0.75);

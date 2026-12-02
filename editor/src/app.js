@@ -488,14 +488,6 @@ class MapEditorApp {
         return this._clearDecorationsAt(r, c);
       }
       const surf = this.state.surfaceGrid[r][c];
-      if (this.selectedDecoration === 'oil') {
-        if (!canPlaceOnSurface(TileType.OIL_SLICK, surf) || this.state.objectGrid[r][c] === TileType.OIL_SLICK) {
-          return false;
-        }
-        this.state.objectGrid[r][c] = TileType.OIL_SLICK;
-        this.viewport.updateCell(r, c, false);
-        return true;
-      }
       if (
         this.selectedDecoration === 'gravel_road' &&
         ![
@@ -1798,6 +1790,11 @@ class MapEditorApp {
 
   _clearDecorationsAt(r, c) {
     let removed = false;
+    if (this.state.surfaceGrid[r]?.[c] === TileType.OIL_SLICK) {
+      this.state.surfaceGrid[r][c] = TileType.EMPTY;
+      this.viewport.updateCell(r, c, false);
+      removed = true;
+    }
     if (this.state.objectGrid[r]?.[c] === TileType.OIL_SLICK) {
       this.state.objectGrid[r][c] = null;
       this.viewport.updateCell(r, c, false);
@@ -2225,7 +2222,7 @@ class MapEditorApp {
     const o = this.state.objectGrid[cell.row][cell.col];
     $('info-surface').textContent = SURFACE_BY_TILE.get(s)?.name || String(s);
     $('info-object').textContent =
-      o === null || o === TileType.OIL_SLICK ? 'None' : OBJECT_BY_TILE.get(o)?.name || String(o);
+      o === null ? 'None' : OBJECT_BY_TILE.get(o)?.name || String(o);
 
     const extras = [];
     if (this.state.playerSpawnCell.row === cell.row && this.state.playerSpawnCell.col === cell.col) {
@@ -2254,7 +2251,6 @@ class MapEditorApp {
 
     const cellDeco = this._getCellDecorations(cell.row, cell.col);
     const decoParts = [
-      ...(o === TileType.OIL_SLICK ? ['oil'] : []),
       ...cellDeco.decals.map((d) => `decal:${d.kind}`),
       ...cellDeco.paths.map((p) => `path:${p.surface}${p.marking && p.marking !== 'none' ? `(${p.marking})` : ''}`),
       ...cellDeco.exclusions.map(() => 'excl'),

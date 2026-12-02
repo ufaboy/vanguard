@@ -978,7 +978,7 @@ export class ProjectilesController {
           engine.damageTileCell(cell, trDmg, p.x, p.z, p.fromPlayer);
           engine.removeProjectile(i);
           continue;
-        } else if (cell.type === TileType.OIL_SLICK && p.isFlame) {
+        } else if ((cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) && p.isFlame) {
           engine.terrainDestruction.igniteOilSlick(cell);
         } else if (p.isFlame && cell.type === TileType.FOREST) {
           engine.destroyTileCell(cell);

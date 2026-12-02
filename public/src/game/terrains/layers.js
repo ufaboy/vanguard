@@ -24,6 +24,7 @@ const SURFACE_TILE_SET = new Set([
   TileType.GRAVEL,
   TileType.MUD,
   TileType.PAVERS,
+  TileType.OIL_SLICK,
 ]);
 
 const WALL_TILE_SET = new Set([
@@ -53,7 +54,6 @@ const DECORATION_TILE_SET = new Set([
   TileType.BOXES,
   TileType.TRANSFORMER,
   TileType.SANDBAGS,
-  TileType.OIL_SLICK,
 ]);
 
 const DRY_SOLID_SURFACES = new Set([
@@ -95,6 +95,7 @@ const BARREL_SURFACES = new Set([
   TileType.GRAVEL,
   TileType.MUD,
   TileType.PAVERS,
+  TileType.OIL_SLICK,
 ]);
 
 const BRIDGE_SURFACES = new Set([

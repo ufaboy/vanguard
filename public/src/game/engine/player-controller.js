@@ -543,7 +543,8 @@ export class PlayerController {
     engine.inForest = currentCell?.type === TileType.FOREST && !currentCell?.isBurning;
     engine.inSmoke =
       engine.isPointInSmoke(engine.playerX, engine.playerZ) ||
-      (currentCell?.type === TileType.OIL_SLICK && Boolean(currentCell?.isBurning));
+      ((currentCell?.surface === TileType.OIL_SLICK || currentCell?.type === TileType.OIL_SLICK) &&
+        Boolean(currentCell?.isBurning));
 
     const waterSpeedMult = engine.onWater && !canHover
       ? (engine.playerStats.canCrossWater ? (engine.playerStats.waterSpeedMultiplier || 1.0) : 0.6)
