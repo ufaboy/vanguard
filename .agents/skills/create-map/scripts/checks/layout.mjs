@@ -1,9 +1,8 @@
-#!/usr/bin/env node
+// Layout hygiene: road stubs, objects cutting roads, decoration on solid tiles, railroad rules.
 import fs from 'node:fs';
-import path from 'node:path';
-import { effectiveLayout, cellInfo, toTerrainMap } from './layered-layout.mjs';
-import { unpackTerrain } from '../../../../public/src/game/terrains/terrain-format.js';
-import { validateRailroadLayout } from '../../../../public/src/game/terrains/rail-rules.js';
+import { effectiveLayout, cellInfo, toTerrainMap } from '../layered-layout.mjs';
+import { unpackTerrain } from '../../../../../public/src/game/terrains/terrain-format.js';
+import { validateRailroadLayout } from '../../../../../public/src/game/terrains/rail-rules.js';
 
 // Flat ground a decal may sit on (effectiveLayout tokens): ground, road, pavers, gravel, crater, oil, swamp, ice, sand, stone, snow, mud.
 const DECAL_GROUND = new Set(['.', 'R', 'p', 'g', 'K', 'L', 'M', 'I', 'S', '^', '*', 'm']);
@@ -191,13 +190,4 @@ export function auditMap(filePath) {
   }
 
   return { mapId: map.mapId, name: map.name, issues };
-}
-
-const target = process.argv[2];
-if (target) {
-  const res = auditMap(path.resolve(target));
-  console.log(`${res.mapId} (${res.name}): ${res.issues.length} issue(s)`);
-  for (const iss of res.issues) {
-    console.log(`  [${iss.type}] ${iss.message}`);
-  }
 }

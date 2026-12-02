@@ -1,8 +1,6 @@
 // Read-only tactical heuristics for a 40x40 map: empty areas, single-spot overwatch, ambush cover per sector.
-// Usage: node .agents/skills/create-map/scripts/tactics-check.mjs <map-json-path>
-import fs from 'node:fs';
-import { cellInfo } from './layered-layout.mjs';
-import { TileType } from '../../../../public/src/game/terrains/surfaces.js';
+import { cellInfo } from '../layered-layout.mjs';
+import { TileType } from '../../../../../public/src/game/terrains/surfaces.js';
 
 const SIZE = 40;
 const SIGHT_CELLS = 14; // player sight 28 world units / 2 per cell (vehicles/tanks.js)
@@ -114,11 +112,4 @@ export function tacticsCheck(map) {
   if (blockedGap.length) issues.push(`[hq_cover] drive-up row ${br - 1} is blocked at cols ${blockedGap.join(', ')}`);
   if (!passable(br - 1, bc - 2) && !passable(br - 1, bc + 3)) issues.push(`[hq_cover] drive-up row ${br - 1} has no open side entry (cols ${bc - 2} / ${bc + 3})`);
   return { routes: routes.map(({ id, length, reachesBase }) => ({ id, length, reachesBase })), bestOverwatch: best, coverBySector: sectors, issues };
-}
-
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'))) {
-  const map = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-  const res = tacticsCheck(map);
-  console.log(JSON.stringify({ ...res, bestOverwatch: res.bestOverwatch && { ...res.bestOverwatch, share: +res.bestOverwatch.share.toFixed(2), perRoute: res.bestOverwatch.perRoute.map((s) => +s.toFixed(2)) } }, null, 1));
-  console.log(`${res.issues.length} issue(s)`);
 }

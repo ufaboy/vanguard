@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectMap } from '../.agents/skills/create-map/scripts/inspect-map.mjs';
+import { inspectMap } from '../.agents/skills/create-map/scripts/checks/contract.mjs';
 import { cellInfo, effectiveLayout } from '../.agents/skills/create-map/scripts/layered-layout.mjs';
 import { normalizeMapDefinition } from '../public/src/game/levels.js';
 

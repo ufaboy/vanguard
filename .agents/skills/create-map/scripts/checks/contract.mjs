@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { effectiveLayout as flattenLayout, cellInfo, toTerrainMap } from './layered-layout.mjs';
+import { effectiveLayout as flattenLayout, cellInfo, toTerrainMap } from '../layered-layout.mjs';
 
-// Read-only checks for a shipped map (`terrain`) or an authoring draft (`surfaceLayout` / `objectLayout`).
+// Game contract: spawn, HQ, reachable entrances and patrols, breaches, roster vs campaign plan, decoration. Read-only checks for a shipped map (`terrain`) or an authoring draft (`surfaceLayout` / `objectLayout`).
 export async function inspectMap(projectRoot, mapPath) {
   const filename = path.resolve(projectRoot, mapPath);
   const map = JSON.parse(await fs.readFile(filename, 'utf8'));
@@ -170,16 +170,4 @@ export async function inspectMap(projectRoot, mapPath) {
   if (isolated) warnings.push(`${isolated} disconnected stock-track cells: inspect whether they are intentional scenery or a trap.`);
   if (edgeC >= (size * 4 - 4) * 0.35) warnings.push('Outer perimeter has excessive Concrete (C): avoid wrapping the map in a concrete box.');
   return { mapId: map.mapId, regularEnemies: pool.length, initial, maxConcurrent: cap, openCells: open, reachableCells: reached.size, solidCells: solid, errors, warnings };
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const [projectArg, mapArg] = process.argv.slice(2);
-  if (!projectArg || !mapArg) { console.error('Usage: node inspect-map.mjs <project-root> <map-json-path>'); process.exitCode = 2; }
-  else {
-    try {
-      const result = await inspectMap(path.resolve(projectArg), mapArg);
-      console.log(JSON.stringify(result, null, 2));
-      if (result.errors.length) process.exitCode = 1;
-    } catch (error) { console.error(error.message); process.exitCode = 2; }
-  }
 }

@@ -14,7 +14,7 @@ Follow the repository's AGENTS.md. Treat current code as the runtime contract; d
 - **Theme** (required): a real place or a generic setting.
 - **Game mode** (required): `extermination`, `stronghold_assault` or `base_defense`. If the user did not give one, **ask** in the brief step — never guess.
 - **Output path** (optional): default `public/maps/drafts/<slug>.json` (kebab-case slug of the map name).
-- **Rewrite of an existing map** (only when the user asks): the output path is that map's file. Keep its `mapId`, `id`, `name`, `subtitle`, `objective`, `gameMode` and reward unless the user asks otherwise. Keep the encounter `label` texts when they still fit (they are translated in `public/src/i18n/locales/*/maps.js`; changed text needs new entries). Match the roster and deployment to the mission's `enemyRoster` / `deploymentPlan` in `public/src/game/campaign.js` (`inspect-map` checks this). If the mission's `briefing` / `layout` text in `campaign.js` describes the old layout, say so and offer to update it in English and every locale.
+- **Rewrite of an existing map** (only when the user asks): the output path is that map's file. Keep its `mapId`, `id`, `name`, `subtitle`, `objective`, `gameMode` and reward unless the user asks otherwise. Keep the encounter `label` texts when they still fit (they are translated in `public/src/i18n/locales/*/maps.js`; changed text needs new entries). Match the roster and deployment to the mission's `enemyRoster` / `deploymentPlan` in `public/src/game/campaign.js` (`check-map.mjs` checks this). If the mission's `briefing` / `layout` text in `campaign.js` describes the old layout, say so and offer to update it in English and every locale.
 
 ## Map file formats
 
@@ -24,7 +24,7 @@ Follow the repository's AGENTS.md. Treat current code as the runtime contract; d
   - `node .agents/skills/create-map/scripts/pack-map.mjs <draft.json> <map.json>`: draft → shipped map (bridge spans and building styles recomputed like the editor).
   - `node .agents/skills/create-map/scripts/pack-map.mjs --unpack <map.json> <draft.json>`: shipped map → draft, to rewrite an existing map. Rail bridges, containers / locomotives and authored powerups are not round-tripped; it warns when a map has them.
   - After packing, always run `node scripts/bake-map.mjs <map.json>` and then `node scripts/bake-map.mjs --check <map.json>`.
-- Every check script below accepts either format and judges cells with the game's tile catalog (`isTilePassable`, `blocksProjectiles`), so run them on the draft while you iterate and on the shipped file at the end.
+- `check-map.mjs` (step 8) accepts either format and judges cells with the game's tile catalog (`isTilePassable`, `blocksProjectiles`), so run it on the draft while you iterate and on the shipped file at the end.
 
 ## Workflow
 
@@ -110,12 +110,16 @@ Gameplay wins over realism, but resolve conflicts by moving, compressing or addi
 ### 8. Verify with scripts
 
 ```text
-node .agents/skills/create-map/scripts/inspect-map.mjs . <draft-or-map-json-path>
-node .agents/skills/create-map/scripts/audit-map.mjs <draft-or-map-json-path>
-node .agents/skills/create-map/scripts/tactics-check.mjs <draft-or-map-json-path>
+node .agents/skills/create-map/scripts/check-map.mjs <draft-or-map-json-path> [--json]
 ```
 
-Iterate on the draft until all three report no errors / issues, then pack it (`pack-map.mjs`), bake it (`scripts/bake-map.mjs`, then `--check`), and run the three checks once more on the shipped file. For a campaign map, `node scripts/audit-maps.mjs` compares it with every other campaign map (empty squares, cover overlap with other maps, identical patrol routes). `tactics-check` measures the tactical minimum: object-free squares (`open_area`), the best single overwatch cell in the player half (`overwatch`, using player sight and shot-blocking tiles), and ambush cover near routes per sector (`ambush`). It is a heuristic: if you keep a flagged feature on purpose, say why in the delivery report. Also check by reading the grid: entrance gaps on row 0, no full-width water line, breaches listed in `design` really exist. Scripts are evidence, not proof of realism or fun.
+It runs three sections and exits 1 on any error or issue (warnings do not fail):
+
+- **contract** (`checks/contract.mjs`): the map works in the game: player spawn and HQ, entrances / patrol / opening cells passable and reachable, no cut-off water, breaches made of brick or concrete that really shorten a route, roster and deployment limits vs `campaign.js`, `decoration` accepted by the renderer, stronghold base fortified.
+- **layout** (`checks/layout.mjs`): the map is drawn cleanly: no 1–2 cell road stubs, no object cutting a road, decoration paths and markings not on solid tiles, helipads clear, railroad rules.
+- **tactics** (`checks/tactics.mjs`): it plays well (heuristics, see below).
+
+Iterate on the draft until it prints `OK`, then pack it (`pack-map.mjs`), bake it (`scripts/bake-map.mjs`, then `--check`), and run `check-map.mjs` once more on the shipped file. For a campaign map, `node scripts/audit-maps.mjs` compares it with every other campaign map (empty squares, cover overlap with other maps, identical patrol routes). The **tactics** section measures the tactical minimum: object-free squares (`open_area`), the best single overwatch cell in the player half (`overwatch`, using player sight and shot-blocking tiles), and ambush cover near routes per sector (`ambush`). It is a heuristic: if you keep a flagged feature on purpose, say why in the delivery report. Also check by reading the grid: entrance gaps on row 0, no full-width water line, breaches listed in `design` really exist. Scripts are evidence, not proof of realism or fun.
 
 ### 9. Verify visually in the editor (required)
 

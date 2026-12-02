@@ -47,7 +47,7 @@ Choose texture size/chunking from the actual camera and renderer limits, not an 
 
 ## Placement rules that create a believable place
 
-- `helipad` needs a fully clear 3×3 pad (`.` ground, no road, no walls). `hazard_zone` sits on or beside a real hazard (`T`, `Q`, `L`, `D`, `X`). `crosswalk` belongs on `R` streets. `label`, `loading`, `manhole`, `drain_grate` and `chevron` never sit under solid objects (`audit-map.mjs` checks this).
+- `helipad` needs a fully clear 3×3 pad (`.` ground, no road, no walls). `hazard_zone` sits on or beside a real hazard (`T`, `Q`, `L`, `D`, `X`). `crosswalk` belongs on `R` streets. `label`, `loading`, `manhole`, `drain_grate` and `chevron` never sit under solid objects (the layout section of `check-map.mjs` checks this).
 - Do not draw `decoration.paths` with `marking: "dashed"` over `R` roads or walls: `R` already renders curbs and lane dividers. Use paths (`marking: "none"`) for open aprons, plazas and dirt tracks.
 
 - Put dirt at verges, entrances, and damaged walls; concentrate debris near its plausible source.
