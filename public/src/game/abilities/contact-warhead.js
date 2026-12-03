@@ -7,8 +7,25 @@ import { KAMIKAZE_BLAST } from '../constants.js';
 
 const CONTACT_WARHEAD = Object.freeze({
   /** World distance to the player that sets the warhead off (proximity trigger inside blast radius). */
-  TRIGGER_RANGE: 2.2,
+  TRIGGER_RANGE: 3.0,
 });
+
+function detonateWarhead(tank, game) {
+  game.detonateExplosionAt(
+    tank.x,
+    tank.z,
+    KAMIKAZE_BLAST.RADIUS,
+    KAMIKAZE_BLAST.DAMAGE,
+    false,
+    { forceTrack: 'chassis' },
+    false,
+    KAMIKAZE_BLAST.PENETRATION,
+    'WARHEAD',
+    null,
+    { damageAll: true, excludeEnemy: tank }
+  );
+  return true;
+}
 
 export const contactWarhead = Object.freeze({
   id: 'contactWarhead',
@@ -17,17 +34,8 @@ export const contactWarhead = Object.freeze({
   contactRange: CONTACT_WARHEAD.TRIGGER_RANGE,
 
   /** Detonates at the tank; the engine then removes the tank without a kill reward. */
-  onContact(tank, game) {
-    game.detonateExplosionAt(
-      tank.x,
-      tank.z,
-      KAMIKAZE_BLAST.RADIUS,
-      KAMIKAZE_BLAST.DAMAGE,
-      false,
-      null,
-      false,
-      KAMIKAZE_BLAST.PENETRATION
-    );
-    return true;
-  },
+  onContact: detonateWarhead,
+
+  /** Dead-man's switch: detonates when destroyed by gunfire, damaging player, allies, and cover. */
+  onDestroyed: detonateWarhead,
 });

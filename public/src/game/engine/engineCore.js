@@ -1753,8 +1753,8 @@ export class TankGameEngine {
     this.explosions.detonateThermobaricAt(x, z, radius, damage, fromPlayer);
   }
 
-  detonateExplosionAt(x, z, radius, damage, fromPlayer, componentHit = null, isEnvironmental = false, penetration = 0, sourceWeapon = null, airStrikeId = null) {
-    this.explosions.detonateExplosionAt(x, z, radius, damage, fromPlayer, componentHit, isEnvironmental, penetration, sourceWeapon, airStrikeId);
+  detonateExplosionAt(x, z, radius, damage, fromPlayer, componentHit = null, isEnvironmental = false, penetration = 0, sourceWeapon = null, airStrikeId = null, options = null) {
+    this.explosions.detonateExplosionAt(x, z, radius, damage, fromPlayer, componentHit, isEnvironmental, penetration, sourceWeapon, airStrikeId, options);
   }
 
   /** Armour of the hull side facing a blast centre (armour always works per side). */

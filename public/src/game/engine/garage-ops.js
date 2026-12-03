@@ -135,8 +135,12 @@ export class GarageOps {
 
   tryDamageComponent(damage, hit) {
     const e = this.engine;
-    const track = rollComponentDamage(e.upgrades, e.componentDamage,
-      e.componentDamageCooldown, { ...hit, damage });
+    const forcedTrack = hit?.forceTrack;
+    const track = forcedTrack
+      ? (COMPONENT_TRACKS.includes(forcedTrack) && (e.upgrades?.[forcedTrack] || 1) > 1 && !e.componentDamage?.[forcedTrack]
+          ? forcedTrack
+          : null)
+      : rollComponentDamage(e.upgrades, e.componentDamage, e.componentDamageCooldown, { ...hit, damage });
     if (!track) return;
     const couldCrossWater = e.playerStats?.canCrossWater;
     e.componentDamage[track] = true;

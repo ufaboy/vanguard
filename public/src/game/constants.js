@@ -386,9 +386,9 @@ export const FLAME_STREAM = Object.freeze({
 });
 
 export const KAMIKAZE_BLAST = Object.freeze({
-  RADIUS: 4.0, // Blast radius in world units (2.0 cells) upon suicide detonation
-  DAMAGE: 44, // Raw explosive damage delivered at epicenter of suicide ram
-  PENETRATION: 30, // Shaped demolition warhead armor penetration (%)
+  RADIUS: 5.0, // Blast radius in world units (2.5 cells) upon suicide or death detonation
+  DAMAGE: 60, // Raw explosive damage delivered at epicenter of warhead detonation
+  PENETRATION: 65, // Shaped demolition warhead armor penetration (%)
 });
 
 export const LAND_MINE = Object.freeze({

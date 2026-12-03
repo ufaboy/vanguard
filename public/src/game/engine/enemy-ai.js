@@ -556,7 +556,7 @@ export class EnemyAiController {
         cell?.type === TileType.CONCRETE ||
         cell?.type === TileType.HOUSE_1 ||
         cell?.type === TileType.HOUSE_2;
-    if (cell && shouldBreach && cell.hp > 0) {
+    if (e.armed !== false && cell && shouldBreach && cell.hp > 0) {
       e.breachTarget = { row: waypoint.row, col: waypoint.col, x: p.x, z: p.z };
       e.targetDirX = 0;
       e.targetDirZ = 0;
@@ -615,6 +615,7 @@ export class EnemyAiController {
         canCrossWater: Boolean(e.stats.canCrossWater),
       },
       isBoss: Boolean(e.isBoss),
+      armed: e.armed !== false,
       target,
       visible: canSeePlayer,
       distCells: hasTargetPos ? Math.hypot(tx - e.x, tz - e.z) / TILE_SIZE : Infinity,
@@ -650,10 +651,6 @@ export class EnemyAiController {
         );
         if (canSeePlayer && !probeBlocked) {
           ang = zigzagAng;
-        }
-        if (Math.floor(elapsed * 6) !== e.chargeBlinkTick) {
-          e.chargeBlinkTick = Math.floor(elapsed * 6);
-          if (e.chargeBlinkTick % 2 === 0) engine.spawnSparks(e.x, 1.2, e.z, 0xef4444, 4);
         }
       }
       e.targetDirX = Math.sin(ang);

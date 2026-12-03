@@ -939,6 +939,7 @@ export class EnemyCombatController {
         sound.playExplosion(enemy.isBoss ? 2.0 : 1.7, { x: enemy.x, z: enemy.z });
         engine.checkAndIgniteForestOnEnemyKill(enemy);
         engine.terrainDestruction?.igniteOilAt?.(enemy.x, enemy.z, enemy.isBoss ? 2.6 : 1.8);
+        enemy.contactAbility?.onDestroyed?.(enemy, engine);
         if (enemy.isBoss) {
           engine.powerupsController?.dropBossPowerUps?.(enemy.x, enemy.z);
         }

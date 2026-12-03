@@ -490,7 +490,8 @@ export class ExplosionsController {
     isEnvironmental = false,
     penetration = 0,
     sourceWeapon = null,
-    airStrikeId = null
+    airStrikeId = null,
+    options = null
   ) {
     const { engine } = this;
     if (isEnvironmental) {
@@ -585,10 +586,13 @@ export class ExplosionsController {
         (dist) => damage * (dist > radius * 0.5 ? ARTILLERY.EDGE_DAMAGE_RATIO : 1.0),
         penetration
       );
+    }
+    if (fromPlayer || options?.damageAll) {
+      const excludeEnemy = options?.excludeEnemy || null;
       const targets = [...engine.enemies];
       for (let i = targets.length - 1; i >= 0; i--) {
         const e = targets[i];
-        if (!e || e.hp <= 0) continue;
+        if (!e || e === excludeEnemy || e.hp <= 0) continue;
         const dist = Math.hypot(e.x - x, e.z - z);
         if (dist <= radius + (e.isBoss ? 1.2 : 0.7)) {
           const edgeRatio =
@@ -607,7 +611,8 @@ export class ExplosionsController {
           });
         }
       }
-    } else {
+    }
+    if (!fromPlayer) {
       const dist = Math.hypot(engine.playerX - x, engine.playerZ - z);
       if (dist <= radius + 0.65) {
         const edgeRatio =

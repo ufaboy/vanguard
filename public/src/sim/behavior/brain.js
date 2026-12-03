@@ -254,8 +254,8 @@ function planQuery(brain, ctx, query) {
     brain.approach = true;
     return true;
   }
-  // Try breach pathfinding towards target through destructible walls!
-  if (setPath(brain, ctx, target, true)) {
+  // Try breach pathfinding towards target through destructible walls (armed tanks only)!
+  if (ctx.armed !== false && setPath(brain, ctx, target, true)) {
     brain.approach = true;
     return true;
   }
@@ -271,7 +271,8 @@ function planInvestigate(brain, ctx) {
     if (setPath(brain, ctx, ctx.target)) return true;
   }
   if (planQuery(brain, ctx, { minCells: 0, maxCells: 3, los: null, travelWeight: 0.05, maxTravel: 40 })) return true;
-  return setPath(brain, ctx, ctx.target, true);
+  if (ctx.armed !== false) return setPath(brain, ctx, ctx.target, true);
+  return false;
 }
 
 function startTactic(brain, ctx, tactic, query, durationSec) {
@@ -398,7 +399,7 @@ function decideRaider(brain, ctx, cfg) {
 }
 
 function decideHunter(brain, ctx, cfg) {
-  const charging = brain.tactic === 'charge' && ctx.distCells < cfg.chargeKeepCells;
+  const charging = ctx.visible && brain.tactic === 'charge' && ctx.distCells < cfg.chargeKeepCells;
   if ((ctx.visible && ctx.distCells <= cfg.chargeBelowCells) || charging) {
     if (brain.tactic !== 'charge') startDirect(brain, 'charge');
     return null;
