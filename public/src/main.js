@@ -8,7 +8,7 @@ import {
   loadUpgrades,
   savePreferences as persistPreferences,
 } from './app/state.js';
-import { ENGINE_PAGES, parseRoute, setCurrentRoutePage, syncRoute } from './router.js';
+import { ENGINE_PAGES, parseRoute, syncRoute } from './router.js';
 import { renderGarage } from './garage-ui.js';
 import { TankGameEngine } from './game/engine/engineCore.js';
 import { pregenerateTextures } from './game/render/texture-gen.js';
@@ -626,7 +626,6 @@ function applyRoute(route) {
     });
     return;
   }
-  setCurrentRoutePage(route.page);
 
   if (route.page === 'battlefield') {
     const target = resolveBattlefieldTarget();

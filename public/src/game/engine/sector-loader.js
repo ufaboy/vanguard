@@ -165,7 +165,6 @@ export class SectorLoaderController {
 
   loadSector(sectorIdx, startPlaying = true) {
     const { engine } = this;
-    const prevSectorIdx = engine.currentSectorIndex;
     if (engine.status === GameStatus.GAME_OVER || engine.wasDefeated) {
       engine.restoreAllComponents();
       engine.wasDefeated = false;
@@ -953,6 +952,7 @@ export class SectorLoaderController {
     }
     engine.cannonAmmo = engine.getPlayerMaxCannonAmmo();
     engine.cannonBaseRearmTimer = 0;
+    engine.missileBaseRearmTimer = 0;
     engine.missileCooldown = 0;
     engine.reconDroneCooldown = 0;
     engine.reconDroneActiveTimer = 0;

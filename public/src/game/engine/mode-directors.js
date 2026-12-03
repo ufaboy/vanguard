@@ -5,7 +5,6 @@ import { EnemyClass, GameStatus, TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { breachPointToward } from '../terrains/breach-models.js';
-import { setCellObject } from '../terrains/layers.js';
 import { createSquadDirector } from '../../sim/behavior/index.js';
 import {
   CARGO_STATUS,
@@ -22,6 +21,7 @@ import {
 import {
   SURVIVAL_CONFIG,
   buildSurvivalWaveSpec,
+  canLaunchSurvivalHelicopterRaid,
   recordSurvivalRun,
 } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
@@ -73,7 +73,8 @@ export class SurvivalDirector {
     const entry = { state, wave, ready: false };
     this.wavePreload = entry;
     const classes = survivalWaveEnemyClasses(buildSurvivalWaveSpec(wave));
-    if (buildSurvivalWaveSpec(wave).helicopterRaid) {
+    const nextRaidSec = state.nextHelicopterRaidSec ?? Infinity;
+    if (nextRaidSec - state.elapsedSec <= SURVIVAL_CONFIG.WAVE_INTERVAL_SEC * 2) {
       e.helicopterController?.preloadGlbModel?.();
     }
     const loading = e.modelFactory?.ensureEnemyModels?.(classes);
@@ -169,22 +170,6 @@ export class SurvivalDirector {
     e.spawnTimer = 0.7;
     e.squadDirector = createSquadDirector({ maxAttackers: spec.maxAttackers });
 
-    if (spec.wave >= 2) {
-      this.spawnWaveSupplies(
-        SURVIVAL_CONFIG.SUPPLY_CRATES_PER_WAVE,
-        SURVIVAL_CONFIG.BARRELS_PER_WAVE
-      );
-    }
-
-    if (spec.helicopterRaid) {
-      e.helicopterController?.configureRaid?.({
-        enabled: true,
-        firstDelaySec: 8,
-        repeatIntervalSec: 0,
-        maxRaids: 1,
-      });
-    }
-
     const openingBatch = Math.min(3, spec.maxConcurrentEnemies, e.enemiesRemainingToSpawn);
     for (let i = 0; i < openingBatch; i++) {
       e.spawnEnemy();
@@ -210,51 +195,6 @@ export class SurvivalDirector {
     e.emitHudUpdate();
   }
 
-  spawnWaveSupplies(crateCount = 3, barrelCount = 2) {
-    const e = this.engine;
-    let cratesPlaced = 0;
-    for (let attempt = 0; attempt < 60 && cratesPlaced < crateCount; attempt++) {
-      const r = 4 + Math.floor(Math.random() * (GRID_SIZE - 8));
-      const c = 4 + Math.floor(Math.random() * (GRID_SIZE - 8));
-      const cell = e.grid[r]?.[c];
-      if (!cell || cell.type !== TileType.EMPTY) continue;
-      const { x, z } = e.gridToWorld(r, c);
-      if (Math.hypot(e.playerX - x, e.playerZ - z) < 3.5) continue;
-      if (e.enemies.some((enemy) => Math.hypot(enemy.x - x, enemy.z - z) < 3.0)) continue;
-      const mesh = e.modelFactory.createBoxesBlock();
-      mesh.position.set(x, 0, z);
-      e.mapGroup.add(mesh);
-      setCellObject(cell, TileType.BOXES);
-      cell.hp = 2;
-      cell.maxHp = 2;
-      cell.mesh = mesh;
-      cell.subMeshes = undefined;
-      cratesPlaced++;
-    }
-
-    let barrelsPlaced = 0;
-    for (let attempt = 0; attempt < 40 && barrelsPlaced < barrelCount; attempt++) {
-      const r = 4 + Math.floor(Math.random() * (GRID_SIZE - 8));
-      const c = 4 + Math.floor(Math.random() * (GRID_SIZE - 8));
-      const cell = e.grid[r]?.[c];
-      if (!cell || cell.type !== TileType.EMPTY) continue;
-      const { x, z } = e.gridToWorld(r, c);
-      if (Math.hypot(e.playerX - x, e.playerZ - z) < 4.5) continue;
-      if (e.enemies.some((enemy) => Math.hypot(enemy.x - x, enemy.z - z) < 3.0)) continue;
-      const barrel = e.modelFactory.createBarrelBlock();
-      barrel.position.set(x, 0, z);
-      e.mapGroup.add(barrel);
-      setCellObject(cell, TileType.BARREL);
-      cell.hp = 1;
-      cell.maxHp = 1;
-      cell.mesh = barrel;
-      cell.subMeshes = undefined;
-      cell._exploding = false;
-      barrelsPlaced++;
-    }
-    e.tileBatcher?.sync();
-  }
-
   onWaveCleared() {
     const e = this.engine;
     if (!e.survivalState || e.survivalState.currentWaveCleared) return;
@@ -278,6 +218,7 @@ export class SurvivalDirector {
     if (spec?.isBossWave && e.baseAlive) {
       e.setBasePerimeterMaterial(TileType.CONCRETE);
     }
+    this.dropWaveAirSupply(spec);
 
     e.survivalState.phase = 'intermission';
     e.survivalState.intermissionTimer = Math.max(0.5, e.survivalState.waveTimer || 0);
@@ -295,6 +236,37 @@ export class SurvivalDirector {
       4.5
     );
     e.emitHudUpdate();
+  }
+
+  /** Launches the timed helicopter raid when it is due, unless a boss is on the field or about to arrive. */
+  stepHelicopterRaids() {
+    const e = this.engine;
+    const state = e.survivalState;
+    if (!state || state.elapsedSec < (state.nextHelicopterRaidSec ?? Infinity)) return;
+    state.nextHelicopterRaidSec += SURVIVAL_CONFIG.HELICOPTER_RAID_INTERVAL_SEC;
+    const bossAlive = e.enemies.some((enemy) => enemy.isBoss && enemy.hp > 0 && !enemy._removed);
+    if (!canLaunchSurvivalHelicopterRaid(state, { bossAlive })) return;
+    e.helicopterController?.configureRaid?.({
+      enabled: true,
+      firstDelaySec: 0,
+      repeatIntervalSec: 0,
+      maxRaids: 1,
+    });
+  }
+
+  /** Free max-level supply air drops for a cleared wave (more after a boss wave). */
+  dropWaveAirSupply(spec) {
+    const e = this.engine;
+    const shells = e.getHqBonuses?.()?.airdropShells ?? 0;
+    const count = spec?.isBossWave
+      ? SURVIVAL_CONFIG.BOSS_WAVE_AIR_DROPS
+      : SURVIVAL_CONFIG.WAVE_AIR_DROPS;
+    for (let i = 0; i < count; i++) {
+      e.powerupsController?.spawnAirDrop({
+        shells,
+        repairKits: SURVIVAL_CONFIG.AIR_DROP_REPAIR_KITS,
+      });
+    }
   }
 
   callNextWave() {
@@ -324,7 +296,7 @@ export class SurvivalDirector {
 
   onHoldVictory() {
     const e = this.engine;
-    if (!e.survivalState || e.survivalState.victoryAchieved || !e.baseAlive) return;
+    if (!e.survivalState || e.survivalState.victoryAchieved) return;
     e.survivalState.victoryAchieved = true;
     const campaignSave = e.campaignSaveRepo?.loadPlayerSave();
     if (campaignSave) {
@@ -339,7 +311,7 @@ export class SurvivalDirector {
     sound.stopEngineLoop();
     sound.playPowerUp();
     e.setStatusBanner(
-      t('ÉLYSÉE PALACE HELD FOR 7:00! PARIS SECURED — EXTRACT OR CONTINUE IN OVERTIME!'),
+      t('PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!'),
       5.0
     );
     e.emitHudUpdate();
@@ -351,15 +323,11 @@ export class SurvivalDirector {
     e.survivalState.overtime = true;
     e.survivalState.victoryAchieved = true;
     e.status = GameStatus.PLAYING;
-    if (e.survivalState.wave < 8 && e.enemies.length === 0 && e.enemiesRemainingToSpawn === 0) {
-      this.requestWave(8, false);
-    } else {
-      e.setStatusBanner(
-        t('OVERTIME ENGAGED! HOLD THE ÉLYSÉE PALACE FOR A NEW SURVIVAL RECORD!'),
-        4.0
-      );
-      e.emitHudUpdate();
-    }
+    e.setStatusBanner(
+      t('OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!'),
+      4.0
+    );
+    e.emitHudUpdate();
     return true;
   }
 }

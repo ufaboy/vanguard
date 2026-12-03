@@ -56,7 +56,7 @@ export default {
   "Sector 04 Thermobaric Leviathan": "Sektor-04-Thermobarik-Leviathan",
   "Iron Crucible": "Eiserner Schmelztiegel",
   "ENDLESS ARMORED HOLDOUT": "ENDLOSE PANZER-BELAGERUNG",
-  "DEFEND THE ÉLYSÉE PALACE": "VERTEIDIGE DEN ÉLYSÉE-PALAST",
+  "HOLD CENTRAL PARIS": "HALTE DAS ZENTRUM VON PARIS",
   "RADAR & ECM RELAY SABOTAGE": "RADAR- & ECM-RELAIS-SABOTAGE",
   "RIVER TERMINAL LOGISTICS RAID": "FLUSSTERMINAL-LOGISTIKÜBERFALL",
   "Apennine Gorge": "Apenninschlucht",

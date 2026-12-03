@@ -154,13 +154,13 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     id: MAP_MODES.SURVIVAL,
     code: 'MODE-05 // SURVIVAL DEFENSE',
     name: N_('Paris: Last Stand'),
-    shortLabel: N_('DEFEND ÉLYSÉE HQ (7:00)'),
+    shortLabel: N_('SURVIVE 20:00 IN PARIS'),
     accentHex: '#F97316',
     victoryCondition: VICTORY_CONDITIONS.ENDLESS_SURVIVAL,
-    defeatCondition: DEFEAT_CONDITIONS.PLAYER_OR_BASE_DESTROYED,
-    playerBaseRole: PLAYER_BASE_ROLES.CRITICAL_HQ_AND_REPAIR,
+    defeatCondition: DEFEAT_CONDITIONS.PLAYER_DESTROYED,
+    playerBaseRole: PLAYER_BASE_ROLES.REPAIR_BAY_ONLY,
     defeatOnPlayerDestroyed: true,
-    defeatOnBaseLoss: true,
+    defeatOnBaseLoss: false,
     victoryOnAllEnemiesDestroyed: false,
     victoryOnEnemyBaseDestroyed: false,
     victoryOnContractExtraction: false,
@@ -168,13 +168,13 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     hasEnemyFortifiedBase: false,
     enemyBaseMaxHp: 0,
     description:
-      N_('Timed 7-minute fortified capital holdout starting on a stock Tier I tank ($500). Defend the Élysée Palace Command HQ (120 HP) against timed waves every 60s and a 6:00 Sector Boss assault; after securing victory at 7:00, extract or continue into endless Overtime for records.'),
+      N_('Timed 20-minute holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 60s from every side; the field garage in the city centre repairs and rearms you, but losing it does not end the run. Survive 20:00 to win, then extract or continue into endless Overtime for records.'),
     objectiveBanner:
-      'OBJECTIVE: DEFEND THE ÉLYSÉE PALACE HQ FOR 7:00 AGAINST TIMED ARMORED WAVES',
+      'OBJECTIVE: SURVIVE 20:00 AGAINST TIMED ARMORED WAVES FROM EVERY SIDE',
     victoryBanner:
-      N_('ÉLYSÉE PALACE HELD FOR 7:00! PARIS SECURED — EXTRACT OR CONTINUE IN OVERTIME!'),
+      N_('PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!'),
     baseLostBanner:
-      N_('ÉLYSÉE PALACE HQ DESTROYED! CAPITAL DEFENSE BREACHED!'),
+      N_('FIELD GARAGE DESTROYED! REPAIRS & GARAGE OFFLINE!'),
   }),
 });
 

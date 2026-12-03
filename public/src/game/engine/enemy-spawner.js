@@ -706,12 +706,13 @@ export class EnemySpawnerController {
       if (
         !engine.survivalState.victoryAchieved &&
         !engine.survivalState.overtime &&
-        engine.baseAlive &&
-        engine.survivalState.elapsedSec >= (engine.survivalState.holdTargetSec || 420)
+        engine.survivalState.elapsedSec >= engine.survivalState.holdTargetSec
       ) {
         engine.survivalDirector.onHoldVictory();
         return;
       }
+
+      engine.survivalDirector.stepHelicopterRaids();
 
       // A due wave may briefly wait for its tank models (see SurvivalDirector.requestWave).
       if (engine.survivalDirector.stepPendingWave(dt)) return;

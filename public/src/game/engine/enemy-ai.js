@@ -1300,15 +1300,12 @@ export class EnemyAiController {
           if (e.hp <= 0 || e._removed) continue;
           if (e.isBoss) engine.crushBossObstacles?.(nextX, e.z, radius);
         }
-        let blocked = false;
         if (
           !engine.checkTankWallCollision?.(nextX, e.z, radius, e.stats.canCrossWater, canCrushSandbags) &&
           !engine.checkTankEnemyCollision?.(e, nextX, e.z, radius) &&
           Math.hypot(nextX - engine.playerX, e.z - engine.playerZ) > radius + 0.72
         ) {
           e.x = nextX;
-        } else {
-          blocked = true;
         }
 
         if (isTryingToMove) {
@@ -1322,8 +1319,6 @@ export class EnemyAiController {
           Math.hypot(e.x - engine.playerX, nextZ - engine.playerZ) > radius + 0.72
         ) {
           e.z = nextZ;
-        } else {
-          blocked = true;
         }
         if (isTryingToMove) {
           engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, radius + 0.25, {

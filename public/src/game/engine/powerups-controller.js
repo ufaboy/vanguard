@@ -430,7 +430,7 @@ export class PowerupsController {
     engine.emitHudUpdate?.();
   }
 
-  updatePowerUps(dt, elapsed) {
+  updatePowerUps(_dt, elapsed) {
     const { engine } = this;
     for (let i = engine.powerUps.length - 1; i >= 0; i--) {
       const item = engine.powerUps[i];

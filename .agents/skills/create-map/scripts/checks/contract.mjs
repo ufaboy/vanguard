@@ -114,6 +114,17 @@ export async function inspectMap(projectRoot, mapPath) {
     if (otherPhases.length) warnings.push('Escort phases require runtime validation; the helper checks only regular and boss phases.');
   } else warnings.push('No catalog mission matches mapId; verify mission registration and intended scope.');
   for (const pickup of runtime.powerups) check(reached.has(key(pickup)), `Unreachable authored powerup: ${JSON.stringify(pickup)}`);
+  // A mine blast detonates every other mine within this radius (explosions.js detonateMine).
+  const { LAND_MINE } = await import(pathToFileURL(path.join(projectRoot, 'public/src/game/constants.js')));
+  const chainCells = LAND_MINE.BLAST_RADIUS_CELLS * 0.85;
+  const mines = runtime.mines || [];
+  for (const mine of mines) check(passable(mine), `Mine must sit on an open stock-track cell: ${JSON.stringify(mine)}`);
+  for (let i = 0; i < mines.length; i++) {
+    for (let j = i + 1; j < mines.length; j++) {
+      const dist = Math.hypot(mines[i].row - mines[j].row, mines[i].col - mines[j].col);
+      check(dist > chainCells, `Mines chain-detonate (${dist.toFixed(2)} <= ${chainCells.toFixed(2)} cells): ${JSON.stringify(mines[i])} ${JSON.stringify(mines[j])}`);
+    }
+  }
   const enemyBaseCell = runtime.enemyBase?.cell || map.enemyBase?.cell;
   if (enemyBaseCell) {
     check(inside(enemyBaseCell), `Enemy base cell outside bounds: ${JSON.stringify(enemyBaseCell)}`);

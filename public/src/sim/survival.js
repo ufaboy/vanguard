@@ -1,59 +1,82 @@
 /**
- * Survival Mode: "Paris: Last Stand" — Timed 7-Minute Holdout, Overtime & Survival Records.
+ * Survival Mode: "Paris: Last Stand" — Timed Holdout, Overtime & Survival Records.
  *
  * Rules:
- * - Every Survival run deploys in fortified central Paris on a stock Tier I tank with $500 session credits.
- * - Objective: Defend the Élysée Palace HQ (120 HP) for at least 7:00 (420s). Losing the HQ or player tank
- *   causes defeat.
- * - Waves arrive on a strict 60s timer (0:00, 1:00, ..., 5:00) even if prior waves are still active.
- * - Wave 7 at 6:00 deploys the Finale Sector Boss (MAMMOTH MK-V) with an armored escort.
- * - Reaching 7:00 with the HQ standing achieves Victory; the player may Extract or continue into Endless
- *   Overtime (rotating Sector Bosses every 5th wave: waves 10, 15, 20, 25...) to set higher records.
+ * - Every Survival run deploys in central Paris on a stock Tier I tank with `STARTING_CREDITS` session
+ *   credits and the Supply Air Drop HQ node at its maximum level.
+ * - Objective: survive for `HOLD_DURATION_SEC`. Only the loss of the player tank causes defeat; the field
+ *   garage in the city centre repairs and rearms, and losing it only takes repairs and the Garage offline.
+ * - Every cleared wave earns free max-level supply air drops (`WAVE_AIR_DROPS`, `BOSS_WAVE_AIR_DROPS`).
+ * - Waves arrive on a strict `WAVE_INTERVAL_SEC` timer even if prior waves are still active. A whole wave
+ *   drives in at its spawn interval: there is no field cap besides the `MAX_FIELD_ENEMIES` performance
+ *   guard, and no attack-token limit (every enemy that sees the player may fire).
+ * - Sector Bosses lead the waves in `HOLD_BOSS_WAVES`; in Overtime a boss comes every
+ *   `OVERTIME_BOSS_EVERY` waves, cycling through `OVERTIME_BOSS_ORDER` with a growing escort.
+ * - Attack-helicopter raids are timed: first at `HELICOPTER_RAID_FIRST_SEC`, then every
+ *   `HELICOPTER_RAID_INTERVAL_SEC`, skipped while a Sector Boss is on the field or its wave is about to
+ *   start (read from the live wave state, since early wave calls move boss waves off their minute).
+ * - Reaching the hold time achieves Victory; the player may Extract or continue into Endless Overtime.
  * - Credits earned in Survival are spent in the field Garage [G] during the run and never carry over
  *   to the main Campaign/Contracts profile.
  */
 
 import { EnemyClass } from '../game/vehicles/tanks.js';
 import { N_, t } from '../i18n/index.js';
+import { HQ_TREE_MAX_LEVEL, createDefaultHqTree } from './hq-tree.js';
 
 export const SURVIVAL_CONFIG = Object.freeze({
   MAP_ID: 'survival-paris-last-stand',
   CODE: 'SURVIVAL S-01 // PARIS: LAST STAND',
   NAME: 'Paris: Last Stand',
-  SUBTITLE: 'DEFEND THE ÉLYSÉE PALACE',
-  STARTING_CREDITS: 500,
-  HOLD_DURATION_SEC: 420.0,
+  SUBTITLE: 'HOLD CENTRAL PARIS',
+  STARTING_CREDITS: 1500,
+  HOLD_DURATION_SEC: 1200.0,
   WAVE_INTERVAL_SEC: 60.0,
-  FINALE_WAVE: 7,
+  // Waves 8, 14 and 20 start at 7:00, 13:00 and 19:00.
+  HOLD_BOSS_WAVES: Object.freeze({ 8: 'MAMMOTH', 14: 'HYDRA', 20: 'TITAN' }),
+  OVERTIME_FIRST_BOSS_WAVE: 25,
+  OVERTIME_BOSS_EVERY: 5,
+  OVERTIME_BOSS_ORDER: Object.freeze(['INFERNO', 'MAMMOTH', 'HYDRA', 'TITAN']),
+  OVERTIME_ESCORT_STEP: 3, // extra escorts per Overtime boss cycle
+  OVERTIME_WAVE_GROWTH: 1, // extra tanks per regular Overtime wave
+  MAX_FIELD_ENEMIES: 30, // performance guard only; waves are otherwise uncapped
+  HELICOPTER_RAID_FIRST_SEC: 240.0,
+  HELICOPTER_RAID_INTERVAL_SEC: 180.0,
+  HELICOPTER_RAID_BOSS_GUARD_SEC: 10.0, // a due raid is skipped when a boss wave starts within this time
   INTERMISSION_SEC: 15.0,
-  EARLY_CALL_BONUS: 150,
+  EARLY_CALL_BONUS: 400,
   WAVE_BASE_REWARD: 250,
   WAVE_STEP_REWARD: 50,
   BOSS_WAVE_BONUS: 600,
-  SUPPLY_CRATES_PER_WAVE: 3,
-  BARRELS_PER_WAVE: 2,
+  WAVE_AIR_DROPS: 1,
+  BOSS_WAVE_AIR_DROPS: 2,
+  AIR_DROP_REPAIR_KITS: 1,
 });
 
-const BOSS_ROTATION = Object.freeze([
-  Object.freeze({
+/** HQ tree a Survival run starts with: stock nodes, Supply Air Drop at its maximum level. */
+export function createSurvivalHqTree() {
+  return { ...createDefaultHqTree(), AIRDROP: HQ_TREE_MAX_LEVEL };
+}
+
+const SURVIVAL_BOSSES = Object.freeze({
+  MAMMOTH: Object.freeze({
     bossClass: EnemyClass.BOSS_MAMMOTH,
     bossName: 'MAMMOTH MK-V',
     bossTitle: N_('Super-Heavy Siege Dreadnought'),
-    title: N_('FINAL ASSAULT // SIEGE DREADNOUGHT'),
+    title: N_('SIEGE DREADNOUGHT ASSAULT'),
     escortBase: [
       EnemyClass.STANDARD,
       EnemyClass.ARMOR,
       EnemyClass.ENGINEER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
     ],
   }),
-  Object.freeze({
+  HYDRA: Object.freeze({
     bossClass: EnemyClass.BOSS_HYDRA,
     bossName: 'HYDRA MLRS-X',
     bossTitle: N_('Amphibious Rocket-Artillery Cruiser'),
-    title: N_('SEINE FLOTILLA // ROCKET BARRAGE'),
+    title: N_('AMPHIBIOUS ROCKET BARRAGE'),
     escortBase: [
       EnemyClass.HOVER,
       EnemyClass.STRIKER,
@@ -61,10 +84,9 @@ const BOSS_ROTATION = Object.freeze([
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.SCOUT,
     ],
   }),
-  Object.freeze({
+  INFERNO: Object.freeze({
     bossClass: EnemyClass.BOSS_INFERNO,
     bossName: 'CERBERUS-T',
     bossTitle: N_('Thermobaric Siege Leviathan'),
@@ -75,11 +97,10 @@ const BOSS_ROTATION = Object.freeze([
       EnemyClass.ARMOR,
       EnemyClass.SAPPER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.SCOUT,
       EnemyClass.STANDARD,
     ],
   }),
-  Object.freeze({
+  TITAN: Object.freeze({
     bossClass: EnemyClass.BOSS_TITAN,
     bossName: 'SUPREME DREADNOUGHT',
     bossTitle: N_('Twin-Turret Supreme Dreadnought'),
@@ -90,31 +111,29 @@ const BOSS_ROTATION = Object.freeze([
       EnemyClass.ENGINEER,
       EnemyClass.STRIKER,
       EnemyClass.STEALTH,
-      EnemyClass.ARMOR,
       EnemyClass.HOWITZER,
       EnemyClass.FLAMETHROWER,
     ],
   }),
-]);
+});
 
+/** Hand-authored regular waves of the hold; later regular waves use `ESCALATION_POOL`. */
 const WAVE_PRESETS = Object.freeze({
   1: {
     title: N_('RECON PROBE'),
     roster: [
       EnemyClass.SCOUT,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
       EnemyClass.SCOUT,
     ],
   },
   2: {
-    title: N_('BOULEVARD BRIDGEHEAD'),
+    title: N_('ARMORED BRIDGEHEAD'),
     roster: [
       EnemyClass.STANDARD,
       EnemyClass.ARMOR,
-      EnemyClass.SCOUT,
       EnemyClass.ENGINEER,
       EnemyClass.STANDARD,
       EnemyClass.SAPPER,
@@ -122,12 +141,11 @@ const WAVE_PRESETS = Object.freeze({
     ],
   },
   3: {
-    title: N_('SEINE RIVER RAIDERS'),
+    title: N_('AMPHIBIOUS RAIDERS'),
     roster: [
       EnemyClass.HOVER,
       EnemyClass.HOVER,
       EnemyClass.HOWITZER,
-      EnemyClass.STANDARD,
       EnemyClass.FLAMETHROWER,
       EnemyClass.SCOUT,
       EnemyClass.STANDARD,
@@ -135,17 +153,16 @@ const WAVE_PRESETS = Object.freeze({
     ],
   },
   4: {
-    title: N_('CHAMPS-ÉLYSÉES BREACHERS'),
+    title: N_('HEAVY BREACHERS'),
     roster: [
       EnemyClass.ARMOR,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.SAPPER,
       EnemyClass.STRIKER,
       EnemyClass.STANDARD,
       EnemyClass.ENGINEER,
       EnemyClass.HOWITZER,
-      EnemyClass.SCOUT,
     ],
   },
   5: {
@@ -154,13 +171,12 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.JAMMER,
       EnemyClass.STEALTH,
       EnemyClass.STRIKER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.HOVER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
     ],
   },
   6: {
@@ -175,30 +191,44 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.SAPPER,
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
-      EnemyClass.ARMOR,
-      EnemyClass.SCOUT,
+      EnemyClass.STANDARD,
     ],
   },
-  8: {
-    title: N_('OVERTIME // SHOCK SPEARHEAD'),
+  7: {
+    title: N_('ARMORED PUSH'),
     roster: [
       EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.STRIKER,
-      EnemyClass.JAMMER,
       EnemyClass.HOVER,
       EnemyClass.ENGINEER,
-      EnemyClass.HOWITZER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.SAPPER,
+      EnemyClass.HOWITZER,
       EnemyClass.STANDARD,
-      EnemyClass.HOVER,
-      EnemyClass.SCOUT,
     ],
   },
   9: {
-    title: N_('OVERTIME // MISSILE BATTERY'),
+    title: N_('SHOCK SPEARHEAD'),
+    roster: [
+      EnemyClass.ARMOR,
+      EnemyClass.STRIKER,
+      EnemyClass.JAMMER,
+      EnemyClass.HOVER,
+      EnemyClass.ENGINEER,
+      EnemyClass.HOWITZER,
+      EnemyClass.FLAMETHROWER,
+      EnemyClass.STANDARD,
+      EnemyClass.KAMIKAZE,
+      EnemyClass.SAPPER,
+      EnemyClass.STANDARD,
+      EnemyClass.HOVER,
+    ],
+  },
+  10: {
+    title: N_('MISSILE BATTERY'),
     roster: [
       EnemyClass.STRIKER,
       EnemyClass.HOWITZER,
@@ -208,16 +238,15 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOVER,
       EnemyClass.STRIKER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.HOWITZER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
-      EnemyClass.ENGINEER,
     ],
   },
   11: {
-    title: N_('OVERTIME // PHANTOM OVERWATCH'),
+    title: N_('PHANTOM OVERWATCH'),
     roster: [
       EnemyClass.STEALTH,
       EnemyClass.STRIKER,
@@ -228,35 +257,33 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.STEALTH,
       EnemyClass.FLAMETHROWER,
       EnemyClass.HOWITZER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.SAPPER,
       EnemyClass.STRIKER,
       EnemyClass.KAMIKAZE,
-      EnemyClass.HOVER,
     ],
   },
   12: {
-    title: N_('OVERTIME // IRON PHALANX'),
+    title: N_('IRON PHALANX'),
     roster: [
       EnemyClass.ARMOR,
       EnemyClass.ENGINEER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.STRIKER,
       EnemyClass.JAMMER,
       EnemyClass.HOWITZER,
       EnemyClass.STEALTH,
       EnemyClass.FLAMETHROWER,
       EnemyClass.HOVER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.ENGINEER,
       EnemyClass.KAMIKAZE,
       EnemyClass.STRIKER,
       EnemyClass.SAPPER,
-      EnemyClass.HOWITZER,
     ],
   },
   13: {
-    title: N_('OVERTIME // COMBINED ARMS BLITZ'),
+    title: N_('COMBINED ARMS BLITZ'),
     roster: [
       EnemyClass.STRIKER,
       EnemyClass.STEALTH,
@@ -267,7 +294,6 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.KAMIKAZE,
-      EnemyClass.STRIKER,
       EnemyClass.STEALTH,
       EnemyClass.ARMOR,
       EnemyClass.HOVER,
@@ -276,8 +302,8 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOWITZER,
     ],
   },
-  14: {
-    title: N_('OVERTIME // CITADEL VANGUARD'),
+  15: {
+    title: N_('CITADEL VANGUARD'),
     roster: [
       EnemyClass.ARMOR,
       EnemyClass.STRIKER,
@@ -293,14 +319,13 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.ENGINEER,
       EnemyClass.STEALTH,
       EnemyClass.HOWITZER,
-      EnemyClass.ARMOR,
       EnemyClass.HOVER,
       EnemyClass.SAPPER,
     ],
   },
 });
 
-const ENDLESS_CYCLE_POOL = Object.freeze([
+const ESCALATION_POOL = Object.freeze([
   EnemyClass.ARMOR,
   EnemyClass.STRIKER,
   EnemyClass.STEALTH,
@@ -315,9 +340,14 @@ const ENDLESS_CYCLE_POOL = Object.freeze([
   EnemyClass.SCOUT,
 ]);
 
-/**
- * Boss waves occur on Wave 7 (the 6:00 Finale) and then every 5th wave in Overtime (10, 15, 20, 25...).
- */
+/** Generated regular waves: +2 tanks per wave until the hold ends, then `OVERTIME_WAVE_GROWTH`. */
+function escalationWaveSize(wave) {
+  const holdWaves = Math.round(SURVIVAL_CONFIG.HOLD_DURATION_SEC / SURVIVAL_CONFIG.WAVE_INTERVAL_SEC);
+  const sizeAt = (w) => 15 + (w - 15) * 2;
+  if (wave < holdWaves) return sizeAt(wave);
+  return sizeAt(holdWaves - 1) + (wave - holdWaves) * SURVIVAL_CONFIG.OVERTIME_WAVE_GROWTH;
+}
+
 const SURVIVAL_WAVE_EDGES = Object.freeze(['north', 'east', 'south', 'west']);
 
 /** Returns the clockwise cardinal border edge for a 1-based Survival wave. */
@@ -326,96 +356,79 @@ export function getSurvivalWaveEdge(waveNumber = 1) {
   return SURVIVAL_WAVE_EDGES[(wave - 1) % SURVIVAL_WAVE_EDGES.length];
 }
 
-function isSurvivalBossWave(waveNumber = 1) {
-  const wave = Math.max(1, Math.floor(waveNumber));
-  return wave === SURVIVAL_CONFIG.FINALE_WAVE || (wave >= 10 && wave % 5 === 0);
+/** Boss and escort tier of a wave, or null for a regular wave. */
+function survivalBossFor(wave) {
+  const holdBoss = SURVIVAL_CONFIG.HOLD_BOSS_WAVES[wave];
+  if (holdBoss) return { boss: SURVIVAL_BOSSES[holdBoss], tier: 0 };
+  const sinceFirst = wave - SURVIVAL_CONFIG.OVERTIME_FIRST_BOSS_WAVE;
+  if (sinceFirst < 0 || sinceFirst % SURVIVAL_CONFIG.OVERTIME_BOSS_EVERY !== 0) return null;
+  const slot = sinceFirst / SURVIVAL_CONFIG.OVERTIME_BOSS_EVERY;
+  const order = SURVIVAL_CONFIG.OVERTIME_BOSS_ORDER;
+  return {
+    boss: SURVIVAL_BOSSES[order[slot % order.length]],
+    tier: 1 + Math.floor(slot / order.length),
+  };
+}
+
+/**
+ * Whether a due helicopter raid may launch: not while a Sector Boss is alive or its wave is still being
+ * fought, and not when the next wave is a boss wave starting within `HELICOPTER_RAID_BOSS_GUARD_SEC`.
+ */
+export function canLaunchSurvivalHelicopterRaid(state, { bossAlive = false } = {}) {
+  if (!state || bossAlive) return false;
+  if (state.waveSpec?.isBossWave && !state.currentWaveCleared) return false;
+  const nextIsBoss = Boolean(state.nextWaveSpec?.isBossWave);
+  return !(nextIsBoss && (state.waveTimer ?? Infinity) <= SURVIVAL_CONFIG.HELICOPTER_RAID_BOSS_GUARD_SEC);
 }
 
 /** Builds the deterministic wave specification for a 1-based Survival wave number. */
 export function buildSurvivalWaveSpec(waveNumber = 1) {
   const wave = Math.max(1, Math.floor(waveNumber));
-  const attackEdge = getSurvivalWaveEdge(wave);
-  const isBossWave = isSurvivalBossWave(wave);
-  const helicopterRaid = wave >= 4 && (wave - 4) % 3 === 0;
-  const maxConcurrentEnemies = Math.min(9, 4 + Math.floor(wave / 2));
-  const maxAttackers = wave <= 2 ? 2 : wave <= 6 ? 3 : wave <= 14 ? 4 : 5;
-  const spawnIntervalSec = Math.max(1.05, Number((2.25 - wave * 0.065).toFixed(2)));
-  const waveRewardCredits =
-    SURVIVAL_CONFIG.WAVE_BASE_REWARD +
-    wave * SURVIVAL_CONFIG.WAVE_STEP_REWARD +
-    (isBossWave ? SURVIVAL_CONFIG.BOSS_WAVE_BONUS : 0);
-
-  if (isBossWave) {
-    const bossSlot = wave === SURVIVAL_CONFIG.FINALE_WAVE ? 0 : Math.floor(wave / 5) - 1;
-    const bossIndex = bossSlot % BOSS_ROTATION.length;
-    const cycleTier = Math.floor(bossSlot / BOSS_ROTATION.length);
-    const bossEntry = BOSS_ROTATION[bossIndex];
-    const extraEscortCount = cycleTier * 3;
-    const roster = [...bossEntry.escortBase];
-    for (let i = 0; i < extraEscortCount; i++) {
-      roster.push(ENDLESS_CYCLE_POOL[(wave + i * 3) % ENDLESS_CYCLE_POOL.length]);
-    }
-    return {
-      wave,
-      attackEdge,
-      title: bossEntry.title,
-      isBossWave: true,
-      bossClass: bossEntry.bossClass,
-      bossName: bossEntry.bossName,
-      bossTitle: bossEntry.bossTitle,
-      roster,
-      totalHostiles: roster.length + 1,
-      maxConcurrentEnemies,
-      maxAttackers,
-      spawnIntervalSec,
-      waveRewardCredits,
-      helicopterRaid,
-    };
-  }
-
-  if (WAVE_PRESETS[wave]) {
-    const preset = WAVE_PRESETS[wave];
-    return {
-      wave,
-      attackEdge,
-      title: preset.title,
-      isBossWave: false,
-      bossClass: null,
-      bossName: null,
-      bossTitle: null,
-      roster: [...preset.roster],
-      totalHostiles: preset.roster.length,
-      maxConcurrentEnemies,
-      maxAttackers,
-      spawnIntervalSec,
-      waveRewardCredits,
-      helicopterRaid,
-    };
-  }
-
-  // Wave 16+ endless combined-arms escalation (stats stay canonical; volume & composition scale)
-  const count = 16 + (wave - 15) * 2;
-  const roster = [];
-  for (let i = 0; i < count; i++) {
-    const idx = (wave * 5 + i * 7) % ENDLESS_CYCLE_POOL.length;
-    roster.push(ENDLESS_CYCLE_POOL[idx]);
-  }
-  return {
+  const bossInfo = survivalBossFor(wave);
+  const base = {
     wave,
-    attackEdge,
-    title: t('OVERTIME ASSAULT // ECHELON {wave}', { wave }),
-    isBossWave: false,
+    attackEdge: getSurvivalWaveEdge(wave),
+    isBossWave: Boolean(bossInfo),
     bossClass: null,
     bossName: null,
     bossTitle: null,
-    roster,
-    totalHostiles: roster.length,
-    maxConcurrentEnemies,
-    maxAttackers,
-    spawnIntervalSec,
-    waveRewardCredits,
-    helicopterRaid,
+    maxConcurrentEnemies: SURVIVAL_CONFIG.MAX_FIELD_ENEMIES,
+    maxAttackers: Number.POSITIVE_INFINITY,
+    spawnIntervalSec: Math.max(1.05, Number((2.25 - wave * 0.065).toFixed(2))),
+    waveRewardCredits:
+      SURVIVAL_CONFIG.WAVE_BASE_REWARD +
+      wave * SURVIVAL_CONFIG.WAVE_STEP_REWARD +
+      (bossInfo ? SURVIVAL_CONFIG.BOSS_WAVE_BONUS : 0),
   };
+
+  if (bossInfo) {
+    const { boss, tier } = bossInfo;
+    const roster = [...boss.escortBase];
+    for (let i = 0; i < tier * SURVIVAL_CONFIG.OVERTIME_ESCORT_STEP; i++) {
+      roster.push(ESCALATION_POOL[(wave + i * 3) % ESCALATION_POOL.length]);
+    }
+    return {
+      ...base,
+      title: boss.title,
+      bossClass: boss.bossClass,
+      bossName: boss.bossName,
+      bossTitle: boss.bossTitle,
+      roster,
+      totalHostiles: roster.length + 1,
+    };
+  }
+
+  const preset = WAVE_PRESETS[wave];
+  if (preset) {
+    return { ...base, title: preset.title, roster: [...preset.roster], totalHostiles: preset.roster.length };
+  }
+
+  const count = escalationWaveSize(wave);
+  const roster = [];
+  for (let i = 0; i < count; i++) {
+    roster.push(ESCALATION_POOL[(wave * 5 + i * 7) % ESCALATION_POOL.length]);
+  }
+  return { ...base, title: N_('COMBINED ARMS ESCALATION'), roster, totalHostiles: roster.length };
 }
 
 export function createDefaultSurvivalRecords() {
@@ -445,6 +458,7 @@ export function createSurvivalState() {
     intermissionDuration: SURVIVAL_CONFIG.INTERMISSION_SEC,
     elapsedSec: 0,
     holdTargetSec: SURVIVAL_CONFIG.HOLD_DURATION_SEC,
+    nextHelicopterRaidSec: SURVIVAL_CONFIG.HELICOPTER_RAID_FIRST_SEC,
     victoryAchieved: false,
     overtime: false,
     currentWaveCleared: false,

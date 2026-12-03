@@ -34,11 +34,18 @@ if (root) {
   });
 
   if (rec.totalRuns > 0) {
-    const pill = document.querySelector('.survival-record-pill span:last-child');
-    if (pill) {
-      const winsPart = rec.parisVictories > 0 ? `  ·  ${rec.parisVictories} WINS` : '';
-      pill.textContent = `BEST: WAVE ${rec.bestWave}  ·  ${rec.bestKills} KILLS  ·  ${formatSurvivalTime(rec.bestTimeSec)}${winsPart}`;
-    }
+    const records = document.querySelector('[data-survival-records]');
+    const values = {
+      bestWave: rec.bestWave,
+      bestKills: rec.bestKills,
+      bestTime: formatSurvivalTime(rec.bestTimeSec),
+      victories: rec.parisVictories,
+    };
+    records?.querySelectorAll('[data-rec]').forEach((el) => {
+      el.textContent = String(values[el.getAttribute('data-rec')] ?? 0);
+    });
+    records?.querySelector('.sv-records-list')?.removeAttribute('hidden');
+    records?.querySelector('.sv-records-empty')?.setAttribute('hidden', '');
   }
 
   const wave1 = buildSurvivalWaveSpec(1);

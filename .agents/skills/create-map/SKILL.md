@@ -80,6 +80,7 @@ Gameplay wins over realism, but resolve conflicts by moving, compressing or addi
 - **HQ cover (always)**: the HQ must be shielded from direct fire from the north. Author a row of `CONCRETE` (`C`) in `objectLayout` two rows north of the HQ (`baseRow - 2`), covering at least `baseCol - 1` … `baseCol + 2` (4 cells), with exactly one open row between it and the HQ (`baseRow - 1`, same columns) so the player tank can drive up to the base. That gap row and the cells beside the HQ stay free of objects, and the gap is reachable from the side on at least one end (preferably both). The game never adds this wall or clears the lane at load: only the map file decides what is there.
 - **Stronghold mode**: the `E` enemy base sits deep in the north (rows 2–7), never mid-map, with `enemyBase.fortifyPerimeter: true` and concrete around it.
 - **Placement compatibility**: every object stands on a surface allowed by `canPlaceOnSurface` (see catalog.md).
+- **Mines never chain**: one mine's blast detonates every other mine within `LAND_MINE.BLAST_RADIUS_CELLS × 0.85` cells (`constants.js`; read the current value, about 1.9 cells today). Never put mines side by side or diagonally adjacent. Space them at least 2 cells apart in a line, or stagger them in a 2×1 knight pattern along the lane, so a field covers a road in depth instead of going off in one blast. Mines sit on open, passable cells; a `mine_sign` (rotation in degrees) may mark the field.
 - **Railroad rules**: `RAIL` (`rail`) lines must never be interrupted by foreign objects or other surfaces (dead-ends into open ground are allowed; use `rail_bridge` over water). Turns and branches may only use 3×3 pieces (no sharp 90° corners and no rolling stock standing on 3×3 pieces):
   - `rail_curve`: 3×3 smooth 90° turn (`[r, c, rot]`, at most 2 per map).
   - `rail_t_junction` (right turnout) & `rail_t_junction_left` (mirrored left turnout): 3×3 straight + 90° branch (`[r, c, rot]`). Connected `transit`/`spur`/`loop` networks with T-junctions share a `routePool` so moving trains randomly pick straight or curved branches.
@@ -115,7 +116,7 @@ node .agents/skills/create-map/scripts/check-map.mjs <draft-or-map-json-path> [-
 
 It runs three sections and exits 1 on any error or issue (warnings do not fail):
 
-- **contract** (`checks/contract.mjs`): the map works in the game: player spawn and HQ, entrances / patrol / opening cells passable and reachable, no cut-off water, breaches made of brick or concrete that really shorten a route, roster and deployment limits vs `campaign.js`, `decoration` accepted by the renderer, stronghold base fortified.
+- **contract** (`checks/contract.mjs`): the map works in the game: player spawn and HQ, entrances / patrol / opening cells passable and reachable, no cut-off water, breaches made of brick or concrete that really shorten a route, roster and deployment limits vs `campaign.js`, `decoration` accepted by the renderer, stronghold base fortified, mines on open cells and spaced beyond the chain-detonation radius.
 - **layout** (`checks/layout.mjs`): the map is drawn cleanly: no 1–2 cell road stubs, no object cutting a road, decoration paths and markings not on solid tiles, helipads clear, railroad rules.
 - **tactics** (`checks/tactics.mjs`): it plays well (heuristics, see below).
 

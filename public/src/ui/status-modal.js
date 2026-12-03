@@ -221,7 +221,7 @@ function renderVictoryModal(state, hud, currentSector, accuracy) {
     return `
       <div class="battle-modal-card">
         <div class="text-emerald-400 font-mono text-xs uppercase tracking-[0.2em] mb-1">
-          ${t('PARIS HELD FOR 7:00 // ÉLYSÉE PALACE SECURED')}
+          ${t('PARIS HELD FOR 20:00')}
         </div>
         <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-2">
           ${t('PARIS: LAST STAND — VICTORY ACHIEVED')}
@@ -382,17 +382,14 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
     const newWaveBadge = rec?.isNewWaveRecord ? NEW_PILL() : '';
     const newKillBadge = rec?.isNewKillRecord ? NEW_PILL() : '';
     const newTimeBadge = rec?.isNewTimeRecord ? NEW_PILL() : '';
-    const hqLost = !hud.baseAlive;
     const wasOvertime = Boolean(sv?.victoryAchieved || rec?.victoryAchieved);
     return `
       <div class="battle-modal-card">
         <div class="${wasOvertime ? 'text-emerald-400' : 'text-amber-400'} font-mono text-xs uppercase tracking-[0.2em] mb-1">
-          ${wasOvertime ? t('OVERTIME RUN CONCLUDED // PARIS VICTORY LOGGED') : hqLost ? t('ÉLYSÉE PALACE HQ DESTROYED // RECORD LOGGED') : t('SURVIVAL RUN CONCLUDED // RECORD LOGGED')}
+          ${wasOvertime ? t('OVERTIME RUN CONCLUDED // PARIS VICTORY LOGGED') : t('SURVIVAL RUN CONCLUDED // RECORD LOGGED')}
         </div>
         <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-2">
-          ${hqLost
-            ? t('ÉLYSÉE PALACE FELL ON WAVE {wave} ({cleared} WAVES CLEARED)', { wave: waveReached, cleared: wavesCleared })
-            : t('FALLEN ON WAVE {wave} ({cleared} WAVES CLEARED)', { wave: waveReached, cleared: wavesCleared })}
+          ${t('FALLEN ON WAVE {wave} ({cleared} WAVES CLEARED)', { wave: waveReached, cleared: wavesCleared })}
         </h2>
         <p class="text-xs font-mono text-slate-400 mb-4">
           ${t('Tier I run · Campaign profile &amp; credits restored intact.')}

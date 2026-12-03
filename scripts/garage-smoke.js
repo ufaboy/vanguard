@@ -5,10 +5,10 @@ import { createInitialPlayerSave } from '/src/sim/garage.js';
 
 // Mission 1 starts outside the base repair zone; these smokes test the garage UI, not driving back to base,
 // so every garage request counts the tank as parked in the zone. Same module instance as main.js imports.
-const openGarage = TankGameEngine.prototype.setGarageOpen;
+const origSetGarageOpen = TankGameEngine.prototype.setGarageOpen;
 TankGameEngine.prototype.setGarageOpen = function setGarageOpen(open) {
   if (open) this.inBaseRepairZone = true;
-  return openGarage.call(this, open);
+  return origSetGarageOpen.call(this, open);
 };
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

@@ -14,6 +14,7 @@ import { DRONE_CONFIGS } from '../vehicles/drones.js';
 import { GameStatus, TileType } from '../types.js';
 import { GarageStage } from '../render/garage-stage.js';
 import { sound } from '../sound.js';
+import { distributeApsRounds } from './player-controller.js';
 import {
   COMPONENT_TRACKS,
   COMPONENT_DAMAGE_COOLDOWN,

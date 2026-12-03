@@ -34,16 +34,9 @@ export function parseRoute() {
   return { page, param };
 }
 
-let currentPage = parseRoute().page;
-
-export function setCurrentRoutePage(page) {
-  currentPage = page;
-}
-
 /** Updates document title and query parameters for the active page without hash routing. */
 export function syncRoute(route, { push = false } = {}) {
   document.title = PAGE_TITLES[route.page] || PAGE_TITLES.home;
-  currentPage = route.page;
 
   let targetUrl = null;
   if (route.page === 'campaign' && route.param) {

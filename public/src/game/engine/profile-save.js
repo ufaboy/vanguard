@@ -2,7 +2,7 @@ import { COMPONENT_TRACKS, normalizeComponentDamage } from '../../sim/component-
 import { CONTRACT_CONFIG } from '../../sim/contract.js';
 import { createDefaultHqTree, normalizeHqTree } from '../../sim/hq-tree.js';
 import { createRepairKitState } from '../../sim/subsystems.js';
-import { SURVIVAL_CONFIG } from '../../sim/survival.js';
+import { SURVIVAL_CONFIG, createSurvivalHqTree } from '../../sim/survival.js';
 import { AIR_SUPPORT, SMOKE, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, UPGRADE_MAX_LEVEL } from '../constants.js';
 import { distributeApsRounds } from './player-controller.js';
 
@@ -138,7 +138,9 @@ export class ProfileSaveController {
   resetToStockTank() {
     const { engine } = this;
     engine.upgrades = { cannon: 1, chassis: 1, frame: 1, engine: 1, armor: 1, radar: 1 };
-    if (engine.profileMode !== 'campaign') {
+    if (engine.profileMode === 'survival') {
+      engine.hqTree = createSurvivalHqTree();
+    } else if (engine.profileMode !== 'campaign') {
       engine.hqTree = createDefaultHqTree();
     }
     engine.componentDamage = Object.fromEntries(COMPONENT_TRACKS.map((t) => [t, false]));
