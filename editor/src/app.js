@@ -114,6 +114,8 @@ class MapEditorApp {
       playerSpawnCell: this.state.playerSpawnCell,
       powerups: this.state.powerups,
       props: this.state.props || [],
+      mines: this.state.mines || [],
+      mineSigns: this.state.mineSigns || [],
       railBridges: this.state.railBridges || [],
       fixedObjects: this.state.fixedObjects || [],
       railCurves: this.state.railCurves || [],
@@ -142,6 +144,8 @@ class MapEditorApp {
       this.state.playerSpawnCell = data.playerSpawnCell;
       this.state.powerups = data.powerups;
       this.state.props = data.props || [];
+      this.state.mines = data.mines || [];
+      this.state.mineSigns = data.mineSigns || [];
       this.state.railBridges = data.railBridges || [];
       this.state.fixedObjects = data.fixedObjects || [];
       this.state.railCurves = data.railCurves || [];
@@ -177,6 +181,8 @@ class MapEditorApp {
       playerSpawnCell: this.state.playerSpawnCell,
       powerups: this.state.powerups,
       props: this.state.props || [],
+      mines: this.state.mines || [],
+      mineSigns: this.state.mineSigns || [],
     });
 
     this.state.surfaceGrid = data.surfaceGrid;
@@ -191,6 +197,8 @@ class MapEditorApp {
     this.state.playerSpawnCell = data.playerSpawnCell;
     this.state.powerups = data.powerups;
     this.state.props = data.props || [];
+    this.state.mines = data.mines || [];
+    this.state.mineSigns = data.mineSigns || [];
     this.state.railBridges = data.railBridges || [];
     this.state.fixedObjects = data.fixedObjects || [];
     this.state.railCurves = data.railCurves || [];
@@ -293,6 +301,8 @@ class MapEditorApp {
       playerSpawnCell: this.state.playerSpawnCell,
       powerups: this.state.powerups,
       props: this.state.props || [],
+      mines: this.state.mines || [],
+      mineSigns: this.state.mineSigns || [],
     });
     if (prevMarkersStr !== nextMarkersStr) {
       this.viewport.rebuildMarkers();
@@ -415,6 +425,12 @@ class MapEditorApp {
         this._erasedProp = true;
         return true;
       }
+      const mine = this._mineMarkerAt(r, c);
+      if (mine) {
+        mine.list.splice(mine.idx, 1);
+        this._erasedProp = true;
+        return true;
+      }
       const hadObj = this.state.objectGrid[r][c] !== null;
       const hadSurf = this.state.surfaceGrid[r][c] !== TileType.EMPTY;
       if (hadObj) {
@@ -461,6 +477,10 @@ class MapEditorApp {
             props.splice(i, 1);
             removedProp = true;
           }
+        }
+        for (let mine = this._mineMarkerAt(r, c); mine; mine = this._mineMarkerAt(r, c)) {
+          mine.list.splice(mine.idx, 1);
+          removedProp = true;
         }
         if (removedProp) this._erasedProp = true;
         const removedObj = prevObj != null ? this._clearObjectCell(r, c, updateNeighbors) : false;
@@ -595,6 +615,27 @@ class MapEditorApp {
     }
     if (
       mode === 'brush' &&
+      this.activeTab === 'objects' &&
+      (this.selectedObject === 'mine' || this.selectedObject === 'mine_sign')
+    ) {
+      const key = this.selectedObject === 'mine' ? 'mines' : 'mineSigns';
+      const list = (this.state[key] ||= []);
+      const { row, col } = centerCell;
+      const existingIdx = list.findIndex((m) => m.row === row && m.col === col);
+      if (existingIdx >= 0) {
+        list.splice(existingIdx, 1);
+      } else {
+        list.push({
+          row,
+          col,
+          ...(key === 'mineSigns' && this.placementRotation ? { rotation: this.placementRotation } : {}),
+        });
+      }
+      this.viewport.rebuildMarkers();
+      return true;
+    }
+    if (
+      mode === 'brush' &&
       this.activeTab === 'decorations' &&
       this.selectedDecoration === 'helipad'
     ) {
@@ -697,6 +738,10 @@ class MapEditorApp {
     if (targetVal === replaceVal) return;
     if (!isSurf && (replaceVal === TileType.CONTAINER || replaceVal === TileType.LOCOMOTIVE)) {
       this._toast('Use Brush to place 2-cell objects');
+      return;
+    }
+    if (!isSurf && this._isMarkerObject(replaceVal)) {
+      this._toast('Use Brush to place markers, mines and props');
       return;
     }
 
@@ -879,6 +924,29 @@ class MapEditorApp {
     }
   }
 
+  /** Palette entries stored as point markers instead of object-grid tiles. */
+  _isMarkerObject(tile) {
+    return (
+      tile === 'baseCell' ||
+      tile === 'mine' ||
+      tile === 'mine_sign' ||
+      (typeof tile === 'string' && tile.startsWith('prop:'))
+    );
+  }
+
+  /** Mine or mine warning sign on a cell (point markers saved in the map's mine groups). */
+  _mineMarkerAt(row, col) {
+    const groups = [
+      ['mine', 'Land Mine', this.state.mines],
+      ['mineSign', 'Mine Warning Sign', this.state.mineSigns],
+    ];
+    for (const [kind, label, list] of groups) {
+      const idx = (list || []).findIndex((m) => m.row === row && m.col === col);
+      if (idx >= 0) return { kind, label, list, idx, item: list[idx] };
+    }
+    return null;
+  }
+
   _startMoveAt(cell) {
     if (this.brushSize > 1) {
       this._startRegionMoveAt(cell);
@@ -913,6 +981,20 @@ class MapEditorApp {
         snapshot: this._snapshot(),
       };
       this._toast(`Moving prop ${pr.kind}`);
+      return;
+    }
+
+    // 2.2 Mine / mine warning sign
+    const mine = this._mineMarkerAt(row, col);
+    if (mine) {
+      this.moveDrag = {
+        kind: mine.kind,
+        item: mine.item,
+        fromRow: row,
+        fromCol: col,
+        snapshot: this._snapshot(),
+      };
+      this._toast(`Moving ${mine.label}`);
       return;
     }
 
@@ -1028,6 +1110,11 @@ class MapEditorApp {
     let landmarks = [];
     let decorations = [];
     let powerups = [];
+    const inBoxEntries = (list) =>
+      (list || [])
+        .filter((m) => inBox(m.row, m.col))
+        .map((item) => ({ item, originRow: item.row, originCol: item.col }));
+    const mines = [...inBoxEntries(this.state.mines), ...inBoxEntries(this.state.mineSigns)];
     let playerSpawn = null;
     let baseCell = null;
     const surfaces = [];
@@ -1063,6 +1150,7 @@ class MapEditorApp {
       landmarks.length +
       decorations.length +
       powerups.length +
+      mines.length +
       (playerSpawn ? 1 : 0) +
       (baseCell ? 1 : 0) +
       objects.length +
@@ -1079,6 +1167,7 @@ class MapEditorApp {
       landmarks,
       decorations,
       powerups,
+      mines,
       playerSpawn,
       baseCell,
       objects,
@@ -1103,7 +1192,7 @@ class MapEditorApp {
     }
     if (drag.decorations.length) this.viewport.rebuildDecorations();
 
-    for (const entry of drag.powerups) {
+    for (const entry of [...drag.powerups, ...drag.mines]) {
       entry.item.row = clamp(entry.originRow + dRow, size - 1);
       entry.item.col = clamp(entry.originCol + dCol, size - 1);
     }
@@ -1119,7 +1208,7 @@ class MapEditorApp {
         col: clamp(drag.baseCell.originCol + dCol, size - 2),
       };
     }
-    if (drag.powerups.length || drag.playerSpawn || drag.baseCell) {
+    if (drag.powerups.length || drag.mines.length || drag.playerSpawn || drag.baseCell) {
       this.viewport.rebuildMarkers();
     }
   }
@@ -1197,6 +1286,19 @@ class MapEditorApp {
       this._commitSnapshot(prev);
       this._updateCellInspector(cell);
       this._toast(`Rotated prop ${pr.kind} to ${next}°`);
+      return true;
+    }
+
+    const sign = (this.state.mineSigns || []).find((s) => s.row === row && s.col === col);
+    if (sign) {
+      const prev = this._snapshot();
+      const next = step(sign.rotation);
+      if (next) sign.rotation = next;
+      else delete sign.rotation;
+      this.viewport.rebuildMarkers();
+      this._commitSnapshot(prev);
+      this._updateCellInspector(cell);
+      this._toast(`Rotated mine sign to ${next}°`);
       return true;
     }
 
@@ -1334,6 +1436,12 @@ class MapEditorApp {
         this.strokeSnapshot = null;
         return;
       }
+      if (this.activeTab === 'objects' && this._isMarkerObject(this.selectedObject)) {
+        this._toast('Use Brush to place markers, mines and props');
+        this.rectStartCell = null;
+        this.strokeSnapshot = null;
+        return;
+      }
       let changed = false;
       for (let r = r0; r <= r1; r++) {
         for (let c = c0; c <= c1; c++) {
@@ -1417,7 +1525,7 @@ class MapEditorApp {
       drag.item.col = cell.col;
       this.viewport.rebuildLandmarks();
       this.viewport.updateMovePreviewCell(cell.row, cell.col);
-    } else if (drag.kind === 'prop') {
+    } else if (drag.kind === 'prop' || drag.kind === 'mine' || drag.kind === 'mineSign') {
       drag.item.row = cell.row;
       drag.item.col = cell.col;
       this.viewport.rebuildMarkers();
@@ -1896,6 +2004,13 @@ class MapEditorApp {
       this._renderSelectedPanel();
       return;
     }
+    const mine = this._mineMarkerAt(row, col);
+    if (mine) {
+      this.pickedItem = { kind: mine.kind, row, col, item: mine.item };
+      this.viewport.setSelectionHighlight(row, col, 1, 1, 0x06b6d4);
+      this._renderSelectedPanel();
+      return;
+    }
     const railPiece = this._findRailPieceAt(row, col);
     if (railPiece) {
       this.pickedItem = { kind: railPiece.kind, row: railPiece.item.row, col: railPiece.item.col, item: railPiece.item };
@@ -1944,7 +2059,7 @@ class MapEditorApp {
       p.item.rotation = step(p.item.rotation);
       this.viewport.rebuildLandmarks();
       this._syncLists();
-    } else if (p.kind === 'prop') {
+    } else if (p.kind === 'prop' || p.kind === 'mineSign') {
       const next = step(p.item.rotation);
       if (next) p.item.rotation = next;
       else delete p.item.rotation;
@@ -1991,6 +2106,11 @@ class MapEditorApp {
       const idx = (this.state.props || []).indexOf(p.item);
       if (idx >= 0) this.state.props.splice(idx, 1);
       this.viewport.rebuildMarkers();
+    } else if (p.kind === 'mine' || p.kind === 'mineSign') {
+      const list = this.state[p.kind === 'mine' ? 'mines' : 'mineSigns'] || [];
+      const idx = list.indexOf(p.item);
+      if (idx >= 0) list.splice(idx, 1);
+      this.viewport.rebuildMarkers();
     } else if (this._isRailPieceKind(p.kind)) {
       const { key } = this._railPieceSpec(p.kind);
       const idx = (this.state[key] || []).indexOf(p.item);
@@ -2033,12 +2153,14 @@ class MapEditorApp {
     else if (p.kind === 'prop') title = `Prop: ${p.item.kind} (${p.row}, ${p.col})`;
     else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
     else if (p.kind === 'powerup') title = `Crate: ${p.item.type} (${p.row}, ${p.col})`;
+    else if (p.kind === 'mine') title = `Land Mine (${p.row}, ${p.col})`;
+    else if (p.kind === 'mineSign') title = `Mine Warning Sign (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
     else if (p.kind === 'decal') title = `Decal: ${p.item.kind} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
 
     // Rotation control
-    if (['landmark', 'prop', 'object', 'decal'].includes(p.kind) || this._isRailPieceKind(p.kind)) {
+    if (['landmark', 'prop', 'mineSign', 'object', 'decal'].includes(p.kind) || this._isRailPieceKind(p.kind)) {
       const curRot = p.kind === 'object' ? (this.state.objectRotations?.[p.row]?.[p.col] || 0) : (p.item.rotation || 0);
       const rowEl = document.createElement('div');
       rowEl.className = 'sel-row';
@@ -2235,6 +2357,8 @@ class MapEditorApp {
     if (pw) extras.push(`Crate: ${pw.type}`);
     const pr = (this.state.props || []).find((p) => p.row === cell.row && p.col === cell.col);
     if (pr) extras.push(`Prop: ${pr.kind}`);
+    const mine = this._mineMarkerAt(cell.row, cell.col);
+    if (mine) extras.push(mine.label);
     const lm = this.state.landmarks3d.find((l) => l.row === cell.row && l.col === cell.col);
     if (lm) extras.push(`Landmark: ${lm.kind}`);
     const railPiece = this._findRailPieceAt(cell.row, cell.col);
@@ -2244,6 +2368,7 @@ class MapEditorApp {
     let rotText = '—';
     if (lm) rotText = `${lm.rotation || 0}°`;
     else if (pr) rotText = `${pr.rotation || 0}°`;
+    else if (mine?.kind === 'mineSign') rotText = `${mine.item.rotation || 0}°`;
     else if (o !== null) rotText = `${this.state.objectRotations?.[cell.row]?.[cell.col] || 0}°`;
     else if (railPiece) rotText = `${railPiece.item.rotation || 0}°`;
     else if (deco) rotText = `${deco.rotation || 0}°`;
@@ -2684,6 +2809,10 @@ class MapEditorApp {
           this.viewport.rebuildMarkers();
           this._syncLists();
           this._toast(`Rotated prop ${this.moveDrag.item.kind} to ${this.moveDrag.item.rotation}°`);
+        } else if (this.moveDrag?.kind === 'mineSign') {
+          this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
+          this.viewport.rebuildMarkers();
+          this._toast(`Rotated mine sign to ${this.moveDrag.item.rotation}°`);
         } else if (this._isRailPieceKind(this.moveDrag?.kind)) {
           const { label } = this._railPieceSpec(this.moveDrag.kind);
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
