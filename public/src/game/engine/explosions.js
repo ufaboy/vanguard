@@ -456,9 +456,8 @@ export class ExplosionsController {
           );
           engine.damageEnemy(e, eff, {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, x, z),
-            isAirSupport: Boolean(airStrikeId || sourceWeapon === 'AIR_BOMB' || sourceWeapon === 'AIR_MINE'),
+            isAirSupport: Boolean(airStrikeId),
             airStrikeId,
-            isChainReaction: sourceWeapon === 'WARHEAD',
           });
         }
       }
