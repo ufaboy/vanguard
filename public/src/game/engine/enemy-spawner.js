@@ -712,6 +712,8 @@ export class EnemySpawnerController {
         return;
       }
 
+      engine.survivalDirector.stepHelicopterRaids();
+
       // A due wave may briefly wait for its tank models (see SurvivalDirector.requestWave).
       if (engine.survivalDirector.stepPendingWave(dt)) return;
 

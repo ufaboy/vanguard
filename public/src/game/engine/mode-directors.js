@@ -21,6 +21,7 @@ import {
 import {
   SURVIVAL_CONFIG,
   buildSurvivalWaveSpec,
+  isSurvivalHelicopterRaidMinute,
   recordSurvivalRun,
 } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
@@ -72,7 +73,8 @@ export class SurvivalDirector {
     const entry = { state, wave, ready: false };
     this.wavePreload = entry;
     const classes = survivalWaveEnemyClasses(buildSurvivalWaveSpec(wave));
-    if (buildSurvivalWaveSpec(wave).helicopterRaid) {
+    const nextRaidSec = state.nextHelicopterRaidSec ?? Infinity;
+    if (nextRaidSec - state.elapsedSec <= SURVIVAL_CONFIG.WAVE_INTERVAL_SEC * 2) {
       e.helicopterController?.preloadGlbModel?.();
     }
     const loading = e.modelFactory?.ensureEnemyModels?.(classes);
@@ -168,15 +170,6 @@ export class SurvivalDirector {
     e.spawnTimer = 0.7;
     e.squadDirector = createSquadDirector({ maxAttackers: spec.maxAttackers });
 
-    if (spec.helicopterRaid) {
-      e.helicopterController?.configureRaid?.({
-        enabled: true,
-        firstDelaySec: 8,
-        repeatIntervalSec: 0,
-        maxRaids: 1,
-      });
-    }
-
     const openingBatch = Math.min(3, spec.maxConcurrentEnemies, e.enemiesRemainingToSpawn);
     for (let i = 0; i < openingBatch; i++) {
       e.spawnEnemy();
@@ -243,6 +236,21 @@ export class SurvivalDirector {
       4.5
     );
     e.emitHudUpdate();
+  }
+
+  /** Launches the timed helicopter raid when it is due, skipping minutes a boss wave is due. */
+  stepHelicopterRaids() {
+    const state = this.engine.survivalState;
+    if (!state || state.elapsedSec < (state.nextHelicopterRaidSec ?? Infinity)) return;
+    const dueSec = state.nextHelicopterRaidSec;
+    state.nextHelicopterRaidSec = dueSec + SURVIVAL_CONFIG.HELICOPTER_RAID_INTERVAL_SEC;
+    if (!isSurvivalHelicopterRaidMinute(dueSec)) return;
+    this.engine.helicopterController?.configureRaid?.({
+      enabled: true,
+      firstDelaySec: 0,
+      repeatIntervalSec: 0,
+      maxRaids: 1,
+    });
   }
 
   /** Free max-level supply air drops for a cleared wave (more after a boss wave). */
@@ -314,15 +322,11 @@ export class SurvivalDirector {
     e.survivalState.overtime = true;
     e.survivalState.victoryAchieved = true;
     e.status = GameStatus.PLAYING;
-    if (e.survivalState.wave < 8 && e.enemies.length === 0 && e.enemiesRemainingToSpawn === 0) {
-      this.requestWave(8, false);
-    } else {
-      e.setStatusBanner(
-        t('OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!'),
-        4.0
-      );
-      e.emitHudUpdate();
-    }
+    e.setStatusBanner(
+      t('OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!'),
+      4.0
+    );
+    e.emitHudUpdate();
     return true;
   }
 }

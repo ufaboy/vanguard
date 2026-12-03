@@ -168,7 +168,7 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     hasEnemyFortifiedBase: false,
     enemyBaseMaxHp: 0,
     description:
-      N_('Timed 20-minute holdout in central Paris starting on a stock Tier I tank ($500). Armored waves strike every 60s from every side; the field garage in the city centre repairs and rearms you, but losing it does not end the run. Survive 20:00 to win, then extract or continue into endless Overtime for records.'),
+      N_('Timed 20-minute holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 60s from every side; the field garage in the city centre repairs and rearms you, but losing it does not end the run. Survive 20:00 to win, then extract or continue into endless Overtime for records.'),
     objectiveBanner:
       'OBJECTIVE: SURVIVE 20:00 AGAINST TIMED ARMORED WAVES FROM EVERY SIDE',
     victoryBanner:
