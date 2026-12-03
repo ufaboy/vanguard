@@ -1539,11 +1539,9 @@ export class TankGameEngine {
 
   tryPlayerFire() { this.playerController.tryPlayerFire(); }
 
-  startContractCargoLoad() { return this.contractDirector.startCargoLoad(); }
+  contractInteract() { return this.contractState ? this.contractDirector.interactObjective() : false; }
 
-  startContractExtract() { return this.contractDirector.startExtract(); }
-
-  detonateSabotageRelay(relay) { this.contractDirector.detonateSabotageRelay(relay); }
+  contractScan() { return this.contractState ? this.contractDirector.scan() : false; }
 
   updateSpawnerLogic(dt) {
     this.enemySpawner.updateSpawnerLogic(dt);

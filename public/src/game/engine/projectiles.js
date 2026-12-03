@@ -1253,6 +1253,10 @@ export class ProjectilesController {
           continue;
         }
       } else {
+        if (engine.contractState && engine.contractDirector.tryProjectileHitContainer(p)) {
+          engine.removeProjectile(i);
+          continue;
+        }
         if (Math.hypot(engine.playerX - p.x, engine.playerZ - p.z) <= TANK_HIT_RADIUS.PLAYER) {
           if (p.isThermobaric) {
             engine.detonateThermobaricAt(

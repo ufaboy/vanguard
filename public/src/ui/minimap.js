@@ -436,28 +436,26 @@ export function renderNorthUpSensorMinimap(hud) {
 
   if (mm.contract) {
     if (hud.contract?.containers?.length) {
-      const cellToWorld = (cell) => (cell + 0.5) * TILE_SIZE - halfArena;
-      const isSabotage = Boolean(hud.contract.isSabotage);
       const pad = hud.contract.deliveryPad;
-      const padCenterX = ((pad.minCol + pad.maxCol + 1) * 0.5) * TILE_SIZE - halfArena;
-      const padCenterZ = ((pad.minRow + pad.maxRow + 1) * 0.5) * TILE_SIZE - halfArena;
-      const padPos = toRadar(padCenterX, padCenterZ);
-      const padW = (((pad.maxCol - pad.minCol + 1) * TILE_SIZE) / RADAR_RANGE) * RADAR_RADIUS;
-      const padH = (((pad.maxRow - pad.minRow + 1) * TILE_SIZE) / RADAR_RANGE) * RADAR_RADIUS;
+      const padPos = toRadar(pad.centerX, pad.centerZ);
+      const padW = ((pad.maxX - pad.minX) / RADAR_RANGE) * RADAR_RADIUS;
+      const padH = ((pad.maxZ - pad.minZ) / RADAR_RANGE) * RADAR_RADIUS;
       const cargoMarks = hud.contract.containers
+        .filter((c) => c.status !== 'delivered' && c.status !== 'destroyed')
         .map((c) => {
-          const pos = toRadar(cellToWorld(c.col), cellToWorld(c.row));
+          const pos = toRadar(c.x, c.z);
           const color =
-            c.status === 'delivered'
-              ? '#10b981'
-              : c.status === 'armed'
-              ? '#f43f5e'
-              : c.status === 'carried' || c.status === 'unloading'
+            c.status === 'towed' || c.status === 'hooking'
               ? '#fbbf24'
-              : isSabotage
-              ? '#a855f7'
-              : '#38bdf8';
-          return `<rect x="${(pos.x - 2.8).toFixed(1)}" y="${(pos.y - 2.8).toFixed(1)}" width="5.6" height="5.6" rx="0.8" fill="${color}" stroke="#0b0f17" stroke-width="0.7" />`;
+              : c.intel === 'real'
+              ? '#f59e0b'
+              : c.intel === 'decoy'
+              ? '#ef4444'
+              : '#94a3b8';
+          const mark = c.intel === 'decoy'
+            ? `<path d="M${(pos.x - 2.4).toFixed(1)} ${(pos.y - 2.4).toFixed(1)} L${(pos.x + 2.4).toFixed(1)} ${(pos.y + 2.4).toFixed(1)} M${(pos.x + 2.4).toFixed(1)} ${(pos.y - 2.4).toFixed(1)} L${(pos.x - 2.4).toFixed(1)} ${(pos.y + 2.4).toFixed(1)}" stroke="${color}" stroke-width="1.4" />`
+            : `<rect x="${(pos.x - 2.8).toFixed(1)}" y="${(pos.y - 2.8).toFixed(1)}" width="5.6" height="5.6" rx="0.8" fill="${color}" stroke="#0b0f17" stroke-width="0.7" />`;
+          return mark;
         })
         .join('');
       setHtml(

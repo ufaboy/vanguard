@@ -101,7 +101,6 @@ const MAP_JSON_ASSETS = Object.freeze({
   'contract-brandenburg-gate': './maps/contracts/brandenburg-gate.json',
   'contract-vltava-rail-escort': './maps/contracts/vltava-rail-escort.json',
   'contract-last-cargo': './maps/contracts/last-cargo.json',
-  'contract-blackout-protocol': './maps/contracts/blackout-protocol.json',
   'survival-paris-last-stand': './maps/survival/paris-last-stand.json',
 });
 
@@ -190,23 +189,6 @@ const CONTRACT_ASSETS = Object.freeze({
       'JAMMER',
       'SCOUT',
       'STANDARD',
-      'STRIKER',
-    ]),
-    landmarkPacks: Object.freeze([]),
-  }),
-  'contract-blackout-protocol': Object.freeze({
-    enemies: Object.freeze([
-      'ARMOR',
-      'ENGINEER',
-      'FLAMETHROWER',
-      'HOVER',
-      'HOWITZER',
-      'JAMMER',
-      'KAMIKAZE',
-      'SAPPER',
-      'SCOUT',
-      'STANDARD',
-      'STEALTH',
       'STRIKER',
     ]),
     landmarkPacks: Object.freeze([]),

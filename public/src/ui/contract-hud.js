@@ -165,166 +165,140 @@ export function renderContractHud(hud) {
   }
 
   setHidden(hudEl, false);
-  const isSabotage = Boolean(contract.isSabotage);
+  const total = contract.requiredDeliveries || 3;
+  const done = contract.deliveredCount >= total;
   const cargoRows = contract.containers
     .map((c) => {
-      const isOptional = c.slot === 3;
-      const starBadge = isOptional ? ` <span class="text-amber-300" title="${t('Optional 3rd Objective Bonus (+$4,000)')}">★</span>` : '';
-      let stateIcon = isSabotage ? '◈' : '▭';
-      let stateLabel = isSabotage ? t('ACTIVE') : t('WAIT');
+      let icon = '?';
+      let label = t('UNKNOWN');
       let rowCls = '';
       if (c.status === 'delivered') {
-        stateIcon = '✓';
-        stateLabel = isSabotage ? t('DONE') : t('SECURED');
+        icon = '✓';
+        label = t('ON BARGE');
         rowCls = ' is-done';
-      } else if (c.status === 'armed') {
-        stateIcon = '💣';
-        stateLabel = `${Math.ceil(c.fuseTimer || 0)}s`;
-        rowCls = ' is-armed';
-      } else if (c.status === 'carried' || c.status === 'unloading') {
-        stateIcon = '⛟';
-        stateLabel = c.status === 'unloading' ? t('UNLOAD') : t('CARRIED');
+      } else if (c.status === 'destroyed') {
+        icon = '✕';
+        label = t('DECOY · BLOWN');
+        rowCls = ' is-done';
+      } else if (c.status === 'towed') {
+        icon = '⛓';
+        label = t('TOWING');
         rowCls = ' is-active';
-      } else if (c.status === 'loading') {
-        stateIcon = '⟳';
-        stateLabel = isSabotage ? t('ARMING') : t('LOAD');
+      } else if (c.status === 'hooking') {
+        icon = '⟳';
+        label = t('HOOKING');
         rowCls = ' is-active';
+      } else if (c.intel === 'real') {
+        icon = '★';
+        label = t('REAL CARGO');
+        rowCls = ' is-active';
+      } else if (c.intel === 'decoy') {
+        icon = '✕';
+        label = t('DECOY');
       }
       return `
         <div class="hud-obj-row${rowCls}">
-          <span class="hud-obj-name">${stateIcon} #${c.slot} ${t(c.shortName)}${starBadge}</span>
-          <span class="hud-obj-state">${stateLabel}</span>
+          <span class="hud-obj-name">${icon} ${t('CONTAINER {code}', { code: c.code })}</span>
+          <span class="hud-obj-state">${label}</span>
         </div>
       `;
     })
     .join('');
 
-  const minReq = contract.minRequiredDeliveries || 2;
-  const exitUnlocked = contract.deliveredCount >= minReq;
-  const headTitle = exitUnlocked
-    ? t('EXTRACT AT PAD')
-    : isSabotage
-    ? t('RELAYS')
-    : t('CARGO');
-
   const warn = contract.gateWarning;
   const warnHtml = warn
     ? `<div class="hud-card px-2.5 py-1.5 border-l-2 border-red-500 font-mono text-[10px] text-red-200 leading-tight">
-         <div class="font-bold text-amber-300">↓ ${t(warn.gateLabel)} · ${warn.waitingAtCap ? t('6/6 ACTIVE') : warn.GateTimerText || (warn.gateTimer > 0 ? `${Math.ceil(warn.gateTimer)}s` : t('{n} PKT', { n: warn.remainingPackets }))}</div>
+         <div class="font-bold text-amber-300">↓ ${t(warn.gateLabel)} · ${warn.waitingAtCap ? t('6/6 ACTIVE') : warn.gateTimer > 0 ? `${Math.ceil(warn.gateTimer)}s` : t('{n} PKT', { n: warn.remainingPackets })}</div>
          <div class="truncate opacity-90">${(warn.previewUnits || []).map((unit) => t(unit)).join(' · ')}</div>
        </div>`
     : '';
 
+  const intelLine = `${t('REAL CARGO FOUND: {n}/{total}', { n: contract.realKnown, total })}${contract.manifestRecovered ? ` · ${t('MANIFEST ✓')}` : ` · ${t('⚑ MANIFEST: HARBOUR MASTER')}`}`;
   setHtml(
     hudEl,
     `
-      <div class="hud-card hud-objectives-card${isSabotage ? ' is-sabotage' : ''}${exitUnlocked ? ' is-done' : ''}">
+      <div class="hud-card hud-objectives-card${done ? ' is-done' : ''}">
         <div class="hud-obj-head">
-          <span class="hud-label">${headTitle}</span>
-          <span class="hud-obj-count">${contract.deliveredCount}/${minReq}${exitUnlocked ? ' ✓' : ''}</span>
+          <span class="hud-label">${t('CARGO TO BARGE')}</span>
+          <span class="hud-obj-count">${contract.deliveredCount}/${total}${done ? ' ✓' : ''}</span>
         </div>
+        <div class="font-mono text-[10px] text-slate-400 px-0.5 pb-1">${intelLine}</div>
         <div class="hud-obj-list">${cargoRows}</div>
       </div>
       ${warnHtml}
     `
   );
 
-  // Contextual bottom-center interaction bar (Loading / Arming / Fuse / Unloading / Extraction)
   if (hud.status !== GameStatus.PLAYING) {
     setHidden(actionEl, true);
     return;
   }
 
   const actionsHtml = [];
-  if (contract.loadingCargo) {
-    const lc = contract.loadingCargo;
-    const ratio = lc.progress / Math.max(0.1, lc.duration);
+  const scan = contract.scan;
+  actionsHtml.push(`
+    <button
+      data-action="contract-scan"
+      class="pointer-events-auto cursor-pointer ${scan.ready ? 'bg-sky-500 hover:bg-sky-400 border-sky-200 text-slate-950' : 'bg-slate-900/95 border-slate-600 text-slate-400'} border-2 px-3.5 py-2 rounded shadow-2xl flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider"
+    >
+      ${scan.ready
+        ? `<span class="px-2 py-0.5 rounded bg-slate-950 text-sky-300 text-xs">[T]</span><span>${t('SCAN')}</span>`
+        : `${renderContractProgressRingSvg(1 - scan.cooldown / Math.max(1, scan.duration), '#38bdf8', `${Math.ceil(scan.cooldown)}s`)}<span>${t('SCAN')}</span>`}
+    </button>
+  `);
+
+  if (contract.hooking) {
+    const h = contract.hooking;
     actionsHtml.push(`
-      <div class="${isSabotage ? 'bg-purple-950/95 border-purple-400 text-purple-100' : 'bg-sky-950/95 border-sky-400 text-sky-100'} border-2 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs">
-        ${renderContractProgressRingSvg(ratio, isSabotage ? '#c084fc' : '#38bdf8', `${lc.progress.toFixed(1)}s`)}
+      <div class="bg-sky-950/95 border-sky-400 text-sky-100 border-2 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs">
+        ${renderContractProgressRingSvg(h.progress / Math.max(0.1, h.duration), '#38bdf8', `${h.progress.toFixed(1)}s`)}
         <div>
-          <div class="font-bold text-sm uppercase text-white">${isSabotage ? t('ARMING CHARGE ON RELAY #{slot}', { slot: lc.slot }) : t('LOADING CARGO #{slot}', { slot: lc.slot })} (${t(lc.shortName)})</div>
-          <div class="text-[10px] ${isSabotage ? 'text-purple-300' : 'text-sky-300'}">${t('HOLD TANK STILL · {sec}s REMAINING', { sec: (lc.duration - lc.progress).toFixed(1) })}</div>
+          <div class="font-bold text-sm uppercase text-white">${t('HOOKING CONTAINER {code}', { code: h.code })}</div>
+          <div class="text-[10px] text-sky-300">${t('HOLD TANK STILL · {sec}s REMAINING', { sec: (h.duration - h.progress).toFixed(1) })}</div>
         </div>
       </div>
     `);
-  } else if (contract.canLoadCargo && contract.nearbyCargo) {
-    const nc = contract.nearbyCargo;
+  } else if (contract.hookable) {
+    const c = contract.hookable;
+    const warnDecoy = c.intel === 'unknown';
     actionsHtml.push(`
       <button
-        data-action="contract-load-cargo"
-        class="pointer-events-auto cursor-pointer ${isSabotage ? 'bg-purple-500 hover:bg-purple-400 border-purple-200' : 'bg-sky-500 hover:bg-sky-400 border-sky-200'} text-slate-950 border-2 px-5 py-2.5 rounded shadow-2xl flex items-center gap-3 font-mono text-xs font-bold uppercase tracking-wider"
+        data-action="contract-interact"
+        class="pointer-events-auto cursor-pointer ${warnDecoy ? 'bg-amber-500 hover:bg-amber-400 border-amber-200' : 'bg-sky-500 hover:bg-sky-400 border-sky-200'} text-slate-950 border-2 px-5 py-2.5 rounded shadow-2xl flex items-center gap-3 font-mono text-xs font-bold uppercase tracking-wider"
       >
-        <span class="px-2 py-0.5 rounded bg-slate-950 ${isSabotage ? 'text-purple-300' : 'text-sky-300'} text-xs">[F]</span>
-        <span>${isSabotage ? t('PLANT DEMOLITION CHARGE #{slot} ({name}) — 2.5s', { slot: nc.slot, name: t(nc.shortName) }) : t('LOAD CARGO #{slot} ({name}) — 2.0s', { slot: nc.slot, name: t(nc.shortName) })}</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950 text-sky-300 text-xs">[F]</span>
+        <span>${t('HOOK CONTAINER {code}', { code: c.code })}${warnDecoy ? ` · ${t('UNSCANNED — MAY BE A DECOY')}` : ''}</span>
       </button>
     `);
   }
 
-  if (contract.armedCargo) {
-    const ac = contract.armedCargo;
-    const ratio = ac.fuseTimer / Math.max(0.1, ac.fuseDuration);
-    actionsHtml.push(`
-      <div class="bg-rose-950/95 border-2 border-rose-400 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs text-rose-100">
-        ${renderContractProgressRingSvg(ratio, '#f43f5e', `${ac.fuseTimer.toFixed(1)}s`)}
-        <div>
-          <div class="font-bold text-sm uppercase text-white">💣 ${t('RELAY #{slot} ({name}) DETONATING IN {sec}s!', { slot: ac.slot, name: t(ac.shortName), sec: ac.fuseTimer.toFixed(1) })}</div>
-          <div class="text-[10px] ${ac.inBlastZone ? 'text-amber-300 font-bold' : 'text-emerald-300'}">${ac.inBlastZone ? `⚠ ${t('DANGER: CLEAR THE RED 3-CELL BLAST RING IMMEDIATELY!')}` : `✓ ${t('SAFE DISTANCE REACHED — STAND BY FOR DETONATION (+$1,500)')}`}</div>
+  if (contract.towing) {
+    const tw = contract.towing;
+    if (contract.onDeliveryPad) {
+      actionsHtml.push(`
+        <div class="bg-amber-950/95 border-2 border-amber-400 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs text-amber-100">
+          ${renderContractProgressRingSvg(tw.deliverProgress / Math.max(0.1, tw.deliverDuration), '#fbbf24', `${tw.deliverProgress.toFixed(1)}s`)}
+          <div>
+            <div class="font-bold text-sm uppercase text-white">${t('LOADING CARGO {code} ON THE BARGE', { code: tw.code })}</div>
+            <div class="text-[10px] text-amber-300">${t('HOLD STILL ON THE QUAY')}</div>
+          </div>
         </div>
-      </div>
+      `);
+    } else {
+      actionsHtml.push(`
+        <div class="bg-slate-900/95 border border-amber-400/80 px-3.5 py-1.5 rounded shadow-lg font-mono text-xs text-amber-200">
+          ⛓ ${t('TOWING CARGO {code} → DRIVE TO THE BARGE QUAY · [F] UNHOOK', { code: tw.code })}
+        </div>
+      `);
+    }
+  }
+
+  if (contract.stunned) {
+    actionsHtml.push(`
+      <div class="bg-red-950/95 border-2 border-red-500 px-3.5 py-1.5 rounded shadow-lg font-mono text-xs font-bold text-red-200">⚠ ${t('STUNNED BY BLAST')}</div>
     `);
   }
 
-  if (contract.carriedCargo?.status === 'unloading') {
-    const uc = contract.carriedCargo;
-    const ratio = uc.unloadProgress / Math.max(0.1, uc.unloadDuration);
-    actionsHtml.push(`
-      <div class="bg-amber-950/95 border-2 border-amber-400 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs text-amber-100">
-        ${renderContractProgressRingSvg(ratio, '#fbbf24', `${uc.unloadProgress.toFixed(1)}s`)}
-        <div>
-          <div class="font-bold text-sm uppercase text-white">${t('UNLOADING CARGO #{slot} (+$1,500)', { slot: uc.slot })}</div>
-          <div class="text-[10px] text-amber-300">${t('HOLD STILL ON SOUTHERN DELIVERY PAD')} · ${(uc.unloadDuration - uc.unloadProgress).toFixed(1)}s</div>
-        </div>
-      </div>
-    `);
-  } else if (contract.carriedCargo) {
-    actionsHtml.push(`
-      <div class="bg-slate-900/95 border border-amber-400/80 px-3.5 py-1.5 rounded shadow-lg font-mono text-xs text-amber-200">
-        ⛟ ${t('CARRYING CARGO #{slot} ({name}) → DRIVE SOUTH TO DELIVERY PAD', { slot: contract.carriedCargo.slot, name: t(contract.carriedCargo.shortName) })}
-      </div>
-    `);
-  }
-
-  if (contract.extraction?.active) {
-    const ex = contract.extraction;
-    const ratio = ex.progress / Math.max(0.1, ex.duration);
-    actionsHtml.push(`
-      <div class="bg-emerald-950/95 border-2 border-emerald-400 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs text-emerald-100">
-        ${renderContractProgressRingSvg(ratio, '#34d399', `${(ex.duration - ex.progress).toFixed(1)}s`)}
-        <div>
-          <div class="font-bold text-sm uppercase text-white">${t('EXTRACTING FROM TERMINAL ({done}s / {total}s)', { done: ex.progress.toFixed(1), total: ex.duration.toFixed(1) })}</div>
-          <div class="text-[10px] text-emerald-300">${t('STAY INSIDE DELIVERY PAD · COMBAT & MOVEMENT ALLOWED ON PAD')}</div>
-        </div>
-      </div>
-    `);
-  } else if (contract.canExtract) {
-    const bonusText = contract.deliveredCount >= 3 ? t('+$5,500 EXTRACTION + 3/3 BONUS') : t('+$3,000 CONTRACT COMPLETION');
-    actionsHtml.push(`
-      <button
-        data-action="contract-extract"
-        class="pointer-events-auto cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-2 border-emerald-200 px-5 py-2.5 rounded shadow-2xl flex items-center gap-3 font-mono text-xs font-bold uppercase tracking-wider"
-      >
-        <span class="px-2 py-0.5 rounded bg-slate-950 text-emerald-300 text-xs">[F]</span>
-        <span>${t('EXTRACT NOW (3.0s)')} · ${bonusText}</span>
-      </button>
-    `);
-  }
-
-  if (actionsHtml.length > 0) {
-    setHidden(actionEl, false);
-    setHtml(actionEl, actionsHtml.join(''));
-  } else {
-    setHidden(actionEl, true);
-  }
+  setHidden(actionEl, actionsHtml.length === 0);
+  setHtml(actionEl, actionsHtml.join(''));
 }
-
