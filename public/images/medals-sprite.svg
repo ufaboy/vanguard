@@ -73,14 +73,12 @@
     <path d="M21 21l22 22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
   </symbol>
 
-  <!-- 9. amphibious_assault -->
-  <symbol id="medal-amphibious_assault" viewBox="0 0 64 64">
+  <!-- 9. longshot -->
+  <symbol id="medal-longshot" viewBox="0 0 64 64">
     <circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.5"/>
-    <rect x="22" y="21" width="16" height="9" rx="2.5" fill="currentColor"/>
-    <path d="M38 25h11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    <path d="M18 30h28l-2 5H20z" fill="currentColor" fill-opacity="0.8"/>
-    <path d="M14 40c3 2.5 6 2.5 9 0s6-2.5 9 0 6 2.5 9 0 6-2.5 9 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M17 46c2.5 2 5 2 7.5 0s5-2 7.5 0 5 2 7.5 0 5-2 7.5 0" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="2.2"/>
+    <circle cx="32" cy="32" r="3.2" fill="currentColor"/>
+    <path d="M32 10v11M32 43v11M10 32h11M43 32h11" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
   </symbol>
 
   <!-- 10. fortress_guardian -->
@@ -103,11 +101,10 @@
     <path d="M25 35h14M28 26h8" stroke="#0b1119" stroke-width="2"/>
   </symbol>
 
-  <!-- 13. saboteur -->
-  <symbol id="medal-saboteur" viewBox="0 0 64 64">
+  <!-- 13. unbroken -->
+  <symbol id="medal-unbroken" viewBox="0 0 64 64">
     <polygon points="32,6 56,18 56,46 32,58 8,46 8,18" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M23 20a6 6 0 0 0 6 8l12 12-4 4-12-12a6 6 0 0 0-8-6l3 3-3 3z" fill="currentColor"/>
-    <path d="M44 20L20 44" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M21 24l11-8 11 8M21 34l11-8 11 8M21 44l11-8 11 8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
 
   <!-- 14. bunker_buster -->
@@ -118,15 +115,11 @@
     <polygon points="32,12 28,20 36,20" fill="currentColor"/>
   </symbol>
 
-  <!-- 15. apex_vanguard -->
-  <symbol id="medal-apex_vanguard" viewBox="0 0 64 64">
+  <!-- 15. forest_ambush -->
+  <symbol id="medal-forest_ambush" viewBox="0 0 64 64">
     <polygon points="32,6 56,22 47,52 17,52 8,22" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M20 22l12 22 12-22h-6l-6 12-6-12z" fill="currentColor"/>
-    <circle cx="20" cy="46" r="2.2" fill="currentColor"/>
-    <circle cx="26" cy="46" r="2.2" fill="currentColor"/>
-    <circle cx="32" cy="46" r="2.2" fill="currentColor"/>
-    <circle cx="38" cy="46" r="2.2" fill="currentColor"/>
-    <circle cx="44" cy="46" r="2.2" fill="currentColor"/>
+    <polygon points="32,14 21,29 27,29 19,40 45,40 37,29 43,29" fill="currentColor"/>
+    <rect x="30" y="40" width="4" height="8" fill="currentColor"/>
   </symbol>
 
   <!-- 16. matador -->
@@ -138,12 +131,11 @@
     <circle cx="36" cy="39" r="1.5" fill="#0b1119"/>
   </symbol>
 
-  <!-- 17. iron_dome -->
-  <symbol id="medal-iron_dome" viewBox="0 0 64 64">
+  <!-- 17. chain_reaction -->
+  <symbol id="medal-chain_reaction" viewBox="0 0 64 64">
     <circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.5"/>
-    <path d="M14 42c0-10 8-18 18-18s18 8 18 18z" fill="currentColor" fill-opacity="0.35" stroke="currentColor" stroke-width="2.4"/>
-    <path d="M21 17l5 5M43 17l-5 5M32 13v7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M18 46h28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+    <polygon points="32,13 36,24 48,20 40,30 51,37 39,39 42,50 32,42 22,50 25,39 13,37 24,30 16,20 28,24" fill="currentColor" fill-opacity="0.85"/>
+    <circle cx="32" cy="32" r="5" fill="#0b1119"/>
   </symbol>
 
   <!-- 18. last_stand -->

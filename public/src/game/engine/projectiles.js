@@ -1112,7 +1112,7 @@ export class ProjectilesController {
             const mine = engine.mines[m];
             if (!mine) continue;
             if (Math.hypot(mine.x - p.x, mine.z - p.z) <= mineTriggerDist) {
-              engine.detonateMine(m);
+              engine.detonateMine(m, { triggeredByPlayer: true });
               engine.medalTracker?.recordMineShot();
               hitMine = true;
               if (!p.isMissile) break;
@@ -1240,6 +1240,7 @@ export class ProjectilesController {
                 salvoId: p.salvoId ?? null,
                 isAirSupport: Boolean(p.isAirSupport),
                 airStrikeId: p.airStrikeId ?? null,
+                isDirectCannon: Boolean(!p.isMissile && !p.isAirSupport && !p.trainFaction),
               });
               if (enemy.hp > DURABILITY.ZERO_HP && subRes.destroyed) {
                 engine.spawnSparks(p.x, 0.72, p.z, 0xf97316, 12);

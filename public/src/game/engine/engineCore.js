@@ -1602,8 +1602,8 @@ export class TankGameEngine {
     this.explosions.updateMines(dt, elapsed);
   }
 
-  detonateMine(index) {
-    this.explosions.detonateMine(index);
+  detonateMine(index, options) {
+    this.explosions.detonateMine(index, options);
   }
 
   /**

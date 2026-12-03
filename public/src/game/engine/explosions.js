@@ -156,7 +156,7 @@ export class ExplosionsController {
     }
   }
 
-  detonateMine(index) {
+  detonateMine(index, { triggeredByPlayer = false } = {}) {
     const { engine } = this;
     const m = engine.mines[index];
     if (!m) return;
@@ -175,7 +175,8 @@ export class ExplosionsController {
       true,
       LAND_MINE.PENETRATION
     );
-    if (m.neutral) {
+    if (m.neutral || triggeredByPlayer) {
+      const isChainReaction = Boolean(triggeredByPlayer && !m.neutral && !m.isAirSupport);
       const targets = [...engine.enemies];
       for (let i = targets.length - 1; i >= 0; i--) {
         const e = targets[i];
@@ -195,6 +196,7 @@ export class ExplosionsController {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, m.x, m.z),
             isAirSupport: Boolean(m.isAirSupport),
             airStrikeId: m.airStrikeId ?? null,
+            isChainReaction,
           });
         }
       }
@@ -204,7 +206,7 @@ export class ExplosionsController {
       const other = engine.mines[i];
       if (!other) continue;
       if (Math.hypot(other.x - m.x, other.z - m.z) <= blastRadius * 0.85) {
-        this.detonateMine(i);
+        this.detonateMine(i, { triggeredByPlayer });
         i = Math.min(i, engine.mines.length);
       }
     }
@@ -456,6 +458,7 @@ export class ExplosionsController {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, x, z),
             isAirSupport: Boolean(airStrikeId || sourceWeapon === 'AIR_BOMB' || sourceWeapon === 'AIR_MINE'),
             airStrikeId,
+            isChainReaction: sourceWeapon === 'WARHEAD',
           });
         }
       }
@@ -608,6 +611,7 @@ export class ExplosionsController {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, x, z),
             isAirSupport: Boolean(airStrikeId || sourceWeapon === 'AIR_BOMB' || sourceWeapon === 'AIR_MINE'),
             airStrikeId,
+            isChainReaction: sourceWeapon === 'WARHEAD',
           });
         }
       }

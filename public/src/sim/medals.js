@@ -271,17 +271,43 @@ export const MEDAL_CATALOG = Object.freeze([
     description: N_('Destroy camouflaged Stealth tanks or Jammers from inside their 5-cell ECM bubble.'),
   }),
   Object.freeze({
-    id: 'amphibious_assault',
-    name: N_('Amphibious Assault'),
+    id: 'longshot',
+    name: N_('Longshot'),
     grade: 'bronze',
-    category: N_('Arsenal'),
-    progressKey: 'waterKills',
+    category: N_('Tactics'),
+    progressKey: 'longRangeKills',
     tiers: Object.freeze([
       Object.freeze({ grade: 'bronze', threshold: 5 }),
-      Object.freeze({ grade: 'silver', threshold: 15 }),
-      Object.freeze({ grade: 'gold', threshold: 40 }),
+      Object.freeze({ grade: 'silver', threshold: 20 }),
+      Object.freeze({ grade: 'gold', threshold: 50 }),
     ]),
-    description: N_('Destroy enemies while operating from deep water with CH4 / CH5 chassis.'),
+    description: N_('Destroy enemy tanks with cannon fire from 16+ cells away.'),
+  }),
+  Object.freeze({
+    id: 'unbroken',
+    name: N_('Unbroken'),
+    grade: 'bronze',
+    category: N_('Challenge'),
+    progressKey: 'noDamageStreaks',
+    tiers: Object.freeze([
+      Object.freeze({ grade: 'bronze', threshold: 3 }),
+      Object.freeze({ grade: 'silver', threshold: 10 }),
+      Object.freeze({ grade: 'gold', threshold: 25 }),
+    ]),
+    description: N_('Complete streaks of 5 consecutive enemy kills without taking hull damage.'),
+  }),
+  Object.freeze({
+    id: 'forest_ambush',
+    name: N_('Forest Stalker'),
+    grade: 'bronze',
+    category: N_('Tactics'),
+    progressKey: 'forestAmbushKills',
+    tiers: Object.freeze([
+      Object.freeze({ grade: 'bronze', threshold: 15 }),
+      Object.freeze({ grade: 'silver', threshold: 50 }),
+      Object.freeze({ grade: 'gold', threshold: 100 }),
+    ]),
+    description: N_('Destroy enemy tanks with direct cannon fire from inside forest cover.'),
   }),
   Object.freeze({
     id: 'fortress_guardian',
@@ -325,37 +351,12 @@ export const MEDAL_CATALOG = Object.freeze([
 
   // --- SINGLE-BATTLE TACTICAL & ARSENAL MEDALS ---
   Object.freeze({
-    id: 'saboteur',
-    name: N_('Saboteur'),
-    grade: 'bronze',
-    category: N_('Tactics'),
-    description: N_('Destroy an Engineer while it is repairing an ally or building fortifications.'),
-    evaluate: ({ tracker }) => tracker.engineerKilledWhileActing >= 1,
-  }),
-  Object.freeze({
     id: 'bunker_buster',
     name: N_('Bunker Buster'),
     grade: 'bronze',
     category: N_('Tactics'),
     description: N_('Breach reinforced concrete and hit an enemy shortly after destroying the cover.'),
     evaluate: ({ tracker }) => tracker.bunkerBusterHits >= 1,
-  }),
-  Object.freeze({
-    id: 'apex_vanguard',
-    name: N_('Apex Vanguard'),
-    grade: 'bronze',
-    category: N_('Arsenal'),
-    description: N_('Win a mission with all 5 core tank systems upgraded to Tier 5.'),
-    evaluate: ({ isVictory, upgrades }) => {
-      if (!isVictory || !upgrades) return false;
-      return (
-        Number(upgrades.cannon) >= 5 &&
-        Number(upgrades.chassis) >= 5 &&
-        Number(upgrades.frame) >= 5 &&
-        Number(upgrades.engine) >= 5 &&
-        Number(upgrades.armor) >= 5
-      );
-    },
   }),
   Object.freeze({
     id: 'matador',
@@ -366,12 +367,12 @@ export const MEDAL_CATALOG = Object.freeze([
     evaluate: ({ tracker }) => tracker.matadorKills >= 1,
   }),
   Object.freeze({
-    id: 'iron_dome',
-    name: N_('Iron Dome'),
-    grade: 'silver',
-    category: N_('Arsenal'),
-    description: N_('Intercept 5+ incoming shells or missiles with the Active Protection System in one battle.'),
-    evaluate: ({ tracker }) => tracker.apsIntercepts >= 5,
+    id: 'chain_reaction',
+    name: N_('Chain Reaction'),
+    grade: 'gold',
+    category: N_('Tactics'),
+    description: N_('Destroy an enemy tank with the blast of a detonated enemy mine or destroyed Kamikaze.'),
+    evaluate: ({ tracker }) => tracker.chainReactionTriggered,
   }),
   Object.freeze({
     id: 'last_stand',
@@ -499,15 +500,17 @@ export function createBattleMedalTracker() {
     return {
       minesShot: 0,
       sapperKilledBeforeMining: 0,
-      engineerKilledWhileActing: 0,
       lastConcreteBreachAtMs: -Infinity,
       bunkerBusterHits: 0,
       flankHeavyKills: 0,
       matadorKills: 0,
       counterBatteryKills: 0,
       ghostHunterKills: 0,
-      apsIntercepts: 0,
-      waterKills: 0,
+      longRangeKills: 0,
+      noDamageStreak: 0,
+      noDamageStreaks: 0,
+      forestAmbushKills: 0,
+      chainReactionTriggered: false,
       lastStandKills: 0,
       twinThunderTriggered: false,
       salvoHistory: new Map(), // salvoId -> { count, timeMs }
@@ -547,17 +550,16 @@ export function createBattleMedalTracker() {
       }
     },
 
-    recordApsIntercept() {
-      state.apsIntercepts += 1;
-    },
-
     recordPlayerMissileFired() {
       state.missileFired = true;
     },
 
     recordPlayerDamage({ amount = 0, sourceWeapon = null } = {}) {
       const dmg = Math.max(0, Number(amount) || 0);
-      if (dmg > 0) state.playerDamageTaken += dmg;
+      if (dmg > 0) {
+        state.playerDamageTaken += dmg;
+        state.noDamageStreak = 0;
+      }
       if (sourceWeapon === 'HYDRA_MLRS') state.hydraMlrsHitsTaken += 1;
       if (sourceWeapon === 'INFERNO_RAM') state.infernoRamHitsTaken += 1;
       if (sourceWeapon === 'BOSS_DUAL') state.titanRailHitsTaken += 1;
@@ -567,13 +569,15 @@ export function createBattleMedalTracker() {
       enemyClass,
       aspect = 'front',
       playerHpRatio = 1,
-      playerInWater = false,
+      playerInForest = false,
+      distCells = 0,
+      isDirectCannon = false,
+      isChainReaction = false,
       salvoId = null,
       isAirSupport = false,
       airStrikeId = null,
       nowMs = Date.now(),
       minesPlaced = 0,
-      engineerActing = false,
       kamikazeChargingClose = false,
       howitzerBarrages = 0,
       stealthCamouflaged = false,
@@ -585,11 +589,13 @@ export function createBattleMedalTracker() {
       state.killsByClass[normalizedClass] = (state.killsByClass[normalizedClass] || 0) + 1;
       state.killsByClassTotal += 1;
 
+      state.noDamageStreak += 1;
+      if (state.noDamageStreak > 0 && state.noDamageStreak % 5 === 0) {
+        state.noDamageStreaks += 1;
+      }
+
       if (normalizedClass === 'SAPPER' && minesPlaced === 0) {
         state.sapperKilledBeforeMining += 1;
-      }
-      if (normalizedClass === 'ENGINEER' && engineerActing) {
-        state.engineerKilledWhileActing += 1;
       }
       if ((normalizedClass === 'ARMOR' || BOSS_CLASSES.has(normalizedClass)) && (aspect === 'side' || aspect === 'left' || aspect === 'right' || aspect === 'rear')) {
         state.flankHeavyKills += 1;
@@ -603,8 +609,14 @@ export function createBattleMedalTracker() {
       if ((normalizedClass === 'STEALTH' && stealthCamouflaged) || (normalizedClass === 'JAMMER' && jammerPulsing)) {
         state.ghostHunterKills += 1;
       }
-      if (playerInWater) {
-        state.waterKills += 1;
+      if (isDirectCannon && distCells >= 16) {
+        state.longRangeKills += 1;
+      }
+      if (playerInForest && isDirectCannon) {
+        state.forestAmbushKills += 1;
+      }
+      if (isChainReaction) {
+        state.chainReactionTriggered = true;
       }
       if (playerHpRatio > 0 && playerHpRatio < 0.33) {
         state.lastStandKills += 1;
@@ -704,7 +716,10 @@ function computeNextMedalProgress(
       (Number(prev.counterBatteryKills) || 0) + (Number(tState.counterBatteryKills) || 0),
     ghostHunterKills:
       (Number(prev.ghostHunterKills) || 0) + (Number(tState.ghostHunterKills) || 0),
-    waterKills: (Number(prev.waterKills) || 0) + (Number(tState.waterKills) || 0),
+    longRangeKills: (Number(prev.longRangeKills) || 0) + (Number(tState.longRangeKills) || 0),
+    noDamageStreaks: (Number(prev.noDamageStreaks) || 0) + (Number(tState.noDamageStreaks) || 0),
+    forestAmbushKills:
+      (Number(prev.forestAmbushKills) || 0) + (Number(tState.forestAmbushKills) || 0),
     fortressVictories: (Number(prev.fortressVictories) || 0) + (fullHqVictory ? 1 : 0),
     hardModeVictories: (Number(prev.hardModeVictories) || 0) + (isVictory && hardMode ? 1 : 0),
     bestSurvivalWaves: Math.max(Number(prev.bestSurvivalWaves) || 0, survivalWavesCleared),

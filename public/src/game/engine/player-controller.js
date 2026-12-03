@@ -995,7 +995,6 @@ export class PlayerController {
 
     engine.apsRearmTimer = APS.REARM_TIME;
     engine.syncApsVisuals();
-    engine.medalTracker?.recordApsIntercept();
     sound.playApsIntercept({ x: threatX, z: threatZ });
 
     const toX = threatX - engine.playerX;

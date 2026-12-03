@@ -885,19 +885,21 @@ export class EnemyCombatController {
       engine.kills++;
       const playerGrid = engine.worldToGrid?.(engine.playerX, engine.playerZ);
       const playerCell = playerGrid ? engine.grid?.[playerGrid.row]?.[playerGrid.col] : null;
-      const playerInWater = playerCell?.type === TileType.WATER;
+      const playerInForest = playerCell?.type === TileType.FOREST;
       const playerHpRatio = engine.playerMaxHp > 0 ? engine.playerHp / engine.playerMaxHp : 1;
       const distToPlayer = Math.hypot((enemy.x ?? 0) - (engine.playerX ?? 0), (enemy.z ?? 0) - (engine.playerZ ?? 0));
       engine.medalTracker?.recordEnemyKill({
         enemyClass: enemy.enemyClass,
         aspect: hitMeta?.aspect || 'front',
         playerHpRatio,
-        playerInWater,
+        playerInForest,
+        distCells: distToPlayer / TILE_SIZE,
+        isDirectCannon: Boolean(hitMeta?.isDirectCannon),
+        isChainReaction: Boolean(hitMeta?.isChainReaction),
         salvoId: hitMeta?.salvoId ?? null,
         isAirSupport: Boolean(hitMeta?.isAirSupport),
         airStrikeId: hitMeta?.airStrikeId ?? null,
         minesPlaced: enemy.minesPlaced || 0,
-        engineerActing: Boolean((enemy.specialCooldown || 0) > 0),
         kamikazeChargingClose: enemy.enemyClass === EnemyClass.KAMIKAZE && distToPlayer <= TILE_SIZE * 5.5,
         howitzerBarrages: enemy.howitzerBarrages || 0,
         stealthCamouflaged: enemy.enemyClass === EnemyClass.STEALTH && Math.hypot(enemy.targetDirX || 0, enemy.targetDirZ || 0) <= 0.05,
