@@ -7,7 +7,7 @@ export default {
   "Free tank survival game in your browser: survive 20 minutes of armored waves in 3D Paris, then hold out against endless waves and Sector Bosses.": "Jogo gratuito de sobrevivência com tanques no navegador: sobreviva 20 minutos de ondas blindadas em uma Paris 3D e depois resista a ondas infinitas e Chefes de Setor.",
   "Tank survival mode: survive 20 minutes of timed armored waves in 3D Paris, then face Sector Bosses and endless Overtime.": "Modo sobrevivência de tanques: sobreviva 20 minutos de ondas blindadas cronometradas em uma Paris 3D e depois enfrente Chefes de Setor e a Prorrogação infinita.",
   "Tank survival in 3D Paris: last 20 minutes against armored waves from every side.": "Sobrevivência com tanques em uma Paris 3D: aguente 20 minutos contra ondas blindadas de todos os lados.",
-  "Allied battle tanks defending central Paris along the Seine against armored columns": "Tanques aliados defendem o centro de Paris às margens do Sena contra colunas blindadas",
+  "The VANGUARD tank fighting the MAMMOTH MK-V and an armored wave in Paris at dusk, with the Eiffel Tower behind": "O tanque VANGUARD enfrenta o MAMMOTH MK-V e uma onda blindada em Paris ao entardecer, com a Torre Eiffel ao fundo",
   "Survival mode · Paris: Last Stand": "Modo Sobrevivência · Paris: Última Resistência",
   "Hold Paris for 20 minutes": "Segure Paris por 20 minutos",
   "One tank, a field Garage in the heart of the city and a new armored wave every minute. Stay alive until 20:00 to win — then extract with the victory or stay for endless Overtime.": "Um tanque, uma Garagem de campo no coração da cidade e uma nova onda blindada a cada minuto. Sobreviva até 20:00 para vencer — depois, saia com a vitória ou fique para a Prorrogação infinita.",
