@@ -21,7 +21,7 @@ import {
 import {
   SURVIVAL_CONFIG,
   buildSurvivalWaveSpec,
-  isSurvivalHelicopterRaidMinute,
+  canLaunchSurvivalHelicopterRaid,
   recordSurvivalRun,
 } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
@@ -238,14 +238,15 @@ export class SurvivalDirector {
     e.emitHudUpdate();
   }
 
-  /** Launches the timed helicopter raid when it is due, skipping minutes a boss wave is due. */
+  /** Launches the timed helicopter raid when it is due, unless a boss is on the field or about to arrive. */
   stepHelicopterRaids() {
-    const state = this.engine.survivalState;
+    const e = this.engine;
+    const state = e.survivalState;
     if (!state || state.elapsedSec < (state.nextHelicopterRaidSec ?? Infinity)) return;
-    const dueSec = state.nextHelicopterRaidSec;
-    state.nextHelicopterRaidSec = dueSec + SURVIVAL_CONFIG.HELICOPTER_RAID_INTERVAL_SEC;
-    if (!isSurvivalHelicopterRaidMinute(dueSec)) return;
-    this.engine.helicopterController?.configureRaid?.({
+    state.nextHelicopterRaidSec += SURVIVAL_CONFIG.HELICOPTER_RAID_INTERVAL_SEC;
+    const bossAlive = e.enemies.some((enemy) => enemy.isBoss && enemy.hp > 0 && !enemy._removed);
+    if (!canLaunchSurvivalHelicopterRaid(state, { bossAlive })) return;
+    e.helicopterController?.configureRaid?.({
       enabled: true,
       firstDelaySec: 0,
       repeatIntervalSec: 0,

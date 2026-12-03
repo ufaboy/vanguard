@@ -13,7 +13,8 @@
  * - Sector Bosses lead the waves in `HOLD_BOSS_WAVES`; in Overtime a boss comes every
  *   `OVERTIME_BOSS_EVERY` waves, cycling through `OVERTIME_BOSS_ORDER` with a growing escort.
  * - Attack-helicopter raids are timed: first at `HELICOPTER_RAID_FIRST_SEC`, then every
- *   `HELICOPTER_RAID_INTERVAL_SEC`, skipping the minutes a boss wave is due.
+ *   `HELICOPTER_RAID_INTERVAL_SEC`, skipped while a Sector Boss is on the field or its wave is about to
+ *   start (read from the live wave state, since early wave calls move boss waves off their minute).
  * - Reaching the hold time achieves Victory; the player may Extract or continue into Endless Overtime.
  * - Credits earned in Survival are spent in the field Garage [G] during the run and never carry over
  *   to the main Campaign/Contracts profile.
@@ -41,6 +42,7 @@ export const SURVIVAL_CONFIG = Object.freeze({
   MAX_FIELD_ENEMIES: 30, // performance guard only; waves are otherwise uncapped
   HELICOPTER_RAID_FIRST_SEC: 240.0,
   HELICOPTER_RAID_INTERVAL_SEC: 180.0,
+  HELICOPTER_RAID_BOSS_GUARD_SEC: 10.0, // a due raid is skipped when a boss wave starts within this time
   INTERMISSION_SEC: 15.0,
   EARLY_CALL_BONUS: 400,
   WAVE_BASE_REWARD: 250,
@@ -368,10 +370,15 @@ function survivalBossFor(wave) {
   };
 }
 
-/** Whether a timed helicopter raid is due at `elapsedSec` (skips minutes a boss wave is due). */
-export function isSurvivalHelicopterRaidMinute(elapsedSec) {
-  const minuteWave = Math.round(elapsedSec / SURVIVAL_CONFIG.WAVE_INTERVAL_SEC) + 1;
-  return !survivalBossFor(minuteWave);
+/**
+ * Whether a due helicopter raid may launch: not while a Sector Boss is alive or its wave is still being
+ * fought, and not when the next wave is a boss wave starting within `HELICOPTER_RAID_BOSS_GUARD_SEC`.
+ */
+export function canLaunchSurvivalHelicopterRaid(state, { bossAlive = false } = {}) {
+  if (!state || bossAlive) return false;
+  if (state.waveSpec?.isBossWave && !state.currentWaveCleared) return false;
+  const nextIsBoss = Boolean(state.nextWaveSpec?.isBossWave);
+  return !(nextIsBoss && (state.waveTimer ?? Infinity) <= SURVIVAL_CONFIG.HELICOPTER_RAID_BOSS_GUARD_SEC);
 }
 
 /** Builds the deterministic wave specification for a 1-based Survival wave number. */

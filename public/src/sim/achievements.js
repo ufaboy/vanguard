@@ -112,8 +112,8 @@ const ACHIEVEMENT_DEFS = Object.freeze([
     matches: (ctx) => ctx.isVictory && ctx.hpRatio > 0 && ctx.hpRatio <= 0.25,
   },
   {
-    id: 'last_stand',
-    title: N_('Last Stand'),
+    id: 'paris_holdout',
+    title: N_('Paris Holdout'),
     description: N_('Survive the full Survival hold timer.'),
     icon: '🗼',
     rarity: 'epic',

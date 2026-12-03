@@ -265,7 +265,7 @@ export default {
   "Win with 75%+ hull integrity.": "Gana con un 75%+ de integridad del casco.",
   "Against All Odds": "Contra todo pronóstico",
   "Win with ≤25% hull integrity.": "Gana con un ≤25% de integridad del casco.",
-  "Last Stand": "Última resistencia",
+  "Paris Holdout": "Bastión de París",
   "Survive the full Survival hold timer.": "Sobrevive todo el tiempo de resistencia de Supervivencia.",
   "Demolitionist": "Demoledor",
   "Smash 25+ battlefield blocks.": "Destruye 25+ bloques del campo de batalla.",

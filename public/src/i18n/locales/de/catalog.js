@@ -265,7 +265,7 @@ export default {
   "Win with 75%+ hull integrity.": "Gewinne mit 75%+ Wannenintegrität.",
   "Against All Odds": "Gegen alle Widrigkeiten",
   "Win with ≤25% hull integrity.": "Gewinne mit ≤25% Wannenintegrität.",
-  "Last Stand": "Letztes Gefecht",
+  "Paris Holdout": "Pariser Bollwerk",
   "Survive the full Survival hold timer.": "Überlebe den vollen Survival-Haltetimer.",
   "Demolitionist": "Abriss-Experte",
   "Smash 25+ battlefield blocks.": "Zerstöre 25+ Schlachtfeld-Blöcke.",
