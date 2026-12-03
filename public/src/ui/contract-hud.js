@@ -58,7 +58,7 @@ export function renderContractHud(hud) {
         basePct <= 30 ? 'border-red-500/90 bg-red-950/90' : 'border-slate-700 bg-slate-900/95'
       } font-mono text-xs">
         <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-200">🏛 ${t('ÉLYSÉE PALACE HQ')}</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-200">🔧 ${t('FIELD GARAGE')}</span>
           <span class="text-[11px] font-bold tabular-nums ${baseTextColor}">${baseHp} / ${baseMaxHp} HP</span>
         </div>
         <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
@@ -73,7 +73,7 @@ export function renderContractHud(hud) {
              <span class="text-base leading-none">⏱</span>
              <div>
                <div class="text-[11px]">${t('WAVE {wave} CLEARED · NEXT WAVE IN {sec}s', { wave: sv.wave, sec: Math.ceil(sv.waveTimer) })}</div>
-               <div class="text-[9px] text-teal-300">${t('REPAIR & UPGRADE AT ÉLYSÉE HQ [G] OR CALL WAVE [N]')}</div>
+               <div class="text-[9px] text-teal-300">${t('REPAIR & UPGRADE AT FIELD GARAGE [G] OR CALL WAVE [N]')}</div>
              </div>
            </div>`
         : `<div class="px-3 py-1.5 rounded border ${
@@ -134,7 +134,7 @@ export function renderContractHud(hud) {
               <div>
                 <div class="font-bold text-xs uppercase text-white">${t('NEXT: WAVE {n} ({edge}) — {title}', { n: sv.nextWaveNumber, edge: t(String(sv.nextWaveEdge || 'north').toUpperCase()), title: t(sv.nextWaveTitle) })}</div>
                 <div class="text-[10px] ${sv.nextWaveIsBoss ? 'text-red-300 font-bold' : 'text-teal-300'}">
-                  ${sv.nextWaveIsBoss ? `⚠ ${t('SECTOR BOSS WAVE ({name})', { name: sv.nextWaveBossName })}` : t('FIELD SUPPLY CRATES DEPLOYED · VISIT ÉLYSÉE HQ [G] TO UPGRADE')}
+                  ${sv.nextWaveIsBoss ? `⚠ ${t('SECTOR BOSS WAVE ({name})', { name: sv.nextWaveBossName })}` : t('AIR SUPPLY DROPPED · VISIT FIELD GARAGE [G] TO UPGRADE')}
                 </div>
               </div>
             </div>

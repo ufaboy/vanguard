@@ -1,13 +1,15 @@
 /**
- * Survival Mode: "Paris: Last Stand" — Timed 7-Minute Holdout, Overtime & Survival Records.
+ * Survival Mode: "Paris: Last Stand" — Timed Holdout, Overtime & Survival Records.
  *
  * Rules:
- * - Every Survival run deploys in fortified central Paris on a stock Tier I tank with $500 session credits.
- * - Objective: Defend the Élysée Palace HQ (120 HP) for at least 7:00 (420s). Losing the HQ or player tank
- *   causes defeat.
+ * - Every Survival run deploys in central Paris on a stock Tier I tank with $500 session credits and the
+ *   Supply Air Drop HQ node at its maximum level.
+ * - Objective: survive for `HOLD_DURATION_SEC`. Only the loss of the player tank causes defeat; the field
+ *   garage in the city centre repairs and rearms, and losing it only takes repairs and the Garage offline.
+ * - Every cleared wave earns free max-level supply air drops (`WAVE_AIR_DROPS`, `BOSS_WAVE_AIR_DROPS`).
  * - Waves arrive on a strict 60s timer (0:00, 1:00, ..., 5:00) even if prior waves are still active.
  * - Wave 7 at 6:00 deploys the Finale Sector Boss (MAMMOTH MK-V) with an armored escort.
- * - Reaching 7:00 with the HQ standing achieves Victory; the player may Extract or continue into Endless
+ * - Reaching the hold time achieves Victory; the player may Extract or continue into Endless
  *   Overtime (rotating Sector Bosses every 5th wave: waves 10, 15, 20, 25...) to set higher records.
  * - Credits earned in Survival are spent in the field Garage [G] during the run and never carry over
  *   to the main Campaign/Contracts profile.
@@ -15,14 +17,15 @@
 
 import { EnemyClass } from '../game/vehicles/tanks.js';
 import { N_, t } from '../i18n/index.js';
+import { HQ_TREE_MAX_LEVEL, createDefaultHqTree } from './hq-tree.js';
 
 export const SURVIVAL_CONFIG = Object.freeze({
   MAP_ID: 'survival-paris-last-stand',
   CODE: 'SURVIVAL S-01 // PARIS: LAST STAND',
   NAME: 'Paris: Last Stand',
-  SUBTITLE: 'DEFEND THE ÉLYSÉE PALACE',
+  SUBTITLE: 'HOLD CENTRAL PARIS',
   STARTING_CREDITS: 500,
-  HOLD_DURATION_SEC: 420.0,
+  HOLD_DURATION_SEC: 1200.0,
   WAVE_INTERVAL_SEC: 60.0,
   FINALE_WAVE: 7,
   INTERMISSION_SEC: 15.0,
@@ -30,9 +33,15 @@ export const SURVIVAL_CONFIG = Object.freeze({
   WAVE_BASE_REWARD: 250,
   WAVE_STEP_REWARD: 50,
   BOSS_WAVE_BONUS: 600,
-  SUPPLY_CRATES_PER_WAVE: 3,
-  BARRELS_PER_WAVE: 2,
+  WAVE_AIR_DROPS: 1,
+  BOSS_WAVE_AIR_DROPS: 2,
+  AIR_DROP_REPAIR_KITS: 1,
 });
+
+/** HQ tree a Survival run starts with: stock nodes, Supply Air Drop at its maximum level. */
+export function createSurvivalHqTree() {
+  return { ...createDefaultHqTree(), AIRDROP: HQ_TREE_MAX_LEVEL };
+}
 
 const BOSS_ROTATION = Object.freeze([
   Object.freeze({

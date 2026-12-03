@@ -706,8 +706,7 @@ export class EnemySpawnerController {
       if (
         !engine.survivalState.victoryAchieved &&
         !engine.survivalState.overtime &&
-        engine.baseAlive &&
-        engine.survivalState.elapsedSec >= (engine.survivalState.holdTargetSec || 420)
+        engine.survivalState.elapsedSec >= engine.survivalState.holdTargetSec
       ) {
         engine.survivalDirector.onHoldVictory();
         return;

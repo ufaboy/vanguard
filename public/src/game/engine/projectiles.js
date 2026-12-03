@@ -637,7 +637,6 @@ export class ProjectilesController {
               enemyBaseCenter: engine.getEnemyBaseCenter?.() || null,
               isEnemyVisible: (e) => engine.isEnemyVisibleToPlayer?.(e) ?? true,
               isHelicopterVisible: (h) => engine.helicopterController?.isVisibleToPlayer?.(h) ?? false,
-              isStealthEnemy: (e) => e?.enemyClass === EnemyClass.STEALTH,
               seekRadiusWorld: MISSILE.SEEK_RADIUS_CELLS * TILE_SIZE,
             });
             missileTargetX = guidance.x;

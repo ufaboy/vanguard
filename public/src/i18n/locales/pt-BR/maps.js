@@ -56,7 +56,7 @@ export default {
   "Sector 04 Thermobaric Leviathan": "Leviatã Termobárico do Setor 04",
   "Iron Crucible": "Crisol de Ferro",
   "ENDLESS ARMORED HOLDOUT": "RESISTÊNCIA BLINDADA INFINITA",
-  "DEFEND THE ÉLYSÉE PALACE": "DEFENDA O PALÁCIO DO ELISEU",
+  "HOLD CENTRAL PARIS": "SEGURE O CENTRO DE PARIS",
   "RADAR & ECM RELAY SABOTAGE": "SABOTAGEM DE REPETIDORES DE RADAR E ECM",
   "RIVER TERMINAL LOGISTICS RAID": "INCURSÃO LOGÍSTICA NO TERMINAL FLUVIAL",
   "Apennine Gorge": "Desfiladeiro dos Apeninos",

@@ -123,7 +123,6 @@ export function resolveHardModeMissileGuidance(missile, {
   enemyBaseCenter = null,
   isEnemyVisible = () => true,
   isHelicopterVisible = () => true,
-  isStealthEnemy = (e) => e?.enemyClass === 'STEALTH',
   seekRadiusWorld = MISSILE.SEEK_RADIUS_CELLS * TILE_SIZE,
 } = {}) {
   const lockedHeli = missile.targetHelicopter;

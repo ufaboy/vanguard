@@ -165,7 +165,6 @@ export class SectorLoaderController {
 
   loadSector(sectorIdx, startPlaying = true) {
     const { engine } = this;
-    const prevSectorIdx = engine.currentSectorIndex;
     if (engine.status === GameStatus.GAME_OVER || engine.wasDefeated) {
       engine.restoreAllComponents();
       engine.wasDefeated = false;

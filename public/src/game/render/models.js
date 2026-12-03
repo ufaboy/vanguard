@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeStaticMeshes } from './static-merge.js';
-import { APS, POWERUP, POWERUP_TYPES } from '../constants.js';
+import { POWERUP, POWERUP_TYPES } from '../constants.js';
 import { disposeOwned, markMaterialOwned, markOwned } from './dispose.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
 import { createPowerUpEmblemCanvas, POWERUP_FAMILY } from '../icons.js';
@@ -500,7 +500,7 @@ export class ModelFactory extends TextureGenerator {
     this.useBlenderTactical = options.useBlenderTactical ?? !isSoftwareGl;
     this.tacticalModelsPromise = options.tacticalModelsPromise ?? (
       !headless && this.useBlenderTactical
-        ? this.loadTileModels(this.tacticalModels, () => this.onTacticalModelsReady?.())
+        ? this.loadTileModels(this.tacticalModels)
         : Promise.resolve(false)
     );
     if (!headless) {
@@ -639,7 +639,7 @@ export class ModelFactory extends TextureGenerator {
   loadTileModels(models, onReady) {
     return models.load()
       .then(ready => {
-        if (ready) onReady();
+        if (ready) onReady?.();
         return Boolean(ready);
       })
       .catch(error => {

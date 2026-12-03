@@ -54,7 +54,7 @@ function garageStats(upgrades, hud = {}) {
   }, PLAYER_TANK_CONFIG.base);
 }
 
-export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front', feedback = '') {
+export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front', _feedback = '') {
   const isHqTab = selected === 'hq';
   const isComponentsTab = !isHqTab;
   const track = GARAGE_TRACKS.find(item => item.key === selected) || GARAGE_TRACKS[0];
@@ -63,7 +63,6 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const current = PLAYER_UPGRADES[track.key][tier - 1];
   const next = PLAYER_UPGRADES[track.key][Math.min(tier, 4)];
   const credits = hud.credits ?? 0;
-  const cost = (hud.trackUpgradeCosts || { 2: 300, 3: 750, 4: 1500, 5: 3000 })[tier + 1] || 0;
   const apsPrice = APS.CHARGE_CREDIT_PRICE || 1000;
   const apsTotal = hud.apsTotal ?? 0;
   const purchasedFrame = upgrades.frame || 1;
@@ -80,11 +79,8 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const atgmModulePrice = MISSILE.MODULE_CREDIT_PRICE || 3500;
   const reconDronePrice = DRONE_CONFIGS.RECON_DRONE.creditPrice;
   const smokeModulePrice = SMOKE.MODULE_CREDIT_PRICE || 500;
-  const radarRangeCells = hud.radarRangeCells ?? RADAR_RANGE_CELLS;
 
   const faults = hud.componentDamage || {};
-  const damaged = Boolean(faults[track.key]);
-  const repairCost = componentRepairCost(tier);
   const before = garageStats(effectiveUpgradeTiers(upgrades, faults), hud);
   const after = garageStats(effectiveUpgradeTiers({ ...upgrades, [track.key]: Math.min(5, tier + 1) }, faults), hud);
   before.apsMaxAmmo = getMaxApsAmmo(purchasedFrame);

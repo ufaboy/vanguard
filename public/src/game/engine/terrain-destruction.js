@@ -785,7 +785,6 @@ export class TerrainDestructionController {
       minCol = Math.max(0, minG.col - 1);
       maxColBound = maxG.col + 1;
     }
-    const damagedPairs = new Set();
     for (let r = minRow; r <= maxRow; r++) {
       const row = engine.grid[r];
       if (!row) continue;

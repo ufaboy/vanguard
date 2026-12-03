@@ -50,7 +50,6 @@ import {
   GRID_SIZE,
   SECTORS,
   TILE_SIZE,
-  getBaseLayout,
   isContractMap,
 } from '../levels.js';
 import { ModelFactory } from '../render/models.js';

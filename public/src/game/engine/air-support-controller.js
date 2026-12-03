@@ -252,7 +252,7 @@ export class AirSupportController {
   }
 
   /** Returns an off-map launch coordinate on the player's base side. */
-  getAlliedSideLaunchPos(targetX, targetZ) {
+  getAlliedSideLaunchPos(targetX) {
     const { engine } = this;
     const halfSpan = (GRID_SIZE * TILE_SIZE) / 2;
     const baseCell = engine.baseCell || { row: GRID_SIZE - 1, col: Math.floor(GRID_SIZE / 2) };
@@ -566,7 +566,7 @@ export class AirSupportController {
       this.spendCredits(cfg.cost);
     }
 
-    const launch = this.getAlliedSideLaunchPos(engine.playerX, engine.playerZ);
+    const launch = this.getAlliedSideLaunchPos(engine.playerX);
     const droneRig = this.createRepairDroneMesh();
     if (droneRig && engine.fxGroup) {
       droneRig.position.set(launch.x, droneCfg.approachAltitude, launch.z);
@@ -673,7 +673,7 @@ export class AirSupportController {
   launchAirStrike(variant, targetX, targetZ) {
     const { engine } = this;
     engine.airSupportMissions ||= [];
-    const launch = this.getAlliedSideLaunchPos(targetX, targetZ);
+    const launch = this.getAlliedSideLaunchPos(targetX);
     const hq = engine.getHqBonuses?.();
     const airStrikeId = `air_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -785,7 +785,7 @@ export class AirSupportController {
     const { engine } = this;
     const cfg = AIR_SUPPORT.MINES;
     const hq = engine.getHqBonuses?.();
-    const launch = this.getAlliedSideLaunchPos(targetX, targetZ);
+    const launch = this.getAlliedSideLaunchPos(targetX);
     const half = (hq?.mineZoneHalfCells ?? cfg.zoneHalfCells) * TILE_SIZE;
     engine.airSupportMissions ||= [];
     const flyby = this.spawnStrategicBomberFlyby(launch, targetX, targetZ, cfg.flightSec);
@@ -839,7 +839,7 @@ export class AirSupportController {
       }
     }
     const hq = engine.getHqBonuses?.();
-    const launch = this.getAlliedSideLaunchPos(dropPos.x, dropPos.z);
+    const launch = this.getAlliedSideLaunchPos(dropPos.x);
     engine.airSupportMissions ||= [];
     const flyby = this.spawnStrategicBomberFlyby(launch, dropPos.x, dropPos.z, 0.25, { isAirDrop: true });
     const { releaseDelay } = this.computeBomberRelease(flyby, dropPos.x, dropPos.z);
