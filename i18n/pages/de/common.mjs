@@ -236,4 +236,8 @@ export default {
   "38-mission Road to the Capital Campaign across 7 tactical regions": "38-Missionen-Kampagne Weg zur Hauptstadt durch 7 taktische Regionen",
   "Free online tank game in your browser, no download or sign-up: 3D tactical tank battles inspired by Battle City, with 38 missions and destructible maps.": "Kostenloses Online-Panzerspiel im Browser, ohne Download und Anmeldung: taktische 3D-Panzerschlachten inspiriert von Battle City, mit 38 Missionen und zerstörbaren Karten.",
   "Grav-hover unit that strikes from deep water and shorelines impassable to tracked Tier I–V chassis.": "Grav-Hover-Einheit, die aus tiefem Wasser und von Ufern angreift, die für Kettenfahrwerke der Stufen I–V unpassierbar sind.",
+  // Last Cargo: Hamburg tow raid
+  "Conquer 38 Campaign missions across 7 regions, hold out in Endless Survival waves, or tow the real cargo out of Hamburg in the Last Cargo contract.": "Erobere 38 Kampagnenmissionen in 7 Regionen, halte endlosen Überlebenswellen stand oder schleppe im Auftrag Letzte Fracht die echte Fracht aus Hamburg heraus.",
+  "The Campaign has 38 missions across 7 regions with 4 Sector Bosses. Survival throws endless enemy waves at you, and Contracts are special operations such as Last Cargo and Vltava Rail Escort.": "Die Kampagne umfasst 38 Missionen in 7 Regionen mit 4 Sektorbossen. Überleben schickt dir endlose Feindwellen, und Aufträge sind Spezialoperationen wie Letzte Fracht und Moldau-Bahneskorte.",
+  "are special operations such as Last Cargo and Vltava Rail Escort.": "sind Spezialoperationen wie Letzte Fracht und Moldau-Bahneskorte.",
 };

@@ -153,7 +153,7 @@ export function buildHudSnapshot(engine) {
       status: c.status,
       reward: c.reward,
     })),
-    contract: buildContractHudSnapshot(engine.contractState, engine.playerX, engine.playerZ, TILE_SIZE),
+    contract: buildContractHudSnapshot(engine.contractState, engine.playerX, engine.playerZ),
     survival: buildSurvivalHudSnapshot(
       engine.survivalState,
       engine.enemies.length,

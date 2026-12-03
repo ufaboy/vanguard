@@ -1,21 +1,26 @@
-/** Survival wave director and Contract mission director (cargo, sabotage, extraction). */
+/** Survival wave director and Contract mission director (recon, towing, barge delivery). */
 
-import { DURABILITY, HYDRA, INFERNO, MAMMOTH, TITAN } from '../constants.js';
+import { ENEMY_VISIBILITY, HYDRA, INFERNO, MAMMOTH, TITAN } from '../constants.js';
 import { EnemyClass, GameStatus, TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
-import { breachPointToward } from '../terrains/breach-models.js';
+import { isTilePassable } from '../terrains/layers.js';
 import { createSquadDirector } from '../../sim/behavior/index.js';
 import {
   CARGO_STATUS,
-  CONTRACT_TIMING,
-  CONTRACT_TYPES,
-  LAST_CARGO_GATES,
-  buildContractHudSnapshot,
+  CONTRACT_TUNING,
+  addCableStrain,
   commitContractCargoDelivery,
-  startCargoLoading,
-  startContractExtraction,
-  stepContractCargo,
+  commitManifestBonus,
+  contractEnemiesRemaining,
+  fireScanPulse,
+  getContractMovementModifiers,
+  getTowedContainer,
+  interactContainer,
+  recoverManifest,
+  releaseTowedContainer,
+  revealContainersWhere,
+  stepContract,
   stepContractScheduler,
 } from '../../sim/contract.js';
 import {
@@ -337,28 +342,23 @@ export class ContractDirector {
     this.engine = engine;
   }
 
-  spawnEnemy(enemyClass, assignment, groupEntry) {
+  /** Spawns a contract unit at its gate (or a neighbouring gate column) on the north edge. */
+  spawnEnemy(enemyClass, assignment, group) {
     const e = this.engine;
-    const gateIds = [
-      assignment?.gateId,
-      groupEntry?.primaryGateId,
-      groupEntry?.secondaryGateId,
+    const state = e.contractState;
+    const gates = [
+      state.gates.find((g) => g.id === assignment?.gateId),
+      ...state.gates,
     ].filter(Boolean);
-    const uniqueGateIds = [...new Set(gateIds)];
-
-    for (const gateId of uniqueGateIds) {
-      const gate = LAST_CARGO_GATES[gateId];
-      if (!gate) continue;
+    for (const gate of [...new Set(gates)]) {
       for (const dc of [0, -1, 1]) {
         const col = gate.col + dc;
-        const entryRow = gate.entryTarget?.row ?? 3;
         const cell = e.grid[0]?.[col];
-        if (!cell || cell.type !== TileType.EMPTY) continue;
+        if (!cell || !isTilePassable(cell.type)) continue;
         const borderPos = e.gridToWorld(0, col);
-        // Never spawn near the player or on top of an existing enemy
         if (Math.hypot(e.playerX - borderPos.x, e.playerZ - borderPos.z) < 10.0) continue;
         if (e.enemies.some((enemy) => Math.hypot(enemy.x - borderPos.x, enemy.z - borderPos.z) < 2.3)) continue;
-
+        const entryRow = Math.min(GRID_SIZE - 1, gate.row + 3);
         const targetPos = e.gridToWorld(entryRow, col);
         const spawnZ = -((GRID_SIZE * TILE_SIZE) / 2) - 2.8;
         e.createEnemyAt(enemyClass, borderPos.x, spawnZ, false, targetPos);
@@ -367,6 +367,16 @@ export class ContractDirector {
           spawned.campaignPatrolRoute = assignment?.patrolRoute || [{ row: entryRow, col }];
           spawned.contractHomeZone = assignment?.homeZone || null;
           spawned.contractAssignment = assignment || null;
+          if (
+            group?.id === 'G0' &&
+            enemyClass === EnemyClass.ENGINEER &&
+            !state.manifest.harborMasterSpawned
+          ) {
+            state.manifest.harborMasterSpawned = true;
+            spawned.isHarborMaster = true;
+            const marker = e.modelFactory.createHarborMasterMarker();
+            spawned.rig?.root?.add(marker);
+          }
         }
         return true;
       }
@@ -377,326 +387,297 @@ export class ContractDirector {
   isPlayerMoving() {
     const e = this.engine;
     const moveKeysPressed = Boolean(
-      e.keys.KeyW ||
-        e.keys.ArrowUp ||
-        e.keys.KeyS ||
-        e.keys.ArrowDown ||
-        e.keys.KeyA ||
-        e.keys.ArrowLeft ||
-        e.keys.KeyD ||
-        e.keys.ArrowRight
+      e.keys.KeyW || e.keys.ArrowUp || e.keys.KeyS || e.keys.ArrowDown ||
+        e.keys.KeyA || e.keys.ArrowLeft || e.keys.KeyD || e.keys.ArrowRight
     );
     return moveKeysPressed || Math.abs(e.playerForwardSpeed || 0) > 0.15;
   }
 
-  startCargoLoad() {
-    const e = this.engine;
-    if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    const isSabotage = e.contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-    const res = startCargoLoading(
-      e.contractState,
-      e.playerX,
-      e.playerZ,
-      this.isPlayerMoving(),
-      TILE_SIZE
-    );
-    if (res.started && !res.alreadyLoading) {
-      sound.playCargoLoad();
-      e.setStatusBanner(
-        isSabotage ? t('ARMING DEMOLITION CHARGE — HOLD POSITION FOR 2.5s!') : t('LOADING DATA CONTAINER — HOLD POSITION FOR 2.0s'),
-        2.2
-      );
-      e.emitHudUpdate();
-      return true;
-    }
-    if (!res.started && res.reason) {
-      e.setStatusBanner(t(res.reason).toUpperCase(), 2.0);
-    }
-    return false;
+  /** Speed / turn multipliers and stun the contract applies to the player tank. */
+  movementModifiers() {
+    return getContractMovementModifiers(this.engine.contractState);
   }
 
-  startExtract() {
-    const e = this.engine;
-    if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    const res = startContractExtraction(e.contractState, e.playerX, e.playerZ);
-    if (res.started && !res.alreadyActive) {
-      sound.playContractExtract();
-      e.setStatusBanner(t('EXTRACTION INITIATED — STAY ON PAD FOR 3.0s!'), 3.0);
-      e.emitHudUpdate();
-      return true;
-    }
-    if (!res.started && res.reason) {
-      e.setStatusBanner(t(res.reason).toUpperCase(), 2.0);
-    }
-    return false;
-  }
-
+  /** [F]: hook the nearby container or drop the towed one. */
   interactObjective() {
     const e = this.engine;
     if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    const isSabotage = e.contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-    const snap = buildContractHudSnapshot(e.contractState, e.playerX, e.playerZ, TILE_SIZE);
-    if (snap?.canLoadCargo) {
-      return this.startCargoLoad();
-    }
-    if (snap?.canExtract) {
-      return this.startExtract();
-    }
-    if (snap?.armedCargo) {
-      e.setStatusBanner(t('CHARGE ARMED — CLEAR THE 3-CELL BLAST ZONE BEFORE DETONATION!'), 2.4);
-    } else if (snap?.carriedCargo) {
-      e.setStatusBanner(t('DRIVE ONTO THE SOUTHERN DELIVERY PAD AND HOLD FOR 2.0s TO UNLOAD'), 2.4);
+    const res = interactContainer(e.contractState, {
+      x: e.playerX,
+      z: e.playerZ,
+      isMoving: this.isPlayerMoving(),
+    });
+    if (res.action === 'released') {
+      e.setStatusBanner(t('CONTAINER {code} UNHOOKED', { code: res.container.code }), 2.0);
+    } else if (res.action === 'hooking') {
+      sound.playCargoLoad();
+      e.setStatusBanner(t('HOOKING CONTAINER {code} — HOLD POSITION FOR 2s', { code: res.container.code }), 2.2);
+    } else if (res.reason === 'moving') {
+      e.setStatusBanner(t('STOP THE TANK TO HOOK THE CONTAINER'), 2.0);
     } else {
-      e.setStatusBanner(
-        isSabotage ? t('STOP WITHIN 1.5 CELLS OF A RADAR RELAY AND PRESS [F] TO PLANT CHARGE') : t('STOP WITHIN 1.5 CELLS OF A DATA CONTAINER AND PRESS [F] TO LOAD'),
-        2.4
-      );
+      e.setStatusBanner(t('STOP WITHIN 1.5 CELLS OF A CONTAINER AND PRESS [F] TO HOOK IT'), 2.4);
     }
-    return false;
+    e.emitHudUpdate();
+    return res.action !== 'none';
   }
 
-  detonateSabotageRelay(relay) {
+  /** [T]: scan pulse that reveals real containers and decoys nearby. */
+  scan() {
     const e = this.engine;
-    if (!relay) return;
-    const { x, z, row, col } = relay;
+    if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
+    const res = fireScanPulse(e.contractState, e.playerX, e.playerZ);
+    if (!res.fired) {
+      e.setStatusBanner(t('SCANNER RECHARGING — {sec}s', { sec: Math.ceil(res.cooldown) }), 1.6);
+      return false;
+    }
+    sound.playJammerPulse({ x: e.playerX, z: e.playerZ });
+    const radius = CONTRACT_TUNING.SCAN_RADIUS_CELLS * TILE_SIZE;
+    e.fx.shockwave(e.playerX, 0.15, e.playerZ, 0.5, radius, 0x38bdf8, 0.45);
+    this.announceReveals(res.revealed, t('SCAN: NO CONTAINERS IN RANGE'));
+    e.emitHudUpdate();
+    return true;
+  }
+
+  announceReveals(revealed, emptyText = null) {
+    const e = this.engine;
+    if (!revealed.length) {
+      if (emptyText) e.setStatusBanner(emptyText, 1.8);
+      return;
+    }
+    const real = revealed.filter((c) => c.isReal).map((c) => c.code);
+    const decoys = revealed.filter((c) => !c.isReal).map((c) => c.code);
+    const parts = [];
+    if (real.length) parts.push(t('REAL CARGO: {codes}', { codes: real.join(', ') }));
+    if (decoys.length) parts.push(t('BOOBY-TRAPPED: {codes}', { codes: decoys.join(', ') }));
+    e.setStatusBanner(parts.join(' · '), 2.8);
+  }
+
+  /** Called when the harbour master tank is destroyed: recover the manifest. */
+  onHarborMasterKilled(enemy) {
+    const e = this.engine;
+    const res = recoverManifest(e.contractState);
+    if (!res.recovered) return;
+    const payout = commitManifestBonus(e.playerSave, e.activeMissionRun);
+    if (payout.paid) this.creditPayout(payout.amount);
+    sound.playPowerUp();
+    e.spawnSparks(enemy.x, 1.2, enemy.z, 0xfbbf24, 16);
+    e.setStatusBanner(
+      res.revealed
+        ? t('MANIFEST RECOVERED (+\${amount}) — CONTAINER {code} IS REAL CARGO', { amount: payout.amount, code: res.revealed.code })
+        : t('MANIFEST RECOVERED (+\${amount})', { amount: payout.amount }),
+      3.6
+    );
+    e.emitHudUpdate();
+  }
+
+  creditPayout(amount) {
+    const e = this.engine;
+    e.temporaryCredits = Math.max(0, Math.floor(e.temporaryCredits ?? 0)) + amount;
+    e.creditsEarnedThisMission = (e.creditsEarnedThisMission || 0) + amount;
+    e.saveRepo.savePlayerSave(e.playerSave);
+    e.syncCampaignCredits();
+  }
+
+  /** Player hull damage loads the tow cable. */
+  onPlayerDamaged(dmg) {
+    const e = this.engine;
+    if (!e.contractState?.towedId || e.playerHp <= 0) return;
+    if (addCableStrain(e.contractState, dmg, e.contractElapsed || 0, e.playerMaxHp)) {
+      this.snapCable(t('TOW CABLE SNAPPED UNDER FIRE'));
+    }
+  }
+
+  /** An enemy explosion (artillery, missile, mine) that catches the towed container snaps the cable. */
+  onEnemyBlast(x, z, radius) {
+    const towed = getTowedContainer(this.engine.contractState);
+    if (!towed) return;
+    if (Math.hypot(towed.x - x, towed.z - z) <= radius + CONTRACT_TUNING.CONTAINER_HIT_RADIUS) {
+      this.snapCable(t('DIRECT HIT ON THE CONTAINER — TOW CABLE SNAPPED'));
+    }
+  }
+
+  /**
+   * Enemy shell reaching the towed container: shells load the cable, missiles detonate on it.
+   * Returns true when the projectile was stopped by the container.
+   */
+  tryProjectileHitContainer(p) {
+    const e = this.engine;
+    const towed = getTowedContainer(e.contractState);
+    if (!towed || p.fromPlayer || p.isFlame) return false;
+    if (Math.hypot(towed.x - p.x, towed.z - p.z) > CONTRACT_TUNING.CONTAINER_HIT_RADIUS) return false;
+    if (p.isMissile) {
+      e.detonateMissile(p);
+      this.snapCable(t('DIRECT HIT ON THE CONTAINER — TOW CABLE SNAPPED'));
+      return true;
+    }
+    e.fx.armorHit(p.x, 0.7, p.z, { scale: 0.8 });
+    sound.playSteelHit({ x: p.x, z: p.z });
+    if (addCableStrain(e.contractState, p.damage || 0, e.contractElapsed || 0, e.playerMaxHp)) {
+      this.snapCable(t('TOW CABLE SNAPPED UNDER FIRE'));
+    }
+    return true;
+  }
+
+  /** Drops the towed container and pulls nearby enemies towards it. */
+  snapCable(reason) {
+    const e = this.engine;
+    const dropped = releaseTowedContainer(e.contractState);
+    if (!dropped) return;
+    sound.playSteelHit({ x: dropped.x, z: dropped.z });
+    e.spawnSparks(dropped.x, 0.8, dropped.z, 0xfbbf24, 18);
+    e.screenShake = Math.max(e.screenShake, 0.5);
+    for (const enemy of e.enemies) {
+      if (enemy.hp <= 0 || enemy.isBoss || enemy.hasDetectedPlayer) continue;
+      enemy.alertTarget = { x: dropped.x, z: dropped.z };
+      enemy.alertTimer = ENEMY_VISIBILITY.ALERT_PURSUIT_DURATION_SEC;
+      if (enemy.ai) {
+        enemy.ai.state = 'alert_move';
+        enemy.ai.lastKnownTargetPos = { x: dropped.x, z: dropped.z };
+      }
+    }
+    e.setStatusBanner(t('{reason} — RE-HOOK CONTAINER {code} [F]', { reason, code: dropped.code }), 3.2);
+    e.emitHudUpdate();
+  }
+
+  /** A decoy blows up on the hook: fixed share of max HP, short stun, blast on nearby enemies. */
+  detonateTrap(container) {
+    const e = this.engine;
+    const { x, z } = container;
     sound.playEnvironmentalExplosion({ x, z });
     e.screenShake = Math.max(e.screenShake, 0.9);
-    e.fx.explosion(x, 0.7, z, { scale: 2.25, boss: true, tint: 0xa855f7 });
-    e.fx.shockwave(x, 0.12, z, 0.5, 6.2, 0xc084fc, 0.55);
-    e.fx.scorch(x, z, 3.2);
-    e.fx.sparks(x, 0.7, z, 0xe879f9, 32, { speed: 2.8, up: 1.8 });
-
-    const blastRadius = CONTRACT_TIMING.BLAST_RADIUS_CELLS * TILE_SIZE;
-    const maxDamage = 42;
-
-    const targets = [...e.enemies];
-    for (let i = targets.length - 1; i >= 0; i--) {
-      const enemy = targets[i];
-      if (!enemy || enemy.hp <= 0) continue;
-      const dist = Math.hypot(enemy.x - x, enemy.z - z);
-      if (dist <= blastRadius) {
-        const falloff = 1 - (dist / blastRadius) * 0.45;
-        const dmg = Math.round(maxDamage * Math.max(0.45, falloff));
-        e.damageEnemy(enemy, dmg, x, z);
-        e.fx.armorHit(enemy.x, 0.6, enemy.z, { scale: 1.35, colorHex: 0xc084fc });
+    e.fx.explosion(x, 0.7, z, { scale: 1.8, tint: 0xf97316 });
+    e.fx.shockwave(x, 0.12, z, 0.5, CONTRACT_TUNING.TRAP_RADIUS_CELLS * TILE_SIZE, 0xf97316, 0.55);
+    e.fx.scorch(x, z, 2.4);
+    const radius = CONTRACT_TUNING.TRAP_RADIUS_CELLS * TILE_SIZE;
+    for (const enemy of [...e.enemies]) {
+      if (enemy.hp > 0 && Math.hypot(enemy.x - x, enemy.z - z) <= radius) {
+        e.damageEnemy(enemy, e.playerMaxHp * CONTRACT_TUNING.TRAP_DAMAGE_RATIO);
       }
     }
-
-    if (e.playerHp > DURABILITY.ZERO_HP) {
-      const pDist = Math.hypot(e.playerX - x, e.playerZ - z);
-      if (pDist <= blastRadius) {
-        const falloff = 1 - (pDist / blastRadius) * 0.5;
-        const dmg = Math.round(32 * Math.max(0.35, falloff));
-        e.damagePlayer(dmg);
-        e.fx.armorHit(e.playerX, 0.6, e.playerZ, { scale: 1.35, colorHex: 0xef4444 });
-      }
-    }
-
-    for (let dr = -2; dr <= 2; dr++) {
-      for (let dc = -2; dc <= 2; dc++) {
-        if (Math.hypot(dr, dc) > 2.3) continue;
-        const neighbor = e.grid[row + dr]?.[col + dc];
-        if (!neighbor || neighbor.type === TileType.EMPTY) continue;
-        const nPos = e.gridToWorld(neighbor.row, neighbor.col);
-        if (neighbor.type === TileType.BRICK || neighbor.type === TileType.FOREST) {
-          e.destroyTileCell(neighbor);
-        } else if (neighbor.type === TileType.CONCRETE) {
-          const hit = breachPointToward(nPos.x, nPos.z, x, z);
-          e.damageTileCell(neighbor, 6, hit.x, hit.z);
-        } else if (neighbor.type === TileType.BARREL && !neighbor._exploding) {
-          e.explodeBarrel(neighbor, true);
-        }
-      }
+    if (Math.hypot(e.playerX - x, e.playerZ - z) <= radius + 0.7) {
+      e.damagePlayer(e.playerMaxHp * CONTRACT_TUNING.TRAP_DAMAGE_RATIO, { zone: 'hull', aspect: 'front' });
+      e.fx.armorHit(e.playerX, 0.6, e.playerZ, { scale: 1.35, colorHex: 0xef4444 });
     }
   }
 
   update(dt, elapsed) {
     const e = this.engine;
-    if (!e.contractState) return;
-    const isSabotage = e.contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-    const isMoving = this.isPlayerMoving();
-    const events = stepContractCargo(e.contractState, dt, {
+    const state = e.contractState;
+    if (!state) return;
+    e.contractElapsed = (e.contractElapsed || 0) + dt;
+
+    const droneRevealed = revealContainersWhere(state, (x, z) => Boolean(e.isPointRevealedByReconDrone?.(x, z)));
+    if (droneRevealed.length) {
+      this.announceReveals(droneRevealed);
+      e.emitHudUpdate();
+    }
+
+    const events = stepContract(state, dt, {
       playerX: e.playerX,
       playerZ: e.playerZ,
-      isMoving,
-      tileSize: TILE_SIZE,
+      isMoving: this.isPlayerMoving(),
     });
 
-    if (events.loadCancelled) {
-      e.setStatusBanner(
-        isSabotage ? t('CHARGE ARMING CANCELLED — REMAIN STATIONARY WITHIN 1.5 CELLS') : t('CARGO LOADING CANCELLED — REMAIN STATIONARY WITHIN 1.5 CELLS'),
-        2.2
-      );
+    if (events.hookCancelled) {
+      e.setStatusBanner(t('HOOKING CANCELLED — STAY STILL WITHIN 1.5 CELLS'), 2.0);
       e.emitHudUpdate();
     }
-
-    if (events.armedCargo) {
-      sound.playBossAlarm();
-      const extra =
-        events.triggeredGroup === 'G1'
-          ? ` · ${t('STEALTH HUNTERS alerted!')}`
-          : events.triggeredGroup
-          ? ` · ${t('{group} QRF INBOUND!', { group: events.triggeredGroup })}`
-          : '';
-      e.setStatusBanner(
-        t('CHARGE ARMED ON {name} — DETONATION IN 8.0s! CLEAR 3-CELL RADIUS!{extra}', { name: t(events.armedCargo.name).toUpperCase(), extra }),
-        4.2
-      );
-      e.emitHudUpdate();
-    }
-
-    if (events.loadedCargo) {
+    if (events.hooked) {
       sound.playCargoLoad();
-      const extra =
-        events.triggeredGroup === 'G1'
-          ? ` · ${t('TERMINAL ALARM TRIGGERED!')}`
-          : events.triggeredGroup
-          ? ` · ${t('{group} REINFORCEMENTS QUEUED!', { group: events.triggeredGroup })}`
-          : '';
       e.setStatusBanner(
-        t('{name} LOADED — RETURN TO SOUTH DELIVERY PAD{extra}', { name: t(events.loadedCargo.name).toUpperCase(), extra }),
-        3.6
+        events.triggeredGroup === 'G1'
+          ? t('CONTAINER {code} HOOKED — REAL CARGO! TOW IT TO THE BARGE · HUNTERS ALERTED', { code: events.hooked.code })
+          : t('CONTAINER {code} HOOKED — TOW IT TO THE BARGE', { code: events.hooked.code }),
+        3.4
       );
       e.emitHudUpdate();
     }
-
-    if (events.unloadReset) {
-      e.setStatusBanner(t('UNLOADING RESET — REMAIN ON DELIVERY PAD FOR 2.0s'), 2.2);
+    if (events.trapTriggered) {
+      this.detonateTrap(events.trapTriggered);
+      sound.playBossAlarm();
+      e.setStatusBanner(
+        events.triggeredGroup === 'ALARM'
+          ? t('BOOBY TRAP! CONTAINER {code} WAS A DECOY · ALARM RAISED', { code: events.trapTriggered.code })
+          : t('BOOBY TRAP! CONTAINER {code} WAS A DECOY', { code: events.trapTriggered.code }),
+        3.4
+      );
       e.emitHudUpdate();
     }
-
-    if (events.detonatedCargo) {
-      this.detonateSabotageRelay(events.detonatedCargo);
-    }
-
-    if (events.deliveredCargo) {
-      if (!events.detonatedCargo) {
-        sound.playCargoDeliver();
-      }
-      const payout = commitContractCargoDelivery(
-        e.playerSave,
-        e.activeMissionRun,
-        events.deliveredCargo.id
-      );
-      if (payout.paid) {
-        events.deliveredCargo.rewardPaid = true;
-        e.temporaryCredits = Math.max(0, Math.floor(e.temporaryCredits ?? 0)) + payout.amount;
-        e.creditsEarnedThisMission = (e.creditsEarnedThisMission || 0) + payout.amount;
-        e.saveRepo.savePlayerSave(e.playerSave);
-        e.syncCampaignCredits();
-      }
-      const delivered = e.contractState.deliveredCount;
-      const params = { code: events.deliveredCargo.code, amount: payout.amount };
-      if (delivered === 1) {
+    if (events.delivered) {
+      sound.playCargoDeliver();
+      const payout = commitContractCargoDelivery(e.playerSave, e.activeMissionRun, events.delivered.id);
+      if (payout.paid) this.creditPayout(payout.amount);
+      if (!events.completed) {
         e.setStatusBanner(
-          isSabotage
-            ? t('RELAY {code} DEMOLISHED (+${amount} SECURED) — 1/2 DEMOLISHED!', params)
-            : t('CARGO {code} DELIVERED (+${amount} SECURED) — 1/2 DELIVERED!', params),
+          t('CARGO {code} LOADED ON THE BARGE (+\${amount}) — {done}/{total}', {
+            code: events.delivered.code,
+            amount: payout.amount,
+            done: state.deliveredCount,
+            total: CONTRACT_TUNING.REAL_CONTAINERS,
+          }),
           3.6
         );
-      } else if (delivered === 2) {
-        e.setStatusBanner(
-          isSabotage
-            ? t('RELAY {code} DEMOLISHED (+${amount} SECURED) — EXTRACTION READY [F] OR RISK 3RD RELAY (+$4,000)!', params)
-            : t('CARGO {code} DELIVERED (+${amount} SECURED) — EXTRACTION READY [F] OR RISK 3RD CARGO (+$4,000)!', params),
-          4.5
-        );
-      } else {
-        e.setStatusBanner(
-          isSabotage
-            ? t('ALL 3 RELAYS DEMOLISHED (+${amount} SECURED) — HEAD SOUTH TO EXTRACTION PAD [F]!', params)
-            : t('ALL 3 CARGOS DELIVERED (+${amount} SECURED) — HEAD SOUTH TO EXTRACTION PAD [F]!', params),
-          4.5
-        );
       }
       e.emitHudUpdate();
     }
-
-    if (events.extractCancelled) {
-      e.setStatusBanner(t('EXTRACTION CANCELLED — REMAIN ON THE EXTRACTION PAD!'), 2.4);
-      e.emitHudUpdate();
-    }
-
-    if (events.extracted) {
+    this.syncVisuals(elapsed);
+    if (events.completed) {
       sound.playContractExtract();
-      e.triggerMissionVictory(
-        e.contractState.deliveredCount >= 3
-          ? isSabotage
-            ? 'BLACKOUT PROTOCOL COMPLETE — ALL 3 RELAYS DEMOLISHED & BONUS SECURED!'
-            : 'FULL CONTRACT EXTRACTION COMPLETE — ALL 3 CONTAINERS & BONUS SECURED!'
-          : isSabotage
-          ? 'BLACKOUT PROTOCOL COMPLETE — RADAR RELAYS DEMOLISHED!'
-          : 'CONTRACT EXTRACTION COMPLETE — DATA CONTAINERS SECURED!'
-      );
+      e.triggerMissionVictory('ALL CARGO ON THE BARGE — CONTRACT COMPLETE!', {
+        x: state.deliveryPad.centerX,
+        z: state.deliveryPad.centerZ,
+      });
       return;
     }
 
     stepContractScheduler(
-      e.contractState,
+      state,
       dt,
       e.enemies.length,
-      (unitType, assignment, groupEntry) => this.spawnEnemy(unitType, assignment, groupEntry),
+      (unitType, assignment, group) => this.spawnEnemy(unitType, assignment, group),
       (group) => {
         sound.playBossAlarm();
-        const gateLabel = LAST_CARGO_GATES[group.primaryGateId]?.label || 'NORTH GATE';
-        e.setStatusBanner(t('{label} · {gateLabel} IN 6s', { label: t(group.label), gateLabel }), 3.6);
+        const gate = state.gates.find((g) => g.id === group.primaryGateId);
+        e.setStatusBanner(t('{label} · {gateLabel} IN 6s', { label: t(group.label), gateLabel: t(gate?.label || 'NORTH GATE') }), 3.6);
       }
     );
-    e.enemiesRemainingToSpawn =
-      e.contractState.scheduler.totalBudget - e.contractState.scheduler.totalSpawned;
+    e.enemiesRemainingToSpawn = contractEnemiesRemaining(state);
+  }
 
-    // Update 3D visuals for containers / relays, carried indicator, and delivery pad
-    if (e.contractCargoMeshes) {
-      for (const c of e.contractState.containers) {
-        const mesh = e.contractCargoMeshes.get(c.id);
-        if (!mesh) continue;
-        const isArmed = c.status === CARGO_STATUS.ARMED;
-        const visible =
-          c.status === CARGO_STATUS.AVAILABLE ||
-          c.status === CARGO_STATUS.LOADING ||
-          isArmed;
-        mesh.visible = visible;
-        if (visible && mesh.userData) {
-          if (mesh.userData.dataCrest) {
-            mesh.userData.dataCrest.rotation.y = elapsed * (isArmed ? 9.5 : 2.2);
-          }
-          if (mesh.userData.ringMat) {
-            mesh.userData.ringMat.opacity =
-              c.status === CARGO_STATUS.LOADING || isArmed
-                ? 0.55 + Math.sin(elapsed * 16) * 0.4
-                : 0.85;
-          }
-          if (mesh.userData.blastRing && mesh.userData.blastRingMat) {
-            mesh.userData.blastRing.visible = isArmed;
-            if (isArmed) {
-              mesh.userData.blastRingMat.opacity = 0.45 + Math.sin(elapsed * 18) * 0.35;
-            }
-          }
-        }
+  /** Container meshes (position, heading, intel tint), tow cable and delivery pad colour. */
+  syncVisuals(elapsed) {
+    const e = this.engine;
+    const state = e.contractState;
+    const towed = getTowedContainer(state);
+    for (const c of state.containers) {
+      const mesh = e.contractCargoMeshes?.get(c.id);
+      if (!mesh) continue;
+      const visible = c.status !== CARGO_STATUS.DELIVERED && c.status !== CARGO_STATUS.DESTROYED;
+      mesh.visible = visible;
+      if (!visible) continue;
+      mesh.position.set(c.x, 0, c.z);
+      mesh.rotation.y = c.heading;
+      mesh.userData.setIntel?.(c.intel, c.status === CARGO_STATUS.HOOKING ? 0.55 + Math.sin(elapsed * 16) * 0.4 : 0.85);
+    }
+    const cable = e.contractTowCable;
+    if (cable) {
+      cable.visible = Boolean(towed);
+      if (towed) {
+        const hx = e.playerX - Math.sin(e.playerHullAngle) * 0.9;
+        const hz = e.playerZ - Math.cos(e.playerHullAngle) * 0.9;
+        const tx = towed.x + Math.sin(towed.heading) * 0.75;
+        const tz = towed.z + Math.cos(towed.heading) * 0.75;
+        const len = Math.max(0.05, Math.hypot(tx - hx, tz - hz));
+        cable.position.set((hx + tx) / 2, 0.55, (hz + tz) / 2);
+        cable.rotation.set(0, Math.atan2(tx - hx, tz - hz), 0);
+        cable.scale.set(1, 1, len);
       }
     }
-
-    if (e.carriedCargoIndicator) {
-      const isCarrying = Boolean(e.contractState.carriedCargoId);
-      e.carriedCargoIndicator.visible = isCarrying;
-      if (isCarrying && e.carriedCargoIndicator.userData?.diamond) {
-        e.carriedCargoIndicator.userData.diamond.rotation.y = elapsed * 2.6;
-      }
-    }
-
-    if (e.contractPadMesh?.userData?.borderMat) {
-      const mat = e.contractPadMesh.userData.borderMat;
-      if (e.contractState.extraction.available) {
-        mat.color.setHex(0x10b981);
-        mat.emissive.setHex(0x059669);
-      } else if (e.contractState.carriedCargoId) {
-        mat.color.setHex(0xf59e0b);
-        mat.emissive.setHex(0xd97706);
-      } else {
-        mat.color.setHex(0x38bdf8);
-        mat.emissive.setHex(0x0284c7);
-      }
+    const mat = e.contractPadMesh?.userData?.borderMat;
+    if (mat) {
+      const hex = towed ? 0xf59e0b : 0x38bdf8;
+      mat.color.setHex(hex);
+      mat.emissive.setHex(hex);
     }
   }
 }
-

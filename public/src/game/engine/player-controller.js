@@ -578,9 +578,12 @@ export class PlayerController {
         : rawSurfMult;
     // Rough ground (STONE) caps the top speed in cells per second instead of scaling it.
     const terrainSpeedCap = (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE;
+    // Contract towing slows the tank; a booby-trap blast stuns it briefly.
+    const contractMods = engine.contractState ? engine.contractDirector.movementModifiers() : null;
     const maxSpeed = Math.min(
       terrainSpeedCap,
-      engine.playerStats.moveSpeed * TILE_SIZE * lowHpMult * surfMult * subMods.speedMultiplier
+      engine.playerStats.moveSpeed * TILE_SIZE * lowHpMult * surfMult * subMods.speedMultiplier *
+        (contractMods?.speedMultiplier ?? 1)
     );
 
     const playerDamageTier = getTankDamageTier(engine.playerHp, engine.playerMaxHp);
@@ -601,7 +604,7 @@ export class PlayerController {
     const accel = (lowTraction ? 4.5 : 22.0) * (allTerrain ? Math.max(1.0, surfAccel) : surfAccel);
     const drag = (lowTraction ? 1.8 : 20.0) * (allTerrain ? Math.max(1.0, surfBrake) : surfBrake);
 
-    if (!subMods.immobilized && len > 0) {
+    if (!subMods.immobilized && !contractMods?.stunned && len > 0) {
       const activeAzimuth = Number.isFinite(engine.targetCameraAzimuth)
         ? engine.targetCameraAzimuth
         : engine.cameraAzimuth;
@@ -621,6 +624,7 @@ export class PlayerController {
         (((engine.assembledTank?.hull?.turnRate || 160) * Math.PI) / 180) *
         subMods.turnMultiplier *
         surfTurn *
+        (contractMods?.turnMultiplier ?? 1) *
         dt *
         4.2;
       engine.playerHullAngle = stepAngleTowards(
@@ -1159,6 +1163,7 @@ export class PlayerController {
       engine.playerHp = Math.max(engine.playerHp, engine.playerMaxHp * engine.playerHpFloorRatio);
     }
     engine.medalTracker?.recordPlayerDamage({ amount: dmg, sourceWeapon });
+    if (engine.contractState) engine.contractDirector.onPlayerDamaged(dmg);
     if (componentHit) engine.tryDamageComponent(dmg, componentHit);
     if (sourceWeapon !== 'fire') {
       engine.screenShake = Math.max(engine.screenShake, 0.4);

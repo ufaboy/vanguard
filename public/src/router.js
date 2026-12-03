@@ -9,7 +9,6 @@ const PAGE_TITLES = Object.freeze({
   contracts: `Contracts — ${APP_TITLE}`,
   contract: `Contracts — ${APP_TITLE}`,
   'contract-last-cargo': `Last Cargo — ${APP_TITLE}`,
-  'contract-blackout-protocol': `Blackout Protocol — ${APP_TITLE}`,
   survival: `Survival — ${APP_TITLE}`,
   guide: `How to Play — ${APP_TITLE}`,
   howToPlay: `How to Play — ${APP_TITLE}`,

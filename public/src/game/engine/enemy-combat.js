@@ -883,6 +883,7 @@ export class EnemyCombatController {
       engine.clearInfernoDashBeam(enemy);
       engine.sensorContacts.delete(enemy.id);
       engine.kills++;
+      if (enemy.isHarborMaster && engine.contractState) engine.contractDirector.onHarborMasterKilled(enemy);
       const playerGrid = engine.worldToGrid?.(engine.playerX, engine.playerZ);
       const playerCell = playerGrid ? engine.grid?.[playerGrid.row]?.[playerGrid.col] : null;
       const playerInForest = playerCell?.type === TileType.FOREST;

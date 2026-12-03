@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
-import { CONTRACT_TYPES, CONTRACTS_CATALOG, LAST_CARGO_CONTRACT, createContractState, stepContractScheduler } from '../../sim/contract.js';
+import { CONTRACTS_CATALOG, LAST_CARGO_CONTRACT, createContractState, normalizeContractLayout, stepContractScheduler } from '../../sim/contract.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
 import { buildSurvivalWaveSpec, createSurvivalState } from '../../sim/survival.js';
@@ -980,38 +980,43 @@ export class SectorLoaderController {
     engine.survivalState = null;
     engine.contractCargoMeshes = null;
     engine.contractPadMesh = null;
-    engine.contractLandmarksMesh = null;
-    engine.carriedCargoIndicator = null;
+    engine.contractTowCable = null;
+    engine.contractElapsed = 0;
 
     if (isSurvivalSector) {
       engine.survivalState = createSurvivalState();
       engine.survivalDirector.startWave(1, false);
     } else if (isCargoContract) {
       const contractDef =
-        CONTRACTS_CATALOG.find(
-          (item) => item.id === sector.contractId || item.id === sector.mapId
-        ) || LAST_CARGO_CONTRACT;
-      const isSabotage = contractDef.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-      engine.contractState = createContractState(contractDef, (r, c) => this.gridToWorld(r, c));
-      engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(
-        engine.contractState.deliveryPad
-      );
+        CONTRACTS_CATALOG.find((item) => item.id === sector.contractId || item.id === sector.mapId) ||
+        LAST_CARGO_CONTRACT;
+      const gates = (sector.entrances || []).map((entrance, idx) => ({
+        id: entrance.id || `gate-${idx}`,
+        row: entrance.row ?? 0,
+        col: entrance.col,
+        label: entrance.label || 'NORTH GATE',
+      }));
+      const layout = normalizeContractLayout(sector.contract, sector.mapId);
+      engine.contractState = createContractState({
+        contractDef,
+        layout,
+        gates,
+        gridToWorld: (r, c) => this.gridToWorld(r, c),
+      });
+      engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(engine.contractState.deliveryPad);
       engine.mapGroup.add(engine.contractPadMesh);
-      engine.contractLandmarksMesh = engine.modelFactory.createContractLandmarks((r, c) =>
-        this.gridToWorld(r, c)
-      );
-      engine.mapGroup.add(engine.contractLandmarksMesh);
+      if (layout.barge) {
+        engine.mapGroup.add(engine.modelFactory.createCargoBargeMesh(layout.barge, (r, c) => this.gridToWorld(r, c)));
+      }
       engine.contractCargoMeshes = new Map();
       for (const c of engine.contractState.containers) {
-        const mesh = isSabotage
-          ? engine.modelFactory.createRadarRelayMesh(c.slot, c.code, c.accentHex)
-          : engine.modelFactory.createCargoContainerMesh(c.slot, c.code, c.accentHex);
+        const mesh = engine.modelFactory.createTowContainerMesh(c.code);
         mesh.position.set(c.x, 0, c.z);
         engine.entityGroup.add(mesh);
         engine.contractCargoMeshes.set(c.id, mesh);
       }
-      engine.carriedCargoIndicator = engine.modelFactory.createCarriedCargoIndicator();
-      engine.playerRig.root.add(engine.carriedCargoIndicator);
+      engine.contractTowCable = engine.modelFactory.createTowCableMesh();
+      engine.entityGroup.add(engine.contractTowCable);
 
       // Admit G0's first packet of 3 immediately at contract start
       stepContractScheduler(

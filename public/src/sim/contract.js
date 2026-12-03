@@ -1,39 +1,36 @@
 /**
- * Contracts Mode & "Last Cargo" Logistics Raid Simulation.
+ * Contract "Last Cargo" — recon and tow raid simulation (pure, no rendering).
  *
- * Implements:
- * - Cargo state machine: available -> loading -> carried -> unloading -> delivered
- * - Explicit loading interaction (stop within 1.5 cells, press F / Cargo button for 2s;
- *   movement or leaving range cancels, damage does not)
- * - Automatic delivery pad unloading (remain stationary on pad for 2s; movement pauses,
- *   leaving pad resets progress)
- * - Explicit extraction on pad after 2 or 3 deliveries (3s countdown; leaving pad cancels,
- *   damage or movement inside pad does not reset, fighting remains possible)
- * - Idempotent per-attempt delivery payouts (1500 each) and extraction settlement
- *   (3000 for >=2, +2500 bonus for 3/3)
- * - Event-triggered finite encounter scheduler (budget of 24 across G0..G4, max 6 live,
- *   6s gate warning, packets of <=2 every 4s except G0's two opening packets of 3,
- *   8s post-delivery admission pause)
- * - Contract objective orders (northern patrol, alarm search, cargo court checkpoints,
- *   return lane overwatch, split pursuit/delivery intercept)
+ * The map JSON (`contract` block) owns the geometry: container spots, barge delivery pad,
+ * intercept cells (bridges). This module owns the rules:
+ * - Container recon: of N authored spots, REAL_CONTAINERS are real (weighted random per run);
+ *   the rest are booby-trapped decoys. A scan pulse, the recon drone or the harbour master's
+ *   manifest reveal them.
+ * - Towing: stop within HOOK_RANGE_CELLS, hold [F] for HOOK_SEC; a towed container follows
+ *   the tank's trail on a cable. A decoy explodes when the hook completes and raises an alarm.
+ * - Cable strain: heavy damage within SNAP_WINDOW_SEC or an enemy blast on the container
+ *   snaps the cable; the container drops where it is and can be hooked again.
+ * - Delivery: hold still on the barge quay for DELIVER_SEC while towing. The last real
+ *   container completes the contract.
+ * - Event-triggered finite encounter scheduler (gate warning, packets, live cap, alarms).
  */
 
 import { GRID_SIZE, TILE_SIZE } from '../game/constants.js';
 import { EnemyClass } from '../game/vehicles/tanks.js';
-import { N_, t } from '../i18n/index.js';
+import { N_ } from '../i18n/index.js';
 
 export const CARGO_STATUS = Object.freeze({
   AVAILABLE: 'available',
-  LOADING: 'loading',
-  CARRIED: 'carried',
-  UNLOADING: 'unloading',
-  ARMED: 'armed',
+  HOOKING: 'hooking',
+  TOWED: 'towed',
   DELIVERED: 'delivered',
+  DESTROYED: 'destroyed',
 });
 
-export const CONTRACT_TYPES = Object.freeze({
-  CARGO_RECOVERY: 'cargo_recovery',
-  SABOTAGE_PROTOCOL: 'sabotage_protocol',
+const CARGO_INTEL = Object.freeze({
+  UNKNOWN: 'unknown',
+  REAL: 'real',
+  DECOY: 'decoy',
 });
 
 export const CONTRACT_CONFIG = Object.freeze({
@@ -42,777 +39,274 @@ export const CONTRACT_CONFIG = Object.freeze({
 
 const CONTRACT_PAYOUTS = Object.freeze({
   PER_CARGO: 1500,
-  EXTRACTION_BASE: 3000,
-  THIRD_CARGO_BONUS: 2500,
+  COMPLETION: 4000,
+  MANIFEST: 500,
 });
 
-export const CONTRACT_TIMING = Object.freeze({
-  LOAD_SEC: 2.0,
-  UNLOAD_SEC: 2.0,
-  ARM_SEC: 2.5,
-  DETONATE_SEC: 8.0,
-  BLAST_RADIUS_CELLS: 3.0,
-  EXTRACT_SEC: 3.0,
-  LOAD_RANGE_CELLS: 1.5,
-  GATE_WARNING_SEC: 6.0,
-  PACKET_INTERVAL_SEC: 4.0,
-  POST_DELIVERY_PAUSE_SEC: 8.0,
+export const CONTRACT_TUNING = Object.freeze({
+  REAL_CONTAINERS: 3,
+  HOOK_SEC: 2.0,
+  HOOK_RANGE_CELLS: 1.5,
+  DELIVER_SEC: 2.0,
+  SCAN_RADIUS_CELLS: 6,
+  SCAN_COOLDOWN_SEC: 20,
+  /** Cable length between the tank centre and the container centre, in cells. */
+  TOW_CABLE_CELLS: 1.3,
+  TOW_SPEED_MULT: 0.7,
+  TOW_TURN_MULT: 0.75,
+  /** Damage to tank + container within SNAP_WINDOW_SEC, as a share of player max HP, that snaps the cable. */
+  SNAP_DAMAGE_RATIO: 0.3,
+  SNAP_WINDOW_SEC: 5,
+  /** World radius in which enemy shells hit the towed container instead of passing it. */
+  CONTAINER_HIT_RADIUS: 0.85,
+  TRAP_DAMAGE_RATIO: 0.35,
+  TRAP_STUN_SEC: 1.5,
+  TRAP_RADIUS_CELLS: 2,
+  MAX_ALARMS: 2,
+  GATE_WARNING_SEC: 6,
+  PACKET_INTERVAL_SEC: 4,
+  POST_DELIVERY_PAUSE_SEC: 8,
   MAX_PACKET_SIZE: 2,
   MAX_LIVE_ENEMIES: 6,
-  MAX_ATTACKERS: 3,
-  REQUIRED_DELIVERIES: 2,
 });
 
-export const LAST_CARGO_GATES = Object.freeze({
-  west: Object.freeze({
-    id: 'west',
-    label: N_('WEST GATE'),
-    shortLabel: 'WEST',
-    row: 0,
-    col: 7,
-    entryTarget: Object.freeze({ row: 3, col: 7 }),
-    flankGateId: 'center',
-  }),
-  center: Object.freeze({
-    id: 'center',
-    label: N_('CENTER GATE'),
-    shortLabel: 'CENTER',
-    row: 0,
-    col: 20,
-    entryTarget: Object.freeze({ row: 3, col: 20 }),
-    flankGateId: 'west',
-  }),
-  east: Object.freeze({
-    id: 'east',
-    label: N_('EAST GATE'),
-    shortLabel: 'EAST',
-    row: 0,
-    col: 32,
-    entryTarget: Object.freeze({ row: 3, col: 32 }),
-    flankGateId: 'center',
-  }),
-});
-
-const LAST_CARGO_CONTAINERS = Object.freeze([
-  Object.freeze({
-    id: 'cargo-a',
-    slot: 1,
-    code: 'A',
-    name: N_('Cargo A · Rail Depot'),
-    shortName: N_('RAIL DEPOT'),
-    row: 14,
-    col: 9,
-    gateId: 'west',
-    accentHex: '#38bdf8',
-    searchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 7 }),
-      Object.freeze({ row: 9, col: 8 }),
-      Object.freeze({ row: 14, col: 9 }),
-      Object.freeze({ row: 22, col: 10 }),
-    ]),
-    altSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 9, col: 15 }),
-      Object.freeze({ row: 14, col: 11 }),
-      Object.freeze({ row: 14, col: 9 }),
-    ]),
-    waterSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 10, col: 17 }),
-      Object.freeze({ row: 16, col: 14 }),
-      Object.freeze({ row: 14, col: 9 }),
-    ]),
-    checkpoints: Object.freeze([
-      Object.freeze({ row: 12, col: 9, zone: Object.freeze({ row: 2, col: 1 }) }),
-      Object.freeze({ row: 16, col: 10, zone: Object.freeze({ row: 2, col: 1 }) }),
-    ]),
-  }),
-  Object.freeze({
-    id: 'cargo-b',
-    slot: 2,
-    code: 'B',
-    name: N_('Cargo B · Pump Island'),
-    shortName: N_('PUMP ISLAND'),
-    row: 22,
-    col: 20,
-    gateId: 'center',
-    accentHex: '#f59e0b',
-    searchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 10, col: 20 }),
-      Object.freeze({ row: 16, col: 17 }),
-      Object.freeze({ row: 22, col: 20 }),
-    ]),
-    altSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 7 }),
-      Object.freeze({ row: 11, col: 13 }),
-      Object.freeze({ row: 17, col: 15 }),
-      Object.freeze({ row: 22, col: 20 }),
-    ]),
-    waterSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 13, col: 23 }),
-      Object.freeze({ row: 16, col: 23 }),
-      Object.freeze({ row: 22, col: 20 }),
-    ]),
-    checkpoints: Object.freeze([
-      Object.freeze({ row: 17, col: 16, zone: Object.freeze({ row: 2, col: 2 }) }),
-      Object.freeze({ row: 25, col: 21, zone: Object.freeze({ row: 4, col: 3 }) }),
-    ]),
-  }),
-  Object.freeze({
-    id: 'cargo-c',
-    slot: 3,
-    code: 'C',
-    name: N_('Cargo C · Container Yard'),
-    shortName: N_('CONTAINER YARD'),
-    row: 9,
-    col: 30,
-    gateId: 'east',
-    accentHex: '#a855f7',
-    searchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 32 }),
-      Object.freeze({ row: 8, col: 31 }),
-      Object.freeze({ row: 9, col: 30 }),
-      Object.freeze({ row: 14, col: 29 }),
-    ]),
-    altSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 8, col: 25 }),
-      Object.freeze({ row: 9, col: 30 }),
-      Object.freeze({ row: 13, col: 33 }),
-    ]),
-    waterSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 11, col: 24 }),
-      Object.freeze({ row: 13, col: 27 }),
-      Object.freeze({ row: 9, col: 30 }),
-    ]),
-    checkpoints: Object.freeze([
-      Object.freeze({ row: 11, col: 29, zone: Object.freeze({ row: 1, col: 4 }) }),
-      Object.freeze({ row: 14, col: 31, zone: Object.freeze({ row: 2, col: 5 }) }),
-    ]),
-  }),
-]);
-
-const LAST_CARGO_DELIVERY_PAD = Object.freeze({
-  rowMin: 34,
-  rowMax: 36,
-  colMin: 18,
-  colMax: 21,
-  centerRow: 35,
-  centerCol: 19.5,
-});
-
-/**
- * Finite encounter schedule of 24 enemies across G0..G4.
- * Exact roster: 7 STANDARD, 6 SCOUT, 3 ARMOR, 2 HOVER, 2 HOWITZER, 2 STRIKER, 1 ENGINEER, 1 JAMMER = 24.
- */
+/** Event-triggered enemy groups. Every group is queued at most once; alarms are capped by MAX_ALARMS. */
 const LAST_CARGO_GROUPS = Object.freeze({
   G0: Object.freeze({
     id: 'G0',
-    trigger: 'contract_start',
-    label: N_('G0 // TERMINAL PATROL DEPLOYED'),
-    assignment: 'northern_patrol',
-    roster: Object.freeze([
-      EnemyClass.STANDARD,
-      EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
-      EnemyClass.SCOUT,
-      EnemyClass.HOWITZER,
-      EnemyClass.ENGINEER,
-    ]),
+    label: N_('G0 // WAREHOUSE PATROL DEPLOYED'),
+    assignment: 'yard_patrol',
     packets: Object.freeze([
-      Object.freeze([EnemyClass.STANDARD, EnemyClass.STANDARD, EnemyClass.SCOUT]),
-      Object.freeze([EnemyClass.SCOUT, EnemyClass.HOWITZER, EnemyClass.ENGINEER]),
+      Object.freeze([EnemyClass.STANDARD, EnemyClass.SCOUT, EnemyClass.ENGINEER]),
+      Object.freeze([EnemyClass.STANDARD, EnemyClass.HOWITZER]),
     ]),
   }),
   G1: Object.freeze({
     id: 'G1',
-    trigger: 'first_cargo_loaded',
-    label: N_('G1 // TERMINAL ALARM — INTERCEPTORS INBOUND'),
-    assignment: 'alarm_search',
-    roster: Object.freeze([
-      EnemyClass.SCOUT,
-      EnemyClass.SCOUT,
-      EnemyClass.HOVER,
-      EnemyClass.STANDARD,
+    label: N_('G1 // CARGO MISSING — HUNTERS INBOUND'),
+    assignment: 'tow_hunt',
+    packets: Object.freeze([
+      Object.freeze([EnemyClass.SCOUT, EnemyClass.HOVER]),
+      Object.freeze([EnemyClass.STANDARD, EnemyClass.ARMOR]),
     ]),
   }),
   G2: Object.freeze({
     id: 'G2',
-    trigger: 'first_delivery_completed',
-    label: N_('G2 // ROUTE CHECKPOINT GARRISON INBOUND'),
-    assignment: 'cargo_checkpoints',
-    roster: Object.freeze([
-      EnemyClass.ARMOR,
-      EnemyClass.ARMOR,
-      EnemyClass.STANDARD,
-      EnemyClass.STANDARD,
-      EnemyClass.JAMMER,
+    label: N_('G2 // BRIDGE BLOCKADE INBOUND'),
+    assignment: 'bridge_intercept',
+    packets: Object.freeze([
+      Object.freeze([EnemyClass.ARMOR, EnemyClass.STANDARD]),
+      Object.freeze([EnemyClass.JAMMER, EnemyClass.STRIKER]),
     ]),
   }),
   G3: Object.freeze({
     id: 'G3',
-    trigger: 'second_cargo_loaded',
-    label: N_('G3 // RETURN LANE OVERWATCH INBOUND'),
-    assignment: 'return_overwatch',
-    roster: Object.freeze([
-      EnemyClass.STRIKER,
-      EnemyClass.HOWITZER,
-      EnemyClass.STANDARD,
-      EnemyClass.STANDARD,
+    label: N_('G3 // QUAYSIDE STRIKE GROUP INBOUND'),
+    assignment: 'bridge_intercept',
+    packets: Object.freeze([
+      Object.freeze([EnemyClass.ARMOR, EnemyClass.STRIKER]),
+      Object.freeze([EnemyClass.HOVER]),
     ]),
   }),
-  G4: Object.freeze({
-    id: 'G4',
-    trigger: 'third_cargo_loaded',
-    label: N_('G4 // FINAL PURSUIT SQUADRON INBOUND'),
-    assignment: 'final_pursuit',
-    roster: Object.freeze([
-      EnemyClass.ARMOR,
-      EnemyClass.STRIKER,
-      EnemyClass.HOVER,
-      EnemyClass.SCOUT,
-      EnemyClass.SCOUT,
-    ]),
+  ALARM: Object.freeze({
+    id: 'ALARM',
+    label: N_('ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND'),
+    assignment: 'alarm_search',
+    packets: Object.freeze([Object.freeze([EnemyClass.SCOUT, EnemyClass.HOVER])]),
   }),
 });
+
+const MAX_TOTAL_ENEMIES = Object.values(LAST_CARGO_GROUPS).reduce(
+  (sum, group) =>
+    sum +
+    group.packets.reduce((n, packet) => n + packet.length, 0) *
+      (group.id === 'ALARM' ? CONTRACT_TUNING.MAX_ALARMS : 1),
+  0
+);
 
 export const LAST_CARGO_CONTRACT = Object.freeze({
   id: 'contract-last-cargo',
-  contractType: CONTRACT_TYPES.CARGO_RECOVERY,
-  code: 'CONTRACT-01 // LOGISTICS RAID',
+  code: 'CONTRACT-01 // RECON & TOW RAID',
   name: N_('Last Cargo'),
-  subtitle: 'RIVER TERMINAL DATA RECOVERY',
-  theme: 'Industrial River Terminal · 40×40',
-  targetDuration: '8–12 minutes (no global timer)',
-  difficulty: 'High (Late-Game Tier III–V)',
-  summary:
-    'Recover two of three sealed data containers from a river terminal and extract from the southern delivery pad. The third container is an optional high-risk run for bonus credits.',
-  containers: LAST_CARGO_CONTAINERS,
-  deliveryPad: LAST_CARGO_DELIVERY_PAD,
-  gates: LAST_CARGO_GATES,
   groups: LAST_CARGO_GROUPS,
-  payouts: CONTRACT_PAYOUTS,
-  timing: CONTRACT_TIMING,
-  landmarks: Object.freeze([
-    Object.freeze({ id: 'west-rail-gantry', kind: 'rail_gantry', row: 11, col: 9, label: N_('WEST RAIL GANTRY') }),
-    Object.freeze({ id: 'island-pump-assembly', kind: 'pump_assembly', row: 17, col: 21, label: N_('ISLAND PUMP STATION') }),
-    Object.freeze({ id: 'east-cargo-crane', kind: 'cargo_crane', row: 8, col: 32, label: N_('EAST CARGO CRANE') }),
-  ]),
 });
 
-const BLACKOUT_RELAYS = Object.freeze([
-  Object.freeze({
-    id: 'relay-alpha',
-    slot: 1,
-    code: 'A',
-    name: N_('Relay Alpha · West Listening Array'),
-    shortName: N_('WEST ARRAY'),
-    row: 13,
-    col: 8,
-    gateId: 'west',
-    accentHex: '#a855f7',
-    searchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 7 }),
-      Object.freeze({ row: 8, col: 8 }),
-      Object.freeze({ row: 13, col: 8 }),
-      Object.freeze({ row: 17, col: 9 }),
-    ]),
-    altSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 9, col: 14 }),
-      Object.freeze({ row: 13, col: 10 }),
-      Object.freeze({ row: 13, col: 8 }),
-    ]),
-    waterSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 7 }),
-      Object.freeze({ row: 10, col: 8 }),
-      Object.freeze({ row: 13, col: 8 }),
-    ]),
-    checkpoints: Object.freeze([
-      Object.freeze({ row: 11, col: 8, zone: Object.freeze({ row: 1, col: 1 }) }),
-      Object.freeze({ row: 16, col: 9, zone: Object.freeze({ row: 2, col: 1 }) }),
-    ]),
-  }),
-  Object.freeze({
-    id: 'relay-bravo',
-    slot: 2,
-    code: 'B',
-    name: N_('Relay Bravo · Central ECM Citadel'),
-    shortName: N_('ECM CITADEL'),
-    row: 16,
-    col: 19,
-    gateId: 'center',
-    accentHex: '#38bdf8',
-    searchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 10, col: 19 }),
-      Object.freeze({ row: 16, col: 19 }),
-      Object.freeze({ row: 25, col: 19 }),
-    ]),
-    altSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 7 }),
-      Object.freeze({ row: 11, col: 14 }),
-      Object.freeze({ row: 16, col: 19 }),
-    ]),
-    waterSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 13, col: 23 }),
-      Object.freeze({ row: 16, col: 19 }),
-    ]),
-    checkpoints: Object.freeze([
-      Object.freeze({ row: 14, col: 18, zone: Object.freeze({ row: 2, col: 3 }) }),
-      Object.freeze({ row: 23, col: 19, zone: Object.freeze({ row: 3, col: 3 }) }),
-    ]),
-  }),
-  Object.freeze({
-    id: 'relay-charlie',
-    slot: 3,
-    code: 'C',
-    name: N_('Relay Charlie · East Uplink Bunker'),
-    shortName: N_('UPLINK BUNKER'),
-    row: 9,
-    col: 31,
-    gateId: 'east',
-    accentHex: '#f43f5e',
-    searchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 32 }),
-      Object.freeze({ row: 7, col: 31 }),
-      Object.freeze({ row: 9, col: 31 }),
-      Object.freeze({ row: 14, col: 31 }),
-    ]),
-    altSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 8, col: 26 }),
-      Object.freeze({ row: 9, col: 31 }),
-    ]),
-    waterSearchRoute: Object.freeze([
-      Object.freeze({ row: 4, col: 20 }),
-      Object.freeze({ row: 12, col: 24 }),
-      Object.freeze({ row: 9, col: 31 }),
-    ]),
-    checkpoints: Object.freeze([
-      Object.freeze({ row: 11, col: 31, zone: Object.freeze({ row: 1, col: 5 }) }),
-      Object.freeze({ row: 15, col: 31, zone: Object.freeze({ row: 2, col: 5 }) }),
-    ]),
-  }),
-]);
+export const CONTRACTS_CATALOG = Object.freeze([LAST_CARGO_CONTRACT]);
 
-const BLACKOUT_GROUPS = Object.freeze({
-  G0: Object.freeze({
-    id: 'G0',
-    trigger: 'contract_start',
-    label: N_('G0 // RELAY PERIMETER GARRISON DEPLOYED'),
-    assignment: 'northern_patrol',
-    roster: Object.freeze([
-      EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
-      EnemyClass.SCOUT,
-      EnemyClass.JAMMER,
-      EnemyClass.HOWITZER,
-      EnemyClass.ENGINEER,
-    ]),
-    packets: Object.freeze([
-      Object.freeze([EnemyClass.STANDARD, EnemyClass.SCOUT, EnemyClass.JAMMER]),
-      Object.freeze([EnemyClass.SCOUT, EnemyClass.HOWITZER, EnemyClass.ENGINEER]),
-    ]),
-  }),
-  G1: Object.freeze({
-    id: 'G1',
-    trigger: 'first_charge_armed',
-    label: N_('G1 // DEMOLITION ALARM — STEALTH HUNTERS INBOUND'),
-    assignment: 'alarm_search',
-    roster: Object.freeze([
-      EnemyClass.SCOUT,
-      EnemyClass.STEALTH,
-      EnemyClass.STANDARD,
-      EnemyClass.HOVER,
-    ]),
-  }),
-  G2: Object.freeze({
-    id: 'G2',
-    trigger: 'first_relay_destroyed',
-    label: N_('G2 // ECM BLACKOUT QRF — BREACHERS INBOUND'),
-    assignment: 'cargo_checkpoints',
-    roster: Object.freeze([
-      EnemyClass.ARMOR,
-      EnemyClass.JAMMER,
-      EnemyClass.STANDARD,
-      EnemyClass.SAPPER,
-      EnemyClass.FLAMETHROWER,
-    ]),
-  }),
-  G3: Object.freeze({
-    id: 'G3',
-    trigger: 'second_charge_armed',
-    label: N_('G3 // EXTRACTION CORRIDOR BLOCKADE INBOUND'),
-    assignment: 'return_overwatch',
-    roster: Object.freeze([
-      EnemyClass.STRIKER,
-      EnemyClass.HOWITZER,
-      EnemyClass.STEALTH,
-      EnemyClass.STANDARD,
-    ]),
-  }),
-  G4: Object.freeze({
-    id: 'G4',
-    trigger: 'third_charge_armed',
-    label: N_('G4 // TOTAL BLACKOUT TERMINATION SQUAD INBOUND'),
-    assignment: 'final_pursuit',
-    roster: Object.freeze([
-      EnemyClass.ARMOR,
-      EnemyClass.ARMOR,
-      EnemyClass.STRIKER,
-      EnemyClass.KAMIKAZE,
-      EnemyClass.SCOUT,
-    ]),
-  }),
+const CONTAINER_CODES = 'ABCDEFGHJK';
+
+const cellZone = (cell) => ({ row: Math.floor(cell.row / 6), col: Math.floor(cell.col / 6) });
+const cellDist = (a, b) => Math.hypot(a.row - b.row, a.col - b.col);
+const HALF_ARENA = (GRID_SIZE * TILE_SIZE) / 2;
+/** Grid cell under a world position (row from z, col from x). */
+const worldCell = (x, z) => ({
+  row: Math.max(0, Math.min(GRID_SIZE - 1, Math.floor((z + HALF_ARENA) / TILE_SIZE))),
+  col: Math.max(0, Math.min(GRID_SIZE - 1, Math.floor((x + HALF_ARENA) / TILE_SIZE))),
 });
 
-const BLACKOUT_PROTOCOL_CONTRACT = Object.freeze({
-  id: 'contract-blackout-protocol',
-  contractType: CONTRACT_TYPES.SABOTAGE_PROTOCOL,
-  code: 'CONTRACT-02 // SABOTAGE RAID',
-  name: N_('Blackout Protocol'),
-  subtitle: 'RADAR & ECM RELAY DEMOLITION',
-  theme: 'Armored Comms & ECM Array · 40×40',
-  targetDuration: '7–11 minutes (8.0s blast fuses)',
-  difficulty: 'Very High (Stealth / Jammer / Breacher QRF)',
-  summary:
-    'Infiltrate the northern communications array, plant timed demolition charges [F] on at least two of three armored radar/ECM relays, clear the 3-cell blast zone before the 8-second fuse detonates, and extract from the southern pad.',
-  containers: BLACKOUT_RELAYS,
-  deliveryPad: LAST_CARGO_DELIVERY_PAD,
-  gates: LAST_CARGO_GATES,
-  groups: BLACKOUT_GROUPS,
-  payouts: CONTRACT_PAYOUTS,
-  timing: CONTRACT_TIMING,
-  landmarks: Object.freeze([
-    Object.freeze({ id: 'west-listening-dish', kind: 'rail_gantry', row: 11, col: 8, label: N_('WEST LISTENING ARRAY') }),
-    Object.freeze({ id: 'central-ecm-citadel', kind: 'pump_assembly', row: 15, col: 19, label: N_('CENTRAL ECM CITADEL') }),
-    Object.freeze({ id: 'east-uplink-bunker', kind: 'cargo_crane', row: 8, col: 31, label: N_('EAST UPLINK BUNKER') }),
-  ]),
-});
-
-export const CONTRACTS_CATALOG = Object.freeze([
-  LAST_CARGO_CONTRACT,
-  BLACKOUT_PROTOCOL_CONTRACT,
-]);
-
-/** Splits a roster into packets of at most `maxPerPacket` units. */
-function chunkPackets(roster, maxPerPacket = CONTRACT_TIMING.MAX_PACKET_SIZE) {
-  const packets = [];
-  for (let i = 0; i < roster.length; i += maxPerPacket) {
-    packets.push(roster.slice(i, i + maxPerPacket));
+/** Picks `count` distinct indices, weighted by `weights` (non-positive weights count as 1). */
+function pickWeighted(weights, count, rng) {
+  const pool = weights.map((w, idx) => ({ idx, w: w > 0 ? w : 1 }));
+  const picked = [];
+  while (picked.length < count && pool.length > 0) {
+    const total = pool.reduce((sum, item) => sum + item.w, 0);
+    let roll = rng() * total;
+    let chosen = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      roll -= pool[i].w;
+      if (roll <= 0) {
+        chosen = i;
+        break;
+      }
+    }
+    picked.push(pool[chosen].idx);
+    pool.splice(chosen, 1);
   }
-  return packets;
+  return picked;
 }
 
-/** Chooses fixed primary and flanking north gates when a group is queued. */
-function chooseGroupGates(contractState, groupId, contextCargoId = null) {
-  const gates = LAST_CARGO_GATES;
-  if (groupId === 'G0') {
-    return { primaryGateId: 'center', secondaryGateId: 'west', tertiaryGateId: 'east' };
+/**
+ * Validates and normalizes the map's `contract` block. Throws on authoring errors so a broken
+ * map fails loudly at load instead of producing an unwinnable contract.
+ */
+export function normalizeContractLayout(rawContract, mapId = 'contract') {
+  if (!rawContract || !Array.isArray(rawContract.containers)) {
+    throw new Error(`${mapId}: missing contract.containers`);
   }
-  if (groupId === 'G2') {
-    const remaining = contractState.containers.filter((c) => c.status !== CARGO_STATUS.DELIVERED);
-    const primaryGateId = remaining[0]?.gateId || 'center';
-    const secondaryGateId = remaining[1]?.gateId || gates[primaryGateId]?.flankGateId || 'east';
-    return { primaryGateId, secondaryGateId };
+  const containers = rawContract.containers.map((spot, idx) => {
+    if (!Number.isInteger(spot.row) || !Number.isInteger(spot.col)) {
+      throw new Error(`${mapId}: contract container ${idx} needs integer row/col`);
+    }
+    return {
+      id: spot.id || `cargo-${idx + 1}`,
+      code: CONTAINER_CODES[idx] || String(idx + 1),
+      row: spot.row,
+      col: spot.col,
+      realWeight: Number(spot.realWeight ?? 1),
+    };
+  });
+  if (containers.length <= CONTRACT_TUNING.REAL_CONTAINERS) {
+    throw new Error(`${mapId}: contract needs more than ${CONTRACT_TUNING.REAL_CONTAINERS} container spots`);
   }
-  const cargo =
-    contractState.containers.find((c) => c.id === contextCargoId) ||
-    contractState.containers.find((c) => c.id === contractState.carriedCargoId) ||
-    contractState.containers[0];
-  const primaryGateId = cargo?.gateId || 'center';
-  const secondaryGateId = gates[primaryGateId]?.flankGateId || 'center';
-  return { primaryGateId, secondaryGateId };
+  const pad = rawContract.deliveryPad;
+  if (!pad || ![pad.rowMin, pad.rowMax, pad.colMin, pad.colMax].every(Number.isInteger)) {
+    throw new Error(`${mapId}: contract.deliveryPad needs integer rowMin/rowMax/colMin/colMax`);
+  }
+  const intercepts = Array.isArray(rawContract.intercepts) ? rawContract.intercepts : [];
+  if (intercepts.length === 0) {
+    throw new Error(`${mapId}: contract.intercepts needs at least one cell`);
+  }
+  return Object.freeze({
+    containers: Object.freeze(containers.map(Object.freeze)),
+    deliveryPad: Object.freeze({ ...pad }),
+    barge: rawContract.barge ? Object.freeze({ ...rawContract.barge }) : null,
+    intercepts: Object.freeze(intercepts.map((c) => Object.freeze({ row: c.row, col: c.col }))),
+  });
 }
 
-/** Builds the contract-level movement assignment (route + home zone) for a spawned unit. */
-function buildContractUnitAssignment(contractState, groupEntry, unitType, unitIndex) {
-  const { id: groupId, contextCargoId, primaryGateId, secondaryGateId } = groupEntry;
-  const gateId = unitIndex % 2 === 0 ? primaryGateId : secondaryGateId || primaryGateId;
-  const gate = LAST_CARGO_GATES[gateId] || LAST_CARGO_GATES.center;
-  const defCatalog = contractState?.objectiveCatalog || LAST_CARGO_CONTAINERS;
-
-  if (groupId === 'G0') {
-    const g0Routes = [
-      // West terminal patrol
-      [
-        { row: 3, col: 5 },
-        { row: 8, col: 5 },
-        { row: 11, col: 9 },
-        { row: 7, col: 12 },
-      ],
-      // Central terminal approach patrol
-      [
-        { row: 3, col: 18 },
-        { row: 8, col: 18 },
-        { row: 11, col: 15 },
-        { row: 9, col: 21 },
-      ],
-      // East container yard approach patrol
-      [
-        { row: 3, col: 30 },
-        { row: 7, col: 29 },
-        { row: 11, col: 26 },
-        { row: 8, col: 23 },
-      ],
-    ];
-    const route = g0Routes[unitIndex % g0Routes.length];
-    const last = route.at(-1);
-    return {
-      groupId,
-      kind: 'northern_patrol',
-      gateId: unitIndex % 3 === 0 ? 'west' : unitIndex % 3 === 1 ? 'center' : 'east',
-      patrolRoute: route.map((c) => ({ ...c })),
-      homeZone: { row: Math.floor(last.row / 6), col: Math.floor(last.col / 6) },
-    };
-  }
-
-  if (groupId === 'G1') {
-    const cargo =
-      defCatalog.find((c) => c.id === contextCargoId) || defCatalog[0];
-    const isHover = unitType === EnemyClass.HOVER;
-    const useAlt = unitIndex % 2 === 1;
-    const baseRoute = isHover
-      ? cargo.waterSearchRoute
-      : useAlt
-      ? cargo.altSearchRoute
-      : cargo.searchRoute;
-    return {
-      groupId,
-      kind: 'alarm_search',
-      gateId: isHover ? 'center' : useAlt ? gate.flankGateId : cargo.gateId,
-      patrolRoute: baseRoute.map((c) => ({ ...c })),
-      homeZone: { row: Math.floor(cargo.row / 6), col: Math.floor(cargo.col / 6) },
-      alarmTarget: { row: cargo.row, col: cargo.col },
-    };
-  }
-
-  if (groupId === 'G2') {
-    const remaining = contractState.containers
-      .filter((c) => c.status !== CARGO_STATUS.DELIVERED)
-      .map((c) => defCatalog.find((def) => def.id === c.id))
-      .filter(Boolean);
-    const targetCargo = remaining[unitIndex % Math.max(1, remaining.length)] || defCatalog[1];
-    const cp = targetCargo.checkpoints[unitIndex % targetCargo.checkpoints.length];
-    const g = LAST_CARGO_GATES[targetCargo.gateId] || gate;
-    return {
-      groupId,
-      kind: 'cargo_checkpoints',
-      gateId: g.id,
-      patrolRoute: [
-        { ...g.entryTarget },
-        { row: Math.min(10, Math.floor((g.entryTarget.row + cp.row) / 2)), col: cp.col },
-        { row: cp.row, col: cp.col },
-      ],
-      homeZone: { ...cp.zone },
-      checkpointCell: { row: cp.row, col: cp.col },
-    };
-  }
-
-  if (groupId === 'G3') {
-    // Overwatch areas near open return lanes (west, center-west, center-east, east)
-    const overwatchLanes = [
-      { gateId: 'west', route: [{ row: 4, col: 7 }, { row: 14, col: 8 }, { row: 25, col: 10 }], zone: { row: 4, col: 1 } },
-      { gateId: 'center', route: [{ row: 4, col: 20 }, { row: 12, col: 17 }, { row: 24, col: 16 }], zone: { row: 4, col: 2 } },
-      { gateId: 'center', route: [{ row: 4, col: 20 }, { row: 12, col: 23 }, { row: 25, col: 24 }], zone: { row: 4, col: 4 } },
-      { gateId: 'east', route: [{ row: 4, col: 32 }, { row: 14, col: 32 }, { row: 25, col: 30 }], zone: { row: 4, col: 5 } },
-    ];
-    const lane = overwatchLanes[unitIndex % overwatchLanes.length];
-    return {
-      groupId,
-      kind: 'return_overwatch',
-      gateId: lane.gateId,
-      patrolRoute: lane.route.map((c) => ({ ...c })),
-      homeZone: { ...lane.zone },
-    };
-  }
-
-  // G4: divides between northern pursuit route and a route toward delivery approaches
-  // (leaving at least one drivable exit open)
-  const cargo =
-    defCatalog.find((c) => c.id === contextCargoId) || defCatalog[2];
-  if (unitIndex < 2) {
-    // Delivery approach intercept (takes one side approach, never sealing all exits)
-    const interceptSide = cargo.gateId === 'west' ? 'west' : 'east';
-    const route =
-      interceptSide === 'west'
-        ? [
-            { row: 4, col: 7 },
-            { row: 15, col: 7 },
-            { row: 28, col: 11 },
-            { row: 31, col: 15 },
-          ]
-        : [
-            { row: 4, col: 32 },
-            { row: 15, col: 32 },
-            { row: 28, col: 28 },
-            { row: 31, col: 24 },
-          ];
-    const last = route.at(-1);
-    return {
-      groupId,
-      kind: 'delivery_intercept',
-      gateId: interceptSide,
-      patrolRoute: route,
-      homeZone: { row: Math.floor(last.row / 6), col: Math.floor(last.col / 6) },
-    };
-  }
-
-  // Northern pursuit route through the cargo court
-  return {
-    groupId,
-    kind: 'northern_pursuit',
-    gateId: cargo.gateId,
-    patrolRoute: cargo.searchRoute.map((c) => ({ ...c })),
-    homeZone: { row: Math.floor(cargo.row / 6), col: Math.floor(cargo.col / 6) },
-  };
-}
-
-/** Creates a fresh per-attempt runtime state for a Contract operation. */
-export function createContractState(contractDef = LAST_CARGO_CONTRACT, gridToWorld = null) {
-  const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
-  const toWorld =
-    gridToWorld ||
-    ((row, col) => ({
-      x: (col + 0.5) * TILE_SIZE - halfArena,
-      z: (row + 0.5) * TILE_SIZE - halfArena,
-    }));
-
-  const containers = contractDef.containers.map((def) => {
-    const pos = toWorld(def.row, def.col);
+/** Creates a fresh per-attempt runtime state for the contract. */
+export function createContractState({
+  contractDef = LAST_CARGO_CONTRACT,
+  layout,
+  gates,
+  gridToWorld,
+  rng = Math.random,
+}) {
+  const realIdx = new Set(
+    pickWeighted(
+      layout.containers.map((c) => c.realWeight),
+      CONTRACT_TUNING.REAL_CONTAINERS,
+      rng
+    )
+  );
+  const containers = layout.containers.map((def, idx) => {
+    const pos = gridToWorld(def.row, def.col);
     return {
       id: def.id,
-      slot: def.slot,
       code: def.code,
-      name: def.name,
-      shortName: def.shortName,
-      row: def.row,
-      col: def.col,
+      homeRow: def.row,
+      homeCol: def.col,
       x: pos.x,
       z: pos.z,
-      gateId: def.gateId,
-      accentHex: def.accentHex,
+      heading: 0,
+      isReal: realIdx.has(idx),
+      intel: CARGO_INTEL.UNKNOWN,
       status: CARGO_STATUS.AVAILABLE,
       progress: 0,
-      fuseTimer: 0,
-      fuseDuration: CONTRACT_TIMING.DETONATE_SEC,
-      rewardPaid: false,
     };
   });
 
-  const pad = contractDef.deliveryPad;
-  const padMin = toWorld(pad.rowMin, pad.colMin);
-  const padMax = toWorld(pad.rowMax, pad.colMax);
+  const pad = layout.deliveryPad;
+  const a = gridToWorld(pad.rowMin, pad.colMin);
+  const b = gridToWorld(pad.rowMax, pad.colMax);
+  const half = TILE_SIZE / 2;
 
   const state = {
     contractId: contractDef.id,
-    contractType: contractDef.contractType || CONTRACT_TYPES.CARGO_RECOVERY,
     name: contractDef.name,
     code: contractDef.code,
-    objectiveCatalog: contractDef.containers,
-    groupsCatalog: contractDef.groups || LAST_CARGO_GROUPS,
+    groupsCatalog: contractDef.groups,
+    gates,
+    intercepts: layout.intercepts,
     containers,
-    carriedCargoId: null,
-    activeLoadingCargoId: null,
+    towedId: null,
+    hookingId: null,
+    deliverProgress: 0,
     deliveredCount: 0,
-    distinctLoadedIds: [],
-    firstDeliveryTriggered: false,
+    completed: false,
+    scanCooldown: 0,
+    stunTimer: 0,
+    strain: [],
+    trail: [],
+    alarmsRaised: 0,
+    manifest: { harborMasterSpawned: false, recovered: false },
     deliveryPad: {
       ...pad,
-      minRow: pad.rowMin,
-      maxRow: pad.rowMax,
-      minCol: pad.colMin,
-      maxCol: pad.colMax,
-      minX: Math.min(padMin.x, padMax.x) - 1.0,
-      maxX: Math.max(padMin.x, padMax.x) + 1.0,
-      minZ: Math.min(padMin.z, padMax.z) - 1.0,
-      maxZ: Math.max(padMin.z, padMax.z) + 1.0,
-      centerX: (padMin.x + padMax.x) * 0.5,
-      centerZ: (padMin.z + padMax.z) * 0.5,
-    },
-    extraction: {
-      available: false,
-      active: false,
-      progress: 0,
-      duration: CONTRACT_TIMING.EXTRACT_SEC,
-      completed: false,
+      minX: Math.min(a.x, b.x) - half,
+      maxX: Math.max(a.x, b.x) + half,
+      minZ: Math.min(a.z, b.z) - half,
+      maxZ: Math.max(a.z, b.z) + half,
+      centerX: (a.x + b.x) / 2,
+      centerZ: (a.z + b.z) / 2,
     },
     scheduler: {
-      triggeredGroups: [],
+      triggered: [],
       queue: [],
-      postDeliveryPauseTimer: 0,
-      totalBudget: 24,
+      postDeliveryPause: 0,
+      totalBudget: MAX_TOTAL_ENEMIES,
       totalSpawned: 0,
       waitingAtCap: false,
     },
   };
-
-  // Queue G0 immediately at contract start
-  triggerContractGroup(state, 'G0', null);
+  queueContractGroup(state, 'G0');
   return state;
 }
 
-/** Queues a group (G0..G4) at most once in trigger order. */
-function triggerContractGroup(contractState, groupId, contextCargoId = null) {
-  const sched = contractState?.scheduler;
-  const groupsCatalog = contractState?.groupsCatalog || LAST_CARGO_GROUPS;
-  const groupDef = groupsCatalog[groupId];
-  if (!sched || !groupDef) return false;
-  if (sched.triggeredGroups.includes(groupId)) return false;
-
-  sched.triggeredGroups.push(groupId);
-  const gates = chooseGroupGates(contractState, groupId, contextCargoId);
-  const packets = groupDef.packets
-    ? groupDef.packets.map((p) => [...p])
-    : chunkPackets(groupDef.roster, CONTRACT_TIMING.MAX_PACKET_SIZE);
-
-  const isG0 = groupId === 'G0';
-  sched.queue.push({
-    id: groupId,
-    label: groupDef.label,
-    assignment: groupDef.assignment,
-    contextCargoId,
-    primaryGateId: gates.primaryGateId,
-    secondaryGateId: gates.secondaryGateId,
-    // G0 enters at contract start without a 6-second pre-warning; G1..G4 warn 6s before entry
-    warningTimer: isG0 ? 0 : CONTRACT_TIMING.GATE_WARNING_SEC,
-    warned: isG0,
-    packets,
-    packetCursor: 0,
-    unitCursorInPacket: 0,
-    unitSpawnIndex: 0,
-    packetCooldown: 0,
-    completed: false,
-  });
-  return true;
+export function getTowedContainer(state) {
+  return state?.towedId ? state.containers.find((c) => c.id === state.towedId) || null : null;
 }
 
-/** Checks whether world coordinates (x, z) are inside the Southern Delivery Pad. */
-function isOnDeliveryPad(contractState, x, z) {
-  const pad = contractState?.deliveryPad;
-  if (!pad) return false;
-  return x >= pad.minX && x <= pad.maxX && z >= pad.minZ && z <= pad.maxZ;
+function getHookingContainer(state) {
+  return state?.hookingId ? state.containers.find((c) => c.id === state.hookingId) || null : null;
 }
 
-/** Returns the available/loading container or relay within 1.5 cells of (x, z), or null. */
-function findNearbyAvailableCargo(contractState, x, z, tileSize = 2.0) {
-  if (!contractState || contractState.carriedCargoId) return null;
-  if (
-    contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL &&
-    contractState.containers.some((c) => c.status === CARGO_STATUS.ARMED)
-  ) {
-    return null;
-  }
-  const maxDist = CONTRACT_TIMING.LOAD_RANGE_CELLS * tileSize;
+function realRemaining(state) {
+  return state.containers.filter((c) => c.isReal && c.status !== CARGO_STATUS.DELIVERED).length;
+}
+
+function isOnDeliveryPad(state, x, z) {
+  const pad = state?.deliveryPad;
+  return Boolean(pad && x >= pad.minX && x <= pad.maxX && z >= pad.minZ && z <= pad.maxZ);
+}
+
+/** Nearest hookable container within hook range, or null. */
+function findHookableContainer(state, x, z) {
+  if (!state || state.towedId) return null;
+  const maxDist = CONTRACT_TUNING.HOOK_RANGE_CELLS * TILE_SIZE;
   let best = null;
   let bestDist = Infinity;
-  for (const c of contractState.containers) {
-    if (c.status !== CARGO_STATUS.AVAILABLE && c.status !== CARGO_STATUS.LOADING) continue;
+  for (const c of state.containers) {
+    if (c.status !== CARGO_STATUS.AVAILABLE && c.status !== CARGO_STATUS.HOOKING) continue;
     const d = Math.hypot(x - c.x, z - c.z);
     if (d <= maxDist && d < bestDist) {
       best = c;
@@ -822,283 +316,335 @@ function findNearbyAvailableCargo(contractState, x, z, tileSize = 2.0) {
   return best;
 }
 
-/** Explicitly starts loading a nearby available container or arming a relay charge (key E or button). */
-export function startCargoLoading(contractState, x, z, isMoving = false, tileSize = 2.0) {
-  const isSabotage = contractState?.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-  if (!contractState || contractState.carriedCargoId || isMoving) {
-    return {
-      started: false,
-      reason: isSabotage ? t('Stop within 1.5 cells of a relay to plant demolition charge') : t('Cannot load while moving or carrying cargo'),
-    };
-  }
-  if (isSabotage && contractState.containers.some((c) => c.status === CARGO_STATUS.ARMED)) {
-    return { started: false, reason: t('Clear the blast radius — active demolition charge ticking!') };
-  }
-  const cargo = findNearbyAvailableCargo(contractState, x, z, tileSize);
-  if (!cargo) {
-    return {
-      started: false,
-      reason: isSabotage ? t('No relay node within 1.5 cells') : t('No available cargo within 1.5 cells'),
-    };
-  }
-  if (cargo.status === CARGO_STATUS.LOADING) {
-    return { started: true, cargoId: cargo.id, alreadyLoading: true };
-  }
-  cargo.status = CARGO_STATUS.LOADING;
-  cargo.progress = 0;
-  contractState.activeLoadingCargoId = cargo.id;
-  return { started: true, cargoId: cargo.id };
+/** Marks a container's real / decoy identity as known. Returns true when it was unknown. */
+function revealContainer(c) {
+  if (!c || c.intel !== CARGO_INTEL.UNKNOWN) return false;
+  c.intel = c.isReal ? CARGO_INTEL.REAL : CARGO_INTEL.DECOY;
+  return true;
 }
 
-/** Explicitly starts the 3-second extraction countdown on the delivery pad. */
-export function startContractExtraction(contractState, x, z) {
-  if (!contractState) return { started: false, reason: t('No active contract') };
-  const isSabotage = contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-  if (contractState.deliveredCount < CONTRACT_TIMING.REQUIRED_DELIVERIES) {
-    return {
-      started: false,
-      reason: isSabotage ? t('Demolish at least 2 radar relays first') : t('Deliver at least 2 containers first'),
-    };
+/** Reveals every container inside `radius` of (x, z). Returns the newly revealed containers. */
+function revealContainersInRadius(state, x, z, radius) {
+  const revealed = [];
+  for (const c of state?.containers || []) {
+    if (c.status === CARGO_STATUS.DELIVERED || c.status === CARGO_STATUS.DESTROYED) continue;
+    if (Math.hypot(c.x - x, c.z - z) <= radius && revealContainer(c)) revealed.push(c);
   }
-  if (contractState.carriedCargoId) {
-    return { started: false, reason: t('Finish unloading current cargo first') };
+  return revealed;
+}
+
+/** Reveals containers whose position passes `isRevealed(x, z)` (recon drone footprint). */
+export function revealContainersWhere(state, isRevealed) {
+  const revealed = [];
+  for (const c of state?.containers || []) {
+    if (c.intel !== CARGO_INTEL.UNKNOWN || c.status === CARGO_STATUS.DESTROYED) continue;
+    if (isRevealed(c.x, c.z) && revealContainer(c)) revealed.push(c);
   }
-  if (isSabotage && contractState.containers.some((c) => c.status === CARGO_STATUS.ARMED)) {
-    return { started: false, reason: t('Wait for armed demolition charge to detonate first') };
-  }
-  if (!isOnDeliveryPad(contractState, x, z)) {
-    return { started: false, reason: t('Must be on the Southern Extraction Pad') };
-  }
-  if (contractState.extraction.active) {
-    return { started: true, alreadyActive: true };
-  }
-  contractState.extraction.active = true;
-  contractState.extraction.progress = 0;
-  return { started: true };
+  return revealed;
+}
+
+/** Fires the scan pulse. Returns { fired, revealed, cooldown }. */
+export function fireScanPulse(state, x, z) {
+  if (!state || state.completed) return { fired: false, revealed: [], cooldown: 0 };
+  if (state.scanCooldown > 0) return { fired: false, revealed: [], cooldown: state.scanCooldown };
+  state.scanCooldown = CONTRACT_TUNING.SCAN_COOLDOWN_SEC;
+  const revealed = revealContainersInRadius(
+    state,
+    x,
+    z,
+    CONTRACT_TUNING.SCAN_RADIUS_CELLS * TILE_SIZE
+  );
+  return { fired: true, revealed, cooldown: state.scanCooldown };
 }
 
 /**
- * Steps cargo loading / demolition charge arming, fuse countdowns, delivery pad unloading, and extraction timers.
- * Returns discrete events that occurred during this step.
+ * Recovers the harbour master's manifest: reveals one unknown real container (nearest the
+ * barge first, the one the player most needs). Returns the revealed container or null.
  */
-export function stepContractCargo(
-  contractState,
-  dt,
-  { playerX, playerZ, isMoving, tileSize = 2.0 }
-) {
-  const events = {
-    loadCancelled: null,
-    loadedCargo: null,
-    armedCargo: null,
-    detonatedCargo: null,
-    triggeredGroup: null,
-    unloadStarted: null,
-    unloadReset: null,
-    deliveredCargo: null,
-    extractCancelled: false,
-    extracted: false,
+export function recoverManifest(state) {
+  if (!state || state.manifest.recovered) return { recovered: false, revealed: null };
+  state.manifest.recovered = true;
+  const pad = state.deliveryPad;
+  const hidden = state.containers
+    .filter((c) => c.isReal && c.intel === CARGO_INTEL.UNKNOWN && c.status === CARGO_STATUS.AVAILABLE)
+    .sort((a, b) => Math.hypot(a.x - pad.centerX, a.z - pad.centerZ) - Math.hypot(b.x - pad.centerX, b.z - pad.centerZ));
+  const target = hidden[0] || null;
+  if (target) revealContainer(target);
+  return { recovered: true, revealed: target };
+}
+
+/** [F]: hooks a nearby container (starts the hold) or releases the towed one. */
+export function interactContainer(state, { x, z, isMoving }) {
+  if (!state || state.completed) return { action: 'none' };
+  const towed = getTowedContainer(state);
+  if (towed) {
+    releaseTowedContainer(state);
+    return { action: 'released', container: towed };
+  }
+  const target = findHookableContainer(state, x, z);
+  if (!target) return { action: 'none', reason: 'no_container' };
+  if (isMoving) return { action: 'none', reason: 'moving' };
+  if (target.status === CARGO_STATUS.HOOKING) return { action: 'hooking', container: target };
+  target.status = CARGO_STATUS.HOOKING;
+  target.progress = 0;
+  state.hookingId = target.id;
+  return { action: 'hooking', container: target };
+}
+
+/** Drops the towed container where it stands. */
+export function releaseTowedContainer(state) {
+  const towed = getTowedContainer(state);
+  if (!towed) return null;
+  towed.status = CARGO_STATUS.AVAILABLE;
+  towed.progress = 0;
+  state.towedId = null;
+  state.deliverProgress = 0;
+  state.trail.length = 0;
+  state.strain.length = 0;
+  return towed;
+}
+
+/** Records damage that loads the cable (tank or container hit). Returns true when the cable snaps. */
+export function addCableStrain(state, amount, elapsedSec, playerMaxHp) {
+  if (!state?.towedId || !(amount > 0)) return false;
+  state.strain.push({ t: elapsedSec, amount });
+  const since = elapsedSec - CONTRACT_TUNING.SNAP_WINDOW_SEC;
+  while (state.strain.length && state.strain[0].t < since) state.strain.shift();
+  const total = state.strain.reduce((sum, s) => sum + s.amount, 0);
+  return total >= playerMaxHp * CONTRACT_TUNING.SNAP_DAMAGE_RATIO;
+}
+
+/** Movement modifiers applied to the player tank by the contract. */
+export function getContractMovementModifiers(state) {
+  return {
+    speedMultiplier: state?.towedId ? CONTRACT_TUNING.TOW_SPEED_MULT : 1,
+    turnMultiplier: state?.towedId ? CONTRACT_TUNING.TOW_TURN_MULT : 1,
+    stunned: (state?.stunTimer ?? 0) > 0,
   };
-  if (!contractState || dt <= 0) return events;
-  const isSabotage = contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-  const requiredHoldSec = isSabotage ? CONTRACT_TIMING.ARM_SEC : CONTRACT_TIMING.LOAD_SEC;
+}
 
-  // 1. Active loading / charge arming check
-  if (contractState.activeLoadingCargoId) {
-    const cargo = contractState.containers.find((c) => c.id === contractState.activeLoadingCargoId);
-    const maxDist = CONTRACT_TIMING.LOAD_RANGE_CELLS * tileSize;
-    const inRange = cargo && Math.hypot(playerX - cargo.x, playerZ - cargo.z) <= maxDist;
-    if (!cargo || cargo.status !== CARGO_STATUS.LOADING || isMoving || !inRange) {
-      if (cargo && cargo.status === CARGO_STATUS.LOADING) {
-        cargo.status = CARGO_STATUS.AVAILABLE;
-        cargo.progress = 0;
-      }
-      contractState.activeLoadingCargoId = null;
-      events.loadCancelled = cargo?.id || null;
+/**
+ * Moves the towed container along the tank's trail: the cable stays slack while the tank is
+ * closer than the cable length, otherwise the container advances along the recorded path.
+ * Following the path the tank actually drove keeps the container out of walls and water.
+ */
+function stepTow(state, x, z) {
+  const towed = getTowedContainer(state);
+  if (!towed) return;
+  const trail = state.trail;
+  const last = trail.at(-1);
+  if (!last || Math.hypot(last.x - x, last.z - z) >= 0.25) trail.push({ x, z });
+  const cable = CONTRACT_TUNING.TOW_CABLE_CELLS * TILE_SIZE;
+  let excess = Math.hypot(towed.x - x, towed.z - z) - cable;
+  while (excess > 0.001 && trail.length > 0) {
+    const next = trail[0];
+    const dx = next.x - towed.x;
+    const dz = next.z - towed.z;
+    const seg = Math.hypot(dx, dz);
+    if (seg <= excess) {
+      towed.x = next.x;
+      towed.z = next.z;
+      if (seg > 0.01) towed.heading = Math.atan2(dx, dz);
+      trail.shift();
+      excess = Math.hypot(towed.x - x, towed.z - z) - cable;
+      continue;
+    }
+    towed.x += (dx / seg) * excess;
+    towed.z += (dz / seg) * excess;
+    towed.heading = Math.atan2(dx, dz);
+    break;
+  }
+}
+
+/**
+ * Steps hooking, towing, delivery and timers. Returns the discrete events of this step:
+ * hookCancelled, hooked (real), trapTriggered (decoy), delivered, completed, triggeredGroup.
+ */
+export function stepContract(state, dt, { playerX, playerZ, isMoving }) {
+  const events = {
+    hookCancelled: null,
+    hooked: null,
+    trapTriggered: null,
+    delivered: null,
+    completed: false,
+    triggeredGroup: null,
+  };
+  if (!state || dt <= 0 || state.completed) return events;
+  state.scanCooldown = Math.max(0, state.scanCooldown - dt);
+  state.stunTimer = Math.max(0, state.stunTimer - dt);
+
+  const hooking = getHookingContainer(state);
+  if (hooking) {
+    const inRange =
+      Math.hypot(playerX - hooking.x, playerZ - hooking.z) <=
+      CONTRACT_TUNING.HOOK_RANGE_CELLS * TILE_SIZE;
+    if (isMoving || !inRange || hooking.status !== CARGO_STATUS.HOOKING) {
+      if (hooking.status === CARGO_STATUS.HOOKING) hooking.status = CARGO_STATUS.AVAILABLE;
+      hooking.progress = 0;
+      state.hookingId = null;
+      events.hookCancelled = hooking;
     } else {
-      cargo.progress = Math.min(requiredHoldSec, cargo.progress + dt);
-      if (cargo.progress >= requiredHoldSec) {
-        cargo.progress = 0;
-        contractState.activeLoadingCargoId = null;
-
-        if (isSabotage) {
-          cargo.status = CARGO_STATUS.ARMED;
-          cargo.fuseTimer = CONTRACT_TIMING.DETONATE_SEC;
-          cargo.fuseDuration = CONTRACT_TIMING.DETONATE_SEC;
-          events.armedCargo = cargo;
+      hooking.progress = Math.min(CONTRACT_TUNING.HOOK_SEC, hooking.progress + dt);
+      if (hooking.progress >= CONTRACT_TUNING.HOOK_SEC) {
+        hooking.progress = 0;
+        state.hookingId = null;
+        if (hooking.isReal) {
+          hooking.status = CARGO_STATUS.TOWED;
+          revealContainer(hooking);
+          state.towedId = hooking.id;
+          state.trail.length = 0;
+          state.strain.length = 0;
+          events.hooked = hooking;
+          if (queueContractGroup(state, 'G1', hooking)) events.triggeredGroup = 'G1';
         } else {
-          cargo.status = CARGO_STATUS.CARRIED;
-          contractState.carriedCargoId = cargo.id;
-          events.loadedCargo = cargo;
-        }
-
-        if (!contractState.distinctLoadedIds.includes(cargo.id)) {
-          contractState.distinctLoadedIds.push(cargo.id);
-          const count = contractState.distinctLoadedIds.length;
-          const groupId = count === 1 ? 'G1' : count === 2 ? 'G3' : count === 3 ? 'G4' : null;
-          if (groupId && triggerContractGroup(contractState, groupId, cargo.id)) {
-            events.triggeredGroup = groupId;
+          hooking.status = CARGO_STATUS.DESTROYED;
+          revealContainer(hooking);
+          state.stunTimer = CONTRACT_TUNING.TRAP_STUN_SEC;
+          events.trapTriggered = hooking;
+          if (state.alarmsRaised < CONTRACT_TUNING.MAX_ALARMS) {
+            state.alarmsRaised++;
+            queueContractGroup(state, 'ALARM', hooking, { repeatable: true });
+            events.triggeredGroup = 'ALARM';
           }
         }
       }
     }
   }
 
-  // 1b. Sabotage armed fuse countdown -> detonation
-  if (isSabotage) {
-    for (const c of contractState.containers) {
-      if (c.status !== CARGO_STATUS.ARMED || c.id === events.armedCargo?.id) continue;
-      c.fuseTimer = Math.max(0, c.fuseTimer - dt);
-      if (c.fuseTimer <= 0) {
-        c.status = CARGO_STATUS.DELIVERED;
-        c.fuseTimer = 0;
-        contractState.deliveredCount = contractState.containers.filter(
-          (item) => item.status === CARGO_STATUS.DELIVERED
-        ).length;
-        contractState.extraction.available =
-          contractState.deliveredCount >= CONTRACT_TIMING.REQUIRED_DELIVERIES;
-        contractState.scheduler.postDeliveryPauseTimer =
-          CONTRACT_TIMING.POST_DELIVERY_PAUSE_SEC;
-        events.deliveredCargo = c;
-        events.detonatedCargo = c;
-
-        if (contractState.deliveredCount === 1 && !contractState.firstDeliveryTriggered) {
-          contractState.firstDeliveryTriggered = true;
-          if (triggerContractGroup(contractState, 'G2', c.id)) {
-            events.triggeredGroup = 'G2';
-          }
+  const towed = getTowedContainer(state);
+  if (towed) {
+    stepTow(state, playerX, playerZ);
+    if (isOnDeliveryPad(state, playerX, playerZ) && !isMoving) {
+      state.deliverProgress = Math.min(CONTRACT_TUNING.DELIVER_SEC, state.deliverProgress + dt);
+      if (state.deliverProgress >= CONTRACT_TUNING.DELIVER_SEC) {
+        towed.status = CARGO_STATUS.DELIVERED;
+        state.towedId = null;
+        state.deliverProgress = 0;
+        state.trail.length = 0;
+        state.strain.length = 0;
+        state.deliveredCount++;
+        state.scheduler.postDeliveryPause = CONTRACT_TUNING.POST_DELIVERY_PAUSE_SEC;
+        events.delivered = towed;
+        if (realRemaining(state) === 0) {
+          state.completed = true;
+          events.completed = true;
+        } else {
+          const groupId = state.deliveredCount === 1 ? 'G2' : 'G3';
+          if (queueContractGroup(state, groupId, towed)) events.triggeredGroup = groupId;
         }
       }
+    } else if (!isOnDeliveryPad(state, playerX, playerZ)) {
+      state.deliverProgress = 0;
     }
   }
-
-  // 2. Carried / Unloading on Southern Delivery Pad
-  const onPad = isOnDeliveryPad(contractState, playerX, playerZ);
-  if (contractState.carriedCargoId) {
-    const carried = contractState.containers.find((c) => c.id === contractState.carriedCargoId);
-    if (carried) {
-      if (onPad) {
-        if (carried.status === CARGO_STATUS.CARRIED) {
-          carried.status = CARGO_STATUS.UNLOADING;
-          carried.progress = 0;
-          events.unloadStarted = carried;
-        }
-        // Movement pauses unloading; stationary advances it
-        if (!isMoving) {
-          carried.progress = Math.min(CONTRACT_TIMING.UNLOAD_SEC, carried.progress + dt);
-          if (carried.progress >= CONTRACT_TIMING.UNLOAD_SEC) {
-            carried.status = CARGO_STATUS.DELIVERED;
-            carried.progress = 0;
-            contractState.carriedCargoId = null;
-            contractState.deliveredCount = contractState.containers.filter(
-              (c) => c.status === CARGO_STATUS.DELIVERED
-            ).length;
-            contractState.extraction.available =
-              contractState.deliveredCount >= CONTRACT_TIMING.REQUIRED_DELIVERIES;
-            contractState.scheduler.postDeliveryPauseTimer =
-              CONTRACT_TIMING.POST_DELIVERY_PAUSE_SEC;
-            events.deliveredCargo = carried;
-
-            if (contractState.deliveredCount === 1 && !contractState.firstDeliveryTriggered) {
-              contractState.firstDeliveryTriggered = true;
-              if (triggerContractGroup(contractState, 'G2', carried.id)) {
-                events.triggeredGroup = 'G2';
-              }
-            }
-          }
-        }
-      } else if (carried.status === CARGO_STATUS.UNLOADING) {
-        // Leaving the pad resets current unload progress
-        carried.status = CARGO_STATUS.CARRIED;
-        carried.progress = 0;
-        events.unloadReset = carried;
-      }
-    }
-  }
-
-  // 3. Explicit extraction countdown on the pad
-  if (contractState.extraction.active) {
-    if (!onPad || contractState.carriedCargoId) {
-      contractState.extraction.active = false;
-      contractState.extraction.progress = 0;
-      events.extractCancelled = true;
-    } else {
-      contractState.extraction.progress = Math.min(
-        CONTRACT_TIMING.EXTRACT_SEC,
-        contractState.extraction.progress + dt
-      );
-      if (contractState.extraction.progress >= CONTRACT_TIMING.EXTRACT_SEC) {
-        contractState.extraction.active = false;
-        contractState.extraction.completed = true;
-        events.extracted = true;
-      }
-    }
-  }
-
   return events;
 }
 
-/**
- * Steps the finite 24-enemy encounter scheduler.
- * - Pauses new entry admissions for 8s after a cargo delivery.
- * - Shows gate warning 6s before a group's first attempted entry.
- * - Processes groups in trigger order, admitting at most 2 units per packet (except G0's 3-unit packets)
- *   with at least 4s between packets.
- * - Never exceeds the 6-live-enemy cap or the 24-unit total budget.
- */
-export function stepContractScheduler(
-  contractState,
-  dt,
-  liveEnemyCount,
-  trySpawnUnit,
-  onGateWarning = null
-) {
-  const sched = contractState?.scheduler;
-  if (!sched || dt <= 0) return;
+/** Splits a list into packets of at most `size`. */
+function chunk(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
 
-  if (sched.postDeliveryPauseTimer > 0) {
-    sched.postDeliveryPauseTimer = Math.max(0, sched.postDeliveryPauseTimer - dt);
+/** Gate (map entrance) nearest a cell. */
+function nearestGate(state, cell) {
+  let best = state.gates[0];
+  for (const gate of state.gates) {
+    if (Math.abs(gate.col - cell.col) < Math.abs(best.col - cell.col)) best = gate;
+  }
+  return best;
+}
+
+/** Queues an enemy group. Non-repeatable groups queue at most once. Returns true when queued. */
+function queueContractGroup(state, groupId, contextContainer = null, { repeatable = false } = {}) {
+  const sched = state.scheduler;
+  const def = state.groupsCatalog[groupId];
+  if (!def) return false;
+  if (!repeatable && sched.triggered.includes(groupId)) return false;
+  sched.triggered.push(groupId);
+  const context = contextContainer ? worldCell(contextContainer.x, contextContainer.z) : null;
+  const isOpening = groupId === 'G0';
+  sched.queue.push({
+    id: groupId,
+    label: def.label,
+    assignment: def.assignment,
+    context,
+    primaryGateId: context ? nearestGate(state, context).id : state.gates[0].id,
+    warningTimer: isOpening ? 0 : CONTRACT_TUNING.GATE_WARNING_SEC,
+    warned: isOpening,
+    packets: def.packets.flatMap((p) => chunk([...p], isOpening ? 3 : CONTRACT_TUNING.MAX_PACKET_SIZE)),
+    packetCursor: 0,
+    unitCursor: 0,
+    unitIndex: 0,
+    packetCooldown: 0,
+    completed: false,
+  });
+  return true;
+}
+
+/** Builds the patrol route, gate and home zone of one spawned unit. */
+function buildUnitAssignment(state, group, unitType, unitIndex) {
+  const gates = state.gates;
+  const intercepts = state.intercepts;
+  const entry = (gate) => ({ row: Math.min(gate.row + 3, 39), col: gate.col });
+
+  if (group.assignment === 'yard_patrol') {
+    const gate = gates[unitIndex % gates.length];
+    const spots = [...state.containers]
+      .sort((a, b) => cellDist({ row: a.homeRow, col: a.homeCol }, gate) - cellDist({ row: b.homeRow, col: b.homeCol }, gate))
+      .slice(unitIndex % 2, (unitIndex % 2) + 3)
+      .map((c) => ({ row: c.homeRow, col: c.homeCol }));
+    const route = [entry(gate), ...spots];
+    return { gateId: gate.id, patrolRoute: route, homeZone: cellZone(route.at(-1)) };
   }
 
-  // Advance warning timers on queued groups; pause clock if postDeliveryPauseTimer > 0?
-  // Note: "After a cargo delivery, pause new entry admissions for 8 seconds. Existing enemies continue
-  // to fight; this is not an invulnerability period. The warning and packet clocks pause with the simulation and Garage."
+  if (group.assignment === 'tow_hunt' || group.assignment === 'alarm_search') {
+    const target = group.context || entry(gates[0]);
+    const gate = unitIndex % 2 === 0 ? nearestGate(state, target) : gates[(gates.indexOf(nearestGate(state, target)) + 1) % gates.length];
+    const route = [entry(gate), { ...target }];
+    if (group.assignment === 'tow_hunt') {
+      const towardBarge = [...intercepts].sort((a, b) => cellDist(a, target) - cellDist(b, target))[unitIndex % intercepts.length];
+      route.push({ ...towardBarge });
+    }
+    return { gateId: gate.id, patrolRoute: route, homeZone: cellZone(route.at(-1)), alarmTarget: { ...target } };
+  }
+
+  // bridge_intercept: spread units over the crossings between the yards and the barge.
+  const cross = intercepts[(unitIndex + (group.id === 'G3' ? 1 : 0)) % intercepts.length];
+  const gate = nearestGate(state, cross);
+  const route = [entry(gate), { ...cross }];
+  return { gateId: gate.id, patrolRoute: route, homeZone: cellZone(cross) };
+}
+
+/**
+ * Steps the finite encounter scheduler: gate warning, post-delivery admission pause, packets
+ * of at most MAX_PACKET_SIZE (the opening group enters in packets of 3) and the live cap.
+ * `trySpawnUnit(unitType, assignment, group)` returns true when the unit entered.
+ */
+export function stepContractScheduler(state, dt, liveEnemyCount, trySpawnUnit, onGateWarning = null) {
+  const sched = state?.scheduler;
+  if (!sched || dt <= 0) return;
+  sched.postDeliveryPause = Math.max(0, sched.postDeliveryPause - dt);
+
   for (const group of sched.queue) {
     if (group.completed) continue;
-    if (group.packetCooldown > 0) {
-      group.packetCooldown = Math.max(0, group.packetCooldown - dt);
-    }
-    // Wait until postDeliveryPauseTimer allows the 6-second warning window before entry
-    if (sched.postDeliveryPauseTimer > group.warningTimer && !group.warned) {
-      continue;
-    }
+    group.packetCooldown = Math.max(0, group.packetCooldown - dt);
     if (!group.warned) {
+      if (sched.postDeliveryPause > group.warningTimer) continue;
       group.warned = true;
-      if (typeof onGateWarning === 'function') {
-        onGateWarning(group);
-      }
+      onGateWarning?.(group);
     }
-    if (group.warningTimer > 0) {
-      group.warningTimer = Math.max(0, group.warningTimer - dt);
-    }
+    group.warningTimer = Math.max(0, group.warningTimer - dt);
   }
 
   const head = sched.queue.find((g) => !g.completed);
-  if (!head) {
-    sched.waitingAtCap = false;
-    return;
-  }
-
-  if (head.warningTimer > 0 || sched.postDeliveryPauseTimer > 0) {
-    sched.waitingAtCap = false;
-    return;
-  }
-
-  if (liveEnemyCount >= CONTRACT_TIMING.MAX_LIVE_ENEMIES) {
+  sched.waitingAtCap = false;
+  if (!head || head.warningTimer > 0 || sched.postDeliveryPause > 0) return;
+  if (liveEnemyCount >= CONTRACT_TUNING.MAX_LIVE_ENEMIES) {
     sched.waitingAtCap = true;
     return;
   }
-  sched.waitingAtCap = false;
-
   if (head.packetCooldown > 0) return;
 
   const packet = head.packets[head.packetCursor];
@@ -1106,151 +652,83 @@ export function stepContractScheduler(
     head.completed = true;
     return;
   }
-
-  // Attempt to admit remaining units in the current packet up to live cap
   while (
-    head.unitCursorInPacket < packet.length &&
-    liveEnemyCount < CONTRACT_TIMING.MAX_LIVE_ENEMIES &&
+    head.unitCursor < packet.length &&
+    liveEnemyCount < CONTRACT_TUNING.MAX_LIVE_ENEMIES &&
     sched.totalSpawned < sched.totalBudget
   ) {
-    const unitType = packet[head.unitCursorInPacket];
-    const assignment = buildContractUnitAssignment(
-      contractState,
-      head,
-      unitType,
-      head.unitSpawnIndex
-    );
-    const spawned = trySpawnUnit(unitType, assignment, head);
-    if (!spawned) {
-      // Gate temporarily blocked: retain queue position and retry shortly
+    const unitType = packet[head.unitCursor];
+    const assignment = buildUnitAssignment(state, head, unitType, head.unitIndex);
+    if (!trySpawnUnit(unitType, assignment, head)) {
       head.packetCooldown = 0.6;
       return;
     }
-    head.unitCursorInPacket++;
-    head.unitSpawnIndex++;
+    head.unitCursor++;
+    head.unitIndex++;
     sched.totalSpawned++;
     liveEnemyCount++;
   }
-
-  if (head.unitCursorInPacket >= packet.length) {
+  if (head.unitCursor >= packet.length) {
     head.packetCursor++;
-    head.unitCursorInPacket = 0;
+    head.unitCursor = 0;
     if (head.packetCursor >= head.packets.length) {
       head.completed = true;
-      const nextGroup = sched.queue.find((g) => !g.completed);
-      if (nextGroup) {
-        nextGroup.packetCooldown = Math.max(
-          nextGroup.packetCooldown,
-          CONTRACT_TIMING.PACKET_INTERVAL_SEC
-        );
-      }
+      const next = sched.queue.find((g) => !g.completed);
+      if (next) next.packetCooldown = Math.max(next.packetCooldown, CONTRACT_TUNING.PACKET_INTERVAL_SEC);
     } else {
-      head.packetCooldown = CONTRACT_TIMING.PACKET_INTERVAL_SEC;
+      head.packetCooldown = CONTRACT_TUNING.PACKET_INTERVAL_SEC;
     }
   }
 }
 
-/**
- * Atomically and idempotently commits the 1500-credit payout for a delivered container
- * in the current mission attempt (`missionRun`).
- */
+/** Enemies still to enter: queued packets plus alarms that may still be raised. */
+export function contractEnemiesRemaining(state) {
+  const sched = state?.scheduler;
+  if (!sched) return 0;
+  return Math.max(0, sched.totalBudget - sched.totalSpawned);
+}
+
+/** Idempotently pays the per-container delivery credits for this attempt. */
 export function commitContractCargoDelivery(playerSave, missionRun, cargoId) {
-  if (!playerSave || !missionRun || !cargoId) {
-    return { paid: false, amount: 0, totalCargoCredits: 0 };
-  }
+  if (!playerSave || !missionRun || !cargoId) return { paid: false, amount: 0 };
   missionRun.deliveredCargoFlags ||= {};
   missionRun.contractCargoCredits ||= 0;
-
-  if (missionRun.deliveredCargoFlags[cargoId]) {
-    return {
-      paid: false,
-      amount: 0,
-      totalCargoCredits: missionRun.contractCargoCredits,
-    };
-  }
-
+  if (missionRun.deliveredCargoFlags[cargoId]) return { paid: false, amount: 0 };
   const amount = CONTRACT_PAYOUTS.PER_CARGO;
   missionRun.deliveredCargoFlags[cargoId] = true;
   missionRun.contractCargoCredits += amount;
   playerSave.credits = (playerSave.credits || 0) + amount;
+  return { paid: true, amount };
+}
 
-  return {
-    paid: true,
-    amount,
-    totalCargoCredits: missionRun.contractCargoCredits,
-  };
+/** Idempotently pays the manifest bonus for this attempt. */
+export function commitManifestBonus(playerSave, missionRun) {
+  if (!playerSave || !missionRun || missionRun.manifestBonusPaid) return { paid: false, amount: 0 };
+  const amount = CONTRACT_PAYOUTS.MANIFEST;
+  missionRun.manifestBonusPaid = amount;
+  missionRun.contractCargoCredits = (missionRun.contractCargoCredits || 0) + amount;
+  playerSave.credits = (playerSave.credits || 0) + amount;
+  return { paid: true, amount };
 }
 
 /**
- * Atomically and idempotently settles a contract attempt at extraction or defeat/abort.
- * - Already delivered container credits were secured at delivery time and are NOT paid a second time.
- * - Successful extraction with >=2 delivered pays +3000 completion credits.
- * - Successful extraction with all 3 delivered pays +2500 additional bonus credits.
- * - Defeat or abort preserves already delivered cargo payments and kill credits, but pays 0 completion/bonus.
+ * Idempotently settles a contract attempt. Delivery and manifest credits were paid when earned;
+ * a victory adds the completion payout (+25% in hard mode). Defeat keeps what was earned.
  */
-export function settleContractMission({
-  playerSave,
-  missionRun,
-  outcome = 'victory',
-}) {
+export function settleContractMission({ playerSave, missionRun, outcome = 'victory' }) {
+  const deliveredCount = Object.keys(missionRun?.deliveredCargoFlags || {}).length;
   if (!playerSave || !missionRun) {
-    return {
-      isContract: true,
-      outcome,
-      deliveredCount: 0,
-      cargoCreditsSecured: 0,
-      extractionBonus: 0,
-      thirdCargoBonus: 0,
-      creditsGained: 0,
-      totalObjectiveCredits: 0,
-      autoCollectedCount: 0,
-      lostCount: 0,
-    };
+    return { isContract: true, outcome, deliveredCount: 0, cargoCreditsSecured: 0, completionBonus: 0, creditsGained: 0, totalObjectiveCredits: 0, lostCount: 0 };
   }
+  if (missionRun.rewardsCommitted && missionRun.lastSettlement) return missionRun.lastSettlement;
 
-  const deliveredIds = Object.keys(missionRun.deliveredCargoFlags || {});
-  const deliveredCount = deliveredIds.length;
-  const cargoCreditsSecured =
-    missionRun.contractCargoCredits ?? deliveredCount * CONTRACT_PAYOUTS.PER_CARGO;
-
-  if (missionRun.rewardsCommitted) {
-    return (
-      missionRun.lastSettlement || {
-        isContract: true,
-        outcome: missionRun.status || outcome,
-        deliveredCount,
-        cargoCreditsSecured,
-        extractionBonus: missionRun.extractionBonusPaid || 0,
-        thirdCargoBonus: missionRun.thirdCargoBonusPaid || 0,
-        creditsGained:
-          cargoCreditsSecured +
-          (missionRun.extractionBonusPaid || 0) +
-          (missionRun.thirdCargoBonusPaid || 0),
-        totalObjectiveCredits:
-          cargoCreditsSecured +
-          (missionRun.extractionBonusPaid || 0) +
-          (missionRun.thirdCargoBonusPaid || 0),
-        autoCollectedCount: 0,
-        lostCount: Math.max(0, 3 - deliveredCount),
-      }
-    );
-  }
-
-  const isSuccess =
-    outcome === 'victory' && deliveredCount >= CONTRACT_TIMING.REQUIRED_DELIVERIES;
-  const extractionBonus = isSuccess ? CONTRACT_PAYOUTS.EXTRACTION_BASE : 0;
-  const thirdCargoBonus =
-    isSuccess && deliveredCount >= 3 ? CONTRACT_PAYOUTS.THIRD_CARGO_BONUS : 0;
-  const baseSettlement = extractionBonus + thirdCargoBonus;
-  const hardModeBonus = missionRun.hardMode ? Math.round(baseSettlement * 0.25) : 0;
-  const settlementAddition = baseSettlement + hardModeBonus;
-
+  const cargoCreditsSecured = missionRun.contractCargoCredits || 0;
+  const completionBonus = outcome === 'victory' ? CONTRACT_PAYOUTS.COMPLETION : 0;
+  const hardModeBonus = missionRun.hardMode ? Math.round(completionBonus * 0.25) : 0;
+  const settlementAddition = completionBonus + hardModeBonus;
   playerSave.credits = (playerSave.credits || 0) + settlementAddition;
   missionRun.status = outcome;
   missionRun.rewardsCommitted = true;
-  missionRun.extractionBonusPaid = extractionBonus;
-  missionRun.thirdCargoBonusPaid = thirdCargoBonus;
-  missionRun.hardModeBonusPaid = hardModeBonus;
 
   const totalObjectiveCredits = cargoCreditsSecured + settlementAddition;
   const summary = {
@@ -1260,155 +738,62 @@ export function settleContractMission({
     hardModeBonus,
     deliveredCount,
     cargoCreditsSecured,
-    extractionBonus,
-    thirdCargoBonus,
-    // Total objective credits earned across this contract attempt (deliveries + extraction)
+    manifestBonus: missionRun.manifestBonusPaid || 0,
+    completionBonus,
     creditsGained: totalObjectiveCredits,
     settlementAddition,
     totalObjectiveCredits,
-    autoCollectedCount: 0,
-    lostCount: Math.max(0, 3 - deliveredCount),
+    lostCount: Math.max(0, CONTRACT_TUNING.REAL_CONTAINERS - deliveredCount),
   };
   missionRun.lastSettlement = summary;
   return summary;
 }
 
-/** Builds a serializable HUD snapshot of the active contract state. */
-export function buildContractHudSnapshot(contractState, playerX, playerZ, tileSize = 2.0) {
-  if (!contractState) return null;
-  const onPad = isOnDeliveryPad(contractState, playerX, playerZ);
-  const nearbyCargo = findNearbyAvailableCargo(contractState, playerX, playerZ, tileSize);
-  const carriedCargo = contractState.carriedCargoId
-    ? contractState.containers.find((c) => c.id === contractState.carriedCargoId)
-    : null;
-  const loadingCargo = contractState.activeLoadingCargoId
-    ? contractState.containers.find((c) => c.id === contractState.activeLoadingCargoId)
-    : null;
-
-  const activeHead = contractState.scheduler.queue.find((g) => !g.completed) || null;
-  let gateWarning = null;
-  if (activeHead) {
-    const primaryGate = LAST_CARGO_GATES[activeHead.primaryGateId] || LAST_CARGO_GATES.center;
-    const secondaryGate = LAST_CARGO_GATES[activeHead.secondaryGateId] || null;
-    const remainingUnits = activeHead.packets
-      .slice(activeHead.packetCursor)
-      .reduce(
-        (sum, pkt, idx) =>
-          sum + (idx === 0 ? pkt.length - activeHead.unitCursorInPacket : pkt.length),
-        0
-      );
-    gateWarning = {
-      groupId: activeHead.id,
-      label: activeHead.label,
-      gateLabel: primaryGate.shortLabel,
-      primaryGate: primaryGate.shortLabel,
-      secondaryGate:
-        secondaryGate && secondaryGate.id !== primaryGate.id ? secondaryGate.shortLabel : null,
-      gateTimer: activeHead.warningTimer,
-      warningSec: Math.ceil(activeHead.warningTimer),
-      isWarning: activeHead.warningTimer > 0,
-      waitingAtCap: Boolean(contractState.scheduler.waitingAtCap),
-      postDeliveryPauseSec: Math.ceil(contractState.scheduler.postDeliveryPauseTimer),
-      remainingUnits,
-      remainingPackets: activeHead.packets.length - activeHead.packetCursor,
-      previewUnits: activeHead.packets[activeHead.packetCursor] || [],
-      nextPacket: activeHead.packets[activeHead.packetCursor] || [],
-    };
-  }
-
-  const isSabotage = contractState.contractType === CONTRACT_TYPES.SABOTAGE_PROTOCOL;
-  const holdDuration = isSabotage ? CONTRACT_TIMING.ARM_SEC : CONTRACT_TIMING.LOAD_SEC;
-  const armedCargo = isSabotage
-    ? contractState.containers.find((c) => c.status === CARGO_STATUS.ARMED) || null
-    : null;
-
+/** Serializable HUD snapshot of the contract. */
+export function buildContractHudSnapshot(state, playerX, playerZ) {
+  if (!state) return null;
+  const towed = getTowedContainer(state);
+  const hooking = getHookingContainer(state);
+  const hookable = towed ? null : findHookableContainer(state, playerX, playerZ);
+  const head = state.scheduler.queue.find((g) => !g.completed) || null;
+  const gate = head ? state.gates.find((g) => g.id === head.primaryGateId) : null;
+  const realKnown = state.containers.filter((c) => c.intel === CARGO_INTEL.REAL).length;
   return {
-    contractId: contractState.contractId,
-    contractType: contractState.contractType || CONTRACT_TYPES.CARGO_RECOVERY,
-    isSabotage,
-    name: contractState.name,
-    code: contractState.code,
-    deliveredCount: contractState.deliveredCount,
-    minRequiredDeliveries: CONTRACT_TIMING.REQUIRED_DELIVERIES,
-    requiredDeliveries: CONTRACT_TIMING.REQUIRED_DELIVERIES,
-    carriedCargoId: contractState.carriedCargoId,
-    onDeliveryPad: onPad,
-    canLoadCargo: Boolean(nearbyCargo && !contractState.carriedCargoId && !armedCargo),
-    nearbyCargo: nearbyCargo
-      ? {
-          id: nearbyCargo.id,
-          slot: nearbyCargo.slot,
-          code: nearbyCargo.code,
-          shortName: nearbyCargo.shortName,
-          status: nearbyCargo.status,
-          progress: nearbyCargo.progress,
-          duration: holdDuration,
-        }
-      : null,
-    loadingCargo: loadingCargo
-      ? {
-          id: loadingCargo.id,
-          slot: loadingCargo.slot,
-          code: loadingCargo.code,
-          shortName: loadingCargo.shortName,
-          progress: loadingCargo.progress,
-          duration: holdDuration,
-        }
-      : null,
-    armedCargo: armedCargo
-      ? {
-          id: armedCargo.id,
-          slot: armedCargo.slot,
-          code: armedCargo.code,
-          shortName: armedCargo.shortName,
-          fuseTimer: armedCargo.fuseTimer,
-          fuseDuration: armedCargo.fuseDuration || CONTRACT_TIMING.DETONATE_SEC,
-          x: armedCargo.x,
-          z: armedCargo.z,
-          inBlastZone:
-            Math.hypot(playerX - armedCargo.x, playerZ - armedCargo.z) <=
-            CONTRACT_TIMING.BLAST_RADIUS_CELLS * tileSize,
-        }
-      : null,
-    carriedCargo: carriedCargo
-      ? {
-          id: carriedCargo.id,
-          slot: carriedCargo.slot,
-          code: carriedCargo.code,
-          shortName: carriedCargo.shortName,
-          status: carriedCargo.status,
-          progress: carriedCargo.progress,
-          duration: CONTRACT_TIMING.UNLOAD_SEC,
-          unloadProgress: carriedCargo.progress,
-          unloadDuration: CONTRACT_TIMING.UNLOAD_SEC,
-        }
-      : null,
-    canExtract:
-      onPad &&
-      !contractState.carriedCargoId &&
-      !armedCargo &&
-      contractState.deliveredCount >= CONTRACT_TIMING.REQUIRED_DELIVERIES,
-    extraction: { ...contractState.extraction },
-    deliveryPad: { ...contractState.deliveryPad },
-    containers: contractState.containers.map((c) => ({
+    contractId: state.contractId,
+    name: state.name,
+    code: state.code,
+    deliveredCount: state.deliveredCount,
+    requiredDeliveries: CONTRACT_TUNING.REAL_CONTAINERS,
+    realKnown,
+    onDeliveryPad: isOnDeliveryPad(state, playerX, playerZ),
+    towing: towed ? { id: towed.id, code: towed.code, deliverProgress: state.deliverProgress, deliverDuration: CONTRACT_TUNING.DELIVER_SEC } : null,
+    hooking: hooking ? { id: hooking.id, code: hooking.code, progress: hooking.progress, duration: CONTRACT_TUNING.HOOK_SEC } : null,
+    hookable: hookable && !hooking ? { id: hookable.id, code: hookable.code, intel: hookable.intel } : null,
+    scan: {
+      cooldown: state.scanCooldown,
+      duration: CONTRACT_TUNING.SCAN_COOLDOWN_SEC,
+      ready: state.scanCooldown <= 0,
+    },
+    manifestRecovered: state.manifest.recovered,
+    stunned: state.stunTimer > 0,
+    deliveryPad: { ...state.deliveryPad },
+    containers: state.containers.map((c) => ({
       id: c.id,
-      slot: c.slot,
       code: c.code,
-      name: c.name,
-      shortName: c.shortName,
-      row: c.row,
-      col: c.col,
       x: c.x,
       z: c.z,
-      accentHex: c.accentHex,
+      intel: c.intel,
       status: c.status,
-      progress: c.progress,
-      fuseTimer: c.fuseTimer || 0,
-      fuseDuration: c.fuseDuration || CONTRACT_TIMING.DETONATE_SEC,
-      rewardPaid: c.rewardPaid,
     })),
-    gateWarning,
-    totalSpawned: contractState.scheduler.totalSpawned,
-    totalBudget: contractState.scheduler.totalBudget,
+    gateWarning: head
+      ? {
+          label: head.label,
+          gateLabel: gate?.label || '',
+          gateTimer: head.warningTimer,
+          waitingAtCap: state.scheduler.waitingAtCap,
+          previewUnits: head.packets[head.packetCursor] || [],
+          remainingPackets: head.packets.length - head.packetCursor,
+        }
+      : null,
   };
 }

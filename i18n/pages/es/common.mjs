@@ -236,4 +236,8 @@ export default {
   "38-mission Road to the Capital Campaign across 7 tactical regions": "Campaña Camino a la Capital de 38 misiones en 7 regiones tácticas",
   "Free online tank game in your browser, no download or sign-up: 3D tactical tank battles inspired by Battle City, with 38 missions and destructible maps.": "Juego de tanques de guerra gratis y online en tu navegador, sin descargar ni registrarte: batallas tácticas de tanques en 3D inspiradas en Battle City, con 38 misiones y mapas destructibles.",
   "Grav-hover unit that strikes from deep water and shorelines impassable to tracked Tier I–V chassis.": "Unidad aerodeslizadora gravitatoria que ataca desde aguas profundas y costas infranqueables para chasis de orugas Nivel I–V.",
+  // Last Cargo: Hamburg tow raid
+  "Conquer 38 Campaign missions across 7 regions, hold out in Endless Survival waves, or tow the real cargo out of Hamburg in the Last Cargo contract.": "Conquista 38 misiones de campaña en 7 regiones, resiste oleadas sin fin en Supervivencia o saca a remolque la carga real de Hamburgo en el contrato Last Cargo.",
+  "The Campaign has 38 missions across 7 regions with 4 Sector Bosses. Survival throws endless enemy waves at you, and Contracts are special operations such as Last Cargo and Vltava Rail Escort.": "La Campaña tiene 38 misiones en 7 regiones con 4 Jefes de Sector. Supervivencia te lanza oleadas enemigas sin fin y los Contratos son operaciones especiales como Last Cargo y Escolta Ferroviaria del Moldava.",
+  "are special operations such as Last Cargo and Vltava Rail Escort.": "son operaciones especiales como Last Cargo y Escolta Ferroviaria del Moldava.",
 };

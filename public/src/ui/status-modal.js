@@ -269,10 +269,10 @@ function renderVictoryModal(state, hud, currentSector, accuracy) {
     return `
       <div class="battle-modal-card">
         <div class="text-emerald-400 font-mono text-xs uppercase tracking-[0.2em] mb-1">
-          ${t('CONTRACT EXTRACTED // TERMINAL PAYOUT SETTLEMENT')}
+          ${t('CONTRACT COMPLETE // PAYOUT SETTLEMENT')}
         </div>
         <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-4">
-          ${t('{name} — EXTRACTION COMPLETE ({n}/3 CARGO)', { name: t(currentSector.name).toUpperCase(), n: s?.deliveredCount ?? 2 })}
+          ${t('{name} — ALL CARGO ON THE BARGE ({n}/3)', { name: t(currentSector.name).toUpperCase(), n: s?.deliveredCount ?? 3 })}
         </h2>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
@@ -281,12 +281,12 @@ function renderVictoryModal(state, hud, currentSector, accuracy) {
             <span class="text-lg font-bold text-sky-300 tabular-nums">+$ ${s?.cargoCreditsSecured ?? 0}</span>
           </div>
           <div>
-            <span class="battle-stat-label">${t('EXTRACTION')}</span>
-            <span class="text-lg font-bold text-emerald-400 tabular-nums">+$ ${s?.extractionBonus ?? 0}</span>
+            <span class="battle-stat-label">${t('MANIFEST')}</span>
+            <span class="text-lg font-bold text-amber-300 tabular-nums">+$ ${s?.manifestBonus ?? 0}</span>
           </div>
           <div>
-            <span class="battle-stat-label">${t('3RD CARGO')} ★</span>
-            <span class="text-lg font-bold text-amber-300 tabular-nums">+$ ${s?.thirdCargoBonus ?? 0}</span>
+            <span class="battle-stat-label">${t('CONTRACT COMPLETION')}</span>
+            <span class="text-lg font-bold text-emerald-400 tabular-nums">+$ ${s?.completionBonus ?? 0}</span>
           </div>
           <div>
             <span class="battle-stat-label">${t('TOTAL CREDITS')}${s?.hardModeBonus > 0 ? ` · ${t('HARD MODE +{pct}%', { pct: 25 })}` : ''}</span>

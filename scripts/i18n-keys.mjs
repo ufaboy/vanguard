@@ -85,6 +85,7 @@ export function collectMapKeys() {
       add(map.enemies?.boss?.title);
       for (const stage of map.bossSequence || []) for (const entry of stage || []) add(entry?.title);
       for (const encounter of map.enemies?.encounters || []) add(encounter?.label);
+      for (const entrance of map.enemies?.entrances || []) add(entrance?.label);
     }
   }
   return keys;

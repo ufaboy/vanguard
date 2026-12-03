@@ -190,12 +190,12 @@ export function setupDelegatedEvents(
         state.menuPage = 'contracts';
         renderUI(true);
         break;
-      case 'contract-load-cargo':
-        engine?.startContractCargoLoad();
+      case 'contract-interact':
+        engine?.contractInteract();
         renderUI(false);
         break;
-      case 'contract-extract':
-        engine?.startContractExtract();
+      case 'contract-scan':
+        engine?.contractScan();
         renderUI(false);
         break;
       case 'return-campaign':

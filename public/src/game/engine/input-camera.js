@@ -144,7 +144,12 @@ export class InputCameraController {
       } else if (e.code === 'KeyF') {
         if (engine.contractState) {
           e.preventDefault();
-          engine.contractDirector.interactObjective();
+          engine.contractInteract();
+        }
+      } else if (e.code === 'KeyT') {
+        if (engine.contractState) {
+          e.preventDefault();
+          engine.contractScan();
         }
       } else if (e.code === 'KeyN') {
         if (engine.survivalState) {

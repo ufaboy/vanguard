@@ -44,7 +44,6 @@ import versailles from '../../maps/contracts/versailles.json' with { type: 'json
 import brandenburgGate from '../../maps/contracts/brandenburg-gate.json' with { type: 'json' };
 import vltavaRailEscort from '../../maps/contracts/vltava-rail-escort.json' with { type: 'json' };
 import lastCargo from '../../maps/contracts/last-cargo.json' with { type: 'json' };
-import blackoutProtocol from '../../maps/contracts/blackout-protocol.json' with { type: 'json' };
 import parisLastStand from '../../maps/survival/paris-last-stand.json' with { type: 'json' };
 import { EnemyClass, TileType } from './types.js';
 import { resolveMapRules } from './mapRules.js';
@@ -271,6 +270,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     name: rawMap.name || `Sector ${index + 1}`,
     subtitle: rawMap.subtitle || '',
     contractId: rawMap.contractId || null,
+    contract: rawMap.contract || null,
     rules,
     gameMode: rules.gameMode,
     defeatOnBaseLoss: rules.defeatOnBaseLoss,
@@ -400,7 +400,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
   };
 }
 
-export const SECTORS = [mission01, mission02, mission03, mission04, mission05, mission06, mission07, mission08, mission09, mission10, mission11, mission12, mission13, mission14, mission15, mission16, mission17, mission18, mission19, mission20, mission21, mission22, mission23, mission24, mission25, mission26, mission27, mission28, mission29, mission30, mission31, mission32, mission33, mission34, mission35, mission36, mission37, mission38, lastCargo, blackoutProtocol, vltavaRailEscort, brandenburgGate, versailles, brussels, remagenBridgehead, parisLastStand].map(normalizeMapDefinition);
+export const SECTORS = [mission01, mission02, mission03, mission04, mission05, mission06, mission07, mission08, mission09, mission10, mission11, mission12, mission13, mission14, mission15, mission16, mission17, mission18, mission19, mission20, mission21, mission22, mission23, mission24, mission25, mission26, mission27, mission28, mission29, mission30, mission31, mission32, mission33, mission34, mission35, mission36, mission37, mission38, lastCargo, vltavaRailEscort, brandenburgGate, versailles, brussels, remagenBridgehead, parisLastStand].map(normalizeMapDefinition);
 
 /**
  * True for every map launched from the Contracts board: the cargo / sabotage raids

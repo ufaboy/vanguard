@@ -2890,16 +2890,16 @@ export class ModelFactory extends TextureGenerator {
     return geometry;
   }
 
-  getContractBadgeTexture(prefix, slot, code, accentHex) {
+  /** Round contract badge: a large glyph over a short caption, cached per glyph / caption / colour. */
+  getContractBadgeTexture(glyph, caption, accentHex) {
     this.contractBadgeTexCache ||= new Map();
-    const key = `${prefix}:${slot}:${code}:${accentHex}`;
+    const key = `${glyph}:${caption}:${accentHex}`;
     if (this.contractBadgeTexCache.has(key)) return this.contractBadgeTexCache.get(key);
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.clearRect(0, 0, 128, 128);
       ctx.fillStyle = 'rgba(11, 15, 23, 0.92)';
       ctx.beginPath();
       ctx.arc(64, 64, 52, 0, Math.PI * 2);
@@ -2907,15 +2907,14 @@ export class ModelFactory extends TextureGenerator {
       ctx.lineWidth = 6;
       ctx.strokeStyle = accentHex;
       ctx.stroke();
-
-      ctx.fillStyle = accentHex;
-      ctx.font = prefix === 'DATA' ? 'bold 44px monospace' : 'bold 42px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${slot}${slot === 3 ? '★' : ''}`, 64, prefix === 'DATA' ? 56 : 54);
+      ctx.fillStyle = accentHex;
+      ctx.font = 'bold 46px monospace';
+      ctx.fillText(glyph, 64, 56);
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = prefix === 'DATA' ? 'bold 20px monospace' : 'bold 19px monospace';
-      ctx.fillText(`${prefix} ${code}`, 64, 92);
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText(caption, 64, 92);
     }
     const tex = new THREE.CanvasTexture(canvas);
     this.contractBadgeTexCache.set(key, tex);
@@ -3065,6 +3064,8 @@ export class ModelFactory extends TextureGenerator {
     disposeBag(this.powerUpSpriteMatCache);
     disposeBag(this.powerUpTexCache);
     disposeBag(this.contractBadgeTexCache);
+    disposeBag(this.towContainerPaint);
+    this.towContainerPaint = null;
     disposeTex(this._loadingBadgeTex);
     this._loadingBadgeTex = null;
     disposeTex(this.powerUpBeamTex);
@@ -6063,259 +6064,177 @@ export class ModelFactory extends TextureGenerator {
     return markOwned(group, { materials: false });
   }
 
-  /**
-   * Creates a sealed metal data capsule with a numbered ground ring and data emblem sprite
-   * for Contract mode (visually distinct from destructible wooden BOXES).
-   */
-  createCargoContainerMesh(slot = 1, code = 'A', accentHex = '#38bdf8') {
-    const group = new THREE.Group();
-    const color = new THREE.Color(accentHex);
-
-    const skidMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.75 })
-    );
-    const hullMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.82 })
-    );
-    const bandMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.55,
-        roughness: 0.25,
-        metalness: 0.5,
-      })
-    );
-    const ringMat = markMaterialOwned(
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.85,
-        side: THREE.DoubleSide,
-      })
-    );
-
-    // Outer numbered ground ring
-    const groundRing = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.18, 28), ringMat);
-    groundRing.rotation.x = -Math.PI / 2;
-    groundRing.position.y = 0.04;
-    group.add(groundRing);
-
-    // Armored steel skids
-    for (const zOff of [-0.38, 0.38]) {
-      const skid = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.14, 0.16), skidMat);
-      skid.position.set(0, 0.07, zOff);
-      group.add(skid);
-    }
-
-    // Sealed cylindrical metal data capsule
-    const capsuleGroup = new THREE.Group();
-    capsuleGroup.position.y = 0.46;
-    group.add(capsuleGroup);
-
-    const cylinder = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.38, 0.38, 1.24, 12),
-      hullMat
-    );
-    cylinder.rotation.z = Math.PI / 2;
-    capsuleGroup.add(cylinder);
-
-    for (const xOff of [-0.62, 0.62]) {
-      const cap = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.26, 0.38, 0.16, 12),
-        skidMat
+  /** Shared paint materials of the tow container, one per intel state (runtime tint, one model). */
+  getTowContainerPaint(intel) {
+    this.towContainerPaint ||= new Map();
+    if (!this.towContainerPaint.has(intel)) {
+      const hex = intel === 'real' ? 0xf59e0b : intel === 'decoy' ? 0xdc2626 : 0x94a3b8;
+      this.towContainerPaint.set(
+        intel,
+        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.45 })
       );
-      cap.rotation.z = xOff > 0 ? -Math.PI / 2 : Math.PI / 2;
-      cap.position.x = xOff;
-      capsuleGroup.add(cap);
     }
-
-    for (const xOff of [-0.32, 0, 0.32]) {
-      const band = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.405, 0.405, 0.09, 12),
-        bandMat
-      );
-      band.rotation.z = Math.PI / 2;
-      band.position.x = xOff;
-      capsuleGroup.add(band);
-    }
-
-    // Top data core crest
-    const dataCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), bandMat);
-    dataCrest.position.set(0, 0.52, 0);
-    capsuleGroup.add(dataCrest);
-
-    // Floating numbered + data symbol canvas badge (cached across reloads)
-    const tex = this.getContractBadgeTexture('DATA', slot, code, accentHex);
-    const spriteMat = markMaterialOwned(
-      new THREE.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        depthTest: true,
-        depthWrite: false,
-      })
-    );
-    const sprite = new THREE.Sprite(spriteMat);
-    sprite.position.set(0, 2.05, 0);
-    sprite.scale.set(1.55, 1.55, 1);
-    sprite.renderOrder = 3;
-    group.add(sprite);
-
-    group.userData = {
-      capsuleGroup,
-      dataCrest,
-      groundRing,
-      ringMat,
-      bandMat,
-      sprite,
-    };
-    return markOwned(group);
-  }
-
-  createRadarRelayMesh(slot = 1, code = 'A', accentHex = '#a855f7') {
-    const group = new THREE.Group();
-    const color = new THREE.Color(accentHex);
-
-    const baseMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.78 })
-    );
-    const mastMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.85 })
-    );
-    const bandMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.6,
-        roughness: 0.25,
-        metalness: 0.5,
-      })
-    );
-    const ringMat = markMaterialOwned(
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.85,
-        side: THREE.DoubleSide,
-      })
-    );
-    const blastRingMat = markMaterialOwned(
-      new THREE.MeshBasicMaterial({
-        color: 0xef4444,
-        transparent: true,
-        opacity: 0.0,
-        side: THREE.DoubleSide,
-      })
-    );
-
-    // Outer interaction ground ring (1.5-cell arming radius visual)
-    const groundRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.24, 28), ringMat);
-    groundRing.rotation.x = -Math.PI / 2;
-    groundRing.position.y = 0.04;
-    group.add(groundRing);
-
-    // 3-cell demolition blast hazard ring (6.0 world unit radius, shown when armed)
-    const blastRing = new THREE.Mesh(new THREE.RingGeometry(5.75, 6.05, 40), blastRingMat);
-    blastRing.rotation.x = -Math.PI / 2;
-    blastRing.position.y = 0.05;
-    blastRing.visible = false;
-    group.add(blastRing);
-
-    // Armored octagonal pedestal + mast + rotating radar dish
-    const dishGroup = new THREE.Group();
-    group.add(dishGroup);
-
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 0.36, 8), baseMat);
-    plinth.position.y = 0.18;
-    dishGroup.add(plinth);
-
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.95, 8), mastMat);
-    tower.position.y = 0.78;
-    dishGroup.add(tower);
-
-    const coreRing = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 12), bandMat);
-    coreRing.position.y = 0.78;
-    dishGroup.add(coreRing);
-
-    // Rotating radar dish assembly stored in dataCrest so engine rotation animates it
-    const dataCrest = new THREE.Group();
-    dataCrest.position.set(0, 1.38, 0);
-    dishGroup.add(dataCrest);
-
-    const dishBack = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.18, 0.24, 14), mastMat);
-    dishBack.rotation.x = Math.PI * 0.32;
-    dataCrest.add(dishBack);
-
-    const emitter = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), bandMat);
-    emitter.position.set(0, 0.16, 0.22);
-    dataCrest.add(emitter);
-
-    const tex = this.getContractBadgeTexture('RELAY', slot, code, accentHex);
-    const spriteMat = markMaterialOwned(
-      new THREE.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        depthTest: true,
-        depthWrite: false,
-      })
-    );
-    const sprite = new THREE.Sprite(spriteMat);
-    sprite.position.set(0, 2.25, 0);
-    sprite.scale.set(1.55, 1.55, 1);
-    sprite.renderOrder = 3;
-    group.add(sprite);
-
-    group.userData = {
-      capsuleGroup: dishGroup,
-      dataCrest,
-      groundRing,
-      ringMat,
-      bandMat,
-      blastRing,
-      blastRingMat,
-      sprite,
-    };
-    return markOwned(group);
+    return this.towContainerPaint.get(intel);
   }
 
   /**
-   * Compact overhead carried-cargo indicator attached to the player tank rig without obstructing aiming.
+   * Contract cargo: a short corrugated shipping container on a tow skid with a front tow eye.
+   * One model; `userData.setIntel(intel, ringOpacity)` swaps the shared paint material and
+   * the badge (unknown "?", real "★", decoy "✕").
    */
-  createCarriedCargoIndicator() {
+  createTowContainerMesh(code = 'A') {
     const group = new THREE.Group();
+    const steelMat = markMaterialOwned(
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.8 })
+    );
+    const ringMat = markMaterialOwned(
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.18, 28), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    group.add(ring);
+
+    // Length runs along local +Z so the container trails the tank in its heading.
+    const skid = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 1.62), steelMat);
+    skid.position.y = 0.06;
+    group.add(skid);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.78, 1.5), this.getTowContainerPaint('unknown'));
+    body.position.y = 0.51;
+    body.castShadow = true;
+    group.add(body);
+    for (const zOff of [-0.45, -0.15, 0.15, 0.45]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.7, 0.05), steelMat);
+      rib.position.set(0, 0.51, zOff);
+      group.add(rib);
+    }
+    for (const zSide of [-0.76, 0.76]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.82, 0.06), steelMat);
+      frame.position.set(0, 0.51, zSide);
+      group.add(frame);
+    }
+    const towEye = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 6, 12), steelMat);
+    towEye.position.set(0, 0.24, 0.84);
+    group.add(towEye);
+
+    const spriteMat = markMaterialOwned(
+      new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false })
+    );
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.set(0, 1.85, 0);
+    sprite.scale.set(1.35, 1.35, 1);
+    sprite.renderOrder = 3;
+    group.add(sprite);
+
+    let current = null;
+    const badges = {
+      unknown: ['?', `CARGO ${code}`, '#94a3b8'],
+      real: ['★', `CARGO ${code}`, '#f59e0b'],
+      decoy: ['✕', 'DECOY', '#ef4444'],
+    };
+    group.userData.setIntel = (intel, ringOpacity = 0.85) => {
+      ringMat.opacity = ringOpacity;
+      if (intel === current) return;
+      current = intel;
+      const [glyph, caption, hex] = badges[intel] || badges.unknown;
+      body.material = this.getTowContainerPaint(intel);
+      ringMat.color.set(hex);
+      spriteMat.map = this.getContractBadgeTexture(glyph, caption, hex);
+      spriteMat.needsUpdate = true;
+    };
+    group.userData.setIntel('unknown');
+    // The paint materials are shared through getTowContainerPaint and freed with the factory.
+    return markOwned(group, { materials: false });
+  }
+
+  /** Tow cable: a unit-length steel rod along +Z, scaled to the hitch-to-container distance. */
+  createTowCableMesh() {
     const mat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 0.65,
-        roughness: 0.25,
-        metalness: 0.6,
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, metalness: 0.7 })
+    );
+    const geo = new THREE.CylinderGeometry(0.045, 0.045, 1, 6);
+    geo.rotateX(Math.PI / 2);
+    const cable = new THREE.Mesh(geo, mat);
+    cable.visible = false;
+    return markOwned(cable);
+  }
+
+  /** Floating amber badge over the harbour master tank that carries the manifest. */
+  createHarborMasterMarker() {
+    const spriteMat = markMaterialOwned(
+      new THREE.SpriteMaterial({
+        map: this.getContractBadgeTexture('⚑', 'MANIFEST', '#fbbf24'),
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
       })
     );
-    const bodyMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.8 })
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.set(0, 2.6, 0);
+    sprite.scale.set(1.3, 1.3, 1);
+    sprite.renderOrder = 3;
+    return markOwned(sprite, { geometries: false });
+  }
+
+  /**
+   * Moored river barge for the contract delivery: a steel hull with a deck, hold coamings and
+   * a stern wheelhouse, laid along `barge.rotDeg` from its centre cell. Static, merged to a
+   * draw per material.
+   */
+  createCargoBargeMesh(barge, gridToWorld) {
+    const group = new THREE.Group();
+    const center = gridToWorld(barge.row, barge.col);
+    const length = (barge.lengthCells ?? 6) * TILE_SIZE;
+    const width = (barge.widthCells ?? 2) * TILE_SIZE * 0.9;
+    group.position.set(
+      center.x + (barge.offsetX ?? 0) * TILE_SIZE,
+      0,
+      center.z + (barge.offsetZ ?? 0) * TILE_SIZE
     );
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.64, 10), bodyMat);
-    pod.rotation.z = Math.PI / 2;
-    group.add(pod);
-
-    const ringL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10), mat);
-    ringL.rotation.z = Math.PI / 2;
-    ringL.position.x = -0.18;
-    group.add(ringL);
-
-    const ringR = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10), mat);
-    ringR.rotation.z = Math.PI / 2;
-    ringR.position.x = 0.18;
-    group.add(ringR);
-
-    const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mat);
-    diamond.position.y = 0.34;
-    group.add(diamond);
-
-    group.position.set(0, 2.65, 0);
-    group.visible = false;
-    group.userData = { diamond, mat };
+    group.rotation.y = THREE.MathUtils.degToRad(barge.rotDeg ?? 0);
+    const hullMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.65, metalness: 0.5 }));
+    const stripeMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55, metalness: 0.35 }));
+    const deckMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9, metalness: 0.15 }));
+    const hatchMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.6, metalness: 0.45 }));
+    const cabinMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.2 }));
+    const glassMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 }));
+    const add = (geo, mat, x, y, z) => {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    // Every layer below keeps its top and bottom faces at distinct heights (no coplanar faces, no z-fighting).
+    const hullTop = 0.42;
+    add(new THREE.BoxGeometry(width, 0.7, length), hullMat, 0, hullTop - 0.35, 0);
+    // Red boot stripe just above the waterline, slightly proud of the hull sides.
+    add(new THREE.BoxGeometry(width + 0.06, 0.14, length + 0.06), stripeMat, 0, 0.02, 0);
+    // Deck plate sits inside the gunwale, its top clearly above the hull top.
+    const deckTop = hullTop + 0.05;
+    add(new THREE.BoxGeometry(width - 0.34, 0.1, length - 0.34), deckMat, 0, deckTop - 0.05, 0);
+    // Gunwale rails along the four edges.
+    const rail = 0.15;
+    const railH = 0.22;
+    const railY = hullTop + railH / 2 - 0.02;
+    add(new THREE.BoxGeometry(rail, railH, length), hullMat, -(width - rail) / 2, railY, 0);
+    add(new THREE.BoxGeometry(rail, railH, length), hullMat, (width - rail) / 2, railY, 0);
+    add(new THREE.BoxGeometry(width - rail * 2, railH, rail), hullMat, 0, railY, -(length - rail) / 2);
+    add(new THREE.BoxGeometry(width - rail * 2, railH, rail), hullMat, 0, railY, (length - rail) / 2);
+    // Two cargo hatch covers with a red ridge.
+    for (const z of [-0.24, 0.08]) {
+      add(new THREE.BoxGeometry(width * 0.66, 0.26, length * 0.26), hatchMat, 0, deckTop + 0.12, z * length);
+      add(new THREE.BoxGeometry(0.12, 0.08, length * 0.27), stripeMat, 0, deckTop + 0.27, z * length);
+    }
+    // Stern wheelhouse: cabin, dark window band, overhanging roof and a mast.
+    const cabinZ = length * 0.38;
+    add(new THREE.BoxGeometry(width * 0.56, 0.8, 1.1), cabinMat, 0, deckTop + 0.39, cabinZ);
+    add(new THREE.BoxGeometry(width * 0.58, 0.2, 1.12), glassMat, 0, deckTop + 0.62, cabinZ);
+    add(new THREE.BoxGeometry(width * 0.64, 0.07, 1.28), hatchMat, 0, deckTop + 0.83, cabinZ);
+    add(new THREE.BoxGeometry(0.08, 0.7, 0.08), hullMat, 0, deckTop + 1.2, cabinZ + 0.2);
+    // Bollards at the bow.
+    for (const x of [-0.3, 0.3]) add(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 8), hullMat, x * width, deckTop + 0.1, -length * 0.44);
+    mergeStaticMeshes(group, { disposeSources: true });
     return markOwned(group);
   }
 
@@ -6369,94 +6288,6 @@ export class ModelFactory extends TextureGenerator {
     }
 
     group.userData = { borderMat };
-    return markOwned(group);
-  }
-
-  /**
-   * Builds the three recognizable visual landmarks for Last Cargo:
-   * - West rail gantry (high-clearance overhead steel frame; stanchions sit on concrete walls)
-   * - Central island pump assembly
-   * - East orange cargo crane
-   * None obstruct projectile paths or create unrepresented collision cover.
-   */
-  createContractLandmarks(gridToWorld) {
-    const group = new THREE.Group();
-    const steelMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.75 })
-    );
-    const darkMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.7 })
-    );
-    const craneOrangeMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4, metalness: 0.65 })
-    );
-    const pumpTealMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        emissive: 0x0369a1,
-        emissiveIntensity: 0.35,
-        roughness: 0.35,
-        metalness: 0.7,
-      })
-    );
-
-    // 1. West Rail Gantry spanning between concrete wall (13, 4) and concrete wall (13, 10)
-    const westLeft = gridToWorld(13, 4);
-    const westRight = gridToWorld(13, 10);
-    const gantryX = (westLeft.x + westRight.x) * 0.5;
-    const gantryZ = westLeft.z;
-    const gantrySpan = Math.abs(westRight.x - westLeft.x);
-    const gantry = new THREE.Group();
-    gantry.position.set(gantryX, 0, gantryZ);
-    for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.2, 0.32), steelMat);
-      leg.position.set(side * (gantrySpan * 0.5), 2.1, 0);
-      gantry.add(leg);
-    }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(gantrySpan + 0.6, 0.38, 0.44), steelMat);
-    beam.position.set(0, 4.2, 0);
-    gantry.add(beam);
-    const hoist = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.64), craneOrangeMat);
-    hoist.position.set(-1.0, 3.95, 0);
-    gantry.add(hoist);
-    group.add(gantry);
-
-    // 2. Central Island Pump Assembly mounted on the NE island concrete bollard (15, 20)
-    const pumpPos = gridToWorld(15, 20);
-    const pumpGroup = new THREE.Group();
-    pumpGroup.position.set(pumpPos.x, 1.55, pumpPos.z);
-    const turbine = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 1.25, 12), pumpTealMat);
-    pumpGroup.add(turbine);
-    const pipeArch = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.4, 8), steelMat);
-    pipeArch.rotation.z = Math.PI / 2;
-    pipeArch.position.set(0, 0.5, 0);
-    pumpGroup.add(pipeArch);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.25, 10), darkMat);
-    cap.position.set(0, 0.72, 0);
-    pumpGroup.add(cap);
-    group.add(pumpGroup);
-
-    // 3. East Orange Cargo Crane spanning between concrete stacks (13, 28) and (12, 34)
-    const eastLeft = gridToWorld(13, 28);
-    const eastRight = gridToWorld(13, 34);
-    const craneX = (eastLeft.x + eastRight.x) * 0.5;
-    const craneZ = eastLeft.z;
-    const craneSpan = Math.abs(eastRight.x - eastLeft.x);
-    const crane = new THREE.Group();
-    crane.position.set(craneX, 0, craneZ);
-    for (const side of [-1, 1]) {
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.8, 0.38), craneOrangeMat);
-      mast.position.set(side * (craneSpan * 0.5), 2.4, 0);
-      crane.add(mast);
-    }
-    const boom = new THREE.Mesh(new THREE.BoxGeometry(craneSpan + 1.8, 0.44, 0.52), craneOrangeMat);
-    boom.position.set(-0.4, 4.8, 0);
-    crane.add(boom);
-    const trolley = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 0.7), darkMat);
-    trolley.position.set(-1.5, 4.48, 0);
-    crane.add(trolley);
-    group.add(crane);
-
     return markOwned(group);
   }
 }
