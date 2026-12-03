@@ -882,6 +882,33 @@ export class PlayerController {
         engine.cannonBaseRearmTimer = 0;
       }
 
+      const maxMissiles = engine.getPlayerMaxMissileAmmo
+        ? engine.getPlayerMaxMissileAmmo()
+        : getMaxMissileAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
+      const missileRearmCap = isSurvival
+        ? maxMissiles
+        : Math.min(maxMissiles, MISSILE.BASE_REARM_CAP);
+      const missileRearmInterval = isSurvival
+        ? MISSILE.BASE_REARM_INTERVAL_SEC * 0.5
+        : MISSILE.BASE_REARM_INTERVAL_SEC;
+      if (engine.atgmOwned && engine.missileAmmo < missileRearmCap) {
+        engine.missileBaseRearmTimer += dt;
+        if (engine.missileBaseRearmTimer >= missileRearmInterval) {
+          engine.missileBaseRearmTimer = 0;
+          engine.missileAmmo = Math.min(missileRearmCap, engine.missileAmmo + 1);
+          if (engine.playerSave && !isSurvival && !engine.contractState) {
+            engine.playerSave.missileAmmo = engine.missileAmmo;
+            engine.saveRepo?.savePlayerSave?.(engine.playerSave, { defer: true });
+          }
+          engine.recomputePlayerStats?.(true);
+          engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0x38bdf8, 2);
+          repairedAny = true;
+          engine.emitHudUpdate?.();
+        }
+      } else {
+        engine.missileBaseRearmTimer = 0;
+      }
+
       if (repairedAny) {
         if (!wasInZone && !engine.statusMessage) {
           engine.setStatusBanner?.(

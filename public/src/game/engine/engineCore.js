@@ -196,6 +196,7 @@ export class TankGameEngine {
     this.missileAmmo = 0;
     this.cannonAmmo = CANNON_AMMO.START_ROUNDS;
     this.cannonBaseRearmTimer = 0;
+    this.missileBaseRearmTimer = 0;
     this.missileCooldown = 0;
     this.reconDroneOwned = false;
     this.reconDroneCooldown = 0;

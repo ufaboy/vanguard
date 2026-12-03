@@ -952,6 +952,7 @@ export class SectorLoaderController {
     }
     engine.cannonAmmo = engine.getPlayerMaxCannonAmmo();
     engine.cannonBaseRearmTimer = 0;
+    engine.missileBaseRearmTimer = 0;
     engine.missileCooldown = 0;
     engine.reconDroneCooldown = 0;
     engine.reconDroneActiveTimer = 0;

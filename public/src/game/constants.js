@@ -323,6 +323,8 @@ export const MISSILE = Object.freeze({
   MAX_AMMO: 6, // Maximum ATGM reserve missiles carried by player (Frame Tier 5)
   MAX_AMMO_BY_FRAME: Object.freeze([2, 3, 4, 5, 6]), // Max ATGM reserve missiles per Frame tier 1..5
   PICKUP_AMMO: 1, // Missiles replenished per battlefield ATGM power-up pickup
+  BASE_REARM_CAP: 1, // Free emergency ATGM cap replenished while parked in the Command Base repair zone
+  BASE_REARM_INTERVAL_SEC: 6.0, // Auto-rearm interval in seconds while parked in the Command Base repair zone
   RETARGET_RADIUS: 3, // World unit radius to seek alternative target if primary is lost
   SEEK_RADIUS_CELLS: 5, // Seeker acquisition radius in grid cells when re-acquiring a target in Hard Mode
   POOL_SIZE: 6, // Maximum concurrent active missiles in the physics/rendering pool
