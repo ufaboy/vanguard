@@ -724,7 +724,7 @@ export class TrainController {
     };
 
     const arenaHalf = (GRID_SIZE * TILE_SIZE) / 2;
-    const applySafeKnockback = (entity, px, pz, radius, canCrossWater = false, canCrushSandbags = false) => {
+    const applySafeKnockback = (entity, px, pz, radius, canCrossWater = false) => {
       const steps = 4;
       const stepX = px / steps;
       const stepZ = pz / steps;
@@ -735,12 +735,12 @@ export class TrainController {
         const nx = clampCoord(curX + stepX);
         const nz = clampCoord(curZ + stepZ);
         if (typeof engine.checkTankWallCollision === 'function') {
-          if (!engine.checkTankWallCollision(nx, nz, radius, canCrossWater, canCrushSandbags)) {
+          if (!engine.checkTankWallCollision(nx, nz, radius, canCrossWater)) {
             curX = nx;
             curZ = nz;
-          } else if (!engine.checkTankWallCollision(nx, curZ, radius, canCrossWater, canCrushSandbags)) {
+          } else if (!engine.checkTankWallCollision(nx, curZ, radius, canCrossWater)) {
             curX = nx;
-          } else if (!engine.checkTankWallCollision(curX, nz, radius, canCrossWater, canCrushSandbags)) {
+          } else if (!engine.checkTankWallCollision(curX, nz, radius, canCrossWater)) {
             curZ = nz;
           } else {
             break;
@@ -764,8 +764,7 @@ export class TrainController {
             px,
             pz,
             0.85,
-            Boolean(engine.playerStats?.canCrossWater),
-            Boolean(engine.playerStats?.canCrushSandbags)
+            Boolean(engine.playerStats?.canCrossWater)
           );
           engine.playerX = pTarget.x;
           engine.playerZ = pTarget.z;
@@ -784,8 +783,7 @@ export class TrainController {
             px,
             pz,
             eRadius,
-            Boolean(enemy.stats?.canCrossWater),
-            Boolean(enemy.stats?.canCrushSandbags)
+            Boolean(enemy.stats?.canCrossWater)
           );
           if (dmg <= 0 || train.faction === TRAIN_FACTIONS.ENEMY) return;
           if (typeof engine.damageEnemy === 'function') {

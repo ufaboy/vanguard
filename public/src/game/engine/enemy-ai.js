@@ -1201,14 +1201,8 @@ export class EnemyAiController {
         const subMods = !e.isBoss && e.subsystems ? computeSubsystemModifiers(e.subsystems) : null;
         const { row: eRow, col: eCol } = engine.worldToGrid?.(e.x, e.z) ?? { row: 0, col: 0 };
         const eCell = engine.grid?.[eRow]?.[eCol];
-        const canCrushSandbags = Boolean(
-          e.isBoss || e.loadout?.optionalEquipment?.includes('DOZER_BLADE')
-        );
         if (eCell?.type === TileType.RUBBLE && e.loadout?.optionalEquipment?.includes('DOZER_BLADE')) {
           engine.terrainDestruction?.clearRubbleCell?.(eCell);
-        }
-        if (eCell?.type === TileType.SANDBAGS && canCrushSandbags) {
-          engine.terrainDestruction?.crushSandbagsCell?.(eCell);
         }
         const eAllTerrain = Boolean(e.stats.canHover || e.stats.allTerrain);
         const tileMove = cellMovement(eCell, { allTerrain: eAllTerrain, isBoss: e.isBoss, isEnemy: true });
@@ -1301,7 +1295,7 @@ export class EnemyAiController {
           if (e.isBoss) engine.crushBossObstacles?.(nextX, e.z, radius);
         }
         if (
-          !engine.checkTankWallCollision?.(nextX, e.z, radius, e.stats.canCrossWater, canCrushSandbags) &&
+          !engine.checkTankWallCollision?.(nextX, e.z, radius, e.stats.canCrossWater) &&
           !engine.checkTankEnemyCollision?.(e, nextX, e.z, radius) &&
           Math.hypot(nextX - engine.playerX, e.z - engine.playerZ) > radius + 0.72
         ) {
@@ -1314,7 +1308,7 @@ export class EnemyAiController {
           if (e.isBoss) engine.crushBossObstacles?.(e.x, nextZ, radius);
         }
         if (
-          !engine.checkTankWallCollision?.(e.x, nextZ, radius, e.stats.canCrossWater, canCrushSandbags) &&
+          !engine.checkTankWallCollision?.(e.x, nextZ, radius, e.stats.canCrossWater) &&
           !engine.checkTankEnemyCollision?.(e, e.x, nextZ, radius) &&
           Math.hypot(e.x - engine.playerX, nextZ - engine.playerZ) > radius + 0.72
         ) {
@@ -1470,8 +1464,8 @@ export class EnemyAiController {
   }
 
   /**
-   * Ground a scenario actor was moved onto: it crushes props, sandbags and rubble the way a
-   * driving tank does (sandbags need a boss or a dozer blade, rubble a dozer blade).
+   * Ground a scenario actor was moved onto: it crushes props and rubble the way a
+   * driving tank does (rubble needs a dozer blade).
    */
   applyActorGroundContact(e) {
     const engine = this.engine;
@@ -1483,9 +1477,6 @@ export class EnemyAiController {
     const cell = engine.grid?.[row]?.[col];
     const hasDozer = Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
     if (cell?.type === TileType.RUBBLE && hasDozer) engine.terrainDestruction?.clearRubbleCell?.(cell);
-    if (cell?.type === TileType.SANDBAGS && (e.isBoss || hasDozer)) {
-      engine.terrainDestruction?.crushSandbagsCell?.(cell);
-    }
     engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25, {
       rammerAngle: e.hullAngle,
       rammerX: e.x,

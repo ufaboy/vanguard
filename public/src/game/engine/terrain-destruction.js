@@ -16,7 +16,6 @@ import { sound } from '../sound.js';
 import { rollBoxLoot } from '../terrains/boxes-loot.js';
 import { breachPointToward } from '../terrains/breach-models.js';
 import { canPlaceOnSurface, setCellObject, syncCellType } from '../terrains/layers.js';
-import { SURFACE_CONFIGS, SURFACE_TYPES } from '../terrains/surfaces.js';
 import { GameStatus, TileType, checkMapDefeat, checkMapVictory } from '../types.js';
 import { t } from '../../i18n/index.js';
 
@@ -358,10 +357,6 @@ export class TerrainDestructionController {
       sound.playSteelHit({ x: hitX, z: hitZ });
       engine.fx.armorHit(hitX, 0.75, hitZ, { scale: 0.9, colorHex: 0xf59e0b });
       engine.modelFactory.updateContainerDamage?.(cell.mesh, cell.hp, cell.maxHp || 8);
-    } else if (cell.type === TileType.TRANSFORMER) {
-      sound.playSteelHit({ x: hitX, z: hitZ });
-      engine.fx.armorHit(hitX, 0.8, hitZ, { scale: 1.0, colorHex: 0x38bdf8 });
-      engine.modelFactory.updateTransformerDamage?.(cell.mesh, cell.hp);
     } else if (cell.type === TileType.RAIL_CAR) {
       sound.playSteelHit({ x: hitX, z: hitZ });
       engine.fx.armorHit(hitX, 0.85, hitZ, { scale: 0.95, colorHex: 0xf97316 });
@@ -370,9 +365,6 @@ export class TerrainDestructionController {
       sound.playSteelHit({ x: hitX, z: hitZ });
       engine.fx.armorHit(hitX, 0.9, hitZ, { scale: 1.05, colorHex: 0x38bdf8 });
       engine.modelFactory.updateLocomotiveDamage?.(cell.mesh, cell.hp, cell.maxHp || 16);
-    } else if (cell.type === TileType.SANDBAGS) {
-      sound.playBrickHit({ x: hitX, z: hitZ });
-      engine.fx.masonryHit(hitX, 0.35, hitZ, { concrete: false, heavy: false });
     }
     engine.tileBatcher.markDirty(cell.mesh);
 
@@ -396,10 +388,6 @@ export class TerrainDestructionController {
     }
     if (cell.type === TileType.WATER_TOWER) {
       this.ruptureWaterTower(cell);
-      return;
-    }
-    if (cell.type === TileType.TRANSFORMER) {
-      this.detonateTransformer(cell);
       return;
     }
     const { x, z } = engine.gridToWorld(cell.row, cell.col);
@@ -590,8 +578,6 @@ export class TerrainDestructionController {
             if (neighbor.pairPartner) damagedPairs.add(neighbor.pairPartner);
             engine.damageTileCell(neighbor, 4, nPos.x, nPos.z, fromPlayer);
           }
-        } else if (neighbor.type === TileType.TRANSFORMER || neighbor.type === TileType.SANDBAGS) {
-          engine.damageTileCell(neighbor, 2, nPos.x, nPos.z, fromPlayer);
         }
         if ((neighbor.surface === TileType.OIL_SLICK || neighbor.type === TileType.OIL_SLICK) && !neighbor.isBurning) {
           this.igniteOilSlick(neighbor);
@@ -983,137 +969,6 @@ export class TerrainDestructionController {
     if (engine.tileBatcher) {
       engine.tileBatcher.sync();
     }
-  }
-
-  /** Destroys a TRANSFORMER, unleashing a 3.5-cell EMP pulse with chain reactions. */
-  detonateTransformer(cell) {
-    const { engine } = this;
-    if (!cell || cell.type !== TileType.TRANSFORMER || cell._empDetonating) return;
-    cell._empDetonating = true;
-    const { x, z } = engine.gridToWorld(cell.row, cell.col);
-
-    if (cell.mesh) {
-      engine.mapGroup?.remove(cell.mesh);
-      cell.mesh = null;
-    }
-    setCellObject(cell, null);
-    cell.hp = 0;
-    engine.blocksDestroyed++;
-
-    const cfg = SURFACE_CONFIGS[SURFACE_TYPES.TRANSFORMER];
-    const empRadius = (cfg?.empRadiusCells ?? 3.5) * TILE_SIZE;
-    const enemyStunSec = cfg?.enemyEmpDurationSec ?? 4.0;
-    const playerDisruptSec = cfg?.playerDisruptSec ?? 2.0;
-
-    sound.playEnvironmentalExplosion({ x, z });
-    engine.screenShake = Math.max(engine.screenShake, 0.55);
-    if (engine.fx?.empWave) {
-      engine.fx.empWave(x, z, { radius: empRadius, duration: 0.95, global: false });
-    } else {
-      engine.fx?.shockwave?.(x, 0.25, z, 0.4, empRadius, 0x38bdf8, 0.55);
-      engine.fx?.sparks?.(x, 0.7, z, 0x38bdf8, 36, { speed: 3.4, up: 2.0 });
-    }
-
-    for (const e of engine.enemies || []) {
-      if (!e || e.hp <= 0) continue;
-      if (Math.hypot(e.x - x, e.z - z) <= empRadius) {
-        e.empTimer = Math.max(e.empTimer || 0, enemyStunSec);
-        if (e.phaseShieldTimer > 0) e.phaseShieldTimer = 0;
-        e.phaseShieldActive = false;
-        if (e.apsCharges > 0) e.apsCharges = 0;
-        engine.fx?.electric?.(e.x, 0.85, e.z, 0x38bdf8, 4, 0.8);
-      }
-    }
-
-    for (const turret of engine.defenseTurrets || []) {
-      if (!turret?.alive) continue;
-      if (Math.hypot(turret.x - x, turret.z - z) <= empRadius) {
-        turret.empTimer = Math.max(turret.empTimer || 0, enemyStunSec);
-        engine.fx?.electric?.(turret.x, 0.85, turret.z, 0x38bdf8, 3, 0.7);
-      }
-    }
-
-    for (const train of engine.trainController?.trains || []) {
-      if (!train?.isArmored || train.offscreen || train.destroyed) continue;
-      const hitUnit = train.units.find((u) => u.alive && Math.hypot(u.x - x, u.z - z) <= empRadius);
-      if (hitUnit) {
-        train.empTimer = Math.max(train.empTimer || 0, enemyStunSec);
-        engine.fx?.electric?.(hitUnit.x, 1.0, hitUnit.z, 0x38bdf8, 4, 0.8);
-      }
-    }
-
-    if (engine.projectiles?.length) {
-      for (let i = engine.projectiles.length - 1; i >= 0; i--) {
-        const p = engine.projectiles[i];
-        if (p?.isMissile && !p.fromPlayer && Math.hypot(p.x - x, p.z - z) <= empRadius) {
-          engine.detonateMissile?.(p);
-          engine.removeProjectile?.(i);
-        }
-      }
-    }
-
-    if (engine.playerHp > DURABILITY.ZERO_HP && Math.hypot(engine.playerX - x, engine.playerZ - z) <= empRadius) {
-      engine.playerEmpDisruptTimer = Math.max(engine.playerEmpDisruptTimer || 0, playerDisruptSec);
-      engine.setStatusBanner?.(t('EMP SURGE! APS & ATGM OFFLINE'), playerDisruptSec);
-    }
-
-    const span = Math.ceil(cfg?.empRadiusCells ?? 3.5);
-    const chainTransformers = [];
-    for (let dr = -span; dr <= span; dr++) {
-      for (let dc = -span; dc <= span; dc++) {
-        if (dr === 0 && dc === 0) continue;
-        const neighbor = engine.grid[cell.row + dr]?.[cell.col + dc];
-        if (!neighbor || neighbor.type !== TileType.TRANSFORMER || neighbor._empDetonating) continue;
-        const nPos = engine.gridToWorld(neighbor.row, neighbor.col);
-        if (Math.hypot(nPos.x - x, nPos.z - z) <= empRadius) {
-          chainTransformers.push(neighbor);
-        }
-      }
-    }
-    if (chainTransformers.length > 0) {
-      engine.pendingTransformerPulses ||= [];
-      chainTransformers.forEach((tr, idx) => {
-        engine.pendingTransformerPulses.push({ cell: tr, remaining: 0.12 * (idx + 1) });
-      });
-    }
-    this.crushPropsNear(x, z, empRadius * 0.6);
-  }
-
-  updateTransformerPulses(dt) {
-    const { engine } = this;
-    if (engine.isDisposed || engine.isGaragePaused || engine.isAdPaused || engine.status !== GameStatus.PLAYING) return;
-    const pending = engine.pendingTransformerPulses || [];
-    if (!pending.length) return;
-    engine.pendingTransformerPulses = [];
-    for (const event of pending) {
-      const { cell } = event;
-      if (engine.grid[cell.row]?.[cell.col] !== cell || cell.type !== TileType.TRANSFORMER) continue;
-      event.remaining -= dt;
-      if (event.remaining > 0) {
-        engine.pendingTransformerPulses.push(event);
-      } else {
-        this.detonateTransformer(cell);
-      }
-    }
-  }
-
-  /** Crushes a SANDBAGS cell on contact (Dozer Blade / Frame F5 / Boss). */
-  crushSandbagsCell(cell) {
-    const { engine } = this;
-    if (!cell || cell.type !== TileType.SANDBAGS) return false;
-    if (cell.mesh) {
-      disposeOwned(cell.mesh);
-      engine.mapGroup?.remove(cell.mesh);
-      cell.mesh = null;
-    }
-    setCellObject(cell, null);
-    cell.hp = 0;
-    cell.maxHp = 0;
-    engine.blocksDestroyed++;
-    const pos = engine.gridToWorld(cell.row, cell.col);
-    sound.playBrickHit({ x: pos.x, z: pos.z });
-    engine.fx?.masonryHit?.(pos.x, 0.3, pos.z, { concrete: false, heavy: false });
-    return true;
   }
 
   /** True when grid cell `(row, col)` is free to hold a car wreck (no object, water, turret, or tank). */

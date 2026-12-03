@@ -25,7 +25,7 @@ export async function inspectMap(projectRoot, mapPath) {
   }
   const inside = c => c && Number.isInteger(c.row) && Number.isInteger(c.col) && c.row >= 0 && c.col >= 0 && c.row < size && c.col < size;
   const key = c => `${c.row},${c.col}`;
-  // Stock tracks: no water crossing, no sandbag crushing (runtime isTilePassable).
+  // Stock tracks: no water crossing (runtime isTilePassable).
   const passable = c => inside(c) && info[c.row][c.col].passable;
   // Passable, or an obstacle the player can shoot away (destructible in the tile catalog).
   const breachable = c => inside(c) && (info[c.row][c.col].passable || info[c.row][c.col].destructible);

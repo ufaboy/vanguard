@@ -52,8 +52,6 @@ const DECORATION_TILE_SET = new Set([
   TileType.HEDGEHOG,
   TileType.BARREL,
   TileType.BOXES,
-  TileType.TRANSFORMER,
-  TileType.SANDBAGS,
 ]);
 
 const DRY_SOLID_SURFACES = new Set([
@@ -203,8 +201,6 @@ const TILE_TYPE_TO_CONFIG = Object.freeze({
   [TileType.RAIL]: SURFACE_CONFIGS[SURFACE_TYPES.RAIL],
   [TileType.RAIL_BRIDGE]: SURFACE_CONFIGS[SURFACE_TYPES.RAIL_BRIDGE],
   [TileType.CONTAINER]: SURFACE_CONFIGS[SURFACE_TYPES.CONTAINER],
-  [TileType.TRANSFORMER]: SURFACE_CONFIGS[SURFACE_TYPES.TRANSFORMER],
-  [TileType.SANDBAGS]: SURFACE_CONFIGS[SURFACE_TYPES.SANDBAGS],
   [TileType.RAIL_CAR]: SURFACE_CONFIGS[SURFACE_TYPES.RAIL_CAR],
   [TileType.LOCOMOTIVE]: SURFACE_CONFIGS[SURFACE_TYPES.LOCOMOTIVE],
   [TileType.TRENCH]: SURFACE_CONFIGS[SURFACE_TYPES.TRENCH],
@@ -221,14 +217,12 @@ function tileConfig(tileType) {
 
 /**
  * True when tracked tanks can drive onto a tile of this top-layer type (`cell.type`).
- * WATER also counts when `canCrossWater` (CH4 / CH5 / amphibious hulls).
- * SANDBAGS also counts when `canCrushSandbags` (Dozer Blade / Frame F5 / bosses). Unknown types block.
+ * WATER also counts when `canCrossWater` (CH4 / CH5 / amphibious hulls). Unknown types block.
  */
-export function isTilePassable(tileType, canCrossWater = false, canCrushSandbags = false) {
+export function isTilePassable(tileType, canCrossWater = false) {
   const cfg = tileConfig(tileType);
   if (!cfg) return false;
   if (cfg.passableByTracks) return true;
-  if (canCrushSandbags && tileType === TileType.SANDBAGS) return true;
   return canCrossWater && (tileType === TileType.WATER || tileType === TileType.TRENCH);
 }
 

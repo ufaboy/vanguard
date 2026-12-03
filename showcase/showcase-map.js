@@ -37,8 +37,6 @@ export function buildShowcaseMapDefinition() {
   for (const [key, entries] of Object.entries(berlinMap.terrain)) {
     terrain[key] = clipRow(entries, SHOWCASE_RAIL_ROW);
   }
-  // No sandbags: two of the mission's sandbag walls sit on the scene 1 convoy avenue (row 18).
-  terrain.sandbags = [];
   // No landmarks: the showcase map keeps only ordinary city blocks, parks and roads.
   terrain.landmark = [];
   // An edge-to-edge railway is a transit track: the armored train enters from one map edge and

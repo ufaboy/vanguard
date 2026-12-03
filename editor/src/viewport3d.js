@@ -672,21 +672,6 @@ export class Viewport3D {
         oMesh.position.set(x + (orientation === 'ew' ? TILE_SIZE / 2 : 0), 0, z + (orientation === 'ns' ? TILE_SIZE / 2 : 0));
         if (rotDeg === 180 || rotDeg === 270) oMesh.rotation.y += Math.PI;
       }
-    } else if (object === TileType.TRANSFORMER && this.modelFactory.createTransformerBlock) {
-      oMesh = this.modelFactory.createTransformerBlock();
-      oMesh.position.set(x, 0, z);
-      if (rotDeg) oMesh.rotation.y = rotRad;
-    } else if (object === TileType.SANDBAGS && this.modelFactory.createSandbagsBlock) {
-      const isBags = (rr, cc) =>
-        rr >= 0 && rr < size && cc >= 0 && cc < size && this.state.objectGrid[rr][cc] === TileType.SANDBAGS;
-      const bagMask =
-        (isBags(r - 1, c) ? 1 : 0) |
-        (isBags(r, c + 1) ? 2 : 0) |
-        (isBags(r + 1, c) ? 4 : 0) |
-        (isBags(r, c - 1) ? 8 : 0);
-      oMesh = this.modelFactory.createSandbagsBlock(bagMask);
-      oMesh.position.set(x, 0, z);
-      if (rotDeg) oMesh.rotation.y += rotRad;
     } else if (object === TileType.RAIL_CAR && this.modelFactory.createRailCarBlock) {
       const isRail = (rr, cc) => this.isRailCell(rr, cc);
       const pairE = this.state.objectGrid[r][c + 1] === TileType.RAIL_CAR;

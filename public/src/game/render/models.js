@@ -40,12 +40,9 @@ import {
   createRailCurveBlock as buildRailCurveBlock,
   createRailTJunctionBlock as buildRailTJunctionBlock,
   createRailTJunctionLeftBlock as buildRailTJunctionLeftBlock,
-  createSandbagsBlock as buildSandbagsBlock,
-  createTransformerBlock as buildTransformerBlock,
   updateContainerDamage as refreshContainerDamage,
   updateLocomotiveDamage as refreshLocomotiveDamage,
   updateRailCarDamage as refreshRailCarDamage,
-  updateTransformerDamage as refreshTransformerDamage,
 } from '../terrains/tactical-models.js';
 
 /** Runtime sand patches: rim variants, share of the patch the cell occupies, and pattern repeat in cells. */
@@ -5268,18 +5265,6 @@ export class ModelFactory extends TextureGenerator {
 
   updateContainerDamage(mesh, hp, maxHp = 8) {
     refreshContainerDamage(this, mesh, hp, maxHp);
-  }
-
-  createTransformerBlock() {
-    return buildTransformerBlock(this);
-  }
-
-  updateTransformerDamage(mesh, hp) {
-    refreshTransformerDamage(this, mesh, hp);
-  }
-
-  createSandbagsBlock(neighborMask = 0) {
-    return buildSandbagsBlock(this, neighborMask);
   }
 
   createRailCarBlock(orientation = 'ns', variant = 'closed', spanCells = 1, colorIndex = 0) {

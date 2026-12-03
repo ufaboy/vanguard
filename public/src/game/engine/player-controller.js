@@ -518,16 +518,8 @@ export class PlayerController {
       engine.playerX, engine.playerZ, TANK_HIT_RADIUS.PLAYER, false
     )) engine.componentWaterEgress = false;
     const canCrossWater = engine.playerStats.canCrossWater || engine.componentWaterEgress;
-    const canCrushSandbags = Boolean(
-      engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE') ||
-      engine.playerLoadout?.frame === 'F5' ||
-      (engine.upgrades?.frame || 1) >= 5
-    );
     if (currentCell?.type === TileType.RUBBLE && engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE')) {
       engine.terrainDestruction?.clearRubbleCell?.(currentCell);
-    }
-    if (currentCell?.type === TileType.SANDBAGS && canCrushSandbags) {
-      engine.terrainDestruction?.crushSandbagsCell?.(currentCell);
     }
     engine.terrainDestruction?.crushPropsNear?.(engine.playerX, engine.playerZ, 0.95, {
       rammerAngle: engine.playerHullAngle,
@@ -675,8 +667,7 @@ export class PlayerController {
         nextX,
         engine.playerZ,
         radius,
-        canCrossWater,
-        canCrushSandbags
+        canCrossWater
       )
     ) {
       engine.playerX = nextX;
@@ -693,8 +684,7 @@ export class PlayerController {
         engine.playerX,
         nextZ,
         radius,
-        canCrossWater,
-        canCrushSandbags
+        canCrossWater
       )
     ) {
       engine.playerZ = nextZ;
@@ -726,8 +716,7 @@ export class PlayerController {
             pushedX,
             pushedZ,
             radius,
-            canCrossWater,
-            canCrushSandbags
+            canCrossWater
           )
         ) {
           engine.playerX = pushedX;

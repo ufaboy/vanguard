@@ -26,13 +26,13 @@ export const OBJECT_TOKENS = Object.freeze({
   B: TileType.BRICK, C: TileType.CONCRETE, F: TileType.FOREST, X: TileType.HEDGEHOG, Z: TileType.HEDGEHOG,
   D: TileType.BARREL, O: TileType.BARREL, Q: TileType.BOXES, K: TileType.CRATER, T: TileType.WATER_TOWER,
   '=': TileType.BRIDGE, A: TileType.HOUSE_1, P: TileType.HOUSE_2, J: TileType.CONTAINER,
-  Y: TileType.TRANSFORMER, S: TileType.SANDBAGS, V: TileType.RAIL_CAR, M: TileType.LOCOMOTIVE,
+  V: TileType.RAIL_CAR, M: TileType.LOCOMOTIVE,
   L: TileType.OIL_SLICK, H: TileType.BASE, E: TileType.ENEMY_BASE,
 });
 const EMPTY_OBJECT_TOKENS = new Set(['.', '_', ' ']);
 
 // Merged one-character view (`effectiveLayout`). Tokens are unique across both layers so the grid reads
-// unambiguously: a draft's `P` pavers become `p`, `S` sandbags `s`, rail-car `V` `v`, locomotive `M` `n`, etc.
+// unambiguously: a draft's `P` pavers become `p`, rail-car `V` `v`, locomotive `M` `n`, etc.
 const EFFECTIVE_SURFACE = new Map([
   [TileType.EMPTY, '.'], [TileType.GROUND, '.'], [TileType.ROAD, 'R'], [TileType.PAVERS, 'p'],
   [TileType.GRAVEL, 'g'], [TileType.GRASS, 'V'], [TileType.SAND, 'S'], [TileType.SNOW, '*'], [TileType.MUD, 'm'],
@@ -43,7 +43,7 @@ const EFFECTIVE_OBJECT = new Map([
   [TileType.BRICK, 'B'], [TileType.CONCRETE, 'C'], [TileType.FOREST, 'F'], [TileType.HEDGEHOG, 'X'],
   [TileType.BARREL, 'D'], [TileType.BOXES, 'Q'], [TileType.CRATER, 'K'], [TileType.WATER_TOWER, 'T'],
   [TileType.BRIDGE, '='], [TileType.RAIL_BRIDGE, '='], [TileType.HOUSE_1, 'A'], [TileType.HOUSE_2, 'P'],
-  [TileType.CONTAINER, 'J'], [TileType.TRANSFORMER, 'Y'], [TileType.SANDBAGS, 's'], [TileType.RAIL_CAR, 'v'],
+  [TileType.CONTAINER, 'J'], [TileType.RAIL_CAR, 'v'],
   [TileType.LOCOMOTIVE, 'n'], [TileType.OIL_SLICK, 'L'], [TileType.RUBBLE, 'U'], [TileType.BASE, 'H'],
   [TileType.ENEMY_BASE, 'E'],
 ]);
@@ -107,7 +107,7 @@ export function mapGrids(map) {
 }
 
 /**
- * Per-cell facts judged by the runtime catalog: `passable` (stock tracks, no water crossing, no sandbag crushing),
+ * Per-cell facts judged by the runtime catalog: `passable` (stock tracks, no water crossing),
  * `blocksShots` (shells stop here), `blocksSight`, `forest`, `water`, `empty` (no object, no landmark, dry land).
  */
 export function cellInfo(map) {

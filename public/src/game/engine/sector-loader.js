@@ -203,7 +203,6 @@ export class SectorLoaderController {
     engine.enemySpawner.clearPendingTimeouts();
     engine.modelFactory?.clearPendingRigs?.();
     engine.pendingBarrelExplosions = [];
-    engine.pendingTransformerPulses = [];
     engine.playerEmpDisruptTimer = 0;
     engine.crushableProps = [];
     engine.enemies = [];
@@ -512,26 +511,6 @@ export class SectorLoaderController {
             if (rotDeg === 180 || rotDeg === 270) mesh.rotation.y += Math.PI;
             engine.mapGroup.add(mesh);
           }
-        } else if (type === TileType.TRANSFORMER && engine.modelFactory.createTransformerBlock) {
-          mesh = engine.modelFactory.createTransformerBlock();
-          mesh.position.set(x, 0, z);
-          if (rotDeg) mesh.rotation.y = rotRad;
-          engine.mapGroup.add(mesh);
-          hp = 2;
-        } else if (type === TileType.SANDBAGS && engine.modelFactory.createSandbagsBlock) {
-          const isBags = (rr, cc) =>
-            rr >= 0 && rr < GRID_SIZE && cc >= 0 && cc < GRID_SIZE &&
-            (sector.objectGrid?.[rr]?.[cc] ?? sector.grid[rr][cc]) === TileType.SANDBAGS;
-          const bagMask =
-            (isBags(r - 1, c) ? 1 : 0) |
-            (isBags(r, c + 1) ? 2 : 0) |
-            (isBags(r + 1, c) ? 4 : 0) |
-            (isBags(r, c - 1) ? 8 : 0);
-          mesh = engine.modelFactory.createSandbagsBlock(bagMask);
-          mesh.position.set(x, 0, z);
-          if (rotDeg) mesh.rotation.y += rotRad;
-          engine.mapGroup.add(mesh);
-          hp = 3;
         } else if (type === TileType.RAIL_CAR && engine.modelFactory.createRailCarBlock) {
           hp = 10;
           if (!pairedCells.has(`${r},${c}`)) {

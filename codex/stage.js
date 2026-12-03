@@ -325,16 +325,6 @@ export class CodexStage {
             e.codexStageGroup.add(cont);
           }
           return;
-        } else if (item.surfaceType === 'TRANSFORMER') {
-          if (idx === 0) {
-            const tr = e.modelFactory.createTransformerBlock();
-            tr.position.set(0, 0, 0);
-            tr.scale.setScalar(1.35);
-            e.codexStageGroup.add(tr);
-          }
-          return;
-        } else if (item.surfaceType === 'SANDBAGS') {
-          block = e.modelFactory.createSandbagsBlock(idx % 2 === 0 ? 10 : 5);
         } else if (item.surfaceType === 'RAIL_CAR') {
           if (idx === 0 || idx === 1) {
             const xOff = idx === 0 ? -1.4 : 1.4;
