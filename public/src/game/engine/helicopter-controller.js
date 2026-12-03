@@ -542,15 +542,39 @@ export class HelicopterController {
     return false;
   }
 
+  /** Predicts the player's position using current velocity and estimated projectile flight time. */
+  predictPlayerPoint(heli, projectileSpeed, leadFactor = 0.65) {
+    const { engine } = this;
+    const px = engine.playerX ?? 0;
+    const pz = engine.playerZ ?? 0;
+    const pvx = engine.playerVx ?? 0;
+    const pvz = engine.playerVz ?? 0;
+    const dist = Math.hypot(px - heli.x, pz - heli.z);
+    const flightTime = Math.min(1.0, dist / Math.max(1, projectileSpeed));
+    const halfArena = (GRID_SIZE * TILE_SIZE) / 2 - 1.5;
+    return {
+      x: THREE.MathUtils.clamp(px + pvx * flightTime * leadFactor, -halfArena, halfArena),
+      z: THREE.MathUtils.clamp(pz + pvz * flightTime * leadFactor, -halfArena, halfArena),
+    };
+  }
+
   fireRocketSalvo(heli) {
     const { engine } = this;
     const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const spreadWorld = cfg.rocketSpreadCells * TILE_SIZE;
     sound.playRocketSalvo?.({ x: heli.x, z: heli.z });
 
+    const ringCount = Math.max(1, cfg.rocketSalvoCount - 1);
     for (let i = 0; i < cfg.rocketSalvoCount; i++) {
-      const angle = (i / cfg.rocketSalvoCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
-      const rad = Math.random() * spreadWorld * 0.85;
+      let angle;
+      let rad;
+      if (i === 0) {
+        angle = Math.random() * Math.PI * 2;
+        rad = Math.random() * spreadWorld * 0.25;
+      } else {
+        angle = ((i - 1) / ringCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+        rad = spreadWorld * (0.35 + Math.random() * 0.55);
+      }
       const tx = heli.telegraphX + Math.cos(angle) * rad;
       const tz = heli.telegraphZ + Math.sin(angle) * rad;
       const dx = tx - heli.x;
@@ -564,7 +588,7 @@ export class HelicopterController {
         false,
         cfg.rocketDamage,
         cfg.rocketPenetration,
-        BULLET_POWER.STANDARD,
+        BULLET_POWER.NORMAL,
         cfg.rocketSpeed,
         false,
         'HELI_ROCKET',
@@ -582,8 +606,10 @@ export class HelicopterController {
   fireAutocannonRound(heli) {
     const { engine } = this;
     const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    const tx = (engine.playerX ?? heli.telegraphX) + (Math.random() - 0.5) * 0.9;
-    const tz = (engine.playerZ ?? heli.telegraphZ) + (Math.random() - 0.5) * 0.9;
+    const aim = this.predictPlayerPoint(heli, cfg.autocannonSpeed, cfg.autocannonLeadFactor ?? 0.75);
+    const spread = cfg.autocannonSpreadWorld ?? 0.65;
+    const tx = aim.x + (Math.random() - 0.5) * spread;
+    const tz = aim.z + (Math.random() - 0.5) * spread;
     const dx = tx - heli.x;
     const dz = tz - heli.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -596,7 +622,7 @@ export class HelicopterController {
       false,
       cfg.autocannonDamage,
       cfg.autocannonPenetration,
-      BULLET_POWER.STANDARD,
+      BULLET_POWER.NORMAL,
       cfg.autocannonSpeed,
       false,
       'HELI_AUTOCANNON',
@@ -742,15 +768,21 @@ export class HelicopterController {
     heli.gunCooldown = cfg.autocannonBurstCooldownSec;
   }
 
-  /** Starts the hover-and-telegraph attack over the player's current position. */
+  /** Starts the hover-and-telegraph attack, initially tracking the predicted player position. */
   beginTelegraph(heli) {
     const { engine } = this;
     const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    const aim = this.predictPlayerPoint(heli, cfg.rocketSpeed, cfg.rocketLeadFactor ?? 0.65);
     heli.phase = 'hover_telegraph';
     heli.phaseTimer = cfg.telegraphSec;
-    heli.telegraphX = engine.playerX ?? 0;
-    heli.telegraphZ = engine.playerZ ?? 0;
+    heli.telegraphX = aim.x;
+    heli.telegraphZ = aim.z;
+    heli.telegraphLocked = false;
     heli.telegraphMesh = this.createTelegraphZone(cfg.rocketSpreadCells * TILE_SIZE);
+    if (heli.telegraphMesh?.userData) {
+      heli.telegraphMesh.userData.fillMat.color.setHex(0xf59e0b);
+      heli.telegraphMesh.userData.ringMat.color.setHex(0xfbbf24);
+    }
     if (heli.telegraphMesh && engine.fxGroup) {
       heli.telegraphMesh.position.set(heli.telegraphX, HELI_TELEGRAPH_Y, heli.telegraphZ);
       engine.fxGroup.add(heli.telegraphMesh);
@@ -824,10 +856,26 @@ export class HelicopterController {
         this.turnTo(heli, aimAngle, dt);
         heli.phaseTimer -= dt;
 
+        const lockThreshold = Math.max(0, cfg.telegraphSec - (cfg.telegraphTrackSec ?? 0));
+        if (heli.phaseTimer > lockThreshold) {
+          const aim = this.predictPlayerPoint(heli, cfg.rocketSpeed, cfg.rocketLeadFactor ?? 0.65);
+          const k = Math.min(1, dt * 8);
+          heli.telegraphX += (aim.x - heli.telegraphX) * k;
+          heli.telegraphZ += (aim.z - heli.telegraphZ) * k;
+          heli.telegraphMesh?.position.set(heli.telegraphX, HELI_TELEGRAPH_Y, heli.telegraphZ);
+        } else if (!heli.telegraphLocked) {
+          heli.telegraphLocked = true;
+          if (heli.telegraphMesh?.userData) {
+            heli.telegraphMesh.userData.fillMat.color.setHex(0xef4444);
+            heli.telegraphMesh.userData.ringMat.color.setHex(0xf87171);
+          }
+        }
+
         if (heli.telegraphMesh?.userData) {
-          const pulse = 0.5 + 0.5 * Math.sin(elapsed * 14);
-          heli.telegraphMesh.userData.fillMat.opacity = 0.16 + pulse * 0.16;
-          heli.telegraphMesh.userData.ringMat.opacity = 0.55 + pulse * 0.35;
+          const pulseFreq = heli.telegraphLocked ? 18 : 10;
+          const pulse = 0.5 + 0.5 * Math.sin(elapsed * pulseFreq);
+          heli.telegraphMesh.userData.fillMat.opacity = (heli.telegraphLocked ? 0.2 : 0.14) + pulse * 0.16;
+          heli.telegraphMesh.userData.ringMat.opacity = (heli.telegraphLocked ? 0.6 : 0.45) + pulse * 0.35;
         }
 
         if (heli.phaseTimer <= 0) {
