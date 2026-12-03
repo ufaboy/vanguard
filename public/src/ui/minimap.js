@@ -241,12 +241,6 @@ function renderOffscreenTerrain(grid) {
       } else if (type === TileType.CONTAINER) {
         ctx.fillStyle = '#2563eb';
         ctx.fillRect(x + 0.5, y + 0.5, s - 1, s - 1);
-      } else if (type === TileType.TRANSFORMER) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 0.5, y + 0.5, s - 1, s - 1);
-      } else if (type === TileType.SANDBAGS) {
-        ctx.fillStyle = '#c2a67d';
-        ctx.fillRect(x + 0.5, y + 0.5, s - 1, s - 1);
       } else if (type === TileType.RAIL_CAR) {
         ctx.fillStyle = '#9a3412';
         ctx.fillRect(x + 0.4, y + 0.4, s - 0.8, s - 0.8);

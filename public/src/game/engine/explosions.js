@@ -387,8 +387,6 @@ export class ExplosionsController {
             if (cell.pairPartner) damagedPairs.add(cell.pairPartner);
             engine.damageTileCell(cell, Math.max(4, tileDmg), pos.x, pos.z, fromPlayer);
           }
-        } else if (cell.type === TileType.TRANSFORMER || cell.type === TileType.SANDBAGS) {
-          engine.damageTileCell(cell, Math.max(2, tileDmg), pos.x, pos.z, fromPlayer);
         } else if (cell.type === TileType.BARREL) {
           engine.explodeBarrel(cell, fromPlayer);
         } else if (cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) {
@@ -537,8 +535,6 @@ export class ExplosionsController {
               if (cell.pairPartner) damagedPairs.add(cell.pairPartner);
               engine.damageTileCell(cell, 4, pos.x, pos.z, fromPlayer);
             }
-          } else if (cell.type === TileType.TRANSFORMER || cell.type === TileType.SANDBAGS) {
-            engine.damageTileCell(cell, 2, pos.x, pos.z, fromPlayer);
           } else if (cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) {
             engine.terrainDestruction?.igniteOilSlick?.(cell);
           } else if (cell.type === TileType.FOREST) {

@@ -1,4 +1,4 @@
-/** Procedural 3D builders for rail tracks, containers, transformers, sandbags, rail cars, and crushable props. */
+/** Procedural 3D builders for rail tracks, containers, rail cars, and crushable props. */
 
 import * as THREE from 'three';
 import { TILE_SIZE } from '../levels.js';
@@ -189,27 +189,7 @@ function ensureTacticalMaterials(factory) {
     ),
     containerDamaged: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.45 }),
     containerTrim: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.65 }),
-    transformerBody: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.65 }),
-    transformerFins: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.72 }),
-    ceramic: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.32, metalness: 0.15 }),
-    copper: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.8 }),
-    hazardYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, metalness: 0.15 }),
-    empGlow: new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 1.1,
-      roughness: 0.25,
-      metalness: 0.2,
-    }),
-    empGlowWarn: new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      emissive: 0xea580c,
-      emissiveIntensity: 1.4,
-      roughness: 0.25,
-      metalness: 0.2,
-    }),
-    burlap: new THREE.MeshStandardMaterial({ color: 0xc2a67d, roughness: 0.92, metalness: 0.02 }),
-    burlapDark: new THREE.MeshStandardMaterial({ color: 0xa3855c, roughness: 0.94, metalness: 0.02 }),
+    locomotiveCab: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.65 }),
     railCarBodyColors: RAIL_CAR_BODY_HEXES.map(
       (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, metalness: 0.25 })
     ),
@@ -539,134 +519,6 @@ export function updateContainerDamage(factory, mesh, hp, maxHp = 8) {
   body.material = hp <= maxHp * 0.5 ? mats.containerDamaged : (mesh.userData.containerHullMat || mats.containerHulls[0]);
 }
 
-/** High-voltage electrical substation transformer (2 HP, EMP surge on destruction). */
-export function createTransformerBlock(factory) {
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    if (factory.tacticalModels.apply(group, 'TRANSFORMER', { castShadow: true, receiveShadow: true, paintHex: 0x334155, glowHex: 0x38bdf8 })) {
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
-  const group = new THREE.Group();
-
-  const pad = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 1.65, 0.12, 1.65),
-    mats.concretePad
-  );
-  pad.position.y = 0.06;
-  pad.receiveShadow = true;
-  group.add(pad);
-
-  const tank = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 1.05, 1.05, 0.92),
-    mats.transformerBody
-  );
-  tank.position.y = 0.64;
-  tank.castShadow = true;
-  tank.receiveShadow = true;
-  group.add(tank);
-
-  // Cooling fins on left and right
-  const finGeo = factory.sharedGeometry('BoxGeometry', 0.14, 0.82, 0.08);
-  for (const side of [-0.58, 0.58]) {
-    for (let i = -2; i <= 2; i++) {
-      const fin = new THREE.Mesh(finGeo, mats.transformerFins);
-      fin.position.set(side, 0.62, i * 0.16);
-      group.add(fin);
-    }
-  }
-
-  // Three ceramic high-voltage bushings on top
-  const bushGeo = factory.sharedGeometry('CylinderGeometry', 0.09, 0.12, 0.42, 8);
-  const capGeo = factory.sharedGeometry('CylinderGeometry', 0.04, 0.04, 0.14, 6);
-  for (const bx of [-0.3, 0, 0.3]) {
-    const bushing = new THREE.Mesh(bushGeo, mats.ceramic);
-    bushing.position.set(bx, 1.37, 0);
-    bushing.castShadow = true;
-    group.add(bushing);
-
-    const tip = new THREE.Mesh(capGeo, mats.copper);
-    tip.position.set(bx, 1.62, 0);
-    group.add(tip);
-  }
-
-  // High-voltage warning plate + glowing EMP indicator
-  const warnPlate = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 0.45, 0.24, 0.05),
-    mats.hazardYellow
-  );
-  warnPlate.position.set(0, 0.62, 0.47);
-  group.add(warnPlate);
-
-  const indicator = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 0.24, 0.12, 0.06),
-    mats.empGlow
-  );
-  indicator.position.set(0, 0.94, 0.47);
-  group.add(indicator);
-
-  group.userData.transformerIndicator = indicator;
-  group.userData.batchTile = true;
-  return markOwned(group, { geometries: false, materials: false });
-}
-
-export function updateTransformerDamage(factory, mesh, hp) {
-  if (!mesh) return;
-  if (mesh.userData?.tacticalGlbKey && factory.tacticalModels?.ready) {
-    factory.tacticalModels.recolor(
-      mesh,
-      hp <= 1 ? { paintHex: 0x1e293b, glowHex: 0xf97316 } : { paintHex: 0x334155, glowHex: 0x38bdf8 }
-    );
-    return;
-  }
-  const ind = mesh.userData?.transformerIndicator;
-  if (!ind) return;
-  const mats = ensureTacticalMaterials(factory);
-  ind.material = hp <= 1 ? mats.empGlowWarn : mats.empGlow;
-}
-
-/** Low stacked sandbag parapet (3 HP, shells fly over, crushable by Dozer/F5/Boss). */
-export function createSandbagsBlock(factory, neighborMask = 0) {
-  const e = Boolean(neighborMask & 2);
-  const w = Boolean(neighborMask & 8);
-  const n = Boolean(neighborMask & 1);
-  const s = Boolean(neighborMask & 4);
-  const alongZ = (n || s) && !(e || w);
-
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    if (factory.tacticalModels.apply(group, 'SANDBAGS_STRAIGHT', { castShadow: true, receiveShadow: true })) {
-      if (alongZ) group.rotation.y = Math.PI / 2;
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
-  const group = new THREE.Group();
-  const bagGeo = factory.sharedGeometry('BoxGeometry', 0.47, 0.25, 0.48);
-
-  for (let row = 0; row < 4; row++) {
-    const count = row % 2 === 0 ? 4 : 3;
-    for (let i = 0; i < count; i++) {
-      const offset = (i - (count - 1) / 2) * 0.49;
-      const bag = new THREE.Mesh(bagGeo, (row + i) % 2 === 0 ? mats.burlap : mats.burlapDark);
-      bag.position.set(offset, 0.135 + row * 0.225, (row % 2 === 0 ? 0.05 : -0.05));
-      bag.rotation.y = ((i + row) % 3 - 1) * 0.06;
-      bag.castShadow = true;
-      bag.receiveShadow = true;
-      group.add(bag);
-    }
-  }
-
-  if (alongZ) group.rotation.y = Math.PI / 2;
-  group.userData.batchTile = true;
-  return markOwned(group, { geometries: false, materials: false });
-}
-
 /** Armored assault locomotive from Blender tactical GLB pack. */
 export function createArmoredLocomotiveBlock(factory, paintHex = 0x4c403c, glowHex = 0xfef08a) {
   const group = new THREE.Group();
@@ -852,7 +704,7 @@ export function createLocomotiveBlock(factory, orientation = 'ns', spanCells = 2
 
   const cab = new THREE.Mesh(
     factory.sharedGeometry('BoxGeometry', 1.46, 0.36, isPair ? 1.1 : 0.6),
-    mats.transformerBody
+    mats.locomotiveCab
   );
   cab.position.set(0, 1.86, isPair ? -1.1 : -0.5);
   cab.castShadow = true;

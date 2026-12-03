@@ -38,8 +38,6 @@ const OBJECT_NAME_TO_TILE = Object.freeze({
   house2: TileType.HOUSE_2,
   enemy_base: TileType.ENEMY_BASE,
   container: TileType.CONTAINER,
-  transformer: TileType.TRANSFORMER,
-  sandbags: TileType.SANDBAGS,
   rail_car: TileType.RAIL_CAR,
   locomotive: TileType.LOCOMOTIVE,
   rail_bridge: TileType.RAIL_BRIDGE,

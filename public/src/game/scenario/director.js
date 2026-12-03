@@ -13,7 +13,7 @@ import { TRAIN_FACTIONS } from '../vehicles/trains.js';
  *
  * Actors are enemy tanks in the `actor` behavior mode (sim/behavior/modes.js): they make no
  * decisions of their own. The director moves them with the steering helpers, which stop at walls
- * the way a driving tank does (sandbags only give way to a boss or a dozer blade); a scene may
+ * the way a driving tank does; a scene may
  * also write position and angles directly, with no checks, to stage a tank. Weapons fire through
  * the real mechanics. The engine keeps the passive world running for them: collision,
  * damage and death, mines and fire, boss HP phases.
@@ -119,8 +119,8 @@ export class ScenarioDirector {
   /**
    * Drives an actor straight towards a cell (fractional rows / columns are fine, e.g. to run a
    * boss between two rows). Like a driving tank it crushes boxes and barrels in its way (a boss
-   * also bricks), and walls, water (unless it can cross it) and sandbags (unless it can crush
-   * them) stop it, sliding along the free axis; a blocked route is the scene's to fix.
+   * also bricks), and walls and water (unless it can cross it) stop it, sliding along the free
+   * axis; a blocked route is the scene's to fix.
    * @returns {boolean} true once it is there
    */
   steerActor(actor, targetRow, targetCol, dt, speedScale = 1.0) {
@@ -137,11 +137,10 @@ export class ScenarioDirector {
     const step = Math.min(dist, moveSpeed * dt);
     const radius = actor.isBoss ? 1.12 : 0.72;
     const canCrossWater = Boolean(actor.stats?.canCrossWater);
-    const canCrushSandbags = Boolean(actor.isBoss || actor.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
     const blocked = (x, z) => {
       engine.enemyCombat.crushBoxObstacles(x, z, radius, false);
       if (actor.isBoss) engine.crushBossObstacles(x, z, radius);
-      return engine.checkTankWallCollision(x, z, radius, canCrossWater, canCrushSandbags);
+      return engine.checkTankWallCollision(x, z, radius, canCrossWater);
     };
     const nextX = actor.x + (dx / dist) * step;
     const nextZ = actor.z + (dz / dist) * step;

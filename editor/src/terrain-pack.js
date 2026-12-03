@@ -37,8 +37,6 @@ const TILE_TO_OBJECT_NAME = new Map([
   [TileType.HOUSE_1, 'house1'],
   [TileType.HOUSE_2, 'house2'],
   [TileType.CONTAINER, 'container'],
-  [TileType.TRANSFORMER, 'transformer'],
-  [TileType.SANDBAGS, 'sandbags'],
   [TileType.RAIL_CAR, 'rail_car'],
   [TileType.LOCOMOTIVE, 'locomotive'],
   [TileType.RAIL_BRIDGE, 'rail_bridge'],

@@ -29,7 +29,7 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 
 ## Objects (`objectLayout`)
 
-"Blocks shells" is `blocksProjectiles`: only those objects break a firing lane. Forest, hedgehogs and sandbags do not.
+"Blocks shells" is `blocksProjectiles`: only those objects break a firing lane. Forest and hedgehogs do not.
 
 | Char | Object (`terrain` key) | Blocks tanks | Blocks shells | HP | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -39,12 +39,10 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 | `P` | 2-storey building (`house2`) | yes | yes | 70 | apartment blocks, offices, factory halls |
 | `F` | Forest canopy (`forest`) | no | no | – | woods, tree lines, parks; hides tanks |
 | `X` / `Z` | Czech hedgehog (`hedgehog`) | yes | no | – | defence lines beside or across roads (leave a gap) |
-| `S` | Sandbags (`sandbags`) | yes (dozer blade / F5 / bosses crush them) | no | 3 | field parapets, checkpoints, gun pits |
 | `D` / `O` | Fuel barrel (`barrel`) | yes | yes | 1 | explodes with chain reactions |
 | `L` | Oil slick (`oil`) | no (slightly slow) | no | – | flammable, chain-ignites; spills at depots, around barrels and wrecks. A draft may also write `L` in `surfaceLayout`: packing moves it to this layer (dropped under another object) |
 | `Q` | Supply boxes, BOX (`boxes`) | yes | yes | 2 | loot caches; release random power-ups |
 | `J` | Shipping container (`container`, 2 cells) | yes | yes | 8 | docks, rail yards, depots |
-| `Y` | EMP transformer (`transformer`) | yes | yes | 2 | substations; destroying it stalls nearby electronics |
 | `T` | Water tower (`water_tower`) | yes | yes | 2 | a classic dominant landmark |
 | `=` | Bridge (`bridge`) | no (fast) | no | – | on water (or ice / swamp / mud / trench) where a road crosses it |
 | `V` / `M` | Rail car / locomotive (`rail_car` / `locomotive`) | yes | yes | 10 / 16 | rolling stock on `#` rail only |

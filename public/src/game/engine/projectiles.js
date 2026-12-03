@@ -379,7 +379,6 @@ export class ProjectilesController {
           cell.type === TileType.BARREL ||
           cell.type === TileType.WATER_TOWER ||
           cell.type === TileType.CONTAINER ||
-          cell.type === TileType.TRANSFORMER ||
           cell.type === TileType.RAIL_CAR ||
           cell.type === TileType.LOCOMOTIVE ||
           (cell.type === TileType.BRICK && !p.pierceBricks) ||
@@ -903,7 +902,6 @@ export class ProjectilesController {
             TileType.BARREL,
             TileType.WATER_TOWER,
             TileType.CONTAINER,
-            TileType.TRANSFORMER,
             TileType.RAIL_CAR,
             TileType.LOCOMOTIVE,
             TileType.BRICK,
@@ -969,12 +967,6 @@ export class ProjectilesController {
           if (p.isMissile) engine.detonateMissile(p);
           const cargoDmg = p.isMissile ? 4 : p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
           engine.damageTileCell(cell, cargoDmg, p.x, p.z, p.fromPlayer);
-          engine.removeProjectile(i);
-          continue;
-        } else if (cell.type === TileType.TRANSFORMER) {
-          if (p.isMissile) engine.detonateMissile(p);
-          const trDmg = p.isMissile || p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
-          engine.damageTileCell(cell, trDmg, p.x, p.z, p.fromPlayer);
           engine.removeProjectile(i);
           continue;
         } else if ((cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) && p.isFlame) {
