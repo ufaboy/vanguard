@@ -1,5 +1,6 @@
 ---
 // Static page: English source text; translations come from i18n/pages/<locale>.mjs.
+// Layout follows the Survival page: it reuses the shared `sv-*` mode-page styles and adds `ct-*` for the contract cards.
 import PageLayout from '../../layouts/PageLayout.astro';
 import { localHref, localeStaticPaths, useTranslations } from '../../i18n/index.js';
 
@@ -8,14 +9,43 @@ const { locale } = Astro.props;
 const t = useTranslations(locale);
 const h = (href) => localHref(href, locale);
 
-// Operation contracts: former campaign maps that keep their own win rules. Their story is a placeholder for now.
+const SITE = "https://battletank.online";
+const HERO = "images/contracts-last-cargo.webp";
+
+// Operation contracts: playable maps with their own win rules, shown below the featured contract.
 const operations = [
-  { id: "contract-vltava-rail-escort", code: "CONTRACT-03 // RAIL ESCORT", title: "Vltava Rail Escort", sub: "PRAGUE", thumb: "campaign/mission-13.webp", reward: "$250" },
-  // Hidden while WIP:
-  // { id: "contract-brandenburg-gate", code: "CONTRACT-04 // OPERATION", title: "Brandenburg Gate", sub: "BERLIN", thumb: "campaign/mission-16.webp", reward: "$260" },
-  // { id: "contract-versailles", code: "CONTRACT-05 // OPERATION", title: "Versailles", sub: "VERSAILLES", thumb: "campaign/mission-28.webp", reward: "$350" },
-  // { id: "contract-brussels", code: "CONTRACT-06 // OPERATION", title: "Brussels", sub: "BRUSSELS", thumb: "campaign/mission-24.webp", reward: "$450" },
-  // { id: "contract-remagen-bridgehead", code: "CONTRACT-07 // OPERATION", title: "Remagen Bridgehead", sub: "REMAGEN", thumb: "campaign/mission-20.webp", reward: "$450" },
+  {
+    id: "contract-vltava-rail-escort",
+    code: "Operation 03 · Prague",
+    title: "Vltava Rail Escort",
+    thumb: "campaign/mission-13.webp",
+    summary: "Escort the IRON EXPRESS armored train across the Vltava bridges and clear every ambush wave along the line.",
+    reward: "$250",
+  },
+];
+
+// Visible FAQ; the same questions and answers feed the FAQPage JSON-LD below.
+const faq = [
+  {
+    q: "What are contracts in BATTLE TANK?",
+    a: "Contracts are standalone special operations with their own objective, map and payout, separate from the Campaign. Each one deploys a stock Tier I tank with $500 in session credits, so every run starts on an even footing.",
+  },
+  {
+    q: "How do I tell real cargo from a decoy in Last Cargo?",
+    a: "Press T to fire a scan pulse that reveals every container within six cells; it recharges in 20 seconds. A recon drone reveals containers too, and destroying the flagged harbour master recovers the manifest, which marks one real container.",
+  },
+  {
+    q: "What happens if the tow cable snaps?",
+    a: "Heavy fire or a blast next to the towed container snaps the cable. The container stays where it fell, enemies converge on it, and you can hook it again with F once you reach it.",
+  },
+  {
+    q: "Do I keep my credits if the contract fails?",
+    a: "Yes. Credits for delivered cargo, the manifest and destroyed tanks are kept even if your tank is destroyed or you abort; only the $4,000 completion bonus is lost.",
+  },
+  {
+    q: "Do I need to download anything to play contracts?",
+    a: "No. BATTLE TANK runs in your browser on desktop and landscape tablets with no download or sign-up; contracts open straight from this page.",
+  },
 ];
 
 const jsonLd = [
@@ -23,231 +53,239 @@ const jsonLd = [
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": `${SITE}/` },
+      { "@type": "ListItem", "position": 2, "name": "Tactical Contracts", "item": `${SITE}/contracts` },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "name": "BATTLE TANK special ops contracts",
+    "itemListElement": [
       {
         "@type": "ListItem",
         "position": 1,
-        "name": "Home",
-        "item": "https://battletank.online/"
+        "name": "Last Cargo",
+        "description": "Find the three real cargo containers among booby-trapped decoys in Hamburg's Speicherstadt and tow them to the barge.",
+        "url": `${SITE}/battlefield?mission=contract-last-cargo`,
+        "image": `${SITE}/${HERO}`,
       },
-      {
+      ...operations.map((op, i) => ({
         "@type": "ListItem",
-        "position": 2,
-        "name": "Tactical Contracts",
-        "item": "https://battletank.online/contracts"
-      }
-    ]
-  }
+        "position": i + 2,
+        "name": op.title,
+        "description": op.summary,
+        "url": `${SITE}/battlefield?mission=${op.id}`,
+        "image": `${SITE}/images/${op.thumb}`,
+      })),
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": faq.map(({ q, a }) => ({ "@type": "Question", "name": q, "acceptedAnswer": { "@type": "Answer", "text": a } })),
+  },
 ];
 ---
 <PageLayout
   locale={locale}
   slug="contracts"
   title={"Tank Special Ops Missions: Contracts — BATTLE TANK"}
-  description={"Tank special ops missions in your browser: scan booby-trapped containers in Hamburg's Speicherstadt and tow the real cargo to the barge in Last Cargo."}
-  ogDescription={"High-stakes tank special ops missions in BATTLE TANK: tow the real cargo out of Hamburg in Last Cargo."}
+  description={"Free tank special ops missions in your browser: scan booby-trapped containers in Hamburg and tow the real cargo to the barge in Last Cargo. No download."}
+  ogDescription={"Tank special ops contracts: find the real cargo among booby-trapped decoys in Hamburg's Speicherstadt and tow it to the barge under fire."}
   twitterDescription={"Scan the containers, dodge the decoys and tow the real cargo to the barge in Last Cargo."}
-  image={"https://battletank.online/images/contracts-hero.webp"}
+  image={`${SITE}/${HERO}`}
   jsonLd={jsonLd}
   bodyPage="contracts"
-  contentClass="menu-content campaign-content"
+  contentClass="sv-page ct-page"
   script="src/pages/contracts.js"
 >
-        <h1 class="sr-only" tabindex="-1">{t("Tank Special Ops Missions: Tactical Contracts")}</h1>
+  <section class="sv-hero ct-hero" aria-labelledby="ct-title">
+    <img
+      class="sv-hero-art ct-hero-art"
+      src={h(`./${HERO}`)}
+      alt={t("The VANGUARD tank towing a real cargo container across a canal bridge in Hamburg's Speicherstadt as a shell bursts behind it")}
+      fetchpriority="high"
+      width="1920"
+      height="1080"
+    >
+    <div class="sv-hero-shade" aria-hidden="true"></div>
 
-    <div class="contracts-hero-view">
-      <section class="contracts-hero-board" aria-label={t("Tactical contracts board")}>
-        <span class="board-rivet top-left" aria-hidden="true"></span>
-        <span class="board-rivet top-right" aria-hidden="true"></span>
-        <span class="board-rivet bottom-left" aria-hidden="true"></span>
-        <span class="board-rivet bottom-right" aria-hidden="true"></span>
+    <div class="sv-hero-body">
+      <p class="sv-eyebrow"><span class="sv-dot" aria-hidden="true"></span>{t("Contract 01 · Hamburg Speicherstadt")}</p>
+      <h1 id="ct-title" class="sv-title" tabindex="-1">
+        <span class="ct-title-kicker">{t("Tank special ops contracts")}</span>
+        {t("Last Cargo")}
+      </h1>
+      <p class="sv-lead">{t("Seven containers wait between the warehouse canals, but only three hold real cargo — the rest are booby-trapped decoys. Scan them, hook the real ones on a tow cable and drag them across the bridges to the barge while the garrison hunts you.")}</p>
 
-        <img
-          class="contracts-hero-art"
-          src={h("./images/contracts-hero.webp")}
-          alt={t("Tank special ops command tent overlooking a twilight mountain valley")}
-          fetchpriority="high"
-          width="1920"
-          height="1080"
-        >
-        <div class="contracts-hero-atmosphere" aria-hidden="true"></div>
+      <ul class="sv-stats">
+        <li><strong>3 / 7</strong><span>{t("real containers")}</span></li>
+        <li><strong>[T]</strong><span>{t("scan pulse")}</span></li>
+        <li><strong>$9,000</strong><span>{t("max payout")}</span></li>
+        <li><strong>7–10</strong><span>{t("minutes")}</span></li>
+      </ul>
 
-        <header class="contracts-header-stage">
-          <div class="contracts-crest-row">
-            <span class="crest-wing left" aria-hidden="true"></span>
-            <div class="contracts-title-plate">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fbbf24" stroke-width="2" aria-hidden="true">
-                <rect x="5" y="4" width="14" height="17" rx="2"/>
-                <path d="M9 4V2h6v2M9 11l2 2 4-4M9 16h6"/>
-              </svg>
-              <h2>{t("CONTRACTS")}</h2>
-            </div>
-            <span class="crest-wing right" aria-hidden="true"></span>
-          </div>
-          <p class="contracts-subtitle">{t("— Complete special missions, secure objective payouts, and extract. —")}</p>
-        </header>
+      <div class="sv-hero-actions">
+        <a class="sv-cta" href={h("./battlefield?mission=contract-last-cargo")} data-contract-card="contract-last-cargo">{t("Deploy: Last Cargo")} <span aria-hidden="true">→</span></a>
+        <a class="sv-ghost" href="#ct-how">{t("How it works")}</a>
+      </div>
+      <p class="ct-done" data-contract-done="contract-last-cargo" hidden>✓ {t("Contract completed — deploy again for another payout.")}</p>
+    </div>
+  </section>
 
-        <div class="contracts-banner-list" role="region" aria-label={t("Available tactical contracts")}>
-          
-      <div
-        class="contract-banner is-recovery"
-        data-contract-card="contract-last-cargo"
-      >
-        <span class="plate-rivet tl" aria-hidden="true"></span>
-        <span class="plate-rivet tr" aria-hidden="true"></span>
-        <span class="plate-rivet bl" aria-hidden="true"></span>
-        <span class="plate-rivet br" aria-hidden="true"></span>
+  <div class="sv-sections">
+    <section class="sv-section" aria-labelledby="ct-board-title">
+      <p class="sv-kicker">{t("The board")}</p>
+      <h2 id="ct-board-title">{t("Available contracts")}</h2>
+      <p class="sv-intro">{t("Contracts are standalone special operations in BATTLE TANK, a")} <a href={h("./")}>{t("free browser tank game")}</a>{t(". Each has its own map, objective and payout, separate from the Campaign, and deploys a stock Tier I tank with $500 in session credits.")}</p>
 
-        <a
-          class="contract-banner-select"
-          href={h("./battlefield?mission=contract-last-cargo")}
-        >
-          <div class="contract-shield-wrap">
-            <div class="contract-shield">
-              
-    <svg viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true">
-      <path d="M8 12l10-5 10 5v12l-10 5-10-5V12z" stroke="#f8fafc" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M8 12l10 5 10-5M18 17v12" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>
-    </svg>
-  
-            </div>
-          </div>
-
-          <div class="contract-thumb-wrap" aria-hidden="true">
-            <img src={h("./images/campaign/mission-23.webp")} alt="" loading="lazy">
-            <div class="contract-thumb-fade"></div>
-          </div>
-
-          <div class="contract-banner-info">
-            <div class="contract-banner-meta">
-              <span class="contract-code-badge">{t("CONTRACT-01 // LOGISTICS RAID")}</span>
-              <span class="contract-status-tag">{t("3 REAL · 4 DECOYS")}</span>
-            </div>
-            <div class="contract-banner-title-row">
-              <strong class="contract-banner-title">{t("Last Cargo")}</strong>
-              <span class="contract-banner-sub">{t("HAMBURG SPEICHERSTADT TOW RAID")}</span>
-            </div>
-            <p class="contract-banner-summary">{t("Seven containers stand between the Speicherstadt canals, but only three hold real cargo. Scan them [T], hook the real ones on a tow cable [F] and drag them across the bridges to the barge. The decoys are booby-trapped.")}</p>
-            <div class="contract-progress-row" aria-hidden="true">
-              <div class="contract-progress-track">
-                <span class="seg"></span>
-                <span class="seg"></span>
-                <span class="seg"></span>
-              </div>
-              <span class="contract-duration">{t("7–10 minutes (no global timer) · High (Late-Game Tier III–V)")}</span>
-            </div>
+      <div class="ct-board">
+        <a class="ct-card is-featured" href={h("./battlefield?mission=contract-last-cargo")} data-contract-card="contract-last-cargo">
+          <img class="ct-card-art" src={h(`./${HERO}`)} alt="" loading="lazy" width="1920" height="1080">
+          <div class="ct-card-body">
+            <p class="ct-card-code">{t("Contract 01 · Hamburg")} <span class="ct-card-tag" data-contract-tag>{t("Recon &amp; tow raid")}</span></p>
+            <h3>{t("Last Cargo")}</h3>
+            <p>{t("Find the three real containers among booby-trapped decoys and tow them to the barge at the southern quay. Victory comes with the third delivery.")}</p>
+            <dl class="ct-card-meta">
+              <div><dt>{t("Payout")}</dt><dd>$9,000</dd></div>
+              <div><dt>{t("Length")}</dt><dd>{t("7–10 min")}</dd></div>
+              <div><dt>{t("Threat")}</dt><dd>{t("High · 20 tanks")}</dd></div>
+            </dl>
+            <span class="ct-card-go">{t("Deploy")} <span aria-hidden="true">→</span></span>
           </div>
         </a>
-
-        <div class="contract-banner-reward">
-          <div class="reward-col">
-            <span class="reward-label">{t("REWARD")}</span>
-            <strong class="reward-amount">$9,000</strong>
-            <small class="reward-sub">{t("+$1500 / CARGO")}</small>
-          </div>
-          <a
-            class="contract-quick-go"
-            href={h("./battlefield?mission=contract-last-cargo")}
-            aria-label={t("Deploy Last Cargo")}
-          ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg></a>
-        </div>
       </div>
-    
-      {operations.map((op) => (
-        <div class="contract-banner is-operation" data-contract-card={op.id}>
-          <span class="plate-rivet tl" aria-hidden="true"></span>
-          <span class="plate-rivet tr" aria-hidden="true"></span>
-          <span class="plate-rivet bl" aria-hidden="true"></span>
-          <span class="plate-rivet br" aria-hidden="true"></span>
-          <a class="contract-banner-select" href={h(`./battlefield?mission=${op.id}`)}>
-            <div class="contract-shield-wrap">
-              <div class="contract-shield">
-                <svg viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true">
-                  <path d="M18 6l3.5 7.5 8 1-6 5.5 1.6 8L18 24l-7.1 4 1.6-8-6-5.5 8-1z" stroke="#f8fafc" stroke-width="2" stroke-linejoin="round"/>
-                </svg>
-              </div>
-            </div>
-            <div class="contract-thumb-wrap" aria-hidden="true">
-              <img src={h(`./images/${op.thumb}`)} alt="" loading="lazy">
-              <div class="contract-thumb-fade"></div>
-            </div>
-            <div class="contract-banner-info">
-              <div class="contract-banner-meta">
-                <span class="contract-code-badge">{t(op.code)}</span>
-                <span class="contract-status-tag">{t("BRIEFING PENDING")}</span>
-              </div>
-              <div class="contract-banner-title-row">
-                <strong class="contract-banner-title">{t(op.title)}</strong>
-                <span class="contract-banner-sub">{t(op.sub)}</span>
-              </div>
-              <p class="contract-banner-summary">{t("Placeholder contract: the battlefield is ready, the story for this operation is not written yet. Complete the map's own objective to collect the payout.")}</p>
-              <div class="contract-progress-row" aria-hidden="true">
-                <div class="contract-progress-track">
-                  <span class="seg is-ready"></span>
-                </div>
-                <span class="contract-duration">{t("Operation · own map objective · story coming soon")}</span>
-              </div>
+
+      <h3 class="ct-subhead">{t("Operations")}</h3>
+      <div class="ct-ops">
+        {operations.map((op) => (
+          <a class="ct-card is-op" href={h(`./battlefield?mission=${op.id}`)} data-contract-card={op.id}>
+            <img class="ct-card-art" src={h(`./images/${op.thumb}`)} alt="" loading="lazy" width="640" height="360">
+            <div class="ct-card-body">
+              <p class="ct-card-code">{t(op.code)} <span class="ct-card-tag" data-contract-tag>{t("Operation")}</span></p>
+              <h3>{t(op.title)}</h3>
+              <p>{t(op.summary)}</p>
+              <dl class="ct-card-meta">
+                <div><dt>{t("Payout")}</dt><dd>{op.reward}</dd></div>
+              </dl>
+              <span class="ct-card-go">{t("Deploy")} <span aria-hidden="true">→</span></span>
             </div>
           </a>
-          <div class="contract-banner-reward">
-            <div class="reward-col">
-              <span class="reward-label">{t("REWARD")}</span>
-              <strong class="reward-amount">{op.reward}</strong>
-              <small class="reward-sub">{t("ON COMPLETION")}</small>
-            </div>
-            <a class="contract-quick-go" href={h(`./battlefield?mission=${op.id}`)} aria-label={t("Deploy {name}").replace("{name}", t(op.title))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg></a>
+        ))}
+        <div class="ct-card is-soon" aria-hidden="true">
+          <div class="ct-card-body">
+            <p class="ct-card-code">{t("Classified")}</p>
+            <h3>{t("More operations incoming")}</h3>
+            <p>{t("New contracts are being briefed. Check the changelog for the next drop.")}</p>
           </div>
         </div>
-      ))}
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-  <Fragment slot="after">
-      <section class="menu-content page-briefing" aria-labelledby="contracts-briefing-title">
-        <h2 id="contracts-briefing-title">{t("Contracts Briefing: Special Operations for Veteran Crews")}</h2>
-        <p class="menu-lead">{t("Contracts are standalone tank special ops missions in BATTLE TANK, a")} <a href={h("./")}>{t("browser tank game")}</a> {t("with no download, each with its own objectives and separate from the Campaign map. Instead of clearing every hostile, you slip into a heavily defended 40×40 sector, complete a task under fire and get out alive. Every contract deploys on a stock Tier I tank with $500 in session credits, isolated from your Campaign garage; spend earned payouts in the field Garage [G] during the operation.")}</p>
+    <section id="ct-how" class="sv-section" aria-labelledby="ct-how-title">
+      <p class="sv-kicker">{t("The rules")}</p>
+      <h2 id="ct-how-title">{t("How Last Cargo works")}</h2>
+      <p class="sv-intro">{t("Four steps decide the raid. There is no global timer and no base to lose: the contract fails only if your tank is destroyed.")}</p>
 
-        <div class="menu-guide">
-          <section>
-            <h3>{t("Contract 01 — Last Cargo")}</h3>
-            <p>{t("A tow raid in Hamburg's Speicherstadt warehouse district. Seven containers stand between the canals, but only three hold real cargo; the other four are booby-trapped decoys that explode and raise the alarm when you hook them. Press")} <strong>T</strong> {t("to fire a scan pulse that reveals the containers within six cells, or destroy the flagged harbour master to recover the manifest. Stop next to a container and hold")} <strong>F</strong> {t("for two seconds to hook it, then tow it across the bridges to the barge at the southern quay. Expect 7–10 minutes with no global timer.")}</p>
-          </section>
-          <section>
-            <h3>{t("How contract payouts work")}</h3>
-            <ul>
-              <li><strong>$1,500</strong> {t("for every real container loaded on the barge, paid the moment it happens.")}</li>
-              <li><strong>$500</strong> {t("for recovering the manifest from the harbour master.")}</li>
-              <li><strong>$4,000</strong> {t("completion bonus when the third container reaches the barge — up to")} <strong>$9,000</strong> {t("per run.")}</li>
-              <li>{t("Credits for delivered cargo, the manifest and destroyed tanks are kept even if you are defeated or abort; only the completion bonus is lost.")}</li>
-            </ul>
-            <h3>{t("Towing")}</h3>
-            <p>{t("A towed container slows your tank and its turns, but you can still fire. Press F again to drop it and fight freely. Heavy fire or a blast near the container snaps the cable: the container stays where it fell, enemies converge on it, and you can hook it again.")}</p>
-          </section>
-        </div>
+      <ol class="sv-steps">
+        <li class="sv-step">
+          <span class="sv-step-num" aria-hidden="true">01</span>
+          <h3>{t("Scout the containers")}</h3>
+          <p>{t("Press [T] for a scan pulse that reveals every container within six cells (20-second recharge). A recon drone reveals them too, and the flagged harbour master carries the manifest.")}</p>
+        </li>
+        <li class="sv-step">
+          <span class="sv-step-num" aria-hidden="true">02</span>
+          <h3>{t("Hook the real cargo")}</h3>
+          <p>{t("Stop within 1.5 cells, press [F] and hold still for two seconds. A decoy explodes when the hook completes: it tears off a third of your hull, stuns you and raises an alarm.")}</p>
+        </li>
+        <li class="sv-step">
+          <span class="sv-step-num" aria-hidden="true">03</span>
+          <h3>{t("Tow it under fire")}</h3>
+          <p>{t("The container follows on a cable. Your tank is slower and turns wider but can still fire. Heavy fire or a blast snaps the cable — hook the container again where it fell.")}</p>
+        </li>
+        <li class="sv-step">
+          <span class="sv-step-num" aria-hidden="true">04</span>
+          <h3>{t("Load the barge")}</h3>
+          <p>{t("Drive onto the quay at the Sandtorhafen basin and hold still for two seconds to load. The third real container on the barge completes the contract.")}</p>
+        </li>
+      </ol>
+    </section>
 
-        <h2 class="briefing-heading">{t("Tactics for a clean run")}</h2>
-        <div class="menu-grid">
-          <article class="menu-card">
-            <strong>{t("Enemies react to you")}</strong>
-            <p>{t("Reinforcements arrive in small packets from warned gates when you hook real cargo, trip a booby trap or load the barge. Watch the gate warnings and clear each packet before it can join the next one.")}</p>
-          </article>
-          <article class="menu-card">
-            <strong>{t("Bring the right tank")}</strong>
-            <p>{t("A high-tier cannon helps you break through armor fast, and the APS module shrugs off missile strikers. An All-Terrain or Quad-Track chassis keeps your speed up across mud, sand, and cratered approaches.")}</p>
-          </article>
-          <article class="menu-card">
-            <strong>{t("Scan before you hook")}</strong>
-            <p>{t("A decoy tears off a third of your hull and stuns you for a moment. Scan first or take the manifest from the harbour master, and hook an unscanned container only when you can take the hit.")}</p>
-          </article>
-        </div>
+    <section class="sv-section sv-split" aria-labelledby="ct-pay-title">
+      <div>
+        <p class="sv-kicker">{t("The payout")}</p>
+        <h2 id="ct-pay-title">{t("Up to $9,000 per run")}</h2>
+        <p class="sv-intro">{t("Credits are paid the moment you earn them and spent in the field Garage [G] during the run. Contract credits stay in the contract: your Campaign garage is never touched.")}</p>
+        <p class="sv-intro">{t("If your tank is destroyed or you abort, you keep everything already paid; only the completion bonus is lost.")}</p>
+      </div>
+      <dl class="sv-pay">
+        <div><dt>{t("Each real container on the barge")}</dt><dd>$1,500</dd></div>
+        <div><dt>{t("Manifest from the harbour master")}</dt><dd>$500</dd></div>
+        <div><dt>{t("Completion bonus")}</dt><dd>$4,000</dd></div>
+        <div><dt>{t("Starting credits")}</dt><dd>$500</dd></div>
+      </dl>
+    </section>
 
-        <div class="menu-actions">
-          <a class="menu-primary" href={h("./battlefield?mission=contract-last-cargo")}>{t("Deploy: Last Cargo →")}</a>
-          <a class="menu-secondary" href={h("./arsenal")}>{t("Tank Arsenal &amp; Upgrades")}</a>
-          <a class="menu-secondary" href={h("./enemies")}>{t("Enemy &amp; Boss Guide")}</a>
+    <section class="sv-section" aria-labelledby="ct-threat-title">
+      <p class="sv-kicker">{t("The opposition")}</p>
+      <h2 id="ct-threat-title">{t("The garrison answers every move")}</h2>
+      <p class="sv-intro">{t("About twenty tanks guard the district, but they arrive in small packets from the north gates, with a six-second warning on your HUD. What you do decides who comes next.")}</p>
+      <div class="sv-schedule">
+        <div class="sv-schedule-col">
+          <h3>{t("Response groups")}</h3>
+          <ol class="sv-waves">
+            <li><time>{t("Start")}</time><div><strong>{t("Warehouse patrol")}</strong><span>{t("Line tanks, a scout, howitzer cover and the engineer harbour master with the manifest.")}</span></div></li>
+            <li><time>{t("Hook")}</time><div><strong>{t("Hunters")}</strong><span>{t("The first real container on your cable sends fast scouts, hover tanks and armor after you.")}</span></div></li>
+            <li><time>{t("Delivery")}</time><div><strong>{t("Bridge blockade")}</strong><span>{t("Each delivery brings heavier armor, a jammer and missile strikers to the canal crossings.")}</span></div></li>
+            <li><time>{t("Trap")}</time><div><strong>{t("Alarm team")}</strong><span>{t("A tripped decoy calls a quick scout and hover response team.")}</span></div></li>
+          </ol>
         </div>
-      </section>
-  </Fragment>
+        <div class="sv-schedule-col">
+          <h3>{t("Tactics for a clean run")}</h3>
+          <ul class="sv-notes">
+            <li><time>01</time><span>{t("Scan before you hook. An unscanned container is a coin flip with a third of your hull on the line.")}</span></li>
+            <li><time>02</time><span>{t("Hunt the harbour master early: the manifest pays $500 and points straight at real cargo.")}</span></li>
+            <li><time>03</time><span>{t("Clear the bridge before you tow. Dropping the cable to fight is faster than losing it under fire.")}</span></li>
+            <li><time>04</time><span>{t("Upgrade armor first. An APS module stops strikers' missiles, and an all-terrain chassis keeps the tow moving over rubble.")}</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sv-section" aria-labelledby="ct-map-title">
+      <p class="sv-kicker">{t("The battlefield")}</p>
+      <h2 id="ct-map-title">{t("Hamburg's warehouse district")}</h2>
+      <div class="sv-facts">
+        <p>{t("A 40×40 destructible slice of the Speicherstadt: red-brick warehouse blocks between the Zollkanal, Brooksfleet and Wandrahmsfleet canals, with the Wasserschloss on its canal point.")}</p>
+        <p>{t("Only eight narrow bridges cross the canals, so every tow runs through chokepoints. Brick walls can be blasted for shortcuts to the barge quay at the Sandtorhafen basin.")}</p>
+      </div>
+    </section>
+
+    <section class="sv-section" aria-labelledby="ct-faq-title">
+      <p class="sv-kicker">{t("Questions")}</p>
+      <h2 id="ct-faq-title">{t("Contracts FAQ")}</h2>
+      <div class="ct-faq">
+        {faq.map(({ q, a }) => (
+          <details class="ct-faq-item">
+            <summary>{t(q)}</summary>
+            <p>{t(a)}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="sv-final" aria-label={t("Deploy: Last Cargo")}>
+      <h2>{t("The barge is waiting")}</h2>
+      <div class="sv-final-actions">
+        <a class="sv-cta" href={h("./battlefield?mission=contract-last-cargo")}>{t("Deploy: Last Cargo")} <span aria-hidden="true">→</span></a>
+        <a class="sv-ghost" href={h("./campaign")}>{t("Campaign")}</a>
+        <a class="sv-ghost" href={h("./survival")}>{t("Survival")}</a>
+        <a class="sv-ghost" href={h("./arsenal")}>{t("Tank Arsenal &amp; Upgrades")}</a>
+        <a class="sv-ghost" href={h("./enemies")}>{t("Enemy &amp; Boss Guide")}</a>
+      </div>
+    </section>
+  </div>
 
   <Fragment slot="noscript">
       <main style="max-width:720px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;color:#f8fafc;">
