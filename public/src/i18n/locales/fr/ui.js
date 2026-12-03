@@ -91,7 +91,7 @@ export default {
   "Sound: On": "Son : Activé",
   "Sound: Off": "Son : Désactivé",
   "Graphics quality": "Qualité graphique",
-  "Low: fastest, no shadows. Medium: balanced. High: full detail. Anti-aliasing changes apply after a reload; water and ice detail on the next mission.": "Basse : plus rapide, sans ombres. Moyenne : équilibrée. Élevée : détails complets. L'anticrénelage s'applique au rechargement ; l'eau et la glace à la prochaine mission.",
+  "Low: fastest, no shadows. Medium: balanced. High: full detail. Anti-aliasing changes apply after a reload; water, ice, and terrain detail on the next mission.": "Basse : plus rapide, sans ombres. Moyenne : équilibrée. Élevée : détails complets. L'anticrénelage s'applique au rechargement ; l'eau, la glace et le terrain à la prochaine mission.",
   "Quality: {level}": "Qualité : {level}",
   "Frame rate": "Images par seconde",
   "Caps rendering to save power and heat. Unlimited follows your display refresh rate (120/144 Hz uses more GPU).": "Limite le rendu pour économiser énergie et chauffe. Illimité suit la fréquence de l'écran (120/144 Hz sollicite plus le GPU).",

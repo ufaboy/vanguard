@@ -22,6 +22,7 @@ import { landmarkFootprintCenter } from '../terrains/landmarks.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
 import { computeRoadCellMasks } from '../render/models.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
+import { updateMountainPerimeterQuality } from '../terrains/mountains.js';
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
 import { createUrbanGroundTexture } from '../terrains/urban-ground.js';
 import { EnemyClass, GameStatus, TileType, resolveMapRules } from '../types.js';
@@ -189,6 +190,13 @@ export class SectorLoaderController {
     if (engine.legacyGroundDecal) engine.legacyGroundDecal.visible = !sector.decoration;
     engine.groundMesh.material.map = engine.urbanGroundTexture || engine.modelFactory.groundTex;
     updateGroundSurfaceFinish(engine.groundMesh.material, { lowQuality });
+    if (engine.perimeterMesh) {
+      updateMountainPerimeterQuality(engine.perimeterMesh, {
+        quality: engine.isSoftwareGl ? 'low' : engine.quality,
+        lowQuality,
+        anisotropy: Math.min(4, engine.renderer?.capabilities?.getMaxAnisotropy?.() || 1),
+      });
+    }
     engine.groundMesh.material.needsUpdate = true;
 
     engine.clearGroup(engine.mapGroup);

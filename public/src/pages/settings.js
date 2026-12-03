@@ -14,7 +14,7 @@ export function renderSettings(state, cameraLabels) {
         `<option value="${code}" lang="${code}"${code === getPreferredLocale() ? ' selected' : ''}>${code.toUpperCase()} · ${LOCALE_NAMES[code]}</option>`).join('')}</select>`),
     settingRow(t('Combat audio'), t('Weapon fire, impacts, and battlefield effects.'),
       `<button class="menu-secondary" data-action="toggle-sound" aria-pressed="${state.soundEnabled}">${state.soundEnabled ? t('Sound: On') : t('Sound: Off')}</button>`),
-    settingRow(t('Graphics quality'), t('Low: fastest, no shadows. Medium: balanced. High: full detail. Anti-aliasing changes apply after a reload; water and ice detail on the next mission.'),
+    settingRow(t('Graphics quality'), t('Low: fastest, no shadows. Medium: balanced. High: full detail. Anti-aliasing changes apply after a reload; water, ice, and terrain detail on the next mission.'),
       `<button class="menu-secondary" data-action="cycle-quality">${t('Quality: {level}', { level: t(QUALITY_LABELS[state.graphicsQuality] || 'High') })} ↻</button>`),
     settingRow(t('Frame rate'), t('Caps rendering to save power and heat. Unlimited follows your display refresh rate (120/144 Hz uses more GPU).'),
       `<button class="menu-secondary" data-action="cycle-fps">${t('Frame rate: {cap}', { cap: state.fpsCap ? `${state.fpsCap} FPS` : t('Unlimited') })} ↻</button>`),

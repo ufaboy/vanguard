@@ -5885,8 +5885,14 @@ export class ModelFactory extends TextureGenerator {
     return markOwned(group, { materials: false });
   }
 
-  createOutdoorPerimeter() {
-    return createMountainPerimeter((GRID_SIZE * TILE_SIZE) / 2, { lowQuality: this.isSoftwareGl });
+  createOutdoorPerimeter({ quality = 'high' } = {}) {
+    const effectiveQuality = this.isSoftwareGl ? 'low' : quality;
+    const anisotropy = Math.min(4, this.renderer?.capabilities?.getMaxAnisotropy?.() || 1);
+    return createMountainPerimeter((GRID_SIZE * TILE_SIZE) / 2, {
+      lowQuality: effectiveQuality === 'low',
+      quality: effectiveQuality,
+      anisotropy,
+    });
   }
 
   /** Lightweight thematic 3D silhouettes placed behind the far edges of the arena. */

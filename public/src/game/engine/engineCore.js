@@ -816,7 +816,7 @@ export class TankGameEngine {
     this.groundMesh.add(this.legacyGroundDecal);
     this.scene.add(this.groundMesh);
 
-    this.perimeterMesh = this.modelFactory.createOutdoorPerimeter();
+    this.perimeterMesh = this.modelFactory.createOutdoorPerimeter({ quality: this.quality });
     this.scene.add(this.perimeterMesh);
   }
 
