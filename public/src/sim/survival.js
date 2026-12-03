@@ -42,7 +42,7 @@ export const SURVIVAL_CONFIG = Object.freeze({
   HELICOPTER_RAID_FIRST_SEC: 240.0,
   HELICOPTER_RAID_INTERVAL_SEC: 180.0,
   INTERMISSION_SEC: 15.0,
-  EARLY_CALL_BONUS: 150,
+  EARLY_CALL_BONUS: 400,
   WAVE_BASE_REWARD: 250,
   WAVE_STEP_REWARD: 50,
   BOSS_WAVE_BONUS: 600,
@@ -68,7 +68,6 @@ const SURVIVAL_BOSSES = Object.freeze({
       EnemyClass.ENGINEER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
     ],
   }),
   HYDRA: Object.freeze({
@@ -83,7 +82,6 @@ const SURVIVAL_BOSSES = Object.freeze({
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.SCOUT,
     ],
   }),
   INFERNO: Object.freeze({
@@ -97,7 +95,6 @@ const SURVIVAL_BOSSES = Object.freeze({
       EnemyClass.ARMOR,
       EnemyClass.SAPPER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.SCOUT,
       EnemyClass.STANDARD,
     ],
   }),
@@ -112,7 +109,6 @@ const SURVIVAL_BOSSES = Object.freeze({
       EnemyClass.ENGINEER,
       EnemyClass.STRIKER,
       EnemyClass.STEALTH,
-      EnemyClass.ARMOR,
       EnemyClass.HOWITZER,
       EnemyClass.FLAMETHROWER,
     ],
@@ -126,7 +122,6 @@ const WAVE_PRESETS = Object.freeze({
     roster: [
       EnemyClass.SCOUT,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
       EnemyClass.SCOUT,
@@ -137,7 +132,6 @@ const WAVE_PRESETS = Object.freeze({
     roster: [
       EnemyClass.STANDARD,
       EnemyClass.ARMOR,
-      EnemyClass.SCOUT,
       EnemyClass.ENGINEER,
       EnemyClass.STANDARD,
       EnemyClass.SAPPER,
@@ -150,7 +144,6 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOVER,
       EnemyClass.HOVER,
       EnemyClass.HOWITZER,
-      EnemyClass.STANDARD,
       EnemyClass.FLAMETHROWER,
       EnemyClass.SCOUT,
       EnemyClass.STANDARD,
@@ -161,14 +154,13 @@ const WAVE_PRESETS = Object.freeze({
     title: N_('HEAVY BREACHERS'),
     roster: [
       EnemyClass.ARMOR,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.SAPPER,
       EnemyClass.STRIKER,
       EnemyClass.STANDARD,
       EnemyClass.ENGINEER,
       EnemyClass.HOWITZER,
-      EnemyClass.SCOUT,
     ],
   },
   5: {
@@ -177,13 +169,12 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.JAMMER,
       EnemyClass.STEALTH,
       EnemyClass.STRIKER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.HOVER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
     ],
   },
   6: {
@@ -198,8 +189,7 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.SAPPER,
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
-      EnemyClass.ARMOR,
-      EnemyClass.SCOUT,
+      EnemyClass.STANDARD,
     ],
   },
   7: {
@@ -211,12 +201,11 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOVER,
       EnemyClass.ENGINEER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.SAPPER,
       EnemyClass.HOWITZER,
       EnemyClass.STANDARD,
-      EnemyClass.SCOUT,
     ],
   },
   9: {
@@ -229,12 +218,11 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.ENGINEER,
       EnemyClass.HOWITZER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
       EnemyClass.HOVER,
-      EnemyClass.SCOUT,
     ],
   },
   10: {
@@ -248,12 +236,11 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOVER,
       EnemyClass.STRIKER,
       EnemyClass.FLAMETHROWER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.HOWITZER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
-      EnemyClass.ENGINEER,
     ],
   },
   11: {
@@ -268,11 +255,10 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.STEALTH,
       EnemyClass.FLAMETHROWER,
       EnemyClass.HOWITZER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.SAPPER,
       EnemyClass.STRIKER,
       EnemyClass.KAMIKAZE,
-      EnemyClass.HOVER,
     ],
   },
   12: {
@@ -280,19 +266,18 @@ const WAVE_PRESETS = Object.freeze({
     roster: [
       EnemyClass.ARMOR,
       EnemyClass.ENGINEER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.STRIKER,
       EnemyClass.JAMMER,
       EnemyClass.HOWITZER,
       EnemyClass.STEALTH,
       EnemyClass.FLAMETHROWER,
       EnemyClass.HOVER,
-      EnemyClass.ARMOR,
+      EnemyClass.STANDARD,
       EnemyClass.ENGINEER,
       EnemyClass.KAMIKAZE,
       EnemyClass.STRIKER,
       EnemyClass.SAPPER,
-      EnemyClass.HOWITZER,
     ],
   },
   13: {
@@ -307,7 +292,6 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.KAMIKAZE,
-      EnemyClass.STRIKER,
       EnemyClass.STEALTH,
       EnemyClass.ARMOR,
       EnemyClass.HOVER,
@@ -333,7 +317,6 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.ENGINEER,
       EnemyClass.STEALTH,
       EnemyClass.HOWITZER,
-      EnemyClass.ARMOR,
       EnemyClass.HOVER,
       EnemyClass.SAPPER,
     ],
@@ -358,7 +341,7 @@ const ESCALATION_POOL = Object.freeze([
 /** Generated regular waves: +2 tanks per wave until the hold ends, then `OVERTIME_WAVE_GROWTH`. */
 function escalationWaveSize(wave) {
   const holdWaves = Math.round(SURVIVAL_CONFIG.HOLD_DURATION_SEC / SURVIVAL_CONFIG.WAVE_INTERVAL_SEC);
-  const sizeAt = (w) => 16 + (w - 15) * 2;
+  const sizeAt = (w) => 15 + (w - 15) * 2;
   if (wave < holdWaves) return sizeAt(wave);
   return sizeAt(holdWaves - 1) + (wave - holdWaves) * SURVIVAL_CONFIG.OVERTIME_WAVE_GROWTH;
 }
