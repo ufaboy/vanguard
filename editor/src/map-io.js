@@ -11,7 +11,6 @@ const MAP_COLLECTIONS = [
   {
     label: 'Survival',
     staticFiles: [
-      'maps/survival/iron-crucible.json',
       'maps/survival/paris-last-stand.json',
     ],
   },
