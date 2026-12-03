@@ -566,4 +566,5 @@ export default {
   "{name} — ALL CARGO ON THE BARGE ({n}/3)": "{name} — TOUTE LA CARGAISON SUR LA BARGE ({n}/3)",
   "MANIFEST": "MANIFESTE",
   "CONTRACT COMPLETION": "CONTRAT ACCOMPLI",
+  "✓ Completed": "✓ Accompli",
 };

@@ -25,6 +25,7 @@ const MODES = {
   water: { script: 'water-smoke.js', output: 'water-smoke' },
   ice: { script: 'water-smoke.js', output: 'ice-smoke', query: '?surface=ice' },
   hero: { script: 'home-art.js', output: 'home-art' },
+  'contracts-art': { script: 'contracts-art.js', output: 'contracts-art', site: 'battlefield.html', replace: './src/main.js', query: '?mission=contract-last-cargo', shot: false },
   home: { script: 'home-smoke.js', output: 'home-smoke', site: 'index.html', shot: 'home' },
   garage: { script: 'garage-smoke.js', output: 'garage-smoke', site: 'battlefield.html', replace: './src/main.js', query: MISSION_1, shot: 'garage' },
 };
