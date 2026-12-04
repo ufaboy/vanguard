@@ -615,8 +615,8 @@ export class PlayerController {
       const rawZ = -inFwd;
       const cosA = Math.cos(quadrantOffset);
       const sinA = Math.sin(quadrantOffset);
-      const moveX = rawX * cosA - rawZ * sinA;
-      const moveZ = rawX * sinA + rawZ * cosA;
+      const moveX = rawX * cosA + rawZ * sinA;
+      const moveZ = -rawX * sinA + rawZ * cosA;
 
       const desiredHullAngle = Math.atan2(moveX, moveZ);
       const surfTurn = !canHover && !allTerrain ? (engine.currentSurface?.turnMultiplier || 1.0) : 1.0;
