@@ -262,7 +262,7 @@ export function updateMountainPerimeterQuality(group, { quality = 'high', lowQua
       uniforms.uTexReady.value = 1;
     }
 
-    floorMat.color.set('#ffffff');
+    floorMat.color.set('#787a74');
     floorMat.map = tex.groundAlbedo;
     floorMat.normalMap = tier === 'high' ? tex.groundNormal : null;
     floorMat.roughnessMap = tier === 'high' ? tex.groundRoughness : null;
@@ -322,9 +322,9 @@ export function createMountainPerimeter(halfSpan, { lowQuality = false, quality 
   }
   for (let row = 0; row < steps; row++) for (let col = 0; col < steps; col++) {
     const x0 = -extent + col * step, z0 = -extent + row * step;
-    // Omit every quad touching the arena, including its three-unit clear margin.
-    if (x0 < halfSpan + 3 && x0 + step > -halfSpan - 3
-      && z0 < halfSpan + 3 && z0 + step > -halfSpan - 3) continue;
+    // Omit only quads strictly inside the playable arena; toe keeps [halfSpan, halfSpan + 3] flat.
+    if (x0 < halfSpan - 0.01 && x0 + step > -halfSpan + 0.01
+      && z0 < halfSpan - 0.01 && z0 + step > -halfSpan + 0.01) continue;
     const a = row * (steps + 1) + col, b = a + 1, d = a + steps + 1, c = d + 1;
     indices.push(a, d, b, b, d, c);
   }

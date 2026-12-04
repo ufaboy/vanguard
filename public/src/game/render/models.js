@@ -6221,19 +6221,6 @@ export class ModelFactory extends TextureGenerator {
       }
     });
 
-    // Low ground-level curb markers along front edges (never occlude the arena)
-    for (let pos = -halfSpan + 5 + rng() * 4; pos <= halfSpan - 5; pos += 8.5 + rng() * 6.5) {
-      const curbS = new THREE.Mesh(this.sharedGeometry('BoxGeometry', 1.8, 0.24, 0.45), m.curb);
-      curbS.position.set(pos, 0.12, halfSpan + 2.0 + rng() * 0.9);
-      group.add(curbS);
-    }
-    for (let pos = -halfSpan + 5 + rng() * 4; pos <= halfSpan - 5; pos += 8.5 + rng() * 6.5) {
-      const curbE = new THREE.Mesh(this.sharedGeometry('BoxGeometry', 1.8, 0.24, 0.45), m.curb);
-      curbE.position.set(halfSpan + 2.0 + rng() * 0.9, 0.12, pos);
-      curbE.rotation.y = Math.PI / 2;
-      group.add(curbE);
-    }
-
     return markOwned(group, { materials: false });
   }
 
