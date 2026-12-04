@@ -288,12 +288,9 @@ export class DefenseTurretsController {
       cell.surfaceMesh = null;
     }
     setCellObject(cell, null);
-    setCellSurface(cell, TileType.SAND);
+    setCellSurface(cell, TileType.ASH);
     cell.hp = 0;
-    const sandMesh = engine.modelFactory.createSandBlock(turret.x, turret.z);
-    engine.mapGroup.add(sandMesh);
-    cell.mesh = sandMesh;
-    cell.surfaceMesh = sandMesh;
+    engine.setGroundSplatCell?.(cell.row, cell.col, TileType.ASH);
     engine.tileBatcher?.sync();
   }
 }

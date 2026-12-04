@@ -198,7 +198,9 @@ function applyLandmarkFinish(material) {
   if (!material || material.userData?.landmarkFinishApplied) return material;
   material.userData ||= {};
   material.userData.landmarkFinishApplied = true;
+  const untextured = material.map ? 0.0 : 1.0;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uLmUntextured = { value: untextured };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -222,6 +224,7 @@ function applyLandmarkFinish(material) {
         '#include <common>',
         `
       #include <common>
+      uniform float uLmUntextured;
       varying vec3 vLandmarkWorld;
       varying vec3 vLandmarkNormal;
       float lmHash(vec3 p) {
@@ -243,9 +246,9 @@ function applyLandmarkFinish(material) {
     `
       )
       .replace(
-        '#include <map_fragment>',
+        '#include <color_fragment>',
         `
-      #include <map_fragment>
+      #include <color_fragment>
       vec3 wp = vLandmarkWorld;
       vec3 wn = abs(normalize(vLandmarkNormal));
       // Triplanar horizontal coordinate along wall face
@@ -257,15 +260,25 @@ function applyLandmarkFinish(material) {
       float colIdx = floor((wallU + mod(rowIdx, 2.0) * 0.34) / blockW);
       float colFrac = fract((wallU + mod(rowIdx, 2.0) * 0.34) / blockW);
 
-      // Identify stone/masonry vs glass/emissive/gold by colour saturation & channel balance
+      // Identify stone/masonry vs glass/emissive/gold AFTER vertex colors are applied
       float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
       float maxC = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
       float minC = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
       float sat = (maxC - minC) / max(maxC, 0.001);
-      bool isMasonry = sat < 0.36 && lum > 0.14 && lum < 0.92 && wn.y < 0.75;
+      bool isStoneTone = sat < 0.42 && lum > 0.10 && lum < 0.96;
+      bool isMasonry = isStoneTone && wn.y < 0.75;
+      bool isTopStone = isStoneTone && wn.y >= 0.75;
+
+      // Ground overly bright untextured vertex-colored limestone/travertine into weathered stone
+      if (uLmUntextured > 0.5 && isStoneTone) {
+        float brightExcess = smoothstep(0.28, 0.85, lum);
+        diffuseColor.rgb *= (1.0 - brightExcess * 0.34) * 0.86;
+      }
 
       float fineGrain = lmNoise(wp * 6.5) * 0.5 + lmNoise(wp * 15.0) * 0.5;
       float weather = lmNoise(wp * vec3(0.9, 0.45, 0.9) + 11.7);
+      float broadWear = lmNoise(wp * 1.4 + 3.1);
+      float detailBoost = mix(1.0, 1.45, uLmUntextured);
 
       if (isMasonry) {
         float fwH = fwidth(wp.y / courseH);
@@ -273,22 +286,34 @@ function applyLandmarkFinish(material) {
         float mortarH = (1.0 - smoothstep(0.0, max(0.08, fwH * 1.25), min(rowFrac, 1.0 - rowFrac))) * (1.0 - smoothstep(0.18, 0.45, fwH));
         float mortarV = (1.0 - smoothstep(0.0, max(0.05, fwV * 1.25), min(colFrac, 1.0 - colFrac))) * (1.0 - smoothstep(0.18, 0.45, fwV));
         float mortar = max(mortarH, mortarV);
-        float blockTone = (lmHash(vec3(colIdx, rowIdx, floor((wn.x > wn.z ? wp.x : wp.z) * 2.0))) - 0.5) * 0.11;
-        diffuseColor.rgb *= (1.0 + blockTone + (fineGrain - 0.5) * 0.09);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.74, mortar * 0.65);
+        float blockTone = (lmHash(vec3(colIdx, rowIdx, floor((wn.x > wn.z ? wp.x : wp.z) * 2.0))) - 0.5) * 0.11 * detailBoost;
+        diffuseColor.rgb *= (1.0 + blockTone + (fineGrain - 0.5) * 0.10 * detailBoost + (broadWear - 0.5) * 0.08 * uLmUntextured);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(0.74, 0.66, uLmUntextured), mortar * mix(0.65, 0.78, uLmUntextured));
+      } else if (isTopStone) {
+        // Weathered coping/roof stone slabs on horizontal faces
+        float slabS = 0.85;
+        vec2 slabIdx = floor(wp.xz / slabS);
+        vec2 slabFrac = fract(wp.xz / slabS);
+        vec2 fwS = fwidth(wp.xz / slabS);
+        float seamX = (1.0 - smoothstep(0.0, max(0.06, fwS.x * 1.25), min(slabFrac.x, 1.0 - slabFrac.x))) * (1.0 - smoothstep(0.18, 0.45, fwS.x));
+        float seamZ = (1.0 - smoothstep(0.0, max(0.06, fwS.y * 1.25), min(slabFrac.y, 1.0 - slabFrac.y))) * (1.0 - smoothstep(0.18, 0.45, fwS.y));
+        float slabSeam = max(seamX, seamZ);
+        float slabTone = (lmHash(vec3(slabIdx, floor(wp.y * 2.0))) - 0.5) * 0.10 * detailBoost;
+        diffuseColor.rgb *= (1.0 + slabTone + (fineGrain - 0.5) * 0.11 * detailBoost + (broadWear - 0.5) * 0.10);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72, slabSeam * mix(0.45, 0.68, uLmUntextured));
       } else {
         diffuseColor.rgb *= (0.95 + fineGrain * 0.10);
       }
 
       // Subtle rain-streak patina and ground-contact dampness
-      float rainStreak = smoothstep(0.45, 0.85, weather) * 0.08 * (1.0 - wn.y);
+      float rainStreak = smoothstep(0.45, 0.85, weather) * mix(0.08, 0.14, uLmUntextured) * (1.0 - wn.y);
       diffuseColor.rgb *= (1.0 - rainStreak);
-      float groundDamp = (1.0 - smoothstep(0.04, 0.68, wp.y)) * (0.07 + weather * 0.12);
+      float groundDamp = (1.0 - smoothstep(0.04, 0.68, wp.y)) * (mix(0.07, 0.11, uLmUntextured) + weather * mix(0.12, 0.16, uLmUntextured));
       diffuseColor.rgb *= (1.0 - groundDamp);
     `
       );
   };
-  material.customProgramCacheKey = () => 'paris-landmark-finish-v1';
+  material.customProgramCacheKey = () => 'paris-landmark-finish-v2';
   material.needsUpdate = true;
   return material;
 }

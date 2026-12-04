@@ -74,7 +74,7 @@ export class PowerupsController {
       let pz = z + Math.sin(angle) * radius;
       const g = engine.worldToGrid?.(px, pz);
       const cell = g ? engine.grid?.[g.row]?.[g.col] : null;
-      if (!cell || ![TileType.GROUND, TileType.ICE, TileType.SAND, TileType.ROAD, TileType.CRATER, TileType.SNOW, TileType.GRAVEL, TileType.MUD, TileType.PAVERS, TileType.GRASS, TileType.STONE].includes(cell.type)) {
+      if (!cell || ![TileType.GROUND, TileType.ICE, TileType.SAND, TileType.ASH, TileType.ROAD, TileType.CRATER, TileType.SNOW, TileType.GRAVEL, TileType.MUD, TileType.PAVERS, TileType.GRASS, TileType.STONE].includes(cell.type)) {
         px = x;
         pz = z;
       }
@@ -165,6 +165,7 @@ export class PowerupsController {
       TileType.ICE,
       TileType.ROAD,
       TileType.SAND,
+      TileType.ASH,
       TileType.GRASS,
       TileType.STONE,
       TileType.RUBBLE,

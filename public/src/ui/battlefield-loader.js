@@ -284,6 +284,7 @@ function drawSectorMinimap(canvas, sector) {
       else if (surf === TileType.PAVERS) color = '#64748b';
       else if (surf === TileType.GRAVEL) color = '#78716c';
       else if (surf === TileType.SAND) color = '#856434';
+      else if (surf === TileType.ASH) color = '#3f3a36';
       else if (surf === TileType.MUD) color = '#713f12';
       else if (surf === TileType.TRENCH) color = '#1c1917';
       else if (surf === TileType.SWAMP) color = '#3f6212';

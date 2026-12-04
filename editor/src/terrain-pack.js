@@ -22,6 +22,7 @@ const TILE_TO_SURFACE_NAME = new Map([
   [TileType.MUD, 'mud'],
   [TileType.PAVERS, 'pavers'],
   [TileType.OIL_SLICK, 'oil'],
+  [TileType.ASH, 'ash'],
 ]);
 
 const TILE_TO_OBJECT_NAME = new Map([

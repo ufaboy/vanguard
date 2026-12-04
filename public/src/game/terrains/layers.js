@@ -25,6 +25,7 @@ const SURFACE_TILE_SET = new Set([
   TileType.MUD,
   TileType.PAVERS,
   TileType.OIL_SLICK,
+  TileType.ASH,
 ]);
 
 const WALL_TILE_SET = new Set([
@@ -65,6 +66,7 @@ const DRY_SOLID_SURFACES = new Set([
   TileType.SNOW,
   TileType.GRAVEL,
   TileType.PAVERS,
+  TileType.ASH,
 ]);
 
 const FACILITY_SURFACES = new Set([
@@ -74,6 +76,7 @@ const FACILITY_SURFACES = new Set([
   TileType.SNOW,
   TileType.GRAVEL,
   TileType.PAVERS,
+  TileType.ASH,
 ]);
 
 const FOREST_SURFACES = new Set([
@@ -94,6 +97,7 @@ const BARREL_SURFACES = new Set([
   TileType.MUD,
   TileType.PAVERS,
   TileType.OIL_SLICK,
+  TileType.ASH,
 ]);
 
 const BRIDGE_SURFACES = new Set([
@@ -208,6 +212,7 @@ const TILE_TYPE_TO_CONFIG = Object.freeze({
   [TileType.GRAVEL]: SURFACE_CONFIGS[SURFACE_TYPES.GRAVEL],
   [TileType.MUD]: SURFACE_CONFIGS[SURFACE_TYPES.MUD],
   [TileType.PAVERS]: SURFACE_CONFIGS[SURFACE_TYPES.PAVERS],
+  [TileType.ASH]: SURFACE_CONFIGS[SURFACE_TYPES.ASH],
 });
 
 /** Catalog config for a numeric TileType, or null for unknown types. */

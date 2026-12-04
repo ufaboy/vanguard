@@ -528,7 +528,7 @@ export class PlayerController {
     });
     engine.onWater = currentCell?.type === TileType.WATER;
     engine.onIce = !canHover && !allTerrain && currentCell?.type === TileType.ICE;
-    engine.onSand = !canHover && !allTerrain && currentCell?.type === TileType.SAND;
+    engine.onSand = !canHover && !allTerrain && (currentCell?.type === TileType.SAND || currentCell?.type === TileType.ASH);
     // Traction of the cell's surface and object layers (SURFACE_CONFIGS), e.g. a crater on a road.
     const allTerrainSpeedMultiplier = engine.playerStats.allTerrainSpeedMultiplier ?? 1.0;
     const tileMove = cellMovement(currentCell, { allTerrain, allTerrainSpeedMultiplier, canHover });
@@ -615,8 +615,8 @@ export class PlayerController {
       const rawZ = -inFwd;
       const cosA = Math.cos(quadrantOffset);
       const sinA = Math.sin(quadrantOffset);
-      const moveX = rawX * cosA - rawZ * sinA;
-      const moveZ = rawX * sinA + rawZ * cosA;
+      const moveX = rawX * cosA + rawZ * sinA;
+      const moveZ = -rawX * sinA + rawZ * cosA;
 
       const desiredHullAngle = Math.atan2(moveX, moveZ);
       const surfTurn = !canHover && !allTerrain ? (engine.currentSurface?.turnMultiplier || 1.0) : 1.0;

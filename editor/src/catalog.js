@@ -18,6 +18,7 @@ function sortPalette(items) {
 export const SURFACES = sortPalette([
   { tile: TileType.GROUND, char: '.', name: 'Ground', color: '#64748b' },
   { tile: TileType.SAND, char: 'S', name: 'Sand', color: '#eab308' },
+  { tile: TileType.ASH, char: 'a', name: 'Scorched Ash', color: '#3f3a36' },
   { tile: TileType.SNOW, char: '*', name: 'Snow', color: '#e2e8f0' },
   { tile: TileType.WATER, char: 'W', name: 'Water', color: '#0284c7' },
   { tile: TileType.ICE, char: 'I', name: 'Ice', color: '#bae6fd' },
@@ -107,6 +108,7 @@ export const SURFACE_CHAR_TO_TILE = {
   '*': TileType.SNOW,
   S: TileType.SAND,
   N: TileType.SAND,
+  a: TileType.ASH,
   '^': TileType.STONE,
   V: TileType.GRASS,
   m: TileType.MUD,

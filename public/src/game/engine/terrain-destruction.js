@@ -33,6 +33,7 @@ const SAND_PROOF_OBJECTS = new Set([
 const FLOODABLE_SURFACES = new Set([
   TileType.EMPTY,
   TileType.SAND,
+  TileType.ASH,
   TileType.ROAD,
   TileType.GRASS,
   TileType.STONE,
@@ -87,7 +88,7 @@ export class TerrainDestructionController {
     const { engine } = this;
     if (!cell) return;
     syncCellType(cell);
-    if (cell.surface === TileType.SAND && cell.object == null) return;
+    if (cell.surface === TileType.ASH && cell.object == null) return;
     if (SAND_PROOF_OBJECTS.has(cell.object)) return;
     if (cell.type === TileType.FOREST && engine.burningForests?.length) {
       const idx = engine.burningForests.findIndex((bf) => bf.cell === cell);
@@ -112,17 +113,11 @@ export class TerrainDestructionController {
       engine.blocksDestroyed = (engine.blocksDestroyed || 0) + 1;
     }
     cell.object = null;
-    cell.surface = TileType.SAND;
+    cell.surface = TileType.ASH;
     syncCellType(cell);
     cell.hp = 0;
     cell.subMeshes = undefined;
-    if (engine.modelFactory?.createSandBlock && engine.mapGroup) {
-      const pos = engine.gridToWorld(cell.row, cell.col);
-      const sandMesh = engine.modelFactory.createSandBlock(pos.x, pos.z);
-      engine.mapGroup.add(sandMesh);
-      cell.surfaceMesh = sandMesh;
-      cell.mesh = sandMesh;
-    }
+    engine.setGroundSplatCell?.(cell.row, cell.col, TileType.ASH);
   }
 
   damageEnemyBase(cell, dmg, hitX, hitZ) {
@@ -680,13 +675,7 @@ export class TerrainDestructionController {
     cell.surface = TileType.SWAMP;
     syncCellType(cell);
     cell.hp = 0;
-    if (engine.modelFactory?.createSwampBlock && engine.mapGroup) {
-      const pos = engine.gridToWorld(cell.row, cell.col);
-      const swampMesh = engine.modelFactory.createSwampBlock(pos.x, pos.z);
-      engine.mapGroup.add(swampMesh);
-      cell.surfaceMesh = swampMesh;
-      cell.mesh = swampMesh;
-    }
+    engine.setGroundSplatCell?.(cell.row, cell.col, TileType.SWAMP);
   }
 
   /** Converts a melted ICE cell into WATER. */
@@ -703,6 +692,7 @@ export class TerrainDestructionController {
     cell.surface = TileType.WATER;
     syncCellType(cell);
     cell.hp = 0;
+    engine.setGroundSplatCell?.(cell.row, cell.col, TileType.EMPTY);
   }
 
   /** Rebuilds the continuous water / ice surface meshes after thermobaric phase changes. */

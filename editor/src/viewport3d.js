@@ -9,6 +9,8 @@ import { computeBridgeLayout } from './bridge-layout.js';
 import { BUILDING_MAX_HP } from '/public/src/game/terrains/building-models.js';
 import { normalizeDecoration } from '/public/src/game/render/decoration.js';
 import { createUrbanGroundTexture } from '/public/src/game/terrains/urban-ground.js';
+import { applyGroundSurfaceFinish } from '/public/src/game/terrains/ground-finish.js';
+import { createGroundSplatAtlas, GroundSplatMap } from '/public/src/game/terrains/ground-splat.js';
 import { GRID_SIZE, TILE_SIZE } from './catalog.js';
 
 export function gridToWorld(row, col, size = GRID_SIZE) {
@@ -62,7 +64,19 @@ export class Viewport3D {
     const arenaSpan = GRID_SIZE * TILE_SIZE;
     const groundGeo = new THREE.PlaneGeometry(arenaSpan, arenaSpan);
     groundGeo.rotateX(-Math.PI / 2);
-    this.groundMat = new THREE.MeshStandardMaterial({ color: 0x687478, roughness: 0.92, metalness: 0.05 });
+    this.groundSplatAtlas = createGroundSplatAtlas();
+    this.groundSplatMap = new GroundSplatMap(GRID_SIZE);
+    this.groundMat = applyGroundSurfaceFinish(
+      new THREE.MeshStandardMaterial({ color: 0x687478, roughness: 0.92, metalness: 0.05 }),
+      {
+        splatAtlas: this.groundSplatAtlas,
+        splatA: this.groundSplatMap.splatA,
+        splatB: this.groundSplatMap.splatB,
+        arenaSpan,
+        patternSpan: TILE_SIZE * 4,
+        gridSize: GRID_SIZE,
+      }
+    );
     this.groundMesh = new THREE.Mesh(groundGeo, this.groundMat);
     this.groundMesh.position.y = -0.02;
     this.scene.add(this.groundMesh);
@@ -367,6 +381,7 @@ export class Viewport3D {
 
   rebuildAll() {
     if (!this.state) return;
+    this.groundSplatMap?.setFromSector({ surfaceGrid: this.state.surfaceGrid });
     this.surfaceGroup.clear();
     this.objectGroup.clear();
     this.rebuildRailCurves();
@@ -382,8 +397,8 @@ export class Viewport3D {
         this.updateCell(r, c, false);
       }
     }
-    this.rebuildMarkers();
     this.rebuildLandmarks();
+    this.rebuildMarkers();
     this.rebuildBridges();
     this.rebuildRailBridges();
     this.rebuildTurrets();
@@ -559,6 +574,7 @@ export class Viewport3D {
     const { x, z } = gridToWorld(r, c, size);
     const surface = this.state.surfaceGrid[r][c];
     const object = this.state.objectGrid[r][c];
+    this.groundSplatMap?.setCell(r, c, surface);
 
     // Surface mesh
     let sMesh = null;
@@ -575,20 +591,6 @@ export class Viewport3D {
     } else if (surface === TileType.ICE) {
       sMesh = new THREE.Mesh(this.waterGeo, this.iceMat);
       sMesh.position.set(x, 0.01, z);
-    } else if (surface === TileType.SAND && this.modelFactory.createSandBlock) {
-      sMesh = this.modelFactory.createSandBlock(x, z);
-    } else if (surface === TileType.GRASS && this.modelFactory.createGrassBlock) {
-      sMesh = this.modelFactory.createGrassBlock(x, z);
-    } else if (surface === TileType.STONE && this.modelFactory.createStoneBlock) {
-      sMesh = this.modelFactory.createStoneBlock(x, z);
-    } else if (surface === TileType.SWAMP && this.modelFactory.createSwampBlock) {
-      sMesh = this.modelFactory.createSwampBlock(x, z);
-    } else if (surface === TileType.SNOW && this.modelFactory.createSnowBlock) {
-      sMesh = this.modelFactory.createSnowBlock(x, z);
-    } else if (surface === TileType.GRAVEL && this.modelFactory.createGravelBlock) {
-      sMesh = this.modelFactory.createGravelBlock(x, z);
-    } else if (surface === TileType.MUD && this.modelFactory.createMudBlock) {
-      sMesh = this.modelFactory.createMudBlock(x, z);
     } else if (surface === TileType.PAVERS && this.modelFactory.createPaversBlock) {
       sMesh = this.modelFactory.createPaversBlock(x, z);
     } else if (surface === TileType.TRENCH && this.modelFactory.createTrenchBlock) {
@@ -854,8 +856,9 @@ export class Viewport3D {
       }
     }
 
-    if (this.modelFactory.landmarkModels) {
-      for (const sign of this.state.mineSigns || []) {
+    if (this.modelFactory.landmarkModels && (this.state.mineSigns || []).length > 0) {
+      this.modelFactory.landmarkModels.ensureLoaded?.(['MINE_SIGN']);
+      for (const sign of this.state.mineSigns) {
         const signPos = gridToWorld(sign.row, sign.col, this.state.size);
         const signMesh = this.modelFactory.landmarkModels.create('MINE_SIGN');
         signMesh.position.set(signPos.x, 0, signPos.z);

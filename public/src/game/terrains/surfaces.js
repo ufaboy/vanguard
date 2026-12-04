@@ -40,6 +40,7 @@ export const TileType = Object.freeze({
   GRAVEL: 34,
   MUD: 35,
   PAVERS: 36,
+  ASH: 37,
 });
 
 export const SURFACE_TYPES = Object.freeze({
@@ -81,6 +82,7 @@ export const SURFACE_TYPES = Object.freeze({
   GRAVEL: 'GRAVEL',
   MUD: 'MUD',
   PAVERS: 'PAVERS',
+  ASH: 'ASH',
 });
 
 /** Master configuration, characteristics, and descriptions for all surface and obstacle types. */
@@ -424,6 +426,36 @@ export const SURFACE_CONFIGS = Object.freeze({
     brakingDrag: 18.0,
     description:
       'Granular scorched sand remaining after incinerated woodland. Reduces movement speed by 22% for conventional chassis. CH4 Active All-Terrain traverses at 80% speed, while CH5 Articulated Quad-Tracks and hover units cross with zero penalty.',
+    specs: Object.freeze([
+      Object.freeze({ label: 'PASSABILITY', value: 'All vehicles' }),
+      Object.freeze({ label: 'TRACTION', value: '78% speed (CH4 80%, CH5 / Hover immune)' }),
+      Object.freeze({ label: 'OPTICAL COVER', value: 'None (exposed)' }),
+    ]),
+  }),
+
+  [SURFACE_TYPES.ASH]: Object.freeze({
+    id: 'tile_ash',
+    surfaceType: SURFACE_TYPES.ASH,
+    tileId: TileType.ASH,
+    code: 'TILE-ASH',
+    name: 'Scorched Ash Ground',
+    role: 'Charred Burnout Terrain',
+    accentHex: '#3F3A36',
+    destructible: false,
+    maxHP: 0,
+    passableByTracks: true,
+    passableByHover: true,
+    blocksProjectiles: false,
+    blocksLineOfSight: false,
+    speedMultiplier: 0.78,
+    accelMultiplier: 0.75,
+    turnMultiplier: 0.82,
+    brakeMultiplier: 0.85,
+    hudLabel: 'Scorched Ash',
+    acceleration: 16.5,
+    brakingDrag: 18.0,
+    description:
+      'Dry charred earth, ash, and cinders left behind by burned woodland or thermobaric strikes. Reduces movement speed by 22% for conventional chassis. CH4 Active All-Terrain traverses at 80% speed, while CH5 Articulated Quad-Tracks and hover units cross with zero penalty.',
     specs: Object.freeze([
       Object.freeze({ label: 'PASSABILITY', value: 'All vehicles' }),
       Object.freeze({ label: 'TRACTION', value: '78% speed (CH4 80%, CH5 / Hover immune)' }),
@@ -1080,6 +1112,7 @@ export const SURFACE_CATALOG = Object.freeze([
   SURFACE_CONFIGS[SURFACE_TYPES.GRASS],
   SURFACE_CONFIGS[SURFACE_TYPES.SNOW],
   SURFACE_CONFIGS[SURFACE_TYPES.MUD],
+  SURFACE_CONFIGS[SURFACE_TYPES.ASH],
   SURFACE_CONFIGS[SURFACE_TYPES.STONE],
   SURFACE_CONFIGS[SURFACE_TYPES.RAIL],
   SURFACE_CONFIGS[SURFACE_TYPES.SWAMP],
