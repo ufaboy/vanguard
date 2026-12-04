@@ -27,34 +27,43 @@ function makeRng(initialSeed) {
   };
 }
 
+function wrapDraw(size, fn) {
+  for (const ox of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      fn(ox, oy);
+    }
+  }
+}
+
+function drawSoftBlotch(ctx, x, y, r, innerColor, size) {
+  wrapDraw(size, (ox, oy) => {
+    const cx = x + ox;
+    const cy = y + oy;
+    if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) return;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, innerColor);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  });
+}
+
 function drawGrassSlot(ctx, size) {
   ctx.fillStyle = '#314a28';
   ctx.fillRect(0, 0, size, size);
   const rand = makeRng(7711);
-  const wrapDraw = (fn) => {
-    for (const ox of [-size, 0, size]) {
-      for (const oy of [-size, 0, size]) {
-        fn(ox, oy);
-      }
-    }
-  };
 
   // Subtle soil/clover patches for natural tonal depth
   for (let i = 0; i < 85; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const r = 10 + rand() * 24;
+    const r = 12 + rand() * 26;
     const fill = i % 5 === 0
-      ? 'rgba(54, 48, 32, 0.28)'
+      ? 'rgba(54, 48, 32, 0.30)'
       : i % 2 === 0
-        ? 'rgba(68, 102, 48, 0.36)'
-        : 'rgba(36, 56, 28, 0.38)';
-    wrapDraw((ox, oy) => {
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.arc(px + ox, py + oy, r, 0, Math.PI * 2);
-      ctx.fill();
-    });
+        ? 'rgba(68, 102, 48, 0.34)'
+        : 'rgba(34, 54, 26, 0.38)';
+    drawSoftBlotch(ctx, px, py, r, fill, size);
   }
 
   // Multi-tone directional grass blade tufts
@@ -62,7 +71,8 @@ function drawGrassSlot(ctx, size) {
     const px = rand() * size;
     const py = rand() * size;
     const blades = 2 + (i % 3);
-    wrapDraw((ox, oy) => {
+    wrapDraw(size, (ox, oy) => {
+      if (px + ox < -10 || px + ox > size + 10 || py + oy < -10 || py + oy > size + 10) return;
       for (let b = 0; b < blades; b++) {
         const lean = (b - 1) * 2.2 + (rand() - 0.5) * 1.4;
         const h = 4 + rand() * 4;
@@ -88,35 +98,40 @@ function drawGravelSlot(ctx, size) {
   for (let i = 0; i < 65; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const r = 8 + rand() * 18;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(102, 98, 90, 0.24)' : 'rgba(62, 60, 54, 0.28)';
-    ctx.beginPath();
-    ctx.arc(px, py, r, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 10 + rand() * 20;
+    const fill = i % 2 === 0 ? 'rgba(102, 98, 90, 0.24)' : 'rgba(54, 52, 46, 0.28)';
+    drawSoftBlotch(ctx, px, py, r, fill, size);
   }
-  // Multi-scale pebbles with drop shadow + lit top-left facet
-  for (let i = 0; i < 720; i++) {
+  // Multi-scale pebbles with drop shadow + lit top-left facet (wrapped across tile borders)
+  for (let i = 0; i < 680; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const rx = 1.6 + rand() * 2.4;
     const ry = 1.2 + rand() * 1.8;
     const ang = rand() * Math.PI;
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(ang);
-    ctx.fillStyle = 'rgba(28, 27, 24, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(0.8, 0.9, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = i % 3 === 0 ? '#948f83' : i % 3 === 1 ? '#78746a' : '#a8a296';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(220, 215, 205, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(-rx * 0.25, -ry * 0.25, rx * 0.45, ry * 0.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const baseFill = i % 3 === 0 ? '#948f83' : i % 3 === 1 ? '#78746a' : '#a8a296';
+    const bound = rx + 2;
+    wrapDraw(size, (ox, oy) => {
+      const cx = px + ox;
+      const cy = py + oy;
+      if (cx + bound < 0 || cx - bound > size || cy + bound < 0 || cy - bound > size) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(28, 27, 24, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(0.8, 0.9, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = baseFill;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(220, 215, 205, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.25, -ry * 0.25, rx * 0.45, ry * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
   }
 }
 
@@ -161,72 +176,78 @@ function drawMudSlot(ctx, size) {
   ctx.fillStyle = '#382a1d';
   ctx.fillRect(0, 0, size, size);
   const rand = makeRng(6617);
-  const wrapDraw = (fn) => {
-    for (const ox of [-size, 0, size]) {
-      for (const oy of [-size, 0, size]) {
-        fn(ox, oy);
-      }
-    }
-  };
 
   for (let i = 0; i < 140; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 6 + rand() * 18;
+    const rad = 8 + rand() * 20;
     const raised = i % 2 === 0;
-    wrapDraw((ox, oy) => {
-      ctx.fillStyle = raised ? 'rgba(84, 63, 42, 0.34)' : 'rgba(34, 24, 15, 0.38)';
-      ctx.beginPath();
-      ctx.arc(px + ox, py + oy, rad, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    drawSoftBlotch(ctx, px, py, rad, raised ? 'rgba(84, 63, 42, 0.34)' : 'rgba(30, 21, 13, 0.40)', size);
   }
 
+  // Periodic diagonal tank ruts (dy == size ensures seamless wrapping across tile borders)
   const ruts = [
-    { x0: 20, y0: -10, x1: 276, y1: 118, w: 15 },
-    { x0: 20, y0: 46, x1: 276, y1: 174, w: 15 },
-    { x0: -10, y0: 148, x1: 266, y1: 248, w: 13 },
-    { x0: -10, y0: 196, x1: 266, y1: 296, w: 13 },
+    { y0: size * 0.14, w: 14, phase: 0.4 },
+    { y0: size * 0.34, w: 14, phase: 1.9 },
+    { y0: size * 0.66, w: 12, phase: 3.7 },
+    { y0: size * 0.84, w: 12, phase: 5.1 },
   ];
   for (const rut of ruts) {
-    const dx = rut.x1 - rut.x0;
-    const dy = rut.y1 - rut.y0;
-    const len = Math.hypot(dx, dy);
-    const angle = Math.atan2(dy, dx);
-    wrapDraw((ox, oy) => {
+    const steps = 28;
+    wrapDraw(size, (ox, oy) => {
       ctx.save();
-      ctx.translate(rut.x0 + ox, rut.y0 + oy);
-      ctx.rotate(angle);
-      ctx.fillStyle = 'rgba(92, 70, 47, 0.55)';
-      ctx.fillRect(0, -rut.w * 0.8, len, rut.w * 1.6);
-      ctx.fillStyle = 'rgba(28, 20, 13, 0.72)';
-      ctx.fillRect(0, -rut.w * 0.45, len, rut.w * 0.9);
-      ctx.fillStyle = 'rgba(18, 13, 9, 0.55)';
-      for (let t = 0; t < len; t += 10) {
-        ctx.fillRect(t, -rut.w * 0.42, 4, rut.w * 0.84);
-      }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const trace = () => {
+        ctx.beginPath();
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const x = ox + t * size;
+          const y = oy + rut.y0 + t * size + Math.sin(t * Math.PI * 2 + rut.phase) * 5;
+          if (s === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+      };
+      trace();
+      ctx.strokeStyle = 'rgba(92, 70, 47, 0.50)';
+      ctx.lineWidth = rut.w * 1.45;
+      ctx.stroke();
+      trace();
+      ctx.strokeStyle = 'rgba(26, 18, 11, 0.68)';
+      ctx.lineWidth = rut.w * 0.82;
+      ctx.stroke();
       ctx.restore();
     });
   }
 
   const puddles = [
-    { x: 64, y: 74, rx: 28, ry: 16, rot: 0.35 },
-    { x: 184, y: 152, rx: 34, ry: 18, rot: -0.25 },
-    { x: 112, y: 212, rx: 24, ry: 14, rot: 0.15 },
+    { x: size * 0.25, y: size * 0.29, rx: 28, ry: 16, rot: 0.35 },
+    { x: size * 0.72, y: size * 0.59, rx: 32, ry: 18, rot: -0.25 },
+    { x: size * 0.44, y: size * 0.83, rx: 22, ry: 13, rot: 0.15 },
   ];
   for (const p of puddles) {
-    wrapDraw((ox, oy) => {
+    wrapDraw(size, (ox, oy) => {
+      const cx = p.x + ox;
+      const cy = p.y + oy;
+      if (cx + p.rx * 1.4 < 0 || cx - p.rx * 1.4 > size || cy + p.rx * 1.4 < 0 || cy - p.rx * 1.4 > size) return;
       ctx.save();
-      ctx.translate(p.x + ox, p.y + oy);
+      ctx.translate(cx, cy);
       ctx.rotate(p.rot);
-      ctx.fillStyle = 'rgba(32, 23, 15, 0.75)';
+      ctx.scale(1, p.ry / p.rx);
+      const g = ctx.createRadialGradient(0, 0, p.rx * 0.1, 0, 0, p.rx * 1.35);
+      g.addColorStop(0, 'rgba(22, 24, 22, 0.92)');
+      g.addColorStop(0.62, 'rgba(28, 25, 20, 0.82)');
+      g.addColorStop(0.85, 'rgba(34, 24, 15, 0.55)');
+      g.addColorStop(1, 'rgba(34, 24, 15, 0)');
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.rx * 1.25, p.ry * 1.25, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.rx * 1.35, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(26, 24, 18, 0.9)';
+      ctx.strokeStyle = 'rgba(130, 155, 168, 0.20)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(-p.rx * 0.1, -p.rx * 0.1, p.rx * 0.65, 0.3, Math.PI * 1.05);
+      ctx.stroke();
       ctx.restore();
     });
   }
@@ -330,26 +351,40 @@ function drawSwampSlot(ctx, size) {
   for (let i = 0; i < 65; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const r = 14 + rand() * 28;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(35, 27, 18, 0.45)' : 'rgba(62, 50, 34, 0.35)';
-    ctx.beginPath();
-    ctx.arc(px, py, r, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 16 + rand() * 30;
+    const fill = i % 2 === 0 ? 'rgba(30, 22, 15, 0.48)' : 'rgba(64, 52, 34, 0.36)';
+    drawSoftBlotch(ctx, px, py, r, fill, size);
   }
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 16; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rx = 18 + rand() * 34;
-    const ry = 12 + rand() * 24;
-    ctx.fillStyle = 'rgba(26, 62, 74, 0.72)';
-    ctx.beginPath();
-    ctx.ellipse(px, py, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(105, 165, 182, 0.28)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(px - 2, py - 2, rx * 0.72, ry * 0.65, 0, 0.2, Math.PI * 1.1);
-    ctx.stroke();
+    const rx = 18 + rand() * 32;
+    const ry = 12 + rand() * 22;
+    const rot = rand() * Math.PI;
+    wrapDraw(size, (ox, oy) => {
+      const cx = px + ox;
+      const cy = py + oy;
+      if (cx + rx * 1.3 < 0 || cx - rx * 1.3 > size || cy + rx * 1.3 < 0 || cy - rx * 1.3 > size) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.scale(1, ry / rx);
+      const g = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx * 1.25);
+      g.addColorStop(0, 'rgba(20, 54, 66, 0.85)');
+      g.addColorStop(0.65, 'rgba(28, 66, 78, 0.65)');
+      g.addColorStop(0.88, 'rgba(38, 42, 32, 0.35)');
+      g.addColorStop(1, 'rgba(38, 42, 32, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(115, 175, 192, 0.24)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(-rx * 0.08, -rx * 0.08, rx * 0.68, 0.2, Math.PI * 1.1);
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 }
 
@@ -357,28 +392,32 @@ function drawAshSlot(ctx, size) {
   ctx.fillStyle = '#252321';
   ctx.fillRect(0, 0, size, size);
   const rand = makeRng(9941);
-  // Dark soot blotches and pale wood-ash drifts
+  // Dark soot blotches and pale wood-ash drifts (soft & wrapped)
   for (let i = 0; i < 85; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const r = 10 + rand() * 24;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(72, 68, 64, 0.36)' : 'rgba(18, 16, 15, 0.45)';
-    ctx.beginPath();
-    ctx.arc(px, py, r, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 12 + rand() * 26;
+    const fill = i % 3 === 0 ? 'rgba(72, 68, 64, 0.38)' : 'rgba(14, 13, 12, 0.48)';
+    drawSoftBlotch(ctx, px, py, r, fill, size);
   }
-  // Charred twigs & bark flecks
+  // Charred twigs & bark flecks (wrapped)
   for (let i = 0; i < 65; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const len = 4 + rand() * 10;
     const ang = rand() * Math.PI;
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(ang);
-    ctx.fillStyle = i % 4 === 0 ? 'rgba(110, 104, 98, 0.35)' : 'rgba(12, 11, 10, 0.72)';
-    ctx.fillRect(-len * 0.5, -0.9, len, 1.8);
-    ctx.restore();
+    const fill = i % 4 === 0 ? 'rgba(110, 104, 98, 0.35)' : 'rgba(12, 11, 10, 0.72)';
+    wrapDraw(size, (ox, oy) => {
+      const cx = px + ox;
+      const cy = py + oy;
+      if (cx + len < 0 || cx - len > size || cy + len < 0 || cy - len > size) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = fill;
+      ctx.fillRect(-len * 0.5, -0.9, len, 1.8);
+      ctx.restore();
+    });
   }
   // Fine dry cinder grit & ash speckles
   for (let i = 0; i < 480; i++) {
@@ -392,18 +431,22 @@ function drawAshSlot(ctx, size) {
 
 /**
  * Builds the 4x2 (1024x512) texture atlas containing all 8 organic ground surfaces.
+ * Each 256x256 slot contains a 240x240 inner tile padded by an 8px toroidal gutter so
+ * hardware mipmaps and anisotropic filtering never bleed across adjacent slots.
  * Uses NoColorSpace so the shader decodes sRGB consistently across WebGL1/WebGL2/SoftwareGL.
  */
-export function createGroundSplatAtlas(configureColorTexture = null) {
+export function createGroundSplatAtlas(optionsOrConfigure = null) {
   const tileSize = 256;
+  const gutter = 8;
+  const innerSize = tileSize - gutter * 2;
   const atlas = document.createElement('canvas');
   atlas.width = tileSize * 4;
   atlas.height = tileSize * 2;
   const ctx = atlas.getContext('2d');
 
   const slotCanvas = document.createElement('canvas');
-  slotCanvas.width = tileSize;
-  slotCanvas.height = tileSize;
+  slotCanvas.width = innerSize;
+  slotCanvas.height = innerSize;
   const slotCtx = slotCanvas.getContext('2d');
 
   const painters = [
@@ -418,11 +461,20 @@ export function createGroundSplatAtlas(configureColorTexture = null) {
   ];
 
   painters.forEach((paint, slot) => {
-    slotCtx.clearRect(0, 0, tileSize, tileSize);
-    paint(slotCtx, tileSize);
+    slotCtx.clearRect(0, 0, innerSize, innerSize);
+    paint(slotCtx, innerSize);
     const col = slot % 4;
     const row = Math.floor(slot / 4);
-    ctx.drawImage(slotCanvas, col * tileSize, row * tileSize);
+    const destX = col * tileSize;
+    const destY = row * tileSize;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(destX, destY, tileSize, tileSize);
+    ctx.clip();
+    wrapDraw(innerSize, (ox, oy) => {
+      ctx.drawImage(slotCanvas, destX + gutter + ox, destY + gutter + oy);
+    });
+    ctx.restore();
   });
 
   // Pack per-pixel height (0..255) into the alpha channel for height-blending in the shader.
@@ -461,11 +513,15 @@ export function createGroundSplatAtlas(configureColorTexture = null) {
     THREE.RGBAFormat,
     THREE.UnsignedByteType
   );
-  if (configureColorTexture) configureColorTexture(tex);
+  if (typeof optionsOrConfigure === 'function') {
+    optionsOrConfigure(tex);
+  } else if (optionsOrConfigure?.anisotropy) {
+    tex.anisotropy = optionsOrConfigure.anisotropy;
+  }
   tex.colorSpace = THREE.NoColorSpace;
   tex.flipY = false;
-  tex.generateMipmaps = false;
-  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;

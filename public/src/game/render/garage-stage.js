@@ -163,7 +163,9 @@ export class GarageStage {
     const ctx = canvas.getContext('2d'); ctx.fillStyle = background; ctx.fillRect(0, 0, 1024, 256);
     ctx.fillStyle = color; ctx.font = 'bold 100px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, 512, 132, 960);
-    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; this.resources.add(texture);
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, this.factory?.maxAnisotropy || 4);
+    this.resources.add(texture);
     const mat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.8 }); this.resources.add(mat);
     const geo = new THREE.PlaneGeometry(width, height); this.resources.add(geo);
     const mesh = new THREE.Mesh(geo, mat); mesh.position.set(...position); this.scene.add(mesh);
@@ -175,20 +177,32 @@ export class GarageStage {
     ctx.fillStyle = '#484e4c'; ctx.fillRect(0, 0, size, size);
     let seed = 481;
     const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let i = 0; i < 32; i++) {
+      const cx = random() * size;
+      const cy = random() * size;
+      const r = size * (0.04 + random() * 0.1);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      const dark = random() > 0.35;
+      g.addColorStop(0, dark ? 'rgba(18, 24, 22, 0.14)' : 'rgba(105, 114, 108, 0.08)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
     for (let i = 0; i < size * 12; i++) {
       ctx.fillStyle = random() > 0.5 ? '#555b56' : '#3e4642';
       ctx.fillRect(random() * size, random() * size, 1, 1);
     }
-    ctx.strokeStyle = '#424d48'; ctx.lineWidth = 1;
     for (let i = 0; i < 8; i++) {
-      ctx.beginPath(); ctx.moveTo(i * size / 8, 0); ctx.lineTo(i * size / 8, size); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * size / 8); ctx.lineTo(size, i * size / 8); ctx.stroke();
-    }
-    for (let i = 0; i < 28; i++) {
-      ctx.fillStyle = 'rgba(20,28,25,0.06)'; ctx.beginPath();
-      ctx.ellipse(random() * size, random() * size, 4 + random() * 16, 2 + random() * 8, random() * 3, 0, Math.PI * 2); ctx.fill();
+      const pos = i * size / 8;
+      ctx.strokeStyle = 'rgba(30, 36, 34, 0.65)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pos, 0); ctx.lineTo(pos, size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, pos); ctx.lineTo(size, pos); ctx.stroke();
+      ctx.strokeStyle = 'rgba(130, 140, 134, 0.22)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pos + 1.5, 0); ctx.lineTo(pos + 1.5, size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, pos + 1.5); ctx.lineTo(size, pos + 1.5); ctx.stroke();
     }
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, this.factory?.maxAnisotropy || 4);
     this.resources.add(texture); return texture;
   }
 

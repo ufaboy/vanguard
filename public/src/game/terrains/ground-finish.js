@@ -108,7 +108,7 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
         float baseRaw = max(0.0, 1.0 - rawSum);
 
         vec2 tileUv = fract(vGroundWorld.xz / uPatternSpan);
-        vec2 innerUv = tileUv * (255.0 / 256.0) + (0.5 / 256.0);
+        vec2 innerUv = tileUv * (240.0 / 256.0) + (8.0 / 256.0);
 
         vec4 t0 = sA.r > 0.01 ? gsSampleAtlas(0, innerUv) : vec4(0.0);
         vec4 t1 = sA.g > 0.01 ? gsSampleAtlas(1, innerUv) : vec4(0.0);
@@ -189,7 +189,7 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
       );
   };
 
-  material.customProgramCacheKey = () => 'ground-surface-finish-v3';
+  material.customProgramCacheKey = () => 'ground-surface-finish-v4';
   material.needsUpdate = true;
   return material;
 }

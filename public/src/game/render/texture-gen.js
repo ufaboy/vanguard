@@ -973,14 +973,24 @@ export class TextureGenerator {
       }
     };
 
-    // Precast concrete wall panels with seams, bolts and grime.
+    // Precast concrete wall panels with seams, bolts, weathering stains and grime.
     const [wall, w] = make(256, 256);
     w.fillStyle = '#8b9099';
     w.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 900; i++) {
-      const l = 120 + Math.floor(rand() * 40);
-      w.fillStyle = `rgba(${l}, ${l + 2}, ${l + 8}, 0.18)`;
-      w.fillRect(rand() * 256, rand() * 256, 2 + rand() * 4, 2 + rand() * 4);
+    for (let i = 0; i < 24; i++) {
+      const sx = rand() * 256;
+      const sy = rand() * 256;
+      const sr = 12 + rand() * 28;
+      const sg = w.createRadialGradient(sx, sy, 0, sx, sy, sr);
+      sg.addColorStop(0, i % 2 === 0 ? 'rgba(42, 46, 52, 0.14)' : 'rgba(210, 215, 222, 0.10)');
+      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      w.fillStyle = sg;
+      w.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    }
+    for (let i = 0; i < 1200; i++) {
+      const l = 115 + Math.floor(rand() * 48);
+      w.fillStyle = `rgba(${l}, ${l + 2}, ${l + 8}, 0.20)`;
+      w.fillRect(rand() * 256, rand() * 256, 1.5, 1.5);
     }
     w.strokeStyle = 'rgba(40, 44, 52, 0.55)';
     w.lineWidth = 2;
@@ -1005,7 +1015,7 @@ export class TextureGenerator {
     w.fillStyle = grime;
     w.fillRect(0, 0, 256, 256);
 
-    // Yellow / charcoal hazard chevrons for pillars and kerbs.
+    // Yellow / charcoal hazard chevrons with scuffs and grime.
     const [hazard, hz] = make(128, 128);
     hz.fillStyle = '#2b2f36';
     hz.fillRect(0, 0, 128, 128);
@@ -1019,15 +1029,29 @@ export class TextureGenerator {
       hz.closePath();
       hz.fill();
     }
+    for (let i = 0; i < 220; i++) {
+      hz.fillStyle = i % 2 === 0 ? 'rgba(20, 22, 26, 0.32)' : 'rgba(255, 240, 180, 0.16)';
+      hz.fillRect(rand() * 128, rand() * 128, 1.5 + rand() * 2.5, 1 + rand() * 2);
+    }
 
-    // Apron slab: light concrete, expansion joints, yellow bay lines and a parking stencil.
+    // Apron slab: light concrete, expansion joints, yellow bay lines and wear stains.
     const [apron, ap] = make(512, 256);
     ap.fillStyle = '#9a9ea6';
     ap.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 1400; i++) {
-      const l = 130 + Math.floor(rand() * 45);
-      ap.fillStyle = `rgba(${l}, ${l + 2}, ${l + 6}, 0.2)`;
-      ap.fillRect(rand() * 512, rand() * 256, 2 + rand() * 5, 2 + rand() * 5);
+    for (let i = 0; i < 32; i++) {
+      const sx = rand() * 512;
+      const sy = rand() * 256;
+      const sr = 16 + rand() * 34;
+      const sg = ap.createRadialGradient(sx, sy, 0, sx, sy, sr);
+      sg.addColorStop(0, i % 3 === 0 ? 'rgba(36, 38, 42, 0.16)' : 'rgba(195, 200, 206, 0.12)');
+      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ap.fillStyle = sg;
+      ap.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    }
+    for (let i = 0; i < 1800; i++) {
+      const l = 126 + Math.floor(rand() * 52);
+      ap.fillStyle = `rgba(${l}, ${l + 2}, ${l + 6}, 0.20)`;
+      ap.fillRect(rand() * 512, rand() * 256, 1.5, 1.5);
     }
     ap.strokeStyle = 'rgba(55, 60, 68, 0.45)';
     ap.lineWidth = 2;
@@ -1053,15 +1077,29 @@ export class TextureGenerator {
     ap.strokeStyle = 'rgba(255, 255, 255, 0.8)';
     ap.lineWidth = 4;
     ap.strokeRect(426, 70, 70, 116);
+    for (let i = 0; i < 140; i++) {
+      ap.fillStyle = 'rgba(80, 84, 90, 0.35)';
+      ap.fillRect(140 + rand() * 275, 24 + rand() * 208, 2 + rand() * 4, 2);
+    }
 
-    // Bay floor: darker concrete with a yellow parking frame.
+    // Bay floor: darker concrete with oil stains and a yellow parking frame.
     const [bay, bf] = make(128, 128);
     bf.fillStyle = '#5d626b';
     bf.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 300; i++) {
-      const l = 75 + Math.floor(rand() * 30);
-      bf.fillStyle = `rgba(${l}, ${l + 2}, ${l + 6}, 0.3)`;
-      bf.fillRect(rand() * 128, rand() * 128, 2 + rand() * 3, 2 + rand() * 3);
+    for (let i = 0; i < 12; i++) {
+      const bx = 24 + rand() * 80;
+      const by = 24 + rand() * 80;
+      const br = 8 + rand() * 16;
+      const bg = bf.createRadialGradient(bx, by, 0, bx, by, br);
+      bg.addColorStop(0, 'rgba(18, 20, 22, 0.36)');
+      bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      bf.fillStyle = bg;
+      bf.fillRect(bx - br, by - br, br * 2, br * 2);
+    }
+    for (let i = 0; i < 420; i++) {
+      const l = 72 + Math.floor(rand() * 34);
+      bf.fillStyle = `rgba(${l}, ${l + 2}, ${l + 6}, 0.30)`;
+      bf.fillRect(rand() * 128, rand() * 128, 1.5, 1.5);
     }
     bf.strokeStyle = '#e8b018';
     bf.lineWidth = 5;
@@ -1125,24 +1163,32 @@ export class TextureGenerator {
     sg.fillRect(-3, -34, 6, 10);
     sg.restore();
 
-    // Fuel tank wrap: olive steel with a stencilled FUEL label and pump glyph.
+    // Fuel tank wrap: olive steel with welded seam bands, subtle rust/fuel drips and stencilled FUEL label.
     const [fuel, fl] = make(256, 256);
     fl.fillStyle = '#56603f';
     fl.fillRect(0, 0, 256, 256);
-    const sheen = fl.createLinearGradient(0, 0, 256, 0);
-    sheen.addColorStop(0, 'rgba(0, 0, 0, 0.3)');
-    sheen.addColorStop(0.25, 'rgba(255, 255, 255, 0.12)');
-    sheen.addColorStop(0.6, 'rgba(0, 0, 0, 0.35)');
-    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.3)');
-    fl.fillStyle = sheen;
-    fl.fillRect(0, 0, 256, 256);
-    fl.fillStyle = 'rgba(30, 34, 22, 0.6)';
-    for (const y of [10, 242]) fl.fillRect(0, y, 256, 4);
+    for (let i = 0; i < 650; i++) {
+      fl.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.04)' : 'rgba(18, 22, 14, 0.07)';
+      fl.fillRect(rand() * 256, rand() * 256, 1.5, 1.5);
+    }
+    for (let i = 0; i < 8; i++) {
+      const sx = rand() * 256;
+      const sy = rand() * 256;
+      const dg = fl.createLinearGradient(0, sy, 0, sy + 28 + rand() * 36);
+      dg.addColorStop(0, i % 2 === 0 ? 'rgba(92, 46, 18, 0.35)' : 'rgba(20, 22, 16, 0.32)');
+      dg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      fl.fillStyle = dg;
+      fl.fillRect(sx, sy, 3 + rand() * 4, 48);
+    }
+    fl.fillStyle = 'rgba(30, 34, 22, 0.72)';
+    for (const y of [10, 126, 242]) fl.fillRect(0, y, 256, 4);
+    fl.fillStyle = 'rgba(255, 255, 255, 0.10)';
+    for (const y of [14, 130]) fl.fillRect(0, y, 256, 1.5);
     // The label runs along the tank axis (texture V) on the quarter of the wrap facing outwards.
     fl.save();
     fl.translate(64, 128);
     fl.rotate(Math.PI / 2);
-    fl.fillStyle = '#e5e7eb';
+    fl.fillStyle = 'rgba(229, 231, 235, 0.88)';
     fl.font = 'bold 44px sans-serif';
     fl.textAlign = 'center';
     fl.textBaseline = 'middle';
@@ -1152,17 +1198,19 @@ export class TextureGenerator {
     fl.fillRect(-60, -10, 4, 18);
     fl.restore();
 
-    // Ammunition crate planks with a cross brace.
+    // Ammunition crate planks with wood grain, bevels, nails and a cross brace.
     const [crate, cr] = make(128, 128);
     cr.fillStyle = '#566339';
     cr.fillRect(0, 0, 128, 128);
-    cr.strokeStyle = 'rgba(26, 32, 16, 0.75)';
-    cr.lineWidth = 3;
+    for (let i = 0; i < 180; i++) {
+      cr.fillStyle = i % 2 === 0 ? 'rgba(28, 34, 16, 0.22)' : 'rgba(130, 146, 92, 0.14)';
+      cr.fillRect(rand() * 128, rand() * 128, 10 + rand() * 24, 1);
+    }
     for (let y = 32; y < 128; y += 32) {
-      cr.beginPath();
-      cr.moveTo(0, y);
-      cr.lineTo(128, y);
-      cr.stroke();
+      cr.fillStyle = 'rgba(20, 26, 12, 0.8)';
+      cr.fillRect(0, y - 1.5, 128, 3);
+      cr.fillStyle = 'rgba(180, 198, 130, 0.15)';
+      cr.fillRect(0, y + 1.5, 128, 1.5);
     }
     cr.fillStyle = '#4a5631';
     cr.fillRect(0, 0, 128, 12);
@@ -1177,6 +1225,13 @@ export class TextureGenerator {
     cr.moveTo(116, 12);
     cr.lineTo(12, 116);
     cr.stroke();
+    cr.strokeStyle = 'rgba(20, 26, 12, 0.45)';
+    cr.lineWidth = 1.5;
+    cr.strokeRect(12, 12, 104, 104);
+    for (const [nx, ny] of [[6, 6], [122, 6], [6, 122], [122, 122], [6, 64], [122, 64], [64, 6], [64, 122]]) {
+      cr.fillStyle = '#1b2012';
+      cr.fillRect(nx - 1.5, ny - 1.5, 3, 3);
+    }
 
     const R = 512;
     const RC = R / 2;
@@ -1372,6 +1427,9 @@ export class TextureGenerator {
     }
     st.fillStyle = 'rgba(15, 18, 22, 0.75)';
     for (const y of [0, 127, 128, 255]) st.fillRect(0, y, 256, 1);
+    st.fillStyle = 'rgba(220, 226, 234, 0.14)';
+    for (const y of [2, 130]) st.fillRect(0, y, 256, 1.5);
+    st.fillStyle = 'rgba(15, 18, 22, 0.75)';
     for (const x of [0, 128]) {
       st.fillRect(x, 0, 1, 128);
       st.fillRect(x + 64, 128, 1, 128);
@@ -1380,31 +1438,63 @@ export class TextureGenerator {
       st.fillStyle = 'rgba(10, 12, 15, 0.8)';
       st.fillRect(x - 10, y, 20, 5);
     }
+    for (let i = 0; i < 12; i++) {
+      const rx = rand() * 256;
+      const rg = st.createLinearGradient(0, 0, 0, 48 + rand() * 90);
+      rg.addColorStop(0, 'rgba(14, 16, 18, 0.24)');
+      rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      st.fillStyle = rg;
+      st.fillRect(rx, 0, 2 + rand() * 4, 140);
+    }
     const stoneGrime = st.createLinearGradient(0, 0, 0, 256);
     stoneGrime.addColorStop(0, 'rgba(0, 0, 0, 0)');
     stoneGrime.addColorStop(1, 'rgba(10, 8, 6, 0.35)');
     st.fillStyle = stoneGrime;
     st.fillRect(0, 0, 256, 256);
 
-    // Yellow / black hazard band (tiled)
+    // Yellow / black hazard band (tiled, weathered)
     const [hazard, hz] = make(128, 32);
     stripes(hz, 0, 0, 128, 32, 16, '#eab308', '#111317');
+    for (let i = 0; i < 90; i++) {
+      hz.fillStyle = i % 2 === 0 ? 'rgba(16, 18, 22, 0.35)' : 'rgba(255, 240, 190, 0.14)';
+      hz.fillRect(rand() * 128, rand() * 32, 1.5 + rand() * 2, 1.5);
+    }
 
-    // Red / white road barrier
+    // Red / white road barrier (weathered)
     const [barrier, br] = make(128, 64);
     stripes(br, 0, 0, 128, 52, 18, '#dc2626', '#e5e7eb');
     br.fillStyle = '#4b5563';
     br.fillRect(0, 52, 128, 12);
+    for (let i = 0; i < 120; i++) {
+      br.fillStyle = 'rgba(24, 24, 26, 0.25)';
+      br.fillRect(rand() * 128, rand() * 64, 1.5 + rand() * 2.5, 1.5);
+    }
 
-    // Swallow-tail war banner with the winged chevron emblem (transparent outside the cloth)
+    // Swallow-tail war banner with cloth-fold shading, weave noise and winged chevron emblem
     const [banner, bn] = make(128, 256);
     const cloth = new Path2D('M8 10 L120 10 L120 244 L64 212 L8 244 Z');
     const crimsonCloth = bn.createLinearGradient(0, 0, 128, 0);
     crimsonCloth.addColorStop(0, '#7f1d1d');
-    crimsonCloth.addColorStop(0.5, '#c0262d');
+    crimsonCloth.addColorStop(0.22, '#a82228');
+    crimsonCloth.addColorStop(0.38, '#7a191c');
+    crimsonCloth.addColorStop(0.52, '#c82830');
+    crimsonCloth.addColorStop(0.68, '#7c1a1d');
+    crimsonCloth.addColorStop(0.84, '#ab2329');
     crimsonCloth.addColorStop(1, '#7f1d1d');
     bn.fillStyle = crimsonCloth;
     bn.fill(cloth);
+    bn.save();
+    bn.clip(cloth);
+    for (let i = 0; i < 420; i++) {
+      bn.fillStyle = i % 2 === 0 ? 'rgba(255, 220, 220, 0.04)' : 'rgba(20, 4, 4, 0.08)';
+      bn.fillRect(rand() * 128, rand() * 256, 2, 1);
+    }
+    const clothBottomShade = bn.createLinearGradient(0, 150, 0, 244);
+    clothBottomShade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    clothBottomShade.addColorStop(1, 'rgba(20, 4, 4, 0.35)');
+    bn.fillStyle = clothBottomShade;
+    bn.fillRect(0, 150, 128, 96);
+    bn.restore();
     bn.strokeStyle = '#3f0a0c';
     bn.lineWidth = 6;
     bn.stroke(cloth);
@@ -1583,28 +1673,62 @@ export class TextureGenerator {
     ctx.fillStyle = core;
     ctx.fillRect(0, 0, size, size);
 
+    const bw = 128;
+    const bh = 256;
     const bark = document.createElement('canvas');
-    bark.width = 64;
-    bark.height = 128;
+    bark.width = bw;
+    bark.height = bh;
+    const barkBumpCanvas = document.createElement('canvas');
+    barkBumpCanvas.width = bw;
+    barkBumpCanvas.height = bh;
     ctx = bark.getContext('2d');
+    const bbctx = barkBumpCanvas.getContext('2d');
     rand = mulberry32(1618);
     ctx.fillStyle = '#5a3a24';
-    ctx.fillRect(0, 0, 64, 128);
-    for (let i = 0; i < 26; i++) {
-      let x = rand() * 64;
-      ctx.strokeStyle = `rgba(28, 16, 10, ${0.5 + rand() * 0.4})`;
-      ctx.lineWidth = 1 + rand() * 2;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      for (let y = 0; y <= 128; y += 8) {
+    ctx.fillRect(0, 0, bw, bh);
+    bbctx.fillStyle = '#909090';
+    bbctx.fillRect(0, 0, bw, bh);
+    for (let i = 0; i < 48; i++) {
+      let x = rand() * bw;
+      const alpha = 0.48 + rand() * 0.42;
+      const lw = 1 + rand() * 2.2;
+      const pts = [];
+      for (let y = 0; y <= bh; y += 8) {
         x += (rand() - 0.5) * 4;
-        ctx.lineTo(x, y);
+        pts.push([x, y]);
       }
-      ctx.stroke();
+      ctx.strokeStyle = `rgba(28, 16, 10, ${alpha})`;
+      ctx.lineWidth = lw;
+      bbctx.strokeStyle = '#242424';
+      bbctx.lineWidth = lw + 0.5;
+      for (const ox of [-bw, 0, bw]) {
+        ctx.beginPath();
+        bbctx.beginPath();
+        pts.forEach(([px, py], idx) => {
+          if (idx === 0) {
+            ctx.moveTo(px + ox, py);
+            bbctx.moveTo(px + ox, py);
+          } else {
+            ctx.lineTo(px + ox, py);
+            bbctx.lineTo(px + ox, py);
+          }
+        });
+        ctx.stroke();
+        bbctx.stroke();
+      }
     }
-    for (let i = 0; i < 60; i++) {
-      ctx.fillStyle = `rgba(${rand() < 0.5 ? '140, 98, 66' : '40, 24, 14'}, 0.3)`;
-      ctx.fillRect(rand() * 64, rand() * 128, 3 + rand() * 6, 2 + rand() * 4);
+    for (let i = 0; i < 140; i++) {
+      const px = rand() * bw;
+      const py = rand() * bh;
+      const pw = 3 + rand() * 8;
+      const ph = 2 + rand() * 5;
+      const bright = rand() < 0.5;
+      ctx.fillStyle = `rgba(${bright ? '140, 98, 66' : '40, 24, 14'}, 0.30)`;
+      bbctx.fillStyle = bright ? 'rgba(220, 220, 220, 0.28)' : 'rgba(40, 40, 40, 0.30)';
+      for (const ox of [-bw, 0, bw]) {
+        ctx.fillRect(px + ox, py, pw, ph);
+        bbctx.fillRect(px + ox, py, pw, ph);
+      }
     }
 
     const floor = document.createElement('canvas');
@@ -1668,9 +1792,19 @@ export class TextureGenerator {
     ctx.fillRect(0, 0, size, size);
     ctx.globalCompositeOperation = 'source-over';
 
+    const foliageTex = this.configureColorTexture(new THREE.CanvasTexture(foliage));
+    foliageTex.wrapS = foliageTex.wrapT = THREE.RepeatWrapping;
+    const barkTex = this.configureColorTexture(new THREE.CanvasTexture(bark));
+    barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
+    const barkBumpTex = new THREE.CanvasTexture(barkBumpCanvas);
+    barkBumpTex.wrapS = barkBumpTex.wrapT = THREE.RepeatWrapping;
+    barkBumpTex.anisotropy = this.maxAnisotropy;
+    barkBumpTex.needsUpdate = true;
+
     return {
-      foliage: this.configureColorTexture(new THREE.CanvasTexture(foliage)),
-      bark: this.configureColorTexture(new THREE.CanvasTexture(bark)),
+      foliage: foliageTex,
+      bark: barkTex,
+      barkBump: barkBumpTex,
       floor: this.configureColorTexture(new THREE.CanvasTexture(floor)),
     };
   }

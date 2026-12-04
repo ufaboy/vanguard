@@ -800,7 +800,9 @@ export class TankGameEngine {
 
   setupStaticEnvironment() {
     const arenaSpan = GRID_SIZE * TILE_SIZE;
-    this.groundSplatAtlas = createGroundSplatAtlas();
+    this.groundSplatAtlas = createGroundSplatAtlas({
+      anisotropy: Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 1),
+    });
     this.groundSplatMap = new GroundSplatMap(GRID_SIZE);
     const groundMat = applyGroundSurfaceFinish(new THREE.MeshStandardMaterial({
       map: this.modelFactory.groundTex,

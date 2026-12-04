@@ -16,6 +16,7 @@ import { BuildingModels, buildingDamageState } from '../terrains/building-models
 import { ConcreteModels, concreteDamageState } from '../terrains/concrete-models.js';
 import { LandmarkModels } from '../terrains/landmarks.js';
 import { applyBrickFinish } from '../terrains/brick-finish.js';
+import { applyPropMicroFinish } from './prop-finish.js';
 import { createWaterSurface } from '../terrains/water.js';
 import { createIceSurface } from '../terrains/ice.js';
 import { createMountainPerimeter } from '../terrains/mountains.js';
@@ -1184,6 +1185,8 @@ export class ModelFactory extends TextureGenerator {
           node.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) applyPropMicroFinish(mat);
           if (node.name.startsWith('Turret')) parts.turret.push(mesh);
           else if (node.name.startsWith('Gun')) parts.gun.push(mesh);
           else parts.hull.push(mesh);
@@ -2310,6 +2313,7 @@ export class ModelFactory extends TextureGenerator {
     const stoneBumpTex = new THREE.CanvasTexture(bumpCanvas);
     stoneBumpTex.wrapS = THREE.RepeatWrapping;
     stoneBumpTex.wrapT = THREE.RepeatWrapping;
+    stoneBumpTex.anisotropy = this.maxAnisotropy;
     stoneBumpTex.needsUpdate = true;
 
     // 3. Broken terracotta brick & mortar texture
@@ -3095,8 +3099,8 @@ export class ModelFactory extends TextureGenerator {
     this.forestMats = {
       trunk: new THREE.MeshStandardMaterial({
         map: tex.bark,
-        bumpMap: bump(tex.bark),
-        bumpScale: 2,
+        bumpMap: bump(tex.barkBump || tex.bark),
+        bumpScale: tex.barkBump ? 0.04 : 2,
         roughness: 0.95,
         metalness: 0,
       }),
@@ -3222,16 +3226,32 @@ export class ModelFactory extends TextureGenerator {
         const px = rand() * 256;
         const py = rand() * 256;
         const r = 10 + rand() * 24;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(66, 98, 48, 0.35)' : 'rgba(38, 58, 30, 0.35)';
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
+        const inner = i % 2 === 0 ? 'rgba(66, 98, 48, 0.35)' : 'rgba(38, 58, 30, 0.35)';
+        for (const ox of [-256, 0, 256]) {
+          for (const oy of [-256, 0, 256]) {
+            const cx = px + ox;
+            const cy = py + oy;
+            if (cx + r < 0 || cx - r > 256 || cy + r < 0 || cy - r > 256) continue;
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            g.addColorStop(0, inner);
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+          }
+        }
       }
       for (let i = 0; i < 160; i++) {
         const px = rand() * 256;
         const py = rand() * 256;
         ctx.fillStyle = i % 3 === 0 ? 'rgba(94, 134, 62, 0.45)' : 'rgba(54, 82, 42, 0.4)';
-        ctx.fillRect(px, py, 2, 4);
+        for (const ox of [-256, 0, 256]) {
+          for (const oy of [-256, 0, 256]) {
+            const cx = px + ox;
+            const cy = py + oy;
+            if (cx + 2 < 0 || cx > 256 || cy + 4 < 0 || cy > 256) continue;
+            ctx.fillRect(cx, cy, 2, 4);
+          }
+        }
       }
       const grassTex = this.configureColorTexture(new THREE.CanvasTexture(c));
       grassTex.wrapS = THREE.RepeatWrapping;
@@ -3337,6 +3357,7 @@ export class ModelFactory extends TextureGenerator {
       const paversBump = new THREE.CanvasTexture(bumpCanvas);
       paversBump.wrapS = THREE.RepeatWrapping;
       paversBump.wrapT = THREE.RepeatWrapping;
+      paversBump.anisotropy = this.maxAnisotropy;
       paversBump.needsUpdate = true;
 
       this.paversMat = applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
@@ -3370,9 +3391,14 @@ export class ModelFactory extends TextureGenerator {
         c.height = 128;
         const ctx = c.getContext('2d');
 
-        // Outer rim earth
+        // Outer rim earth + seeded soil grain
         ctx.fillStyle = '#3b3026';
         ctx.fillRect(0, 0, 128, 128);
+        const rand = mulberry32(4919 + m * 37);
+        for (let i = 0; i < 420; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(84, 68, 52, 0.35)' : 'rgba(20, 15, 11, 0.38)';
+          ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 2, 1 + rand() * 2);
+        }
 
         const hasN = Boolean(m & 1);
         const hasE = Boolean(m & 2);
@@ -3389,19 +3415,41 @@ export class ModelFactory extends TextureGenerator {
         };
 
         // Stepped inner slope shadow down to deep ravine floor
-        paintCut(10, '#2a2119');
-        paintCut(20, '#1a1410');
-        paintCut(30, '#0e0b09');
-        paintCut(38, '#070605');
+        paintCut(10, 'rgba(38, 29, 21, 0.9)');
+        paintCut(18, 'rgba(24, 18, 13, 0.94)');
+        paintCut(27, 'rgba(13, 10, 8, 0.96)');
+        paintCut(36, '#070605');
 
-        // Sunken wooden cross-ties / duckboards at the bottom of the ravine
-        ctx.fillStyle = '#2d1e12';
+        // Damp soil mottling inside trench
+        for (let i = 0; i < 18; i++) {
+          const mx = 20 + rand() * 88;
+          const my = 20 + rand() * 88;
+          const mr = 6 + rand() * 12;
+          const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr);
+          mg.addColorStop(0, 'rgba(42, 32, 24, 0.28)');
+          mg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = mg;
+          ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+        }
+
+        // Sunken wooden cross-ties / duckboards with wood grain & nail heads
+        const drawPlank = (px, py, pw, ph) => {
+          ctx.fillStyle = '#362314';
+          ctx.fillRect(px, py, pw, ph);
+          ctx.fillStyle = 'rgba(255, 220, 180, 0.08)';
+          ctx.fillRect(px, py, pw, 1);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+          ctx.fillRect(px, py + ph - 1, pw, 1);
+          ctx.fillStyle = '#1a120b';
+          ctx.fillRect(px + 2, py + 1.5, 1.5, 1.5);
+          ctx.fillRect(px + pw - 3.5, py + ph - 3, 1.5, 1.5);
+        };
         if ((hasN || hasS) && !(hasE || hasW)) {
-          for (let py = 8; py < 128; py += 18) ctx.fillRect(42, py, 44, 6);
+          for (let py = 8; py < 128; py += 18) drawPlank(42, py, 44, 6);
         } else if ((hasE || hasW) && !(hasN || hasS)) {
-          for (let px = 8; px < 128; px += 18) ctx.fillRect(px, 42, 6, 44);
+          for (let px = 8; px < 128; px += 18) drawPlank(px, 42, 6, 44);
         } else {
-          for (let py = 42; py <= 80; py += 16) ctx.fillRect(42, py, 44, 6);
+          for (let py = 42; py <= 80; py += 16) drawPlank(42, py, 44, 6);
         }
 
         const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
@@ -3498,9 +3546,24 @@ export class ModelFactory extends TextureGenerator {
       const stripes = 5;
       const pad = 10;
       const span = (128 - pad * 2) / stripes;
+      const rand = mulberry32(2027);
       for (let i = 0; i < stripes; i++) {
-        ctx.fillRect(pad + i * span + 3, 18, span - 6, 92);
+        const bx = pad + i * span + 3;
+        const bw = span - 6;
+        ctx.fillStyle = 'rgba(232, 236, 240, 0.86)';
+        ctx.fillRect(bx, 18, bw, 92);
+        // Tire-wear scuffs across stripes
+        ctx.fillStyle = 'rgba(32, 38, 44, 0.24)';
+        ctx.fillRect(bx, 40, bw, 12);
+        ctx.fillRect(bx, 74, bw, 10);
       }
+      // Chipped paint speckles along stripe edges
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 95; i++) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.25 + rand() * 0.45})`;
+        ctx.fillRect(pad + rand() * (128 - pad * 2), 18 + rand() * 92, 1.5 + rand() * 2.5, 1 + rand() * 2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
       const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
       this.crosswalkOverlayMat = new THREE.MeshStandardMaterial({
         map: tex,
@@ -3628,8 +3691,9 @@ export class ModelFactory extends TextureGenerator {
           }
         };
 
-        fillShapes(3, 'rgba(92, 86, 76, 0.52)');
-        fillShapes(0, 'rgba(122, 115, 102, 0.95)');
+        fillShapes(5, 'rgba(92, 86, 76, 0.26)');
+        fillShapes(2, 'rgba(104, 97, 86, 0.56)');
+        fillShapes(0, 'rgba(122, 115, 102, 0.92)');
 
         // Pass 2: Continuous wheel ruts tailored to straight, corner, T-junction, and crossroad topologies.
         const rutW = span * 0.14;
@@ -3728,12 +3792,19 @@ export class ModelFactory extends TextureGenerator {
           return seed / 4294967296;
         };
         ctx.globalCompositeOperation = 'source-atop';
-        for (let i = 0; i < 360; i++) {
+        for (let i = 0; i < 420; i++) {
           const px = rand() * 128;
           const py = rand() * 128;
-          const s = 1.5 + rand() * 2;
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(164, 156, 142, 0.62)' : 'rgba(72, 68, 60, 0.55)';
-          ctx.fillRect(px, py, s, s);
+          const rx = 1.2 + rand() * 1.8;
+          const ry = 0.9 + rand() * 1.4;
+          ctx.fillStyle = 'rgba(28, 25, 22, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(px + 0.6, py + 0.6, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(176, 168, 152, 0.65)' : i % 3 === 1 ? 'rgba(136, 128, 114, 0.58)' : 'rgba(72, 68, 60, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
         ctx.globalCompositeOperation = 'source-over';
 
@@ -3884,6 +3955,7 @@ export class ModelFactory extends TextureGenerator {
       const stoneBump = new THREE.CanvasTexture(bumpCanvas);
       stoneBump.wrapS = THREE.RepeatWrapping;
       stoneBump.wrapT = THREE.RepeatWrapping;
+      stoneBump.anisotropy = this.maxAnisotropy;
       stoneBump.needsUpdate = true;
 
       this.stonePatchMats = Array.from({ length: SAND_PATCH_VARIANTS }, (_, variant) => {
@@ -4152,10 +4224,19 @@ export class ModelFactory extends TextureGenerator {
         const px = rand() * size;
         const py = rand() * size;
         const r = 10 + rand() * 24;
-        aCtx.fillStyle = i % 2 === 0 ? 'rgba(54, 62, 74, 0.22)' : 'rgba(28, 33, 41, 0.24)';
-        aCtx.beginPath();
-        aCtx.arc(px, py, r, 0, Math.PI * 2);
-        aCtx.fill();
+        const inner = i % 2 === 0 ? 'rgba(54, 62, 74, 0.22)' : 'rgba(28, 33, 41, 0.24)';
+        for (const ox of [-size, 0, size]) {
+          for (const oy of [-size, 0, size]) {
+            const cx = px + ox;
+            const cy = py + oy;
+            if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) continue;
+            const g = aCtx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            g.addColorStop(0, inner);
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            aCtx.fillStyle = g;
+            aCtx.fillRect(cx - r, cy - r, r * 2, r * 2);
+          }
+        }
       }
       for (let i = 0; i < 2400; i++) {
         const px = rand() * size;
@@ -4167,22 +4248,24 @@ export class ModelFactory extends TextureGenerator {
         abCtx.fillStyle = bright ? 'rgba(210, 210, 210, 0.35)' : 'rgba(45, 45, 45, 0.35)';
         abCtx.fillRect(px, py, s, s);
       }
-      // Subtle hairline tar-sealed cracks
+      // Subtle hairline tar-sealed cracks (wrapped across tile borders)
       for (let i = 0; i < 6; i++) {
-        let cx = rand() * size;
-        let cy = rand() * size;
+        const pts = [[rand() * size, rand() * size]];
         let ang = rand() * Math.PI * 2;
-        aCtx.strokeStyle = 'rgba(14, 17, 22, 0.55)';
-        aCtx.lineWidth = 1.1;
-        aCtx.beginPath();
-        aCtx.moveTo(cx, cy);
         for (let k = 0; k < 5; k++) {
           ang += (rand() - 0.5) * 0.85;
-          cx += Math.cos(ang) * (8 + rand() * 14);
-          cy += Math.sin(ang) * (8 + rand() * 14);
-          aCtx.lineTo(cx, cy);
+          const [lx, ly] = pts[pts.length - 1];
+          pts.push([lx + Math.cos(ang) * (8 + rand() * 14), ly + Math.sin(ang) * (8 + rand() * 14)]);
         }
-        aCtx.stroke();
+        aCtx.strokeStyle = 'rgba(14, 17, 22, 0.55)';
+        aCtx.lineWidth = 1.1;
+        for (const ox of [-size, 0, size]) {
+          for (const oy of [-size, 0, size]) {
+            aCtx.beginPath();
+            pts.forEach(([px, py], idx) => (idx ? aCtx.lineTo(px + ox, py + oy) : aCtx.moveTo(px + ox, py + oy)));
+            aCtx.stroke();
+          }
+        }
       }
 
       const asphaltTex = this.configureColorTexture(new THREE.CanvasTexture(aCan));
@@ -4191,6 +4274,7 @@ export class ModelFactory extends TextureGenerator {
       const asphaltBump = new THREE.CanvasTexture(abCan);
       asphaltBump.wrapS = THREE.RepeatWrapping;
       asphaltBump.wrapT = THREE.RepeatWrapping;
+      asphaltBump.anisotropy = this.maxAnisotropy;
       asphaltBump.needsUpdate = true;
 
       // 2. Concrete curb / shoulder texture
@@ -4199,6 +4283,16 @@ export class ModelFactory extends TextureGenerator {
       const sCtx = sCan.getContext('2d');
       sCtx.fillStyle = '#4b586b';
       sCtx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 24; i++) {
+        const sx = rand() * size;
+        const sy = rand() * size;
+        const sr = 8 + rand() * 18;
+        const sg = sCtx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+        sg.addColorStop(0, i % 2 === 0 ? 'rgba(28, 34, 44, 0.16)' : 'rgba(135, 148, 168, 0.12)');
+        sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        sCtx.fillStyle = sg;
+        sCtx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+      }
       for (let i = 0; i < 900; i++) {
         const px = rand() * size;
         const py = rand() * size;
@@ -4209,6 +4303,9 @@ export class ModelFactory extends TextureGenerator {
         sCtx.fillStyle = 'rgba(28, 34, 44, 0.35)';
         sCtx.fillRect(g, 0, 1.5, size);
         sCtx.fillRect(0, g, size, 1.5);
+        sCtx.fillStyle = 'rgba(180, 195, 215, 0.12)';
+        sCtx.fillRect(g + 1.5, 0, 1, size);
+        sCtx.fillRect(0, g + 1.5, size, 1);
       }
       const shoulderTex = this.configureColorTexture(new THREE.CanvasTexture(sCan));
       shoulderTex.wrapS = THREE.RepeatWrapping;
@@ -4220,10 +4317,20 @@ export class ModelFactory extends TextureGenerator {
       const stCtx = stCan.getContext('2d');
       stCtx.fillStyle = '#d97706';
       stCtx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 16; i++) {
+        const sx = rand() * size;
+        const sy = rand() * size;
+        const sr = 6 + rand() * 14;
+        const sg = stCtx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+        sg.addColorStop(0, 'rgba(54, 46, 38, 0.24)');
+        sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        stCtx.fillStyle = sg;
+        stCtx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+      }
       for (let i = 0; i < 550; i++) {
         const px = rand() * size;
         const py = rand() * size;
-        stCtx.fillStyle = i % 3 === 0 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(54, 46, 38, 0.22)';
+        stCtx.fillStyle = i % 3 === 0 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(54, 46, 38, 0.24)';
         stCtx.fillRect(px, py, 2, 2);
       }
       const stripeTex = this.configureColorTexture(new THREE.CanvasTexture(stCan));
@@ -4439,25 +4546,43 @@ export class ModelFactory extends TextureGenerator {
       const px = rand() * 256;
       const py = rand() * 256;
       const r = 14 + rand() * 28;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(35, 27, 18, 0.45)' : 'rgba(62, 50, 34, 0.35)';
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
+      const inner = i % 2 === 0 ? 'rgba(35, 27, 18, 0.45)' : 'rgba(62, 50, 34, 0.35)';
+      for (const ox of [-256, 0, 256]) {
+        for (const oy of [-256, 0, 256]) {
+          const cx = px + ox;
+          const cy = py + oy;
+          if (cx + r < 0 || cx - r > 256 || cy + r < 0 || cy - r > 256) continue;
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          g.addColorStop(0, inner);
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+      }
     }
     for (let i = 0; i < 18; i++) {
       const px = rand() * 256;
       const py = rand() * 256;
       const rx = 18 + rand() * 34;
       const ry = 12 + rand() * 24;
-      ctx.fillStyle = 'rgba(26, 62, 74, 0.72)';
-      ctx.beginPath();
-      ctx.ellipse(px, py, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(105, 165, 182, 0.28)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(px - 2, py - 2, rx * 0.72, ry * 0.65, 0, 0.2, Math.PI * 1.1);
-      ctx.stroke();
+      const rot = rand() * Math.PI;
+      const bound = Math.max(rx, ry);
+      for (const ox of [-256, 0, 256]) {
+        for (const oy of [-256, 0, 256]) {
+          const cx = px + ox;
+          const cy = py + oy;
+          if (cx + bound < 0 || cx - bound > 256 || cy + bound < 0 || cy - bound > 256) continue;
+          ctx.fillStyle = 'rgba(26, 62, 74, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(105, 165, 182, 0.28)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(cx - 2, cy - 2, rx * 0.72, ry * 0.65, rot, 0.2, Math.PI * 1.1);
+          ctx.stroke();
+        }
+      }
     }
 
     const swampTex = this.configureColorTexture(new THREE.CanvasTexture(c));
@@ -5794,7 +5919,7 @@ export class ModelFactory extends TextureGenerator {
     const rng = mulberry32((seed ^ 0x9e3779b9) >>> 0);
 
     if (!this.themePropMats) {
-      const makeTex = (drawFn, w = 128, h = 128) => {
+      const makeTex = (drawFn, w = 256, h = 256) => {
         const c = document.createElement('canvas');
         c.width = w;
         c.height = h;
@@ -5808,37 +5933,104 @@ export class ModelFactory extends TextureGenerator {
       const facadeTex = makeTex((ctx, w, h) => {
         ctx.fillStyle = '#384152';
         ctx.fillRect(0, 0, w, h);
+        const r = mulberry32(101);
+        for (let i = 0; i < 650; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+          ctx.fillRect(r() * w, r() * h, 2, 1.5);
+        }
         ctx.fillStyle = '#2d3544';
-        for (let y = 0; y < h; y += 32) ctx.fillRect(0, y, w, 3);
-        for (let y = 8; y < h; y += 24) {
-          for (let x = 8; x < w; x += 22) {
+        for (let y = 0; y < h; y += 64) ctx.fillRect(0, y, w, 5);
+        for (let y = 14; y < h; y += 48) {
+          for (let x = 14; x < w; x += 44) {
             const lit = ((x * 7 + y * 13) % 11) < 4;
-            ctx.fillStyle = lit ? '#eab308' : '#18202c';
-            ctx.fillRect(x, y, 12, 14);
-            ctx.fillStyle = lit ? '#fef08a' : '#243042';
-            ctx.fillRect(x + 2, y + 2, 8, 5);
+            ctx.fillStyle = 'rgba(10, 14, 20, 0.5)';
+            ctx.fillRect(x - 2, y - 2, 28, 32);
+            const wg = ctx.createLinearGradient(0, y, 0, y + 28);
+            if (lit) {
+              wg.addColorStop(0, '#fef08a');
+              wg.addColorStop(1, '#ca8a04');
+            } else {
+              wg.addColorStop(0, '#2a374b');
+              wg.addColorStop(1, '#111827');
+            }
+            ctx.fillStyle = wg;
+            ctx.fillRect(x, y, 24, 28);
           }
         }
+        const ao = ctx.createLinearGradient(0, h * 0.72, 0, h);
+        ao.addColorStop(0, 'rgba(0,0,0,0)');
+        ao.addColorStop(1, 'rgba(0,0,0,0.38)');
+        ctx.fillStyle = ao;
+        ctx.fillRect(0, h * 0.72, w, h * 0.28);
       });
 
       const siloTex = makeTex((ctx, w, h) => {
         ctx.fillStyle = '#4b5563';
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#374151';
-        for (let y = 0; y < h; y += 32) ctx.fillRect(0, y, w, 4);
+        const r = mulberry32(202);
+        for (let i = 0; i < 500; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+          ctx.fillRect(r() * w, r() * h, 2, 2);
+        }
+        for (let y = 0; y < h; y += 64) {
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(0, y, w, 5);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(0, y + 5, w, 2);
+          for (let x = 8; x < w; x += 24) {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(x, y + 8, 3, 3);
+          }
+        }
         ctx.fillStyle = '#d97706';
-        ctx.fillRect(0, h * 0.42, w, 14);
+        ctx.fillRect(0, h * 0.42, w, 26);
         ctx.fillStyle = '#1f2937';
-        for (let x = 0; x < w; x += 24) ctx.fillRect(x, h * 0.42, 12, 14);
+        for (let x = 0; x < w; x += 48) ctx.fillRect(x, h * 0.42, 24, 26);
+        for (let i = 0; i < 16; i++) {
+          ctx.fillStyle = 'rgba(20, 24, 28, 0.25)';
+          ctx.fillRect(r() * w, r() * h, 2 + r() * 4, 14 + r() * 34);
+        }
       });
 
       const rockTex = makeTex((ctx, w, h) => {
-        ctx.fillStyle = '#8b6f47';
-        ctx.fillRect(0, 0, w, h);
-        const bands = ['#7c613c', '#9c7e54', '#6d5433', '#a6895e'];
-        for (let y = 0; y < h; y += 16) {
-          ctx.fillStyle = bands[(y / 16) % bands.length];
-          ctx.fillRect(0, y, w, 12);
+        const r = mulberry32(303);
+        const img = ctx.createImageData(w, h);
+        const d = img.data;
+        const bands = [
+          [124, 97, 60],
+          [156, 126, 84],
+          [109, 84, 51],
+          [166, 137, 94],
+        ];
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const u = (x / w) * Math.PI * 2;
+            const v = (y / h) * Math.PI * 2;
+            const wave = Math.sin(u * 2 + 0.6 * Math.sin(v * 3)) * 10 + Math.sin(u * 5) * 4;
+            const sy = ((y + wave) % h + h) % h;
+            const b = bands[Math.floor(sy / 24) % bands.length];
+            const grain = (r() - 0.5) * 22 + Math.sin(u * 3 + v * 2) * 8;
+            const idx = (y * w + x) * 4;
+            d[idx] = Math.max(0, Math.min(255, b[0] + grain));
+            d[idx + 1] = Math.max(0, Math.min(255, b[1] + grain * 0.85));
+            d[idx + 2] = Math.max(0, Math.min(255, b[2] + grain * 0.65));
+            d[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        ctx.strokeStyle = 'rgba(38, 28, 16, 0.45)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 8; i++) {
+          let fx = r() * w;
+          let fy = r() * h;
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          for (let s = 0; s < 5; s++) {
+            fx += (r() - 0.5) * 14;
+            fy += 10 + r() * 14;
+            ctx.lineTo(fx, fy);
+          }
+          ctx.stroke();
         }
       });
 
@@ -5847,11 +6039,7 @@ export class ModelFactory extends TextureGenerator {
         roof: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9, metalness: 0.1 }),
         curb: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88, metalness: 0.1 }),
         silo: new THREE.MeshStandardMaterial({ map: siloTex, roughness: 0.55, metalness: 0.55 }),
-        pine: new THREE.MeshStandardMaterial({ color: 0x1e3f20, roughness: 0.9 }),
-        pineTip: new THREE.MeshStandardMaterial({ color: 0x2a542d, roughness: 0.88 }),
-        trunk: new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.92 }),
         sandstone: new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.92 }),
-        snow: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.85 }),
         beacon: new THREE.MeshStandardMaterial({
           color: 0xef4444,
           emissive: 0xef4444,
@@ -5904,23 +6092,6 @@ export class ModelFactory extends TextureGenerator {
           bldg.rotation.y = rot;
           group.add(bldg);
         }
-      } else if (theme === 'forest' || theme === 'alpine') {
-        const scale = 0.8 + rng() * 0.55;
-        const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 0.26, 0.36, 1.4, 6), m.trunk);
-        trunk.position.y = 0.5;
-        tree.add(trunk);
-        const lowerMat = theme === 'alpine' && idx % 2 === 0 ? m.snow : m.pine;
-        const lower = new THREE.Mesh(this.sharedGeometry('ConeGeometry', 1.7, 2.5, 7), lowerMat);
-        lower.position.y = 2.1;
-        tree.add(lower);
-        const upper = new THREE.Mesh(this.sharedGeometry('ConeGeometry', 1.15, 2.1, 7), theme === 'alpine' ? m.snow : m.pineTip);
-        upper.position.y = 3.4;
-        tree.add(upper);
-        tree.scale.setScalar(scale);
-        tree.rotation.y = rng() * Math.PI * 2;
-        tree.position.set(px, 0, pz);
-        group.add(tree);
       } else if (theme === 'desert') {
         const mesa = new THREE.Group();
         const baseMesa = new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 2.2, 3.1, 1.6 + (idx % 2) * 0.8, 7), m.sandstone);

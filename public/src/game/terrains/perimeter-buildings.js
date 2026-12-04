@@ -18,14 +18,57 @@ function makeCanvasTex(w, h, drawFn, configureColorTexture) {
   return tex;
 }
 
-function drawWindowGrid(ctx, w, h, { bg, trim, cols, rows, litChance = 0.35, litColor = '#fde047', darkColor = '#17202b', sillColor = null }) {
+function addFacadeWallGrain(ctx, w, h, seed = 1, { masonryRows = 0, panelCols = 0 } = {}) {
+  let s = (seed >>> 0) || 1;
+  const rand = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.07)';
+    ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 1.5);
+  }
+  if (masonryRows > 0) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+    for (let y = 0; y < h; y += h / masonryRows) {
+      ctx.fillRect(0, y, w, 1);
+    }
+  }
+  if (panelCols > 0) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+    for (let x = 0; x < w; x += w / panelCols) {
+      ctx.fillRect(x, 0, 1.5, h);
+    }
+  }
+}
+
+function addVerticalFacadeAO(ctx, w, h) {
+  const topAO = ctx.createLinearGradient(0, 0, 0, h * 0.14);
+  topAO.addColorStop(0, 'rgba(10, 14, 20, 0.35)');
+  topAO.addColorStop(1, 'rgba(10, 14, 20, 0)');
+  ctx.fillStyle = topAO;
+  ctx.fillRect(0, 0, w, h * 0.14);
+
+  const botAO = ctx.createLinearGradient(0, h * 0.72, 0, h);
+  botAO.addColorStop(0, 'rgba(10, 14, 20, 0)');
+  botAO.addColorStop(1, 'rgba(10, 14, 20, 0.42)');
+  ctx.fillStyle = botAO;
+  ctx.fillRect(0, h * 0.72, w, h * 0.28);
+}
+
+function drawWindowGrid(ctx, w, h, { bg, trim, cols, rows, litChance = 0.35, litColor = '#fde047', darkColor = '#17202b', sillColor = null, masonryRows = 0, panelCols = 0 }) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
+  addFacadeWallGrain(ctx, w, h, cols * 97 + rows * 31, { masonryRows, panelCols });
+
   ctx.fillStyle = trim;
   const rowH = h / rows;
   const colW = w / cols;
   for (let r = 0; r < rows; r++) {
-    ctx.fillRect(0, r * rowH, w, 2);
+    ctx.fillRect(0, r * rowH, w, 3);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(0, r * rowH + 3, w, 1);
+    ctx.fillStyle = trim;
   }
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -34,14 +77,40 @@ function drawWindowGrid(ctx, w, h, { bg, trim, cols, rows, litChance = 0.35, lit
       const ww = colW * 0.56;
       const wh = rowH * 0.54;
       const hash = ((r * 37 + c * 17 + cols * 13) % 100) / 100;
-      ctx.fillStyle = hash < litChance ? litColor : darkColor;
+      const isLit = hash < litChance;
+
+      // Recessed window frame
+      ctx.fillStyle = 'rgba(10, 14, 20, 0.45)';
+      ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+
+      if (isLit) {
+        const lg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+        lg.addColorStop(0, litColor);
+        lg.addColorStop(1, '#ca8a04');
+        ctx.fillStyle = lg;
+      } else {
+        const dg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+        dg.addColorStop(0, '#334155');
+        dg.addColorStop(0.45, darkColor);
+        dg.addColorStop(1, '#0b111a');
+        ctx.fillStyle = dg;
+      }
       ctx.fillRect(wx, wy, ww, wh);
+
+      // Mullion cross-bar
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.fillRect(wx + ww * 0.48, wy, 1.5, wh);
+      ctx.fillRect(wx, wy + wh * 0.48, ww, 1.5);
+
       if (sillColor) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillRect(wx - 2, wy + wh + 3, ww + 4, 2);
         ctx.fillStyle = sillColor;
-        ctx.fillRect(wx - 1, wy + wh, ww + 2, 2);
+        ctx.fillRect(wx - 2, wy + wh, ww + 4, 3);
       }
     }
   }
+  addVerticalFacadeAO(ctx, w, h);
 }
 
 export class PerimeterBuildingCatalog {
@@ -55,7 +124,7 @@ export class PerimeterBuildingCatalog {
     if (this.mats) return this.mats;
     const cfg = this.configureColorTexture;
 
-    const brickAptTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const brickAptTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       drawWindowGrid(ctx, w, h, {
         bg: '#8c4a38',
         trim: '#723a2b',
@@ -63,10 +132,11 @@ export class PerimeterBuildingCatalog {
         rows: 5,
         litChance: 0.4,
         sillColor: '#d6d3d1',
+        masonryRows: 32,
       });
     }, cfg);
 
-    const panelAptTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const panelAptTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       drawWindowGrid(ctx, w, h, {
         bg: '#64748b',
         trim: '#475569',
@@ -74,12 +144,13 @@ export class PerimeterBuildingCatalog {
         rows: 7,
         litChance: 0.3,
         litColor: '#fef08a',
+        panelCols: 6,
       });
-      ctx.fillStyle = '#38bdf844';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
       ctx.fillRect(w * 0.44, 0, w * 0.12, h);
     }, cfg);
 
-    const stuccoAptTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const stuccoAptTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       drawWindowGrid(ctx, w, h, {
         bg: '#9a8c7a',
         trim: '#7e7161',
@@ -90,7 +161,7 @@ export class PerimeterBuildingCatalog {
       });
     }, cfg);
 
-    const modernAptTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const modernAptTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       drawWindowGrid(ctx, w, h, {
         bg: '#475569',
         trim: '#334155',
@@ -98,10 +169,11 @@ export class PerimeterBuildingCatalog {
         rows: 6,
         litChance: 0.45,
         litColor: '#fed7aa',
+        panelCols: 5,
       });
     }, cfg);
 
-    const cornerAptTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const cornerAptTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       drawWindowGrid(ctx, w, h, {
         bg: '#7c5c4b',
         trim: '#5c4234',
@@ -109,41 +181,65 @@ export class PerimeterBuildingCatalog {
         rows: 4,
         litChance: 0.38,
         sillColor: '#e7e5e4',
+        masonryRows: 24,
       });
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, h * 0.78, w, h * 0.22);
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(0, h * 0.76, w, 4);
+      ctx.fillRect(0, h * 0.76, w, 6);
     }, cfg);
 
-    const officeGlassTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const officeGlassTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#132a46';
       ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 16) {
-        for (let x = 0; x < w; x += 16) {
+      for (let y = 0; y < h; y += 32) {
+        for (let x = 0; x < w; x += 32) {
           const bright = ((x * 5 + y * 11) % 7) < 3;
-          ctx.fillStyle = bright ? '#38bdf8' : '#1e4672';
-          ctx.fillRect(x + 2, y + 2, 12, 12);
+          const gg = ctx.createLinearGradient(x, y, x + 28, y + 28);
+          gg.addColorStop(0, bright ? '#7dd3fc' : '#2b5f94');
+          gg.addColorStop(0.55, bright ? '#38bdf8' : '#1e4672');
+          gg.addColorStop(1, '#0f233b');
+          ctx.fillStyle = gg;
+          ctx.fillRect(x + 3, y + 3, 26, 26);
         }
       }
-      ctx.fillStyle = '#64748b';
-      for (let x = 0; x < w; x += 32) ctx.fillRect(x, 0, 2, h);
-      for (let y = 0; y < h; y += 32) ctx.fillRect(0, y, w, 2);
+      ctx.fillStyle = '#475569';
+      for (let x = 0; x < w; x += 64) ctx.fillRect(x, 0, 4, h);
+      for (let y = 0; y < h; y += 64) ctx.fillRect(0, y, w, 4);
+      addVerticalFacadeAO(ctx, w, h);
     }, cfg);
 
-    const factoryTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const factoryTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#4b5563';
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#374151';
-      for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 4, h);
-      ctx.fillStyle = '#9ca3af';
-      ctx.fillRect(10, 24, w - 20, 18);
+      for (let x = 0; x < w; x += 16) {
+        ctx.fillStyle = '#374151';
+        ctx.fillRect(x, 0, 5, h);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.fillRect(x + 5, 0, 2, h);
+      }
+      addFacadeWallGrain(ctx, w, h, 307);
+      // Clerestory window strip with mullions
       ctx.fillStyle = '#1f2937';
-      ctx.fillRect(22, 68, 34, 60);
-      ctx.fillRect(72, 68, 34, 60);
+      ctx.fillRect(18, 44, w - 36, 38);
+      const wg = ctx.createLinearGradient(0, 48, 0, 78);
+      wg.addColorStop(0, '#cbd5e1');
+      wg.addColorStop(1, '#64748b');
+      ctx.fillStyle = wg;
+      ctx.fillRect(22, 48, w - 44, 30);
+      ctx.fillStyle = '#374151';
+      for (let x = 44; x < w - 24; x += 28) ctx.fillRect(x, 48, 3, 30);
+      // Roll-up bay doors
+      for (const dx of [44, 144]) {
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(dx, 134, 68, 122);
+        ctx.fillStyle = '#2d3748';
+        for (let ry = 142; ry < 252; ry += 14) ctx.fillRect(dx + 4, ry, 60, 10);
+      }
+      addVerticalFacadeAO(ctx, w, h);
     }, cfg);
 
-    const hospitalTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const hospitalTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       drawWindowGrid(ctx, w, h, {
         bg: '#e2e8f0',
         trim: '#cbd5e1',
@@ -152,31 +248,46 @@ export class PerimeterBuildingCatalog {
         litChance: 0.55,
         litColor: '#bae6fd',
         darkColor: '#334155',
+        panelCols: 6,
       });
     }, cfg);
 
-    const warehouseTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const warehouseTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#52525b';
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#3f3f46';
-      for (let x = 0; x < w; x += 12) ctx.fillRect(x, 0, 3, h);
+      for (let x = 0; x < w; x += 16) {
+        ctx.fillStyle = '#3f3f46';
+        ctx.fillRect(x, 0, 4, h);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.fillRect(x + 4, 0, 2, h);
+      }
+      addFacadeWallGrain(ctx, w, h, 509);
       ctx.fillStyle = '#eab308';
-      ctx.fillRect(0, h - 18, w, 10);
+      ctx.fillRect(0, h - 34, w, 18);
       ctx.fillStyle = '#18181b';
-      for (let x = 0; x < w; x += 20) ctx.fillRect(x, h - 18, 10, 10);
+      for (let x = 0; x < w; x += 32) ctx.fillRect(x, h - 34, 16, 18);
+      addVerticalFacadeAO(ctx, w, h);
     }, cfg);
 
-    const fireStationTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const fireStationTex = makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#991b1b';
       ctx.fillRect(0, 0, w, h);
+      addFacadeWallGrain(ctx, w, h, 811, { masonryRows: 24 });
       ctx.fillStyle = '#e5e7eb';
-      ctx.fillRect(0, h * 0.45, w, 6);
-      ctx.fillStyle = '#1f2937';
-      ctx.fillRect(16, h * 0.55, 36, h * 0.45);
-      ctx.fillRect(76, h * 0.55, 36, h * 0.45);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(20, 18, 22, 20);
-      ctx.fillRect(84, 18, 22, 20);
+      ctx.fillRect(0, h * 0.45, w, 10);
+      for (const dx of [32, 152]) {
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(dx, h * 0.55, 72, h * 0.45);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(dx + 6, h * 0.58, 60, 24);
+      }
+      for (const wx of [40, 168]) {
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(wx - 3, 33, 50, 46);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(wx, 36, 44, 40);
+      }
+      addVerticalFacadeAO(ctx, w, h);
     }, cfg);
 
     this.mats = {

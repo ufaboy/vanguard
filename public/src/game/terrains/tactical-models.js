@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { TILE_SIZE } from '../levels.js';
 import { markOwned } from '../render/dispose.js';
 import { getSharedGltfLoader } from '../render/gltf-loader.js';
+import { applyPropMicroFinish } from '../render/prop-finish.js';
 
 const RAIL_CAR_BODY_HEXES = Object.freeze([0xb43c28, 0x2563eb, 0x2e6f40, 0xca8a04]);
 
@@ -61,7 +62,10 @@ export class TacticalModels {
         geo.applyMatrix4(node.matrixWorld);
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         for (const m of mats) {
-          if (m) m.userData.batchKey ||= `tactical-${m.name || 'mat'}`;
+          if (m) {
+            m.userData.batchKey ||= `tactical-${m.name || 'mat'}`;
+            applyPropMicroFinish(m);
+          }
         }
         parts.push({ geometry: geo, material: node.material });
       });
@@ -101,6 +105,8 @@ export class TacticalModels {
       if (!mat) {
         mat = baseMaterial.clone();
         mat.color.setHex(paintHex);
+        delete mat.userData.propFinishApplied;
+        applyPropMicroFinish(mat);
         mat.userData.batchKey = `tactical-paint-${paintHex.toString(16)}`;
         this.tintedMaterials.set(key, mat);
       }

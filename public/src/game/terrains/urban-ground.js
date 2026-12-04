@@ -34,12 +34,27 @@ function createSurfacePattern(ctx, surface, baseColor, unit, seed) {
   tctx.fillStyle = baseColor;
   tctx.fillRect(0, 0, tileSize, tileSize);
 
+  const wrapDraw = (fn) => {
+    for (const ox of [-tileSize, 0, tileSize]) {
+      for (const oy of [-tileSize, 0, tileSize]) {
+        fn(ox, oy);
+      }
+    }
+  };
+
   if (surface === 'asphalt') {
     for (let i = 0; i < 18; i++) {
+      const cx = rng() * tileSize;
+      const cy = rng() * tileSize;
+      const rx = 4 + rng() * 14;
+      const ry = 3 + rng() * 10;
+      const rot = rng() * Math.PI;
       tctx.fillStyle = rng() > 0.5 ? 'rgba(18, 22, 26, 0.14)' : 'rgba(90, 98, 104, 0.08)';
-      tctx.beginPath();
-      tctx.ellipse(rng() * tileSize, rng() * tileSize, 4 + rng() * 14, 3 + rng() * 10, rng() * Math.PI, 0, Math.PI * 2);
-      tctx.fill();
+      wrapDraw((ox, oy) => {
+        tctx.beginPath();
+        tctx.ellipse(cx + ox, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+        tctx.fill();
+      });
     }
     const specks = Math.min(900, tileSize * 5);
     for (let i = 0; i < specks; i++) {
@@ -48,10 +63,15 @@ function createSurfacePattern(ctx, surface, baseColor, unit, seed) {
     }
   } else if (surface === 'concrete') {
     for (let i = 0; i < 14; i++) {
+      const cx = rng() * tileSize;
+      const cy = rng() * tileSize;
+      const rad = 4 + rng() * 12;
       tctx.fillStyle = rng() > 0.5 ? 'rgba(20, 24, 24, 0.07)' : 'rgba(220, 226, 220, 0.06)';
-      tctx.beginPath();
-      tctx.arc(rng() * tileSize, rng() * tileSize, 4 + rng() * 12, 0, Math.PI * 2);
-      tctx.fill();
+      wrapDraw((ox, oy) => {
+        tctx.beginPath();
+        tctx.arc(cx + ox, cy + oy, rad, 0, Math.PI * 2);
+        tctx.fill();
+      });
     }
     const specks = Math.min(600, tileSize * 3);
     for (let i = 0; i < specks; i++) {
@@ -89,10 +109,17 @@ function createSurfacePattern(ctx, surface, baseColor, unit, seed) {
     }
   } else if (surface === 'dirt') {
     for (let i = 0; i < 24; i++) {
+      const cx = rng() * tileSize;
+      const cy = rng() * tileSize;
+      const rx = 3 + rng() * 10;
+      const ry = 2 + rng() * 7;
+      const rot = rng() * Math.PI;
       tctx.fillStyle = rng() > 0.45 ? 'rgba(48, 36, 22, 0.16)' : 'rgba(138, 118, 86, 0.12)';
-      tctx.beginPath();
-      tctx.ellipse(rng() * tileSize, rng() * tileSize, 3 + rng() * 10, 2 + rng() * 7, rng() * Math.PI, 0, Math.PI * 2);
-      tctx.fill();
+      wrapDraw((ox, oy) => {
+        tctx.beginPath();
+        tctx.ellipse(cx + ox, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+        tctx.fill();
+      });
     }
     for (let i = 0; i < 180; i++) {
       tctx.fillStyle = rng() > 0.5 ? 'rgba(165, 148, 120, 0.22)' : 'rgba(38, 28, 18, 0.24)';
@@ -104,22 +131,32 @@ function createSurfacePattern(ctx, surface, baseColor, unit, seed) {
       const sx = rng() * tileSize;
       const sy = rng() * tileSize;
       const sw = 1.4 + rng() * 2.2;
-      tctx.fillStyle = 'rgba(18, 20, 20, 0.28)';
-      tctx.fillRect(sx + 0.7, sy + 0.7, sw, sw * 0.85);
+      const sh = sw * 0.85;
       const tone = rng();
-      tctx.fillStyle = tone > 0.66
+      const fill = tone > 0.66
         ? 'rgba(168, 168, 156, 0.34)'
         : tone > 0.33
           ? 'rgba(128, 124, 112, 0.3)'
           : 'rgba(66, 68, 64, 0.32)';
-      tctx.fillRect(sx, sy, sw, sw * 0.85);
+      wrapDraw((ox, oy) => {
+        tctx.fillStyle = 'rgba(18, 20, 20, 0.28)';
+        tctx.fillRect(sx + ox + 0.7, sy + oy + 0.7, sw, sh);
+        tctx.fillStyle = fill;
+        tctx.fillRect(sx + ox, sy + oy, sw, sh);
+      });
     }
   } else if (surface === 'snow') {
     for (let i = 0; i < 12; i++) {
+      const cx = rng() * tileSize;
+      const cy = rng() * tileSize;
+      const rx = 10 + rng() * 24;
+      const ry = 3 + rng() * 7;
       tctx.fillStyle = rng() > 0.5 ? 'rgba(130, 152, 168, 0.14)' : 'rgba(245, 252, 255, 0.18)';
-      tctx.beginPath();
-      tctx.ellipse(rng() * tileSize, rng() * tileSize, 10 + rng() * 24, 3 + rng() * 7, 0.45, 0, Math.PI * 2);
-      tctx.fill();
+      wrapDraw((ox, oy) => {
+        tctx.beginPath();
+        tctx.ellipse(cx + ox, cy + oy, rx, ry, 0.45, 0, Math.PI * 2);
+        tctx.fill();
+      });
     }
     for (let i = 0; i < 160; i++) {
       tctx.fillStyle = rng() > 0.35 ? 'rgba(255, 255, 255, 0.26)' : 'rgba(120, 142, 158, 0.14)';
@@ -128,10 +165,17 @@ function createSurfacePattern(ctx, surface, baseColor, unit, seed) {
   } else {
     // Base ground texture: subtle organic mottling + mineral grain
     for (let i = 0; i < 18; i++) {
+      const cx = rng() * tileSize;
+      const cy = rng() * tileSize;
+      const rx = 6 + rng() * 18;
+      const ry = 4 + rng() * 14;
+      const rot = rng() * Math.PI;
       tctx.fillStyle = rng() > 0.5 ? 'rgba(20, 24, 22, 0.09)' : 'rgba(210, 214, 198, 0.06)';
-      tctx.beginPath();
-      tctx.ellipse(rng() * tileSize, rng() * tileSize, 6 + rng() * 18, 4 + rng() * 14, rng() * Math.PI, 0, Math.PI * 2);
-      tctx.fill();
+      wrapDraw((ox, oy) => {
+        tctx.beginPath();
+        tctx.ellipse(cx + ox, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+        tctx.fill();
+      });
     }
     for (let i = 0; i < 320; i++) {
       tctx.fillStyle = rng() > 0.5 ? 'rgba(255, 255, 255, 0.06)' : 'rgba(12, 16, 16, 0.10)';
@@ -614,5 +658,6 @@ export function createUrbanGroundTexture(sector, options = {}) {
   paintDecoration(ctx, sector, options, size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  if (options.anisotropy) texture.anisotropy = options.anisotropy;
   return texture;
 }

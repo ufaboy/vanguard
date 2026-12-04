@@ -185,6 +185,7 @@ export class SectorLoaderController {
       ? createUrbanGroundTexture(sector, {
           lowQuality,
           maxTextureSize: engine.renderer.capabilities.maxTextureSize,
+          anisotropy: Math.min(8, engine.renderer?.capabilities?.getMaxAnisotropy?.() || 1),
         })
       : null;
     if (engine.legacyGroundDecal) engine.legacyGroundDecal.visible = !sector.decoration;
