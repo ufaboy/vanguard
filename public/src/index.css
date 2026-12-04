@@ -917,18 +917,6 @@ body[data-page="contract"] .menu-page {
 }
 
 /* Responsive adjustments */
-@media (max-width: 1280px) {
-  #top-compass {
-    left: 41%;
-    transform: translateX(-50%) scale(0.9);
-    transform-origin: top center;
-  }
-
-  .hud-compass {
-    width: 220px;
-  }
-}
-
 @media (max-width: 1100px) {
   .command-modes-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-briefing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3169,18 +3157,6 @@ body[data-page="contracts"] .menu-page {
 
 .sv-final-actions { justify-content: center; margin-top: 22px; }
 
-@media (max-width: 1280px) {
-  #top-compass {
-    left: 41%;
-    transform: translateX(-50%) scale(0.9);
-    transform-origin: top center;
-  }
-
-  .hud-compass {
-    width: 220px;
-  }
-}
-
 @media (max-width: 1100px) {
   .sv-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sv-schedule,
@@ -3353,18 +3329,6 @@ body[data-page="contracts"] .menu-page {
 
 .ct-faq-item[open] summary { color: var(--sv-amber); }
 .ct-faq-item p { margin: 0; padding: 0 20px 18px; font-size: 15px; color: #b8c4d3; }
-
-@media (max-width: 1280px) {
-  #top-compass {
-    left: 41%;
-    transform: translateX(-50%) scale(0.9);
-    transform-origin: top center;
-  }
-
-  .hud-compass {
-    width: 220px;
-  }
-}
 
 @media (max-width: 1100px) {
   .ct-card.is-featured,
