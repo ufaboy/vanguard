@@ -21,6 +21,7 @@ import { ProfileSaveController } from './profile-save.js';
 import { PowerupsController } from './powerups-controller.js';
 import { AirSupportController } from './air-support-controller.js';
 import { HelicopterController } from './helicopter-controller.js';
+import { WreckController } from './wreck-controller.js';
 import { ReconDroneController } from './recon-drone-controller.js';
 import { DEFAULT_CAMERA_AZIMUTH, InputCameraController } from './input-camera.js';
 import { PhysicsController } from './physics.js';
@@ -1267,6 +1268,9 @@ export class TankGameEngine {
   get helicopterController() {
     return (this._helicopterController ||= new HelicopterController(this));
   }
+  get wreckController() {
+    return (this._wreckController ||= new WreckController(this));
+  }
 
   launchReconDrone(x, z) {
     return this.reconDroneController.launch(x, z);
@@ -1489,6 +1493,7 @@ export class TankGameEngine {
         this.airSupportController.update(dt, elapsed);
         this.reconDroneController.update(dt, elapsed);
         this.helicopterController.update(dt, elapsed);
+        this.wreckController.update(dt);
         this.playerController.updateSmokeAndLoot(dt);
         this.updateBarrelExplosions(dt);
         this.terrainDestruction.updateBurningOil(dt);
@@ -1980,6 +1985,7 @@ export class TankGameEngine {
   dispose() {
     this.isDisposed = true;
     this._helicopterController?.clear?.();
+    this._wreckController?.dispose?.();
     this.saveRepo?.flushPendingSave?.();
     this.perfMonitor?.dispose();
     // Off-scene objects kept alive only so their shader programs stay compiled.

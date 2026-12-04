@@ -20,6 +20,7 @@ import {
   stepTankDamageParticles,
   syncTankDamageMaterials,
 } from '../effects/tank-damage-fx.js';
+import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER } from './wreck-controller.js';
 import { computeSubsystemModifiers } from '../../sim/subsystems.js';
 import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
 import {
@@ -1211,6 +1212,8 @@ export class EnemyAiController {
             ? e.stats.waterSpeedMultiplier || 0.6
             : tileMove?.speedMultiplier ?? 1.0;
         const chargeSpeedMult = e.brainCharging ? 1.25 : 1.0;
+        if (e.wreckSlowTimer > 0) e.wreckSlowTimer = Math.max(0, e.wreckSlowTimer - dt);
+        const wreckSlowMult = e.wreckSlowTimer > 0 ? WRECK_SLOW_MULTIPLIER : 1.0;
         // Rough ground (STONE) caps the top speed in cells per second instead of scaling it.
         const worldSpeed = Math.min(
           (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE,
@@ -1220,7 +1223,8 @@ export class EnemyAiController {
             (subMods ? subMods.speedMultiplier : 1.0) *
             terrainSpeedMult *
             dashSpeedMult *
-            chargeSpeedMult
+            chargeSpeedMult *
+            wreckSlowMult
         );
 
         if (e.yieldTimer > 0) {
@@ -1289,12 +1293,23 @@ export class EnemyAiController {
         const moveMag = Math.hypot(moveDirX, moveDirZ);
         const isTryingToMove = moveMag > 0.05;
 
+        const enemyMass = e.stats?.totalMass ?? 0;
+        const enemyHasDozer = Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
         if (isTryingToMove) {
           engine.enemyCombat?.crushBoxObstacles?.(nextX, e.z, radius, false);
           if (e.hp <= 0 || e._removed) continue;
           if (e.isBoss) engine.crushBossObstacles?.(nextX, e.z, radius);
         }
+        const wreckX = engine.wreckController?.resolveTankInteraction?.(nextX, e.z, radius, {
+          mass: enemyMass,
+          hasDozer: enemyHasDozer,
+          isBoss: Boolean(e.isBoss),
+          curX: e.x,
+          curZ: e.z,
+        });
+        if (wreckX?.slow) e.wreckSlowTimer = WRECK_SLOW_DURATION;
         if (
+          !wreckX?.blocked &&
           !engine.checkTankWallCollision?.(nextX, e.z, radius, e.stats.canCrossWater) &&
           !engine.checkTankEnemyCollision?.(e, nextX, e.z, radius) &&
           Math.hypot(nextX - engine.playerX, e.z - engine.playerZ) > radius + 0.72
@@ -1307,7 +1322,16 @@ export class EnemyAiController {
           if (e.hp <= 0 || e._removed) continue;
           if (e.isBoss) engine.crushBossObstacles?.(e.x, nextZ, radius);
         }
+        const wreckZ = engine.wreckController?.resolveTankInteraction?.(e.x, nextZ, radius, {
+          mass: enemyMass,
+          hasDozer: enemyHasDozer,
+          isBoss: Boolean(e.isBoss),
+          curX: e.x,
+          curZ: e.z,
+        });
+        if (wreckZ?.slow) e.wreckSlowTimer = WRECK_SLOW_DURATION;
         if (
+          !wreckZ?.blocked &&
           !engine.checkTankWallCollision?.(e.x, nextZ, radius, e.stats.canCrossWater) &&
           !engine.checkTankEnemyCollision?.(e, e.x, nextZ, radius) &&
           Math.hypot(e.x - engine.playerX, nextZ - engine.playerZ) > radius + 0.72

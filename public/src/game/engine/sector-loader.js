@@ -207,6 +207,7 @@ export class SectorLoaderController {
     engine.airSupportController?.clear?.();
     engine.reconDroneController?.clear?.();
     engine.helicopterController?.clear?.();
+    engine.wreckController?.clear?.();
     engine.clearGroup(engine.entityGroup);
     engine.clearGroup(engine.fxGroup);
     engine.fx.clear();
@@ -1091,6 +1092,7 @@ export class SectorLoaderController {
       engine.helicopterController?.preloadGlbModel?.();
     }
 
+    engine.wreckController?.preloadGlbModel?.();
     engine.modelFactory?.prewarmCombatAssets?.();
     engine.emitHudUpdate();
   }

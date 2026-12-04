@@ -30,6 +30,7 @@ import {
   stepTankDamageParticles,
   syncTankDamageMaterials,
 } from '../effects/tank-damage-fx.js';
+import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER } from './wreck-controller.js';
 import { markMaterialOwned, markOwned } from '../render/dispose.js';
 import { cellMovement } from '../terrains/layers.js';
 import { deckClearance } from '../render/models.js';
@@ -580,9 +581,16 @@ export class PlayerController {
     const terrainSpeedCap = (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE;
     // Contract towing slows the tank; a booby-trap blast stuns it briefly.
     const contractMods = engine.contractState ? engine.contractDirector.movementModifiers() : null;
+    engine.playerWreckSlowTimer = Math.max(0, (engine.playerWreckSlowTimer || 0) - dt);
+    const wreckSlowMult = engine.playerWreckSlowTimer > 0 ? WRECK_SLOW_MULTIPLIER : 1.0;
     const maxSpeed = Math.min(
       terrainSpeedCap,
-      engine.playerStats.moveSpeed * TILE_SIZE * lowHpMult * surfMult * subMods.speedMultiplier *
+      engine.playerStats.moveSpeed *
+        TILE_SIZE *
+        lowHpMult *
+        surfMult *
+        subMods.speedMultiplier *
+        wreckSlowMult *
         (contractMods?.speedMultiplier ?? 1)
     );
 
@@ -661,12 +669,27 @@ export class PlayerController {
     sound.updateEngineLoop(speedRatio, engine.garageOpen || engine.status !== GameStatus.PLAYING);
 
     const radius = 0.72;
+    const playerMass = engine.playerStats?.totalMass ?? 90;
+    const playerHasDozer = Boolean(engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE'));
     const isMoving = Math.abs(engine.playerVx) > 0.05 || Math.abs(engine.playerVz) > 0.05;
     const nextX = engine.playerX + engine.playerVx * dt;
     if (isMoving) {
       engine.enemyCombat.crushBoxObstacles(nextX, engine.playerZ, radius, true);
     }
+    const wreckX = engine.wreckController?.resolveTankInteraction?.(nextX, engine.playerZ, radius, {
+      mass: playerMass,
+      hasDozer: playerHasDozer,
+      isBoss: false,
+      curX: engine.playerX,
+      curZ: engine.playerZ,
+    });
+    if (wreckX?.slow) {
+      engine.playerWreckSlowTimer = WRECK_SLOW_DURATION;
+      engine.playerVx *= 0.65;
+      engine.playerVz *= 0.65;
+    }
     if (
+      !wreckX?.blocked &&
       !engine.checkTankWallCollision(
         nextX,
         engine.playerZ,
@@ -683,7 +706,20 @@ export class PlayerController {
     if (isMoving) {
       engine.enemyCombat.crushBoxObstacles(engine.playerX, nextZ, radius, true);
     }
+    const wreckZ = engine.wreckController?.resolveTankInteraction?.(engine.playerX, nextZ, radius, {
+      mass: playerMass,
+      hasDozer: playerHasDozer,
+      isBoss: false,
+      curX: engine.playerX,
+      curZ: engine.playerZ,
+    });
+    if (wreckZ?.slow) {
+      engine.playerWreckSlowTimer = WRECK_SLOW_DURATION;
+      engine.playerVx *= 0.65;
+      engine.playerVz *= 0.65;
+    }
     if (
+      !wreckZ?.blocked &&
       !engine.checkTankWallCollision(
         engine.playerX,
         nextZ,
@@ -1198,6 +1234,15 @@ export class PlayerController {
       sound.stopEngineLoop();
       sound.playExplosion(2.0, { x: engine.playerX, z: engine.playerZ });
       this.triggerPlayerCatastrophicDestruction();
+      const playerWreck = engine.wreckController?.spawnTankWreck?.({
+        x: engine.playerX,
+        z: engine.playerZ,
+        yaw: engine.playerHullAngle ?? 0,
+        isBoss: false,
+      });
+      if (playerWreck && engine.playerRig?.hull) {
+        engine.playerRig.hull.visible = false;
+      }
       engine.fx?.tankDestroyed?.(engine.playerX, engine.playerZ, { boss: false, player: true });
       engine.terrainDestruction?.igniteOilAt?.(engine.playerX, engine.playerZ, 1.8);
       if (engine.survivalState) {

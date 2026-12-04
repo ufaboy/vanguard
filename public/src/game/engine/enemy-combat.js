@@ -939,6 +939,13 @@ export class EnemyCombatController {
         if (enemy.rig?.root) engine.entityGroup.remove(enemy.rig.root);
         engine.screenShake = Math.max(engine.screenShake, enemy.isBoss ? 0.9 : 0.35);
         engine.fx.tankDestroyed(enemy.x, enemy.z, { boss: enemy.isBoss });
+        engine.wreckController?.spawnTankWreck?.({
+          x: enemy.x,
+          z: enemy.z,
+          yaw: enemy.hullAngle ?? 0,
+          enemyClass: enemy.enemyClass,
+          isBoss: Boolean(enemy.isBoss),
+        });
         sound.playExplosion(enemy.isBoss ? 2.0 : 1.7, { x: enemy.x, z: enemy.z });
         engine.checkAndIgniteForestOnEnemyKill(enemy);
         engine.terrainDestruction?.igniteOilAt?.(enemy.x, enemy.z, enemy.isBoss ? 2.6 : 1.8);
