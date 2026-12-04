@@ -37,6 +37,11 @@ const STRIKE_VARIANTS = Object.freeze({
 
 const STRIKE_MISSION_KINDS = new Set(['BOMBER_FLYBY', 'AIR_ORDNANCE', 'AIR_MINE', 'AC130']);
 
+/** Normalizes an angle in radians to [-PI, PI]. */
+function wrapAngle(rad) {
+  return Math.atan2(Math.sin(rad), Math.cos(rad));
+}
+
 /** Returns true when an airborne mission belongs to one of the STRIKE_VARIANTS. */
 export function isActiveAirStrikeMission(mission) {
   if (!mission || !STRIKE_MISSION_KINDS.has(mission.kind)) return false;
@@ -748,13 +753,30 @@ export class AirSupportController {
       const zoneMesh = this.createAc130ZoneRing(targetX, targetZ, radiusCells * TILE_SIZE);
       const orbitRadius = (GRID_SIZE * TILE_SIZE) * acCfg.orbitRadiusRatio;
       const orbitHeight = acCfg.orbitHeight;
-      const startX = launch.x;
-      const startZ = launch.z + (launch.z >= 0 ? 10 : -10);
-      const orbitAngle = Math.atan2(startZ - targetZ, startX - targetX) - 0.35;
+      let startX = launch.x;
+      let startZ = launch.z + (launch.z >= 0 ? 10 : -10);
+      const rx = startX - targetX;
+      const rz = startZ - targetZ;
+      let distFromTarget = Math.hypot(rx, rz);
+      const minDist = orbitRadius * 1.35;
+      if (distFromTarget < minDist) {
+        const nx = distFromTarget > 1e-3 ? rx / distFromTarget : 0;
+        const nz = distFromTarget > 1e-3 ? rz / distFromTarget : (launch.z >= 0 ? 1 : -1);
+        startX = targetX + nx * minDist;
+        startZ = targetZ + nz * minDist;
+        distFromTarget = minDist;
+      }
+      const alpha = Math.atan2(startZ - targetZ, startX - targetX);
+      const entryAngle = alpha + Math.acos(THREE.MathUtils.clamp(orbitRadius / distFromTarget, -1, 1));
+      const entryX = targetX + Math.cos(entryAngle) * orbitRadius;
+      const entryZ = targetZ + Math.sin(entryAngle) * orbitRadius;
+      const heading = Math.atan2(entryX - startX, entryZ - startZ);
       const gunshipMesh = this.createAc130Mesh();
       if (gunshipMesh && engine.fxGroup) {
         gunshipMesh.position.set(startX, orbitHeight, startZ);
-        gunshipMesh.rotation.y = Math.atan2(targetX - startX, targetZ - startZ);
+        gunshipMesh.rotation.order = 'YXZ';
+        gunshipMesh.rotation.y = heading;
+        gunshipMesh.rotation.z = 0;
         engine.fxGroup.add(gunshipMesh);
       }
       engine.airSupportMissions.push({
@@ -767,6 +789,14 @@ export class AirSupportController {
         gunshipZ: startZ,
         exitX: startX,
         exitZ: startZ,
+        entryX,
+        entryZ,
+        heading,
+        yawRate: 0,
+        bankAngle: 0,
+        speed: acCfg.approachSpeed,
+        departHeading: heading,
+        departElapsed: 0,
         radius: radiusCells * TILE_SIZE,
         orbitRadius,
         orbitHeight,
@@ -774,7 +804,7 @@ export class AirSupportController {
         elapsed: 0,
         fireTimer: 0.25,
         fireInterval: fireIntervalSec,
-        orbitAngle,
+        orbitAngle: entryAngle,
         zoneMesh,
         mesh: gunshipMesh,
       });
@@ -1184,73 +1214,116 @@ export class AirSupportController {
     const acCfg = AIRCRAFT_CONFIGS.AC130_SPOOKY;
     const orbitR = m.orbitRadius ?? (GRID_SIZE * TILE_SIZE) * acCfg.orbitRadiusRatio;
     const orbitH = m.orbitHeight ?? acCfg.orbitHeight;
+    const orbitSpeed = orbitR * acCfg.orbitAngularSpeed;
     let gunshipX = m.gunshipX ?? (m.x + Math.cos(m.orbitAngle) * orbitR);
     let gunshipZ = m.gunshipZ ?? (m.z + Math.sin(m.orbitAngle) * orbitR);
 
+    if (m.heading === undefined) {
+      const ex = (m.entryX ?? m.x) - gunshipX;
+      const ez = (m.entryZ ?? m.z) - gunshipZ;
+      m.heading = Math.atan2(ex, ez);
+    }
+    if (m.yawRate === undefined) m.yawRate = 0;
+    if (m.bankAngle === undefined) m.bankAngle = 0;
+    if (m.speed === undefined) m.speed = acCfg.approachSpeed;
+
+    let desiredHeading = m.heading;
+    let desiredSpeed = m.speed;
+    let feedforwardYawRate = 0;
+
     if (m.phase === 'approach') {
-      const entryX = m.x + Math.cos(m.orbitAngle) * orbitR;
-      const entryZ = m.z + Math.sin(m.orbitAngle) * orbitR;
-      const dx = entryX - gunshipX;
-      const dz = entryZ - gunshipZ;
-      const dist = Math.hypot(dx, dz);
-      const step = (acCfg.approachSpeed || 36) * dt;
-      if (dist <= step || dist < 0.5) {
-        gunshipX = entryX;
-        gunshipZ = entryZ;
+      const entryX = m.entryX ?? (m.x + Math.cos(m.orbitAngle) * orbitR);
+      const entryZ = m.entryZ ?? (m.z + Math.sin(m.orbitAngle) * orbitR);
+      const ex = entryX - gunshipX;
+      const ez = entryZ - gunshipZ;
+      const distToEntry = Math.hypot(ex, ez);
+      const tanX = -Math.sin(m.orbitAngle);
+      const tanZ = Math.cos(m.orbitAngle);
+      const along = ex * tanX + ez * tanZ;
+      desiredHeading = distToEntry > 0.5 ? Math.atan2(ex, ez) : Math.atan2(tanX, tanZ);
+      const decelT = THREE.MathUtils.clamp(distToEntry / 12, 0, 1);
+      desiredSpeed = THREE.MathUtils.lerp(orbitSpeed, acCfg.approachSpeed, decelT);
+      if (distToEntry <= 3.0 || along <= 2.5) {
         m.phase = 'orbit';
-      } else {
-        gunshipX += (dx / dist) * step;
-        gunshipZ += (dz / dist) * step;
-        if (m.mesh) {
-          m.mesh.rotation.order = 'YXZ';
-          m.mesh.rotation.y = Math.atan2(dx, dz);
-          m.mesh.rotation.z = acCfg.bankAngleRad * 0.35;
-        }
       }
-    } else if (m.phase === 'depart') {
-      const dx = m.exitX - gunshipX;
-      const dz = m.exitZ - gunshipZ;
-      const dist = Math.hypot(dx, dz);
-      const step = (acCfg.departSpeed || 38) * dt;
-      if (dist <= step || dist < 0.5) {
-        return true;
-      }
-      gunshipX += (dx / dist) * step;
-      gunshipZ += (dz / dist) * step;
-      if (m.mesh) {
-        m.mesh.rotation.order = 'YXZ';
-        m.mesh.rotation.y = Math.atan2(dx, dz);
-        m.mesh.rotation.z = THREE.MathUtils.lerp(m.mesh.rotation.z, 0, Math.min(1, dt * 4));
-      }
-    } else {
+    } else if (m.phase === 'orbit') {
       m.elapsed += dt;
-      // Clockwise orbit around the target zone
-      m.orbitAngle += dt * acCfg.orbitAngularSpeed;
-      gunshipX = m.x + Math.cos(m.orbitAngle) * orbitR;
-      gunshipZ = m.z + Math.sin(m.orbitAngle) * orbitR;
-      if (m.mesh) {
-        m.mesh.rotation.order = 'YXZ';
-        m.mesh.rotation.y = Math.atan2(-Math.sin(m.orbitAngle), Math.cos(m.orbitAngle));
-        m.mesh.rotation.z = acCfg.bankAngleRad; // Bank wing inward during clockwise turn
-      }
+      const rx = gunshipX - m.x;
+      const rz = gunshipZ - m.z;
+      const r = Math.hypot(rx, rz) || 1;
+      const theta = Math.atan2(rz, rx);
+      m.orbitAngle = theta;
+      const tanHeading = Math.atan2(-Math.sin(theta), Math.cos(theta));
+      const radialErr = r - orbitR;
+      desiredHeading = wrapAngle(
+        tanHeading - Math.atan((radialErr / orbitR) * (acCfg.orbitRadialGain ?? 2.0))
+      );
+      feedforwardYawRate = -m.speed / Math.max(r, orbitR * 0.5);
+      desiredSpeed = orbitSpeed;
       if (m.elapsed >= m.duration) {
         m.phase = 'depart';
+        m.departHeading = m.heading;
+        m.departElapsed = 0;
         if (m.zoneMesh) {
           this.engine.fxGroup?.remove?.(m.zoneMesh);
           disposeOwned(m.zoneMesh);
           m.zoneMesh = null;
         }
       }
+    } else {
+      m.departElapsed = (m.departElapsed || 0) + dt;
+      desiredHeading = m.departHeading ?? m.heading;
+      desiredSpeed = acCfg.departSpeed;
     }
+
+    const headingErr = wrapAngle(desiredHeading - m.heading);
+    const maxTurnRate = acCfg.maxTurnRate ?? 1.1;
+    const targetYawRate = THREE.MathUtils.clamp(
+      feedforwardYawRate + headingErr * (acCfg.turnGain ?? 2.2),
+      -maxTurnRate,
+      maxTurnRate
+    );
+    m.yawRate = THREE.MathUtils.lerp(m.yawRate, targetYawRate, Math.min(1, dt * (acCfg.turnResponse ?? 4.5)));
+    m.heading = wrapAngle(m.heading + m.yawRate * dt);
+
+    const maxSpeedDelta = (acCfg.speedAccel ?? 8.0) * dt;
+    const speedDiff = desiredSpeed - m.speed;
+    m.speed += THREE.MathUtils.clamp(speedDiff, -maxSpeedDelta, maxSpeedDelta);
+
+    gunshipX += Math.sin(m.heading) * m.speed * dt;
+    gunshipZ += Math.cos(m.heading) * m.speed * dt;
+
+    const nominalRate = acCfg.orbitAngularSpeed || 0.55;
+    const maxBank = acCfg.maxBankAngleRad ?? acCfg.bankAngleRad * 1.45;
+    const targetBank = THREE.MathUtils.clamp(
+      (-m.yawRate / nominalRate) * acCfg.bankAngleRad,
+      -maxBank,
+      maxBank
+    );
+    m.bankAngle = THREE.MathUtils.lerp(m.bankAngle, targetBank, Math.min(1, dt * (acCfg.bankResponse ?? 4.0)));
 
     m.gunshipX = gunshipX;
     m.gunshipZ = gunshipZ;
     if (m.mesh) {
       m.mesh.position.set(gunshipX, orbitH, gunshipZ);
+      m.mesh.rotation.order = 'YXZ';
+      m.mesh.rotation.y = m.heading;
+      m.mesh.rotation.z = m.bankAngle;
       this.spinAircraftProps(m.mesh, dt);
     }
 
-    if (m.phase !== 'depart') {
+    if (m.phase === 'depart') {
+      const exitLimit = (GRID_SIZE * TILE_SIZE) / 2 + 24;
+      if (
+        Math.abs(gunshipX) > exitLimit ||
+        Math.abs(gunshipZ) > exitLimit ||
+        m.departElapsed > 12
+      ) {
+        return true;
+      }
+    }
+
+    if (m.phase === 'orbit') {
       m.fireTimer -= dt;
       if (m.fireTimer <= 0 && m.elapsed < m.duration) {
         m.fireTimer = m.fireInterval;
