@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { TileType } from '../types.js';
 import { createSandCanvas } from './sand.js';
 
-export const SPLAT_SLOTS = Object.freeze({
+const SPLAT_SLOTS = Object.freeze({
   [TileType.GRASS]: 0,
   [TileType.GRAVEL]: 1,
   [TileType.SNOW]: 2,
@@ -18,11 +18,6 @@ export const SPLAT_SLOTS = Object.freeze({
   [TileType.SWAMP]: 6,
   [TileType.ASH]: 7,
 });
-
-/** Returns true when `tileType` is rendered by the ground splatmap shader. */
-export function isSplatSurface(tileType) {
-  return Object.prototype.hasOwnProperty.call(SPLAT_SLOTS, tileType);
-}
 
 function makeRng(initialSeed) {
   let seed = initialSeed >>> 0;
