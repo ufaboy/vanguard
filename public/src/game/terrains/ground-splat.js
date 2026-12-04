@@ -33,57 +33,132 @@ function makeRng(initialSeed) {
 }
 
 function drawGrassSlot(ctx, size) {
-  ctx.fillStyle = '#334d2b';
+  ctx.fillStyle = '#314a28';
   ctx.fillRect(0, 0, size, size);
   const rand = makeRng(7711);
-  for (let i = 0; i < 90; i++) {
+  const wrapDraw = (fn) => {
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        fn(ox, oy);
+      }
+    }
+  };
+
+  // Subtle soil/clover patches for natural tonal depth
+  for (let i = 0; i < 85; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const r = 10 + rand() * 24;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(66, 98, 48, 0.35)' : 'rgba(38, 58, 30, 0.35)';
-    ctx.beginPath();
-    ctx.arc(px, py, r, 0, Math.PI * 2);
-    ctx.fill();
+    const fill = i % 5 === 0
+      ? 'rgba(54, 48, 32, 0.28)'
+      : i % 2 === 0
+        ? 'rgba(68, 102, 48, 0.36)'
+        : 'rgba(36, 56, 28, 0.38)';
+    wrapDraw((ox, oy) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(px + ox, py + oy, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
-  for (let i = 0; i < 160; i++) {
+
+  // Multi-tone directional grass blade tufts
+  for (let i = 0; i < 240; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(94, 134, 62, 0.45)' : 'rgba(54, 82, 42, 0.4)';
-    ctx.fillRect(px, py, 2, 4);
+    const blades = 2 + (i % 3);
+    wrapDraw((ox, oy) => {
+      for (let b = 0; b < blades; b++) {
+        const lean = (b - 1) * 2.2 + (rand() - 0.5) * 1.4;
+        const h = 4 + rand() * 4;
+        ctx.strokeStyle = b === 0
+          ? 'rgba(30, 48, 22, 0.55)'
+          : i % 3 === 0
+            ? 'rgba(104, 146, 68, 0.52)'
+            : 'rgba(64, 96, 46, 0.48)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px + ox + b * 1.5, py + oy);
+        ctx.lineTo(px + ox + b * 1.5 + lean, py + oy - h);
+        ctx.stroke();
+      }
+    });
   }
 }
 
 function drawGravelSlot(ctx, size) {
-  ctx.fillStyle = '#6c6a61';
+  ctx.fillStyle = '#5c5a52';
   ctx.fillRect(0, 0, size, size);
   const rand = makeRng(5519);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 65; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const s = 1.5 + rand() * 2.5;
-    ctx.fillStyle = i % 3 === 0 ? '#8c887d' : i % 3 === 1 ? '#57554d' : '#9c978b';
-    ctx.fillRect(px, py, s, s);
-  }
-}
-
-function drawSnowSlot(ctx, size) {
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillRect(0, 0, size, size);
-  const rand = makeRng(4421);
-  for (let i = 0; i < 80; i++) {
-    const px = rand() * size;
-    const py = rand() * size;
-    const r = 12 + rand() * 28;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(241, 245, 249, 0.45)' : 'rgba(186, 200, 214, 0.35)';
+    const r = 8 + rand() * 18;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(102, 98, 90, 0.24)' : 'rgba(62, 60, 54, 0.28)';
     ctx.beginPath();
     ctx.arc(px, py, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 120; i++) {
+  // Multi-scale pebbles with drop shadow + lit top-left facet
+  for (let i = 0; i < 720; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.fillRect(px, py, 2, 2);
+    const rx = 1.6 + rand() * 2.4;
+    const ry = 1.2 + rand() * 1.8;
+    const ang = rand() * Math.PI;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(28, 27, 24, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0.8, 0.9, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = i % 3 === 0 ? '#948f83' : i % 3 === 1 ? '#78746a' : '#a8a296';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(220, 215, 205, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.25, -ry * 0.25, rx * 0.45, ry * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawSnowSlot(ctx, size) {
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const twoPi = Math.PI * 2;
+  // Wind-sculpted sastrugi drifts + fine frost grain
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const wind = (u * 2 + v) * twoPi;
+      const cross = (v * 2 - u) * twoPi;
+      const drift = Math.sin(wind + 0.35 * Math.sin(cross)) * 10
+        + Math.sin(wind * 2.0 + 1.1) * 5
+        + Math.cos(cross * 2.0) * 4;
+      const crest = Math.pow(Math.max(0, Math.cos(wind + 0.4)), 4) * 14;
+      let h = Math.imul(x * 374761393 + y * 668265263, 1274126177) >>> 0;
+      h ^= h >>> 13;
+      const grain = ((h & 255) / 255 - 0.5) * 8;
+      const val = drift + crest + grain;
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.max(165, Math.min(248, 204 + val * 0.85));
+      data[idx + 1] = Math.max(175, Math.min(251, 214 + val * 0.90));
+      data[idx + 2] = Math.max(190, Math.min(255, 228 + val * 0.80));
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const rand = makeRng(4421);
+  for (let i = 0; i < 140; i++) {
+    const px = rand() * size;
+    const py = rand() * size;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.fillRect(px, py, 1.5, 1.5);
   }
 }
 
@@ -355,7 +430,42 @@ export function createGroundSplatAtlas(configureColorTexture = null) {
     ctx.drawImage(slotCanvas, col * tileSize, row * tileSize);
   });
 
-  const tex = new THREE.CanvasTexture(atlas);
+  // Pack per-pixel height (0..255) into the alpha channel for height-blending in the shader.
+  // DataTexture avoids browser premultiplied-alpha RGB distortion when alpha < 255.
+  const atlasImg = ctx.getImageData(0, 0, atlas.width, atlas.height);
+  const d = atlasImg.data;
+  const slotContrast = [
+    [52, 82, 1.8],   // 0: GRASS
+    [70, 145, 2.2],  // 1: GRAVEL (pebbles high, binder low)
+    [175, 235, 2.0], // 2: SNOW
+    [22, 72, 2.4],   // 3: MUD (puddles/ruts low, ridges high)
+    [38, 130, 2.8],  // 4: STONE (seams low, rock plates high)
+    [115, 190, 1.8], // 5: SAND
+    [25, 78, 2.2],   // 6: SWAMP
+    [24, 74, 1.9],   // 7: ASH
+  ];
+
+  for (let py = 0; py < atlas.height; py++) {
+    const row = Math.floor(py / tileSize);
+    for (let px = 0; px < atlas.width; px++) {
+      const col = Math.floor(px / tileSize);
+      const slot = row * 4 + col;
+      const idx = (py * atlas.width + px) * 4;
+      const lum = d[idx] * 0.299 + d[idx + 1] * 0.587 + d[idx + 2] * 0.114;
+      const [lo, hi, gamma] = slotContrast[slot] || [40, 180, 1.8];
+      const norm = Math.max(0, Math.min(1, (lum - lo) / Math.max(1, hi - lo)));
+      const h = Math.round(15 + Math.pow(norm, 1 / gamma) * 235);
+      d[idx + 3] = Math.max(15, Math.min(250, h));
+    }
+  }
+
+  const tex = new THREE.DataTexture(
+    new Uint8Array(d.buffer),
+    atlas.width,
+    atlas.height,
+    THREE.RGBAFormat,
+    THREE.UnsignedByteType
+  );
   if (configureColorTexture) configureColorTexture(tex);
   tex.colorSpace = THREE.NoColorSpace;
   tex.flipY = false;

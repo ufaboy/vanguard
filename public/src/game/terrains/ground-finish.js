@@ -79,11 +79,12 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
           f.y
         );
       }
-      vec3 gsSampleAtlas(int slot, vec2 innerUv) {
+      vec4 gsSampleAtlas(int slot, vec2 innerUv) {
         float col = mod(float(slot), 4.0);
         float row = floor(float(slot) / 4.0);
         vec2 atlasUv = (vec2(col, row) + innerUv) * vec2(0.25, 0.5);
-        return pow(texture2D(uSplatAtlas, atlasUv).rgb, vec3(2.2));
+        vec4 t = texture2D(uSplatAtlas, atlasUv);
+        return vec4(pow(t.rgb, vec3(2.2)), t.a);
       }
     `
       )
@@ -106,31 +107,54 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
         float rawSum = sA.r + sA.g + sA.b + sA.a + sB.r + sB.g + sB.b + sB.a;
         float baseRaw = max(0.0, 1.0 - rawSum);
 
-        float w0 = smoothstep(0.12, 0.88, sA.r);
-        float w1 = smoothstep(0.12, 0.88, sA.g);
-        float w2 = smoothstep(0.12, 0.88, sA.b);
-        float w3 = smoothstep(0.12, 0.88, sA.a);
-        float w4 = smoothstep(0.12, 0.88, sB.r);
-        float w5 = smoothstep(0.12, 0.88, sB.g);
-        float w6 = smoothstep(0.12, 0.88, sB.b);
-        float w7 = smoothstep(0.12, 0.88, sB.a);
-        float wBase = smoothstep(0.12, 0.88, baseRaw);
+        vec2 tileUv = fract(vGroundWorld.xz / uPatternSpan);
+        vec2 innerUv = tileUv * (255.0 / 256.0) + (0.5 / 256.0);
+
+        vec4 t0 = sA.r > 0.01 ? gsSampleAtlas(0, innerUv) : vec4(0.0);
+        vec4 t1 = sA.g > 0.01 ? gsSampleAtlas(1, innerUv) : vec4(0.0);
+        vec4 t2 = sA.b > 0.01 ? gsSampleAtlas(2, innerUv) : vec4(0.0);
+        vec4 t3 = sA.a > 0.01 ? gsSampleAtlas(3, innerUv) : vec4(0.0);
+        vec4 t4 = sB.r > 0.01 ? gsSampleAtlas(4, innerUv) : vec4(0.0);
+        vec4 t5 = sB.g > 0.01 ? gsSampleAtlas(5, innerUv) : vec4(0.0);
+        vec4 t6 = sB.b > 0.01 ? gsSampleAtlas(6, innerUv) : vec4(0.0);
+        vec4 t7 = sB.a > 0.01 ? gsSampleAtlas(7, innerUv) : vec4(0.0);
+
+        float hbStrength = 0.45 * step(0.5, uDetailStrength);
+        float sc0 = sA.r > 0.01 ? sA.r + t0.a * hbStrength : -1.0;
+        float sc1 = sA.g > 0.01 ? sA.g + t1.a * hbStrength : -1.0;
+        float sc2 = sA.b > 0.01 ? sA.b + t2.a * hbStrength : -1.0;
+        float sc3 = sA.a > 0.01 ? sA.a + t3.a * hbStrength : -1.0;
+        float sc4 = sB.r > 0.01 ? sB.r + t4.a * hbStrength : -1.0;
+        float sc5 = sB.g > 0.01 ? sB.g + t5.a * hbStrength : -1.0;
+        float sc6 = sB.b > 0.01 ? sB.b + t6.a * hbStrength : -1.0;
+        float sc7 = sB.a > 0.01 ? sB.a + t7.a * hbStrength : -1.0;
+        float scBase = baseRaw > 0.01 ? baseRaw + 0.5 * hbStrength : -1.0;
+
+        float maxSc = max(scBase, max(max(max(sc0, sc1), max(sc2, sc3)), max(max(sc4, sc5), max(sc6, sc7))));
+        float depth = 0.18;
+        float w0 = max(0.0, sc0 - (maxSc - depth));
+        float w1 = max(0.0, sc1 - (maxSc - depth));
+        float w2 = max(0.0, sc2 - (maxSc - depth));
+        float w3 = max(0.0, sc3 - (maxSc - depth));
+        float w4 = max(0.0, sc4 - (maxSc - depth));
+        float w5 = max(0.0, sc5 - (maxSc - depth));
+        float w6 = max(0.0, sc6 - (maxSc - depth));
+        float w7 = max(0.0, sc7 - (maxSc - depth));
+        float wBase = max(0.0, scBase - (maxSc - depth));
+
         float totalW = max(0.0001, w0 + w1 + w2 + w3 + w4 + w5 + w6 + w7 + wBase);
         w0 /= totalW; w1 /= totalW; w2 /= totalW; w3 /= totalW;
         w4 /= totalW; w5 /= totalW; w6 /= totalW; w7 /= totalW; wBase /= totalW;
 
-        vec2 tileUv = fract(vGroundWorld.xz / uPatternSpan);
-        vec2 innerUv = tileUv * (255.0 / 256.0) + (0.5 / 256.0);
         vec3 splatCol = diffuseColor.rgb * wBase;
-
-        if (w0 > 0.01) { splatCol += gsSampleAtlas(0, innerUv) * w0; gsSplatRough += 0.92 * w0; gsSplatMetal += 0.02 * w0; gsSplatSum += w0; }
-        if (w1 > 0.01) { splatCol += gsSampleAtlas(1, innerUv) * w1; gsSplatRough += 0.94 * w1; gsSplatMetal += 0.04 * w1; gsSplatSum += w1; }
-        if (w2 > 0.01) { splatCol += gsSampleAtlas(2, innerUv) * w2; gsSplatRough += 0.78 * w2; gsSplatMetal += 0.04 * w2; gsSplatSum += w2; }
-        if (w3 > 0.01) { splatCol += gsSampleAtlas(3, innerUv) * w3; gsSplatRough += 0.62 * w3; gsSplatMetal += 0.08 * w3; gsSplatSum += w3; }
-        if (w4 > 0.01) { splatCol += gsSampleAtlas(4, innerUv) * w4; gsSplatRough += 0.90 * w4; gsSplatMetal += 0.05 * w4; gsSplatSum += w4; }
-        if (w5 > 0.01) { splatCol += gsSampleAtlas(5, innerUv) * w5; gsSplatRough += 0.85 * w5; gsSplatMetal += 0.10 * w5; gsSplatSum += w5; }
-        if (w6 > 0.01) { splatCol += gsSampleAtlas(6, innerUv) * w6; gsSplatRough += 0.28 * w6; gsSplatMetal += 0.25 * w6; gsSplatSum += w6; }
-        if (w7 > 0.01) { splatCol += gsSampleAtlas(7, innerUv) * w7; gsSplatRough += 0.96 * w7; gsSplatMetal += 0.01 * w7; gsSplatSum += w7; }
+        if (w0 > 0.001) { splatCol += t0.rgb * w0; gsSplatRough += 0.92 * w0; gsSplatMetal += 0.02 * w0; gsSplatSum += w0; }
+        if (w1 > 0.001) { splatCol += t1.rgb * w1; gsSplatRough += 0.94 * w1; gsSplatMetal += 0.04 * w1; gsSplatSum += w1; }
+        if (w2 > 0.001) { splatCol += t2.rgb * w2; gsSplatRough += 0.78 * w2; gsSplatMetal += 0.04 * w2; gsSplatSum += w2; }
+        if (w3 > 0.001) { splatCol += t3.rgb * w3; gsSplatRough += 0.62 * w3; gsSplatMetal += 0.08 * w3; gsSplatSum += w3; }
+        if (w4 > 0.001) { splatCol += t4.rgb * w4; gsSplatRough += 0.90 * w4; gsSplatMetal += 0.05 * w4; gsSplatSum += w4; }
+        if (w5 > 0.001) { splatCol += t5.rgb * w5; gsSplatRough += 0.85 * w5; gsSplatMetal += 0.10 * w5; gsSplatSum += w5; }
+        if (w6 > 0.001) { splatCol += t6.rgb * w6; gsSplatRough += 0.28 * w6; gsSplatMetal += 0.25 * w6; gsSplatSum += w6; }
+        if (w7 > 0.001) { splatCol += t7.rgb * w7; gsSplatRough += 0.96 * w7; gsSplatMetal += 0.01 * w7; gsSplatSum += w7; }
 
         diffuseColor.rgb = splatCol;
       }
@@ -165,7 +189,7 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
       );
   };
 
-  material.customProgramCacheKey = () => 'ground-surface-finish-v2';
+  material.customProgramCacheKey = () => 'ground-surface-finish-v3';
   material.needsUpdate = true;
   return material;
 }

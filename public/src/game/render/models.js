@@ -57,13 +57,19 @@ function applyWorldSurfaceUv(material) {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
-      #ifdef USE_MAP
+      #if defined(USE_MAP) || defined(USE_BUMPMAP)
         vec4 surfaceWorld = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           surfaceWorld = instanceMatrix * surfaceWorld;
         #endif
         surfaceWorld = modelMatrix * surfaceWorld;
-        vMapUv = (mapTransform * vec3(surfaceWorld.x / ${span}, surfaceWorld.z / ${span}, 1.0)).xy;
+        vec3 surfaceWorldCoord = vec3(surfaceWorld.x / ${span}, surfaceWorld.z / ${span}, 1.0);
+      #endif
+      #ifdef USE_MAP
+        vMapUv = (mapTransform * surfaceWorldCoord).xy;
+      #endif
+      #ifdef USE_BUMPMAP
+        vBumpMapUv = (bumpMapTransform * surfaceWorldCoord).xy;
       #endif`
     );
   };
@@ -3537,34 +3543,91 @@ export class ModelFactory extends TextureGenerator {
   /** Interlocking cobblestone & urban paver plaza tile at world (x, z). */
   createPaversBlock(x = 0, z = 0) {
     if (!this.paversMat) {
+      const size = 256;
       const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 256;
+      c.width = size;
+      c.height = size;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#525654';
-      ctx.fillRect(0, 0, 256, 256);
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      // Dark recessed mortar joints
+      ctx.fillStyle = '#323533';
+      ctx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#282828';
+      bCtx.fillRect(0, 0, size, size);
+
       const rows = 16;
       const cols = 8;
-      const bh = 256 / rows;
-      const bw = 256 / cols;
+      const bh = size / rows;
+      const bw = size / cols;
       let seed = 9187;
       const rand = () => {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         return seed / 4294967296;
       };
+
       for (let r = 0; r < rows; r++) {
         const offset = (r % 2) * (bw * 0.5);
         for (let col = -1; col <= cols; col++) {
-          const shade = 92 + Math.floor(rand() * 24);
-          ctx.fillStyle = `rgb(${shade + 2}, ${shade}, ${shade - 4})`;
-          ctx.fillRect(col * bw + offset + 1, r * bh + 1, bw - 2, bh - 2);
+          const px = col * bw + offset + 1.2;
+          const py = r * bh + 1.2;
+          const pw = bw - 2.4;
+          const ph = bh - 2.4;
+          const shade = 88 + Math.floor(rand() * 28);
+          const warm = Math.floor((rand() - 0.5) * 10);
+
+          // Main stone face
+          ctx.fillStyle = `rgb(${shade + 2 + warm}, ${shade}, ${shade - 4 - warm})`;
+          ctx.fillRect(px, py, pw, ph);
+
+          // Top-left bevel highlight & bottom-right shadow
+          ctx.fillStyle = 'rgba(220, 225, 228, 0.22)';
+          ctx.fillRect(px, py, pw, 1.5);
+          ctx.fillRect(px, py, 1.5, ph);
+          ctx.fillStyle = 'rgba(20, 22, 24, 0.32)';
+          ctx.fillRect(px, py + ph - 1.5, pw, 1.5);
+          ctx.fillRect(px + pw - 1.5, py, 1.5, ph);
+
+          // Bump: raised face with chamfered edges
+          const bVal = 192 + Math.floor(rand() * 32);
+          bCtx.fillStyle = `rgb(${bVal}, ${bVal}, ${bVal})`;
+          bCtx.fillRect(px + 1, py + 1, pw - 2, ph - 2);
+          bCtx.strokeStyle = 'rgb(140, 140, 140)';
+          bCtx.lineWidth = 1.2;
+          bCtx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
         }
       }
+
+      // Fine granite speckle + subtle moss/dust in joints
+      for (let i = 0; i < 420; i++) {
+        const sx = rand() * size;
+        const sy = rand() * size;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(180, 184, 180, 0.22)' : 'rgba(28, 30, 32, 0.25)';
+        ctx.fillRect(sx, sy, 1.5, 1.5);
+      }
+      for (let i = 0; i < 24; i++) {
+        const mx = rand() * size;
+        const my = Math.floor(rand() * rows) * bh;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(66, 86, 52, 0.38)' : 'rgba(118, 108, 92, 0.28)';
+        ctx.fillRect(mx, my - 1, 4 + rand() * 8, 2);
+      }
+
       const paversTex = this.configureColorTexture(new THREE.CanvasTexture(c));
       paversTex.wrapS = THREE.RepeatWrapping;
       paversTex.wrapT = THREE.RepeatWrapping;
+      const paversBump = new THREE.CanvasTexture(bumpCanvas);
+      paversBump.wrapS = THREE.RepeatWrapping;
+      paversBump.wrapT = THREE.RepeatWrapping;
+      paversBump.needsUpdate = true;
+
       this.paversMat = applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
         map: paversTex,
+        bumpMap: this.isSoftwareGl ? null : paversBump,
+        bumpScale: 0.035,
         roughness: 0.85,
         metalness: 0.05,
         polygonOffset: true,
@@ -4350,28 +4413,132 @@ export class ModelFactory extends TextureGenerator {
       // Ground layers stack by height plus a tiny polygonOffsetUnits tie-break. Never use
       // polygonOffsetFactor here: it scales with the steep isometric depth slope and pulls the
       // layer over anything standing just above it (tank tracks sank into the asphalt).
+      const size = 256;
+      let seed = 5150;
+      const rand = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      // 1. Weathered military asphalt + subtle bump
+      const aCan = document.createElement('canvas');
+      aCan.width = aCan.height = size;
+      const aCtx = aCan.getContext('2d');
+      const abCan = document.createElement('canvas');
+      abCan.width = abCan.height = size;
+      const abCtx = abCan.getContext('2d');
+
+      aCtx.fillStyle = '#2a313c';
+      aCtx.fillRect(0, 0, size, size);
+      abCtx.fillStyle = '#808080';
+      abCtx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < 45; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        const r = 10 + rand() * 24;
+        aCtx.fillStyle = i % 2 === 0 ? 'rgba(54, 62, 74, 0.22)' : 'rgba(28, 33, 41, 0.24)';
+        aCtx.beginPath();
+        aCtx.arc(px, py, r, 0, Math.PI * 2);
+        aCtx.fill();
+      }
+      for (let i = 0; i < 2400; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        const s = 1 + rand() * 1.4;
+        const bright = i % 3 === 0;
+        aCtx.fillStyle = bright ? 'rgba(110, 122, 138, 0.24)' : 'rgba(18, 22, 28, 0.30)';
+        aCtx.fillRect(px, py, s, s);
+        abCtx.fillStyle = bright ? 'rgba(210, 210, 210, 0.35)' : 'rgba(45, 45, 45, 0.35)';
+        abCtx.fillRect(px, py, s, s);
+      }
+      // Subtle hairline tar-sealed cracks
+      for (let i = 0; i < 6; i++) {
+        let cx = rand() * size;
+        let cy = rand() * size;
+        let ang = rand() * Math.PI * 2;
+        aCtx.strokeStyle = 'rgba(14, 17, 22, 0.55)';
+        aCtx.lineWidth = 1.1;
+        aCtx.beginPath();
+        aCtx.moveTo(cx, cy);
+        for (let k = 0; k < 5; k++) {
+          ang += (rand() - 0.5) * 0.85;
+          cx += Math.cos(ang) * (8 + rand() * 14);
+          cy += Math.sin(ang) * (8 + rand() * 14);
+          aCtx.lineTo(cx, cy);
+        }
+        aCtx.stroke();
+      }
+
+      const asphaltTex = this.configureColorTexture(new THREE.CanvasTexture(aCan));
+      asphaltTex.wrapS = THREE.RepeatWrapping;
+      asphaltTex.wrapT = THREE.RepeatWrapping;
+      const asphaltBump = new THREE.CanvasTexture(abCan);
+      asphaltBump.wrapS = THREE.RepeatWrapping;
+      asphaltBump.wrapT = THREE.RepeatWrapping;
+      asphaltBump.needsUpdate = true;
+
+      // 2. Concrete curb / shoulder texture
+      const sCan = document.createElement('canvas');
+      sCan.width = sCan.height = size;
+      const sCtx = sCan.getContext('2d');
+      sCtx.fillStyle = '#4b586b';
+      sCtx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 900; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        sCtx.fillStyle = i % 2 === 0 ? 'rgba(130, 145, 165, 0.22)' : 'rgba(42, 50, 62, 0.24)';
+        sCtx.fillRect(px, py, 1.8, 1.8);
+      }
+      for (let g = 0; g < size; g += 32) {
+        sCtx.fillStyle = 'rgba(28, 34, 44, 0.35)';
+        sCtx.fillRect(g, 0, 1.5, size);
+        sCtx.fillRect(0, g, size, 1.5);
+      }
+      const shoulderTex = this.configureColorTexture(new THREE.CanvasTexture(sCan));
+      shoulderTex.wrapS = THREE.RepeatWrapping;
+      shoulderTex.wrapT = THREE.RepeatWrapping;
+
+      // 3. Worn amber road paint texture
+      const stCan = document.createElement('canvas');
+      stCan.width = stCan.height = size;
+      const stCtx = stCan.getContext('2d');
+      stCtx.fillStyle = '#d97706';
+      stCtx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 550; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        stCtx.fillStyle = i % 3 === 0 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(54, 46, 38, 0.22)';
+        stCtx.fillRect(px, py, 2, 2);
+      }
+      const stripeTex = this.configureColorTexture(new THREE.CanvasTexture(stCan));
+      stripeTex.wrapS = THREE.RepeatWrapping;
+      stripeTex.wrapT = THREE.RepeatWrapping;
+
       this.roadMats = {
-        asphalt: new THREE.MeshStandardMaterial({
-          color: 0x2a313c,
+        asphalt: applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+          map: asphaltTex,
+          bumpMap: this.isSoftwareGl ? null : asphaltBump,
+          bumpScale: 0.025,
           roughness: 0.78,
           metalness: 0.08,
           polygonOffset: true,
           polygonOffsetUnits: -1,
-        }),
-        shoulder: new THREE.MeshStandardMaterial({
-          color: 0x475569,
+        })),
+        shoulder: applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+          map: shoulderTex,
           roughness: 0.85,
           metalness: 0.05,
           polygonOffset: true,
           polygonOffsetUnits: -2,
-        }),
-        stripe: new THREE.MeshStandardMaterial({
-          color: 0xd97706,
+        })),
+        stripe: applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+          map: stripeTex,
           roughness: 0.65,
           metalness: 0.05,
           polygonOffset: true,
           polygonOffsetUnits: -3,
-        }),
+        })),
       };
     }
     const { asphalt, shoulder, stripe } = this.roadMats;
