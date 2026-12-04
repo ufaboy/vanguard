@@ -513,6 +513,7 @@ class MapEditorApp {
         ![
           TileType.GROUND,
           TileType.SAND,
+          TileType.ASH,
           TileType.GRASS,
           TileType.PAVERS,
           TileType.SWAMP,

@@ -5149,8 +5149,8 @@ export class ModelFactory extends TextureGenerator {
 
       // 2. Deep bowl gradient: charred pit -> churned earth -> faded edge
       const bowlGrad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 98);
-      bowlGrad.addColorStop(0, 'rgba(10, 9, 8, 0.96)');
-      bowlGrad.addColorStop(0.38, 'rgba(24, 19, 15, 0.92)');
+      bowlGrad.addColorStop(0, 'rgba(10, 9, 8, 1.0)');
+      bowlGrad.addColorStop(0.38, 'rgba(24, 19, 15, 0.98)');
       bowlGrad.addColorStop(0.65, 'rgba(58, 45, 34, 0.82)');
       bowlGrad.addColorStop(0.84, 'rgba(72, 58, 44, 0.42)');
       bowlGrad.addColorStop(1, 'rgba(72, 58, 44, 0)');
@@ -5221,7 +5221,7 @@ export class ModelFactory extends TextureGenerator {
       // Continuous 3D sculpted dark blast crater funnel + jagged scorched rim (linear RGB vertex colors)
       const angSegs = 28;
       const ringRadii = [0.06, 0.28, 0.48, 0.62, 0.78, 0.96];
-      const ringHeights = [0.002, 0.008, 0.055, 0.088, 0.032, 0.002];
+      const ringHeights = [0.018, 0.022, 0.068, 0.098, 0.042, 0.016];
       const ringWeights = [0.05, 0.25, 0.85, 1.0, 0.5, 0.05];
       const ringColors = [
         [0.008, 0.007, 0.006], // deep charred pit center
@@ -5245,11 +5245,20 @@ export class ModelFactory extends TextureGenerator {
           const n1 = Math.sin(ang * 3 + 0.7) * 0.55 + Math.cos(ang * 5 - 1.1) * 0.4;
           const n2 = Math.sin(ang * 11 + 2.3 + r * 0.9) * 0.3;
           const rad = Math.max(0.02, baseR + (n1 * 0.085 + n2 * 0.035) * (r === 0 ? 0.3 : 1.0));
-          const y = Math.max(0.002, baseY + (n1 * 0.026 + n2 * 0.016) * w);
+          const y = Math.max(0.016, baseY + (n1 * 0.026 + n2 * 0.016) * w);
           positions.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
           const shade = 0.85 + (n1 + n2) * 0.16;
           colors.push(cr * shade, cg * shade, cb * shade);
         }
+      }
+
+      // Close the inner pit floor with an opaque center vertex so ground never shows through
+      const centerIdx = positions.length / 3;
+      positions.push(0, 0.018, 0);
+      colors.push(0.008, 0.007, 0.006);
+      for (let a = 0; a < angSegs; a++) {
+        const aNext = (a + 1) % angSegs;
+        indices.push(centerIdx, aNext, a);
       }
 
       for (let r = 0; r < ringRadii.length - 1; r++) {
@@ -5300,7 +5309,7 @@ export class ModelFactory extends TextureGenerator {
       decal
     );
     pitDecal.rotation.x = -Math.PI / 2;
-    pitDecal.position.y = 0.006;
+    pitDecal.position.y = 0.017;
     pitDecal.receiveShadow = true;
     group.add(pitDecal);
 
