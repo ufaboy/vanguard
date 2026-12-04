@@ -55,9 +55,10 @@ const EMP_DOME_FS = `
 
 export class FxSystem {
   /** @param {object} opts. */
-  constructor({ lowQuality = false, light = null } = {}) {
+  constructor({ lowQuality = false, light = null, getGroundHeight = null } = {}) {
     this.q = lowQuality ? 0.55 : 1;
     this.light = light;
+    this.getGroundHeight = getGroundHeight;
     this.root = new THREE.Group();
     this.root.name = 'FxSystem';
 
@@ -426,7 +427,8 @@ export class FxSystem {
     d.life = life;
     d.alpha = alpha;
     d.mat.opacity = 0;
-    d.mesh.position.set(x, 0.025, z);
+    const groundY = this.getGroundHeight ? this.getGroundHeight(x, z) : 0;
+    d.mesh.position.set(x, groundY + 0.025, z);
     d.mesh.rotation.y = Math.random() * Math.PI * 2;
     d.mesh.scale.set(size, 1, size);
     d.mesh.visible = true;

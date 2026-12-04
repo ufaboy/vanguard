@@ -779,7 +779,8 @@ export class PlayerController {
       engine.playerRig.muzzleFlash.material.opacity = 0;
     }
 
-    const hoverY = canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT;
+    const groundY = engine.getGroundHeightAt?.(engine.playerX, engine.playerZ, { ramp: 0.85 }) || 0;
+    const hoverY = groundY + (canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT);
     engine.playerRig.root.position.set(engine.playerX, hoverY, engine.playerZ);
     engine.playerRig.hull.rotation.y = engine.playerHullAngle;
     engine.playerGearState = engine.playerGearState || {};

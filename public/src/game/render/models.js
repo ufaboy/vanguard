@@ -6,7 +6,6 @@ import { mergeStaticMeshes } from './static-merge.js';
 import { POWERUP, POWERUP_TYPES } from '../constants.js';
 import { disposeOwned, markMaterialOwned, markOwned } from './dispose.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
-import { createPowerUpEmblemCanvas, POWERUP_FAMILY } from '../icons.js';
 import { EnemyClass } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { TextureGenerator, mulberry32 } from './texture-gen.js';
@@ -2935,6 +2934,7 @@ export class ModelFactory extends TextureGenerator {
     this.pendingPlayerRigs.length = 0;
     this.pendingEnemyRigs.clear();
     this.pendingTurretRigs?.clear?.();
+    if (this.pendingPowerUpRigs) this.pendingPowerUpRigs.length = 0;
   }
 
   dispose() {
@@ -5124,6 +5124,9 @@ export class ModelFactory extends TextureGenerator {
 
   /** Pre-warms lazy procedural combat/destruction assets during sector load. */
   prewarmCombatAssets() {
+    if (!this.isSoftwareGl) {
+      this.loadPowerUpsGlbModel();
+    }
     if (typeof document === 'undefined') return;
     this.ensureRubbleAssets();
     this.ensureSandPatchMats();
@@ -5316,33 +5319,6 @@ export class ModelFactory extends TextureGenerator {
     return buildCrushableProp(this, kind, theme, seed);
   }
 
-  getPowerUpEmblemTexture(type) {
-    const key = type || POWERUP.UPGRADE_CANNON;
-    if (this.powerUpTexCache.has(key)) {
-      return this.powerUpTexCache.get(key);
-    }
-    const canvas = createPowerUpEmblemCanvas(key, 256);
-    const tex = this.configureColorTexture(new THREE.CanvasTexture(canvas));
-    this.powerUpTexCache.set(key, tex);
-    return tex;
-  }
-
-  getPowerUpBeamTexture() {
-    if (this.powerUpBeamTex) return this.powerUpBeamTex;
-    const canvas = document.createElement('canvas');
-    canvas.width = 4;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    g.addColorStop(0.7, 'rgba(255, 255, 255, 0.35)');
-    g.addColorStop(1, 'rgba(255, 255, 255, 0.8)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 4, 128);
-    this.powerUpBeamTex = new THREE.CanvasTexture(canvas);
-    return this.powerUpBeamTex;
-  }
-
   getPowerUpMaterials(type) {
     this.powerUpMatCache = this.powerUpMatCache || new Map();
     if (this.powerUpMatCache.has(type)) return this.powerUpMatCache.get(type);
@@ -5372,32 +5348,86 @@ export class ModelFactory extends TextureGenerator {
         roughness: 0.2,
         metalness: 0.85,
       }),
-      marker: new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-      markerFill: new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.16,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-      beam: new THREE.MeshBasicMaterial({
-        color,
-        map: this.getPowerUpBeamTexture(),
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-      }),
     };
     this.powerUpMatCache.set(type, mats);
     return mats;
+  }
+
+  loadPowerUpsGlbModel() {
+    if (this.isSoftwareGl || this.glbPowerUpsRequested || this.glbPowerUpParts) return;
+    this.glbPowerUpsRequested = true;
+    getTankGltfLoader(this.renderer).load(
+      resolvePublicUrl('./models/powerups.glb'),
+      (gltf) => {
+        gltf.scene.updateMatrixWorld(true);
+        const partsByType = {};
+        for (const type of Object.values(POWERUP)) {
+          const rootNode = gltf.scene.getObjectByName(`Powerup_${type}`);
+          if (!rootNode) continue;
+          const entries = [];
+          rootNode.traverse((node) => {
+            if (!node.isMesh) return;
+            const mesh = node.clone();
+            node.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            let animKind = null;
+            if (node.name.startsWith('Anim_Pulse_')) animKind = 'pulse';
+            else if (node.name.startsWith('Anim_Led_')) animKind = 'led';
+            else if (node.name.startsWith('Anim_Beacon_')) animKind = 'beacon';
+            else if (node.name.startsWith('Anim_Dish_')) animKind = 'dish';
+            entries.push({ mesh, animKind });
+          });
+          partsByType[type] = entries;
+        }
+        this.glbPowerUpParts = partsByType;
+        const pending = this.pendingPowerUpRigs || [];
+        pending.forEach(({ group, type }) => this.applyGlbPowerUpModel(group, type));
+        this.pendingPowerUpRigs = [];
+      },
+      undefined,
+      (err) => {
+        this.pendingPowerUpRigs = [];
+        console.warn('PowerUps GLB unavailable, using grounded procedural fallback.', err);
+      }
+    );
+  }
+
+  applyGlbPowerUpModel(group, type) {
+    const entries = this.glbPowerUpParts?.[type];
+    if (!entries || !group || group.userData.disposed) return;
+
+    while (group.children.length > 0) {
+      const ch = group.children[0];
+      group.remove(ch);
+      disposeOwned(ch);
+    }
+
+    const animParts = [];
+    for (const { mesh: src, animKind } of entries) {
+      const clone = src.clone();
+      if (animKind === 'pulse' || animKind === 'led' || animKind === 'beacon') {
+        const clonedMat = clone.material?.clone?.();
+        if (clonedMat) {
+          markMaterialOwned(clonedMat);
+          clone.material = clonedMat;
+          animParts.push({
+            kind: animKind,
+            mesh: clone,
+            mat: clonedMat,
+            baseIntensity: clonedMat.emissiveIntensity ?? 1.0,
+          });
+        }
+      } else if (animKind === 'dish') {
+        animParts.push({
+          kind: 'dish',
+          mesh: clone,
+          baseRotY: clone.rotation.y,
+        });
+      }
+      group.add(clone);
+    }
+    group.userData.animParts = animParts;
   }
 
   loadAirDropGlbModel() {
@@ -5520,385 +5550,112 @@ export class ModelFactory extends TextureGenerator {
 
   createPowerUpMesh(type) {
     const group = new THREE.Group();
+    group.userData.powerUpType = type;
+    group.userData.phase = Math.random() * Math.PI * 2;
+    group.userData.animParts = [];
+
+    if (this.glbPowerUpParts?.[type]) {
+      this.applyGlbPowerUpModel(group, type);
+      return group;
+    }
+
+    // Grounded procedural fallback (used while powerups.glb loads or in software GL mode)
     const mats = this.getPowerUpMaterials(type);
     const accentMat = mats.accent;
     const brightMat = mats.bright;
     const darkMetalMat = mats.dark;
     const goldMat = mats.gold;
-    const family = POWERUP_FAMILY[type] || 'instant';
-
-    const grounded = new THREE.Group();
-    group.add(grounded);
-    group.userData.grounded = grounded;
-    const ringGeo =
-      family === 'upgrade'
-        ? new THREE.RingGeometry(0.66, 0.82, 6, 1, Math.PI / 6)
-        : new THREE.RingGeometry(0.62, 0.76, 40);
-    ringGeo.rotateX(-Math.PI / 2);
-    const ring = new THREE.Mesh(ringGeo, mats.marker);
-    ring.position.y = 0.035;
-    grounded.add(ring);
-    const fillGeo =
-      family === 'upgrade'
-        ? new THREE.CircleGeometry(0.66, 6, Math.PI / 6)
-        : new THREE.CircleGeometry(0.62, 40);
-    fillGeo.rotateX(-Math.PI / 2);
-    const fill = new THREE.Mesh(fillGeo, mats.markerFill);
-    fill.position.y = 0.03;
-    grounded.add(fill);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 2.6, 20, 1, true), mats.beam);
-    beam.position.y = 1.3;
-    grounded.add(beam);
-
-    const frame = new THREE.Group();
-    frame.position.y = 0.78;
-    group.add(frame);
-    if (family === 'upgrade') {
-      const hex = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 6), goldMat);
-      hex.rotation.x = Math.PI / 2;
-      frame.add(hex);
-    } else {
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 8, 40), accentMat);
-      loop.rotation.x = Math.PI / 2;
-      frame.add(loop);
-      if (family === 'timed') {
-        const tickGeo = new THREE.BoxGeometry(0.05, 0.16, 0.05);
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * Math.PI * 2;
-          const tick = new THREE.Mesh(tickGeo, brightMat);
-          tick.position.set(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6);
-          frame.add(tick);
-        }
-      }
-    }
-
-    const trophy = new THREE.Group();
-    trophy.position.y = 0.8;
-    trophy.scale.setScalar(1.3);
-    group.add(trophy);
+    const addPart = (mesh) => {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
 
     switch (type) {
-      case POWERUP.UPGRADE_CANNON: {
-        const turret = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.36, 0.22, 6),
-          darkMetalMat
-        );
-        turret.position.set(0, -0.06, -0.1);
-        trophy.add(turret);
-
-        const mantlet = new THREE.Mesh(
-          new THREE.BoxGeometry(0.26, 0.18, 0.22),
-          accentMat
-        );
-        mantlet.position.set(0, -0.04, 0.12);
-        trophy.add(mantlet);
-
-        const barrel = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.065, 0.08, 0.72, 10),
-          brightMat
-        );
-        barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(0, -0.04, 0.44);
-        trophy.add(barrel);
-
-        const evacuator = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.1, 0.1, 0.18, 10),
-          accentMat
-        );
-        evacuator.rotation.x = Math.PI / 2;
-        evacuator.position.set(0, -0.04, 0.38);
-        trophy.add(evacuator);
-
-        const muzzleBrake = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.15, 0.14),
-          goldMat
-        );
-        muzzleBrake.position.set(0, -0.04, 0.78);
-        trophy.add(muzzleBrake);
-        break;
-      }
-
-      case POWERUP.UPGRADE_CHASSIS: {
-        const trackBelt = new THREE.Mesh(
-          new THREE.BoxGeometry(0.32, 0.34, 0.82),
-          darkMetalMat
-        );
-        trophy.add(trackBelt);
-
-        const fender = new THREE.Mesh(
-          new THREE.BoxGeometry(0.38, 0.08, 0.88),
-          accentMat
-        );
-        fender.position.y = 0.2;
-        trophy.add(fender);
-
-        const wheelGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.36, 12);
-        wheelGeo.rotateZ(Math.PI / 2);
-        [-0.26, 0, 0.26].forEach((wz) => {
-          const wheel = new THREE.Mesh(wheelGeo, brightMat);
-          wheel.position.set(0, -0.04, wz);
-          trophy.add(wheel);
-        });
-        break;
-      }
-
-      case POWERUP.UPGRADE_FRAME: {
-        const hullCore = new THREE.Mesh(
-          new THREE.BoxGeometry(0.56, 0.24, 0.78),
-          darkMetalMat
-        );
-        trophy.add(hullCore);
-
-        const frontProw = new THREE.Mesh(
-          new THREE.BoxGeometry(0.68, 0.22, 0.16),
-          accentMat
-        );
-        frontProw.position.set(0, -0.04, 0.44);
-        frontProw.rotation.x = -Math.PI / 7;
-        trophy.add(frontProw);
-
-        [-0.26, 0.26].forEach((rx) => {
-          const rollRail = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8),
-            brightMat
-          );
-          rollRail.rotation.x = Math.PI / 2;
-          rollRail.position.set(rx, 0.18, -0.02);
-          trophy.add(rollRail);
-        });
-        break;
-      }
-
-      case POWERUP.UPGRADE_ENGINE: {
-        const block = new THREE.Mesh(
-          new THREE.BoxGeometry(0.38, 0.28, 0.54),
-          darkMetalMat
-        );
-        trophy.add(block);
-
-        [-1, 1].forEach((side) => {
-          const bank = new THREE.Mesh(
-            new THREE.BoxGeometry(0.22, 0.24, 0.48),
-            accentMat
-          );
-          bank.position.set(side * 0.18, 0.12, 0);
-          bank.rotation.z = -side * 0.45;
-          trophy.add(bank);
-
-          const stack = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.05, 0.05, 0.32, 8),
-            brightMat
-          );
-          stack.position.set(side * 0.24, 0.26, -0.14);
-          trophy.add(stack);
-        });
-
-        const turboIntake = new THREE.Mesh(
-          new THREE.TorusGeometry(0.16, 0.045, 8, 16),
-          brightMat
-        );
-        turboIntake.position.set(0, 0.06, 0.29);
-        trophy.add(turboIntake);
-        break;
-      }
-
-      case POWERUP.UPGRADE_ARMOR: {
-        const shieldPlate = new THREE.Mesh(
-          new THREE.BoxGeometry(0.62, 0.66, 0.14),
-          darkMetalMat
-        );
-        shieldPlate.rotation.x = -0.15;
-        trophy.add(shieldPlate);
-
-        const rim = new THREE.Mesh(
-          new THREE.BoxGeometry(0.68, 0.72, 0.08),
-          brightMat
-        );
-        rim.rotation.x = -0.15;
-        rim.position.z = -0.02;
-        trophy.add(rim);
-
-        [-0.14, 0.14].forEach((bx) => {
-          [-0.14, 0.14].forEach((by) => {
-            const era = new THREE.Mesh(
-              new THREE.BoxGeometry(0.22, 0.2, 0.08),
-              accentMat
-            );
-            era.position.set(bx, by, 0.08);
-            era.rotation.x = -0.15;
-            trophy.add(era);
-          });
-        });
-        break;
-      }
-
       case POWERUP.REPAIR: {
-        const medCase = new THREE.Mesh(
-          new THREE.BoxGeometry(0.64, 0.48, 0.26),
-          darkMetalMat
-        );
-        trophy.add(medCase);
-
-        const handle = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.08, 0.08),
-          brightMat
-        );
-        handle.position.y = 0.28;
-        trophy.add(handle);
-
-        const crossV = new THREE.Mesh(
-          new THREE.BoxGeometry(0.12, 0.32, 0.3),
-          accentMat
-        );
-        const crossH = new THREE.Mesh(
-          new THREE.BoxGeometry(0.32, 0.12, 0.3),
-          accentMat
-        );
-        trophy.add(crossV, crossH);
+        const chest = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.56, 0.82), darkMetalMat));
+        chest.position.y = 0.36;
+        const crossV = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.42), brightMat));
+        crossV.position.set(0, 0.65, 0.05);
+        const crossH = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.14), brightMat));
+        crossH.position.set(0, 0.65, 0.05);
+        const led = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 10), accentMat));
+        led.position.set(0.38, 0.67, 0.25);
         break;
       }
 
       case POWERUP.EMP: {
-        const coreSphere = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.24, 1),
-          accentMat
-        );
-        trophy.add(coreSphere);
-
-        const ring1 = new THREE.Mesh(
-          new THREE.TorusGeometry(0.38, 0.035, 8, 20),
-          brightMat
-        );
-        ring1.rotation.set(Math.PI / 4, Math.PI / 6, 0);
-        trophy.add(ring1);
-
-        const ring2 = new THREE.Mesh(
-          new THREE.TorusGeometry(0.38, 0.035, 8, 20),
-          accentMat
-        );
-        ring2.rotation.set(-Math.PI / 4, -Math.PI / 6, 0);
-        trophy.add(ring2);
+        const base = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 0.28, 8), darkMetalMat));
+        base.position.y = 0.19;
+        const coil = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 12), accentMat));
+        coil.position.y = 0.6;
+        const cap = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.1, 10), darkMetalMat));
+        cap.position.y = 0.92;
         break;
       }
 
       case POWERUP.BASE_RESTORE: {
-        const hq = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.3, 0.45), brightMat);
-        trophy.add(hq);
-        for (const [w, h] of [[0.32, 0.09], [0.09, 0.32]]) {
-          const cross = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), goldMat);
-          cross.position.set(0, 0.32, 0.12);
-          trophy.add(cross);
-        }
+        const box = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.94), darkMetalMat));
+        box.position.y = 0.36;
+        const stripe = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.98), accentMat));
+        stripe.position.y = 0.36;
+        const beacon = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 10), accentMat));
+        beacon.position.set(-0.28, 0.72, 0.22);
+        const dish = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.08, 0.12, 12), brightMat));
+        dish.position.set(0.24, 0.88, -0.14);
+        dish.rotation.x = 0.45;
         break;
       }
 
       case POWERUP.APS: {
-        const mast = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.12, 0.18, 0.32, 10),
-          darkMetalMat
-        );
-        trophy.add(mast);
-
-        const dish = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.32, 0.1, 0.12, 14),
-          goldMat
-        );
-        dish.position.y = 0.2;
-        dish.rotation.x = 0.35;
-        trophy.add(dish);
-
-        for (let i = 0; i < 4; i++) {
-          const a = (i * Math.PI) / 2 + Math.PI / 4;
-          const tube = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.06, 0.06, 0.24, 8),
-            accentMat
-          );
-          tube.position.set(Math.cos(a) * 0.28, -0.02, Math.sin(a) * 0.28);
-          tube.rotation.z = -Math.cos(a) * 0.4;
-          tube.rotation.x = Math.sin(a) * 0.4;
-          trophy.add(tube);
+        const plate = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.28, 1.08), darkMetalMat));
+        plate.position.y = 0.19;
+        for (const [ox, oz] of [[-0.24, 0.24], [0.24, 0.24], [-0.24, -0.24], [0.24, -0.24]]) {
+          const tube = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 10), goldMat));
+          tube.position.set(ox, 0.48, oz);
         }
         break;
       }
 
       case POWERUP.AMMO: {
-        const shellGroup = new THREE.Group();
-        shellGroup.rotation.x = -Math.PI / 4;
-        trophy.add(shellGroup);
-
-        const casing = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.12, 0.12, 0.48, 12),
-          accentMat
-        );
-        shellGroup.add(casing);
-
-        const tip = new THREE.Mesh(
-          new THREE.ConeGeometry(0.12, 0.24, 12),
-          brightMat
-        );
-        tip.position.y = 0.36;
-        shellGroup.add(tip);
-        break;
-      }
-
-      case POWERUP.MISSILE: {
-        const rocketGroup = new THREE.Group();
-        rocketGroup.rotation.x = -Math.PI / 4;
-        trophy.add(rocketGroup);
-
-        const body = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.11, 0.56, 12),
-          brightMat
-        );
-        rocketGroup.add(body);
-
-        const nose = new THREE.Mesh(
-          new THREE.ConeGeometry(0.12, 0.28, 12),
-          accentMat
-        );
-        nose.position.y = 0.42;
-        rocketGroup.add(nose);
-
-        for (let i = 0; i < 4; i++) {
-          const fin = new THREE.Mesh(
-            new THREE.BoxGeometry(0.34, 0.16, 0.03),
-            accentMat
-          );
-          fin.position.y = -0.2;
-          fin.rotation.y = (i * Math.PI) / 2;
-          rocketGroup.add(fin);
+        const crate = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.38, 1.0), darkMetalMat));
+        crate.position.y = 0.24;
+        for (const ox of [-0.3, 0, 0.3]) {
+          for (const oz of [-0.18, 0.18]) {
+            const shell = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.48, 10), goldMat));
+            shell.position.set(ox, 0.56, oz);
+          }
         }
         break;
       }
 
+      case POWERUP.MISSILE: {
+        const stand = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.96), darkMetalMat));
+        stand.position.y = 0.17;
+        const tube = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12), darkMetalMat));
+        tube.position.set(0, 0.45, -0.04);
+        tube.rotation.x = Math.PI / 2 - 0.3;
+        const warhead = addPart(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 12), accentMat));
+        warhead.position.set(0, 0.62, 0.52);
+        warhead.rotation.x = Math.PI / 2 - 0.3;
+        break;
+      }
+
       default: {
-        const core = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.38, 0),
-          accentMat
-        );
-        trophy.add(core);
+        const core = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.8), accentMat));
+        core.position.y = 0.3;
         break;
       }
     }
 
-    this.powerUpSpriteMatCache = this.powerUpSpriteMatCache || new Map();
-    let spriteMat = this.powerUpSpriteMatCache.get(type);
-    if (!spriteMat) {
-      spriteMat = new THREE.SpriteMaterial({
-        map: this.getPowerUpEmblemTexture(type),
-        transparent: true,
-        depthTest: true,
-        depthWrite: false,
-      });
-      this.powerUpSpriteMatCache.set(type, spriteMat);
+    markOwned(group, { materials: false });
+    if (!this.isSoftwareGl) {
+      this.pendingPowerUpRigs ||= [];
+      this.pendingPowerUpRigs.push({ group, type });
+      this.loadPowerUpsGlbModel();
     }
-    const badgeSprite = new THREE.Sprite(spriteMat);
-    badgeSprite.position.set(0, 2.05, 0);
-    badgeSprite.scale.set(1.65, 1.65, 1);
-    badgeSprite.renderOrder = 2;
-    group.add(badgeSprite);
-
-    return markOwned(group, { materials: false });
+    return group;
   }
 
   createOutdoorPerimeter({ quality = 'high' } = {}) {

@@ -475,7 +475,8 @@ export class EnemySpawnerController {
     const { engine } = this;
     const behaviorMode = resolveBehaviorMode(behavior);
     const rig = engine.modelFactory.createEnemyTank(enemyClass);
-    rig.root.position.set(x, TANK_RIDE_HEIGHT, z);
+    const groundY = engine.getGroundHeightAt?.(x, z, { ramp: 0.85 }) || 0;
+    rig.root.position.set(x, groundY + TANK_RIDE_HEIGHT, z);
     if (rig.hpBarBg) rig.hpBarBg.visible = engine.aiDebugMode;
     if (rig.hpBarFill) rig.hpBarFill.visible = engine.aiDebugMode;
     engine.entityGroup.add(rig.root);

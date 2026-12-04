@@ -11,6 +11,7 @@ import {
   SMOKE,
   TITAN,
   TANK_RIDE_HEIGHT,
+  BRIDGE_DECK_SURFACE_Y,
 } from '../constants.js';
 import { createEncounterState, remainingEncounterEnemies } from '../encounters.js';
 import { DEFAULT_CAMERA_AZIMUTH } from './input-camera.js';
@@ -660,20 +661,29 @@ export class SectorLoaderController {
       }
     }
 
+    engine.bridgeSurfaces = [];
     if (sector.bridges?.length && engine.modelFactory.landmarkModels) {
       for (const b of sector.bridges) {
         const spanNS = b.orientation !== 'ew';
+        const spanCells = spanNS ? b.rows : b.cols;
+        const widthCells = spanNS ? b.cols : b.rows;
         const bridgeMesh = spanNS
           ? engine.modelFactory.landmarkModels.createBridge(b.rows, b.cols)
           : engine.modelFactory.landmarkModels.createBridge(b.cols, b.rows);
         if (!spanNS) bridgeMesh.rotation.y = Math.PI / 2;
         const origin = this.gridToWorld(b.row, b.col);
-        bridgeMesh.position.set(
-          origin.x + ((b.cols - 1) * TILE_SIZE) / 2,
-          0,
-          origin.z + ((b.rows - 1) * TILE_SIZE) / 2
-        );
+        const cx = origin.x + ((b.cols - 1) * TILE_SIZE) / 2;
+        const cz = origin.z + ((b.rows - 1) * TILE_SIZE) / 2;
+        bridgeMesh.position.set(cx, 0, cz);
         engine.mapGroup.add(bridgeMesh);
+        engine.bridgeSurfaces.push({
+          cx,
+          cz,
+          halfW: (widthCells * TILE_SIZE) / 2,
+          halfL: (spanCells * TILE_SIZE + 0.5) / 2,
+          spanNS,
+          surfaceY: BRIDGE_DECK_SURFACE_Y,
+        });
       }
     }
 
@@ -928,7 +938,8 @@ export class SectorLoaderController {
     engine.preBattleReconDroneOwned = engine.reconDroneOwned;
     engine.repairKitCount = engine.getPlayerMaxRepairKitCharges();
 
-    engine.playerRig.root.position.set(engine.playerX, TANK_RIDE_HEIGHT, engine.playerZ);
+    const spawnGroundY = engine.getGroundHeightAt?.(engine.playerX, engine.playerZ, { ramp: 0.85 }) || 0;
+    engine.playerRig.root.position.set(engine.playerX, spawnGroundY + TANK_RIDE_HEIGHT, engine.playerZ);
     engine.playerController.syncPlayerVisuals(0, 0);
     engine.entityGroup.add(engine.playerRig.root);
 

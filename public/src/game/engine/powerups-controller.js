@@ -50,6 +50,7 @@ export class PowerupsController {
     const { engine } = this;
     const mesh = engine.modelFactory.createPowerUpMesh(type);
     mesh.position.set(x, 0, z);
+    mesh.rotation.y = Math.PI * 0.25 + (Math.random() - 0.5) * 0.7;
     engine.entityGroup.add(mesh);
 
     const item = {
@@ -435,12 +436,25 @@ export class PowerupsController {
     const { engine } = this;
     for (let i = engine.powerUps.length - 1; i >= 0; i--) {
       const item = engine.powerUps[i];
-      item.mesh.rotation.y = elapsed * 1.2;
-      item.mesh.position.y = Math.sin(elapsed * 3) * 0.1;
-      const grounded = item.mesh.userData.grounded;
-      if (grounded) {
-        grounded.position.y = -item.mesh.position.y;
-        grounded.rotation.y = -item.mesh.rotation.y;
+      const animParts = item.mesh.userData?.animParts;
+      if (animParts?.length) {
+        const phase = item.mesh.userData.phase || 0;
+        for (let j = 0; j < animParts.length; j++) {
+          const part = animParts[j];
+          if (part.kind === 'pulse') {
+            part.mat.emissiveIntensity =
+              part.baseIntensity *
+              (0.65 + 0.55 * Math.sin(elapsed * 4.2 + phase) + 0.15 * Math.sin(elapsed * 19.0 + phase));
+          } else if (part.kind === 'led') {
+            part.mat.emissiveIntensity =
+              part.baseIntensity * (0.35 + 0.85 * (0.5 + 0.5 * Math.sin(elapsed * 3.5 + phase + j * 0.6)));
+          } else if (part.kind === 'beacon') {
+            const wave = 0.5 + 0.5 * Math.sin(elapsed * 5.0 + phase);
+            part.mat.emissiveIntensity = part.baseIntensity * (0.2 + 1.25 * wave * wave * wave);
+          } else if (part.kind === 'dish') {
+            part.mesh.rotation.y = part.baseRotY + Math.sin(elapsed * 0.9 + phase) * 0.45;
+          }
+        }
       }
 
       if (Math.hypot(engine.playerX - item.x, engine.playerZ - item.z) <= 1.3) {
@@ -450,7 +464,9 @@ export class PowerupsController {
         } else {
           this.applyPowerUp(item.type);
         }
+        if (item.mesh.userData) item.mesh.userData.disposed = true;
         engine.entityGroup.remove(item.mesh);
+        disposeOwned(item.mesh);
         engine.powerUps.splice(i, 1);
       }
     }

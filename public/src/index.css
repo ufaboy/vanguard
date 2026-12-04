@@ -917,6 +917,18 @@ body[data-page="contract"] .menu-page {
 }
 
 /* Responsive adjustments */
+@media (max-width: 1280px) {
+  #top-compass {
+    left: 41%;
+    transform: translateX(-50%) scale(0.9);
+    transform-origin: top center;
+  }
+
+  .hud-compass {
+    width: 220px;
+  }
+}
+
 @media (max-width: 1100px) {
   .command-modes-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-briefing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3157,6 +3169,18 @@ body[data-page="contracts"] .menu-page {
 
 .sv-final-actions { justify-content: center; margin-top: 22px; }
 
+@media (max-width: 1280px) {
+  #top-compass {
+    left: 41%;
+    transform: translateX(-50%) scale(0.9);
+    transform-origin: top center;
+  }
+
+  .hud-compass {
+    width: 220px;
+  }
+}
+
 @media (max-width: 1100px) {
   .sv-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sv-schedule,
@@ -3329,6 +3353,18 @@ body[data-page="contracts"] .menu-page {
 
 .ct-faq-item[open] summary { color: var(--sv-amber); }
 .ct-faq-item p { margin: 0; padding: 0 20px 18px; font-size: 15px; color: #b8c4d3; }
+
+@media (max-width: 1280px) {
+  #top-compass {
+    left: 41%;
+    transform: translateX(-50%) scale(0.9);
+    transform-origin: top center;
+  }
+
+  .hud-compass {
+    width: 220px;
+  }
+}
 
 @media (max-width: 1100px) {
   .ct-card.is-featured,
@@ -6244,11 +6280,31 @@ body[data-page="contracts"] .menu-page {
 }
 
 #game-shell.has-touch-controls .hud-bottom-left {
+  display: flex;
+  align-items: flex-end;
+  pointer-events: auto;
+}
+
+#game-shell.has-touch-controls .hud-silhouette-frame {
   position: fixed;
   left: 18px;
-  bottom: 158px;
+  bottom: 152px;
   z-index: 20;
   pointer-events: none;
+  padding: 5px 6px;
+  gap: 5px;
+}
+
+#game-shell.has-touch-controls .hud-silhouette-frame .ts-svg {
+  width: 92px;
+  height: 126px;
+}
+
+#game-shell.has-touch-controls .hud-silhouette-frame .hud-hp-segs,
+#game-shell.has-touch-controls .hud-silhouette-frame .hud-reload-segs {
+  width: 8px;
+  height: 106px;
+  gap: 2px;
 }
 
 #game-shell.has-touch-controls #sensor-minimap {
@@ -6257,20 +6313,92 @@ body[data-page="contracts"] .menu-page {
 }
 
 #game-shell.has-touch-controls #bottom-hud {
-  left: 164px;
-  right: 118px;
+  left: 154px;
+  right: 108px;
+  bottom: 14px;
+  align-items: flex-end;
   justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+#game-shell.has-touch-controls .hud-bottom-center {
+  margin: 0;
+}
+
+#game-shell.has-touch-controls .hud-left-rows {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 6px;
+}
+
+#game-shell.has-touch-controls .hud-hp-card,
+#game-shell.has-touch-controls .hud-weapon-card {
+  min-height: 52px;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+#game-shell.has-touch-controls .hud-hp-val,
+#game-shell.has-touch-controls .hud-ammo-val {
+  font-size: 14px;
+  margin-top: 0;
+}
+
+#game-shell.has-touch-controls .hud-hp-val small,
+#game-shell.has-touch-controls .hud-ammo-val small {
+  font-size: 10px;
+}
+
+#game-shell.has-touch-controls .hud-weapon-card svg {
+  width: 14px;
+  height: 14px;
 }
 
 #game-shell.has-touch-controls .hud-modules-card {
-  gap: 8px;
+  grid-auto-columns: minmax(66px, 1fr);
+  gap: 5px;
+  min-height: 52px;
+  padding: 4px 6px;
 }
 
-#game-shell.has-touch-controls .hud-modules-card button {
-  min-height: 48px;
-  min-width: 96px;
-  padding: 8px 12px;
-  font-size: 12px;
+#game-shell.has-touch-controls .hud-modules-card .hud-mod-tile {
+  min-height: 44px;
+  min-width: 66px;
+  padding: 4px 7px;
+  gap: 2px;
+}
+
+#game-shell.has-touch-controls .hud-mod-top {
+  gap: 3px;
+}
+
+#game-shell.has-touch-controls .hud-mod-key {
+  font-size: 8px;
+  padding: 1px 3px;
+}
+
+#game-shell.has-touch-controls .hud-mod-name {
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+#game-shell.has-touch-controls .hud-mod-val-row {
+  gap: 4px;
+}
+
+#game-shell.has-touch-controls .hud-mod-val-row svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+#game-shell.has-touch-controls .hud-mod-val {
+  font-size: 13px;
+}
+
+#game-shell.has-touch-controls .hud-mod-val small {
+  font-size: 10px;
 }
 
 /* ============================================================================
@@ -6410,33 +6538,75 @@ body.scrollable-page .menu-content:not(.command-home-content) .menu-card p {
   }
 }
 
+@media (max-width: 1280px) {
+  #top-compass {
+    left: 41%;
+    transform: translateX(-50%) scale(0.9);
+    transform-origin: top center;
+  }
+
+  .hud-compass {
+    width: 220px;
+  }
+}
+
 @media (max-width: 1100px) {
   #top-telemetry {
     max-width: 44vw;
   }
 
   #top-compass {
+    left: 39%;
     transform: translateX(-50%) scale(0.85);
     transform-origin: top center;
   }
 
+  .hud-compass {
+    width: 210px;
+  }
+
+  #top-controls .hud-util-row {
+    gap: 4px;
+  }
+
+  #top-controls .hud-util-row button {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+
   #game-shell.has-touch-controls #bottom-hud {
-    left: 160px;
-    right: 112px;
-    flex-wrap: wrap;
+    left: 152px;
+    right: 106px;
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
   }
 
+  #game-shell.has-touch-controls .hud-left-row:first-child {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  #game-shell.has-touch-controls .hud-hp-card,
   #game-shell.has-touch-controls .hud-weapon-card {
-    padding: 6px 10px;
+    min-height: 24px;
+    padding: 2px 8px;
   }
 
-  #game-shell.has-touch-controls .hud-modules-card button {
+  #game-shell.has-touch-controls .hud-hp-val,
+  #game-shell.has-touch-controls .hud-ammo-val {
+    font-size: 12px;
+  }
+
+  #game-shell.has-touch-controls .hud-hp-val small,
+  #game-shell.has-touch-controls .hud-ammo-val small {
+    font-size: 9.5px;
+  }
+
+  #game-shell.has-touch-controls .hud-modules-card .hud-mod-tile {
     min-height: 44px;
-    min-width: 84px;
-    padding: 6px 10px;
-    font-size: 11px;
+    min-width: 62px;
+    padding: 4px 6px;
   }
 }
 

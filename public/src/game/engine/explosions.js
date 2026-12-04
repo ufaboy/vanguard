@@ -73,7 +73,8 @@ export class ExplosionsController {
   plantMineAt(x, z, opts = {}) {
     const { engine } = this;
     const mesh = engine.modelFactory.createLandMineMesh();
-    mesh.position.set(x, 0, z);
+    const groundY = engine.getGroundHeightAt?.(x, z) || 0;
+    mesh.position.set(x, groundY, z);
     const discovered = Boolean(opts.discovered);
     const revealAlpha = discovered ? 1 : 0;
     mesh.visible = discovered;

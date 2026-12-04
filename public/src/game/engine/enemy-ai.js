@@ -1436,9 +1436,12 @@ export class EnemyAiController {
   /** Moves the enemy model to the simulated tank and updates damage FX and the HP bar. */
   syncEnemyRig(e, dt, elapsed) {
     const engine = this.engine;
-    const enemyHoverY = e.stats.canHover
-      ? 0.05 + Math.sin(elapsed * 4.0 + e.id) * 0.012
-      : TANK_RIDE_HEIGHT;
+    const groundY = engine.getGroundHeightAt?.(e.x, e.z, { ramp: 0.85 }) || 0;
+    const enemyHoverY =
+      groundY +
+      (e.stats.canHover
+        ? 0.05 + Math.sin(elapsed * 4.0 + e.id) * 0.012
+        : TANK_RIDE_HEIGHT);
     e.rig.root.position.set(e.x, enemyHoverY, e.z);
     e.rig.hull.rotation.y = e.hullAngle;
     engine.driveGear?.(e.rig, e, e.x, e.z, e.hullAngle);

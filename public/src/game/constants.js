@@ -532,6 +532,10 @@ export const TILE_SIZE = 2.0; // World size of one terrain tile in Three.js unit
 // sinks into them. Below one pixel at every camera zoom, so tanks never look like they float.
 export const TANK_RIDE_HEIGHT = 0.025;
 
+// Top surface height of elevated road bridges (createBridge in terrains/landmarks.js:
+// deckTop = 0.08, asphalt top = 0.10, road paint dashes top = 0.108).
+export const BRIDGE_DECK_SURFACE_Y = 0.108;
+
 export const DEFENSE_TURRET_TYPES = Object.freeze({
   CANNON: 'CANNON', // High-velocity direct-fire anti-tank bastion turret
   HOWITZER: 'HOWITZER', // Heavy indirect-fire siege howitzer redoubt

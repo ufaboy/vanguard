@@ -102,6 +102,7 @@ export class TankGameEngine {
     this.hardMode = false;
     this.aiDebugMode = false;
     this.inspectMode = false;
+    this.bridgeSurfaces = [];
 
     this.frustumSize = 32;
     this.camCurrentLook = new THREE.Vector3(0, 0, 0);
@@ -365,7 +366,11 @@ export class TankGameEngine {
       });
     };
     this.setupLighting();
-    this.fx = new FxSystem({ lowQuality: this.isSoftwareGl, light: this.explosionLight });
+    this.fx = new FxSystem({
+      lowQuality: this.isSoftwareGl,
+      light: this.explosionLight,
+      getGroundHeight: (x, z) => this.getGroundHeightAt(x, z),
+    });
     this.applyQuality();
     this.setupStaticEnvironment();
     this.setupAimReticle();
@@ -1054,6 +1059,33 @@ export class TankGameEngine {
     this.emitHudUpdate();
   }
 
+  /** Returns elevated surface height at `(x, z)` (bridges), with optional C1 smoothstep ramp along approach. */
+  getGroundHeightAt(x, z, { ramp = 0 } = {}) {
+    const bridges = this.bridgeSurfaces;
+    if (!bridges || bridges.length === 0) return 0;
+    let bestY = 0;
+    for (let i = 0; i < bridges.length; i++) {
+      const b = bridges[i];
+      const along = Math.abs(b.spanNS ? z - b.cz : x - b.cx);
+      const across = Math.abs(b.spanNS ? x - b.cx : z - b.cz);
+      if (across > b.halfW) continue;
+      if (ramp <= 0) {
+        if (along <= b.halfL && b.surfaceY > bestY) bestY = b.surfaceY;
+      } else {
+        const fullHalfL = b.halfL + 0.05;
+        if (along <= fullHalfL) {
+          if (b.surfaceY > bestY) bestY = b.surfaceY;
+        } else if (along < fullHalfL + ramp) {
+          const t = 1 - (along - fullHalfL) / ramp;
+          const smooth = t * t * (3 - 2 * t);
+          const y = b.surfaceY * smooth;
+          if (y > bestY) bestY = y;
+        }
+      }
+    }
+    return bestY;
+  }
+
   get inputCamera() {
     return (this._inputCamera ||= new InputCameraController(this));
   }
@@ -1476,7 +1508,8 @@ export class TankGameEngine {
         this.forestFire.update(dt, elapsed);
         if (this.playerRig && !this.playerDeathState) {
           const canHover = Boolean(this.playerStats?.canHover);
-          const hoverY = canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT;
+          const groundY = this.getGroundHeightAt(this.playerX, this.playerZ, { ramp: 0.85 });
+          const hoverY = groundY + (canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT);
           this.playerRig.root.position.set(this.playerX, hoverY, this.playerZ);
           this.playerController.syncPlayerVisuals(dt * 1.2, elapsed);
         }
@@ -1502,7 +1535,8 @@ export class TankGameEngine {
         }
       } else if (this.playerRig && !this.playerDeathState) {
         const canHover = Boolean(this.playerStats?.canHover);
-        const hoverY = canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT;
+        const groundY = this.getGroundHeightAt(this.playerX, this.playerZ, { ramp: 0.85 });
+        const hoverY = groundY + (canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT);
         this.playerRig.root.position.set(this.playerX, hoverY, this.playerZ);
         if (this.inspectMode) {
           this.playerRig.turret.rotation.y = this.playerHullAngle + Math.sin(elapsed * 0.85) * 0.55;
