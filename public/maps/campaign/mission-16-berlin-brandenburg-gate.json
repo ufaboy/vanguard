@@ -10,7 +10,7 @@
   "gridSize": 40,
   "tileSize": 2,
   "baseCell": {"row":39,"col":19},
-  "playerSpawnCell": {"row":35,"col":20},
+  "playerSpawnCell": {"row":36,"col":20},
   "environment": {"theme":"capital","tint":"#f0e2bf","fogColor":"#1d2a26","groundColor":"#6b6e60"},
   "completionReward": {"credits":260},
   "design": {

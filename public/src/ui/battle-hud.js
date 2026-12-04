@@ -23,6 +23,7 @@ export function renderBattlefieldHud({
   const targetBadge = document.getElementById('target-badge');
   const statusToast = document.getElementById('status-toast');
   const modifiersStrip = document.getElementById('modifiers-strip');
+  const garagePrompt = document.getElementById('garage-prompt');
   const bottomHud = document.getElementById('bottom-hud');
 
   // 1. Top-Left Telemetry (Compact Sector Strip)
@@ -358,14 +359,6 @@ export function renderBattlefieldHud({
           </div>
         `);
       }
-      if (hud.inBaseRepairZone && !state.showUpgradeDrawer) {
-        items.push(`
-          <div class="bg-teal-950/95 border border-teal-400 px-3.5 py-1.5 rounded flex items-center gap-2 text-xs font-mono text-teal-200 shadow-xl animate-pulse pointer-events-auto cursor-pointer" data-action="toggle-upgrades">
-            <span class="px-1.5 py-0.5 bg-teal-400 text-slate-950 font-bold rounded">G</span>
-            <span>${t('BASE REPAIR BAY: PRESS [G] TO ENTER GARAGE & UPGRADE')}</span>
-          </div>
-        `);
-      }
       const html = items.join('');
       if (modifiersStrip.__stripKey !== html) {
         modifiersStrip.__stripKey = html;
@@ -374,6 +367,33 @@ export function renderBattlefieldHud({
     } else if (modifiersStrip.__stripKey !== '') {
       modifiersStrip.__stripKey = '';
       setHtml(modifiersStrip, '');
+    }
+  }
+
+  // 5b. Prominent Garage Entry Prompt
+  if (garagePrompt) {
+    const showGaragePrompt =
+      Boolean(hud.inBaseRepairZone) &&
+      !state.showUpgradeDrawer &&
+      (hud.status === GameStatus.PLAYING || hud.status === GameStatus.BOSS_INTRO);
+    if (showGaragePrompt) {
+      const promptHtml = `
+        <button
+          type="button"
+          data-action="toggle-upgrades"
+          class="pointer-events-auto cursor-pointer flex items-center gap-3 bg-[#0B0F17]/95 hover:bg-teal-950/95 border-2 border-teal-400 px-6 py-3 rounded-md shadow-2xl transition-colors"
+        >
+          <span class="px-3 py-1 bg-teal-400 text-slate-950 text-xl font-mono font-black rounded leading-none">G</span>
+          <span class="text-base sm:text-lg font-mono font-extrabold uppercase tracking-[0.14em] text-teal-200">${t('PRESS [G] TO OPEN GARAGE')}</span>
+        </button>
+      `;
+      if (garagePrompt.__promptKey !== promptHtml) {
+        garagePrompt.__promptKey = promptHtml;
+        setHtml(garagePrompt, promptHtml);
+      }
+      setHidden(garagePrompt, false);
+    } else {
+      setHidden(garagePrompt, true);
     }
   }
 

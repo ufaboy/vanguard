@@ -309,7 +309,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     props,
     playerSpawnCell: rawMap.playerSpawnCell || {
       row: BASE_CELL.row,
-      col: BASE_CELL.col - 3,
+      col: BASE_CELL.col - 2,
     },
     enemyCount: Number(
       enemiesCfg.enemyCount ?? rawMap.enemyCount ?? enemyPool.length

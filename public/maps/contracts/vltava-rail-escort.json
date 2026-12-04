@@ -12,7 +12,7 @@
   "gridSize": 40,
   "tileSize": 2,
   "baseCell": {"row":39,"col":19},
-  "playerSpawnCell": {"row":34,"col":19},
+  "playerSpawnCell": {"row":36,"col":19},
   "environment": {"theme":"industrial","tint":"#e8d9b8","fogColor":"#1c2430","groundColor":"#5c6268"},
   "completionReward": {"credits":250},
   "trains": [{"armored":true,"faction":"ally","defeatOnLoss":true,"direction":1,"startDist":32}],

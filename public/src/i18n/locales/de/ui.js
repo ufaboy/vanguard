@@ -150,6 +150,7 @@ export default {
   "ECM RADAR INTERFERENCE": "ECM-RADARSTÖRUNG",
   "EMP PULSE: HOSTILES STUNNED ({sec}s)": "EMP-IMPULS: FEINDE BETÄUBT ({sec}s)",
   "BASE REPAIR BAY: PRESS [G] TO ENTER GARAGE & UPGRADE": "BASIS-REPARATURBUCHT: [G] FÜR GARAGE & UPGRADES",
+  "PRESS [G] TO OPEN GARAGE": "[G] DRÜCKEN, UM DIE GARAGE ZU ÖFFNEN",
   "JAM": "STÖR.",
   "OFF": "AUS",  "Activate RM-1 Field Repair Kit [Key 1]": "RM-1-Feldreparaturkit aktivieren [Taste 1]",
   "REPAIR": "REPARATUR",

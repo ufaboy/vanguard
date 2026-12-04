@@ -9,7 +9,7 @@
   "contractId": "contract-blackout-protocol",
   "gridSize": 40,
   "tileSize": 2,
-  "playerSpawnCell": {"row":36,"col":16},
+  "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
   "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},

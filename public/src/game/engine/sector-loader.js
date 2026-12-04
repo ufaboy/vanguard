@@ -815,7 +815,7 @@ export class SectorLoaderController {
     engine.playerDeathState = null;
     const pSpawnCell = sector.playerSpawnCell || {
       row: BASE_CELL.row,
-      col: BASE_CELL.col - 3,
+      col: BASE_CELL.col - 2,
     };
     const spawnPos = this.gridToWorld(pSpawnCell.row, pSpawnCell.col);
     engine.playerX = spawnPos.x;

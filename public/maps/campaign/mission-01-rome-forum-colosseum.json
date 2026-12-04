@@ -8,7 +8,7 @@
   "gridSize": 40,
   "tileSize": 2,
   "baseCell": {"row":39,"col":19},
-  "playerSpawnCell": {"row":35,"col":20},
+  "playerSpawnCell": {"row":36,"col":20},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "completionReward": {"credits":240},
   "environment": {"theme":"urban","tint":"#f2deb4","fogColor":"#827d6a","groundColor":"#8c8870"},

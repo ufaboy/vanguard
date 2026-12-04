@@ -10,7 +10,7 @@
   "gridSize": 40,
   "tileSize": 2,
   "baseCell": {"row":39,"col":19},
-  "playerSpawnCell": {"row":34,"col":20},
+  "playerSpawnCell": {"row":36,"col":20},
   "enemyBase": {"cell":{"row":3,"col":19},"name":"Cinquantenaire Command Post","maxHp":40,"fortifyPerimeter":true},
   "environment": {"theme":"capital","tint":"#f1e6cf","fogColor":"#1f2630","groundColor":"#6c7462"},
   "completionReward": {"credits":450},

@@ -9,7 +9,7 @@
   "contractId": "contract-last-cargo",
   "gridSize": 40,
   "tileSize": 2,
-  "playerSpawnCell": {"row":35,"col":22},
+  "playerSpawnCell": {"row":36,"col":24},
   "baseCell": {"row":39,"col":24},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
   "completionReward": {"credits":4000},

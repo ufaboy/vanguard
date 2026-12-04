@@ -7,7 +7,7 @@
   "gameMode": "extermination",
   "gridSize": 40,
   "tileSize": 2,
-  "playerSpawnCell": {"row":35,"col":19},
+  "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
   "rules": {"spawnSectorBossOnClear":true,"defeatOnBaseLoss":true},
   "boss": {"enemyClass":"BOSS_MAMMOTH","name":"MAMMOTH MK-V","title":"Rebuilt Siege Dreadnought","spawnCell":{"row":3,"col":19}},

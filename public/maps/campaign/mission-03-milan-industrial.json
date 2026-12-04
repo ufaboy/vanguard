@@ -7,7 +7,7 @@
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
-  "playerSpawnCell": {"row":35,"col":19},
+  "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":5,"col":22},"name":"Consortium Tech Hub","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
