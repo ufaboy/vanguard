@@ -48,6 +48,7 @@ const EMPTY_MINE_SURFACES = new Set([
   TileType.EMPTY,
   TileType.ROAD,
   TileType.SAND,
+  TileType.ASH,
   TileType.GRASS,
   TileType.ICE,
   TileType.STONE,

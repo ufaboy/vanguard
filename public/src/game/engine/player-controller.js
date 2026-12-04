@@ -528,7 +528,7 @@ export class PlayerController {
     });
     engine.onWater = currentCell?.type === TileType.WATER;
     engine.onIce = !canHover && !allTerrain && currentCell?.type === TileType.ICE;
-    engine.onSand = !canHover && !allTerrain && currentCell?.type === TileType.SAND;
+    engine.onSand = !canHover && !allTerrain && (currentCell?.type === TileType.SAND || currentCell?.type === TileType.ASH);
     // Traction of the cell's surface and object layers (SURFACE_CONFIGS), e.g. a crater on a road.
     const allTerrainSpeedMultiplier = engine.playerStats.allTerrainSpeedMultiplier ?? 1.0;
     const tileMove = cellMovement(currentCell, { allTerrain, allTerrainSpeedMultiplier, canHover });

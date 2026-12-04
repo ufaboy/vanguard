@@ -210,13 +210,10 @@ export class ForestFireController {
         }
 
         bf.cell.object = null;
-        bf.cell.surface = TileType.SAND;
+        bf.cell.surface = TileType.ASH;
         syncCellType(bf.cell);
 
-        const sandMesh = e.modelFactory.createSandBlock(bf.x, bf.z);
-        e.mapGroup.add(sandMesh);
-        bf.cell.surfaceMesh = sandMesh;
-        bf.cell.mesh = sandMesh;
+        e.setGroundSplatCell?.(bf.cell.row, bf.cell.col, TileType.ASH);
 
         e.fx.blockDestroyed(bf.x, bf.z, 'forest');
         e.fx.flash(bf.x, 0.4, bf.z, 0xffaa44, 2.0);

@@ -180,6 +180,9 @@ function renderOffscreenTerrain(grid) {
       } else if (surf === TileType.SAND) {
         ctx.fillStyle = '#3c4028';
         ctx.fillRect(x, y, s, s);
+      } else if (surf === TileType.ASH) {
+        ctx.fillStyle = '#242322';
+        ctx.fillRect(x, y, s, s);
       } else if (surf === TileType.SNOW) {
         ctx.fillStyle = '#536266';
         ctx.fillRect(x, y, s, s);

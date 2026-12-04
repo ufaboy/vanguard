@@ -1,5 +1,6 @@
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { applyGroundSurfaceFinish } from '../terrains/ground-finish.js';
+import { createGroundSplatAtlas, GroundSplatMap } from '../terrains/ground-splat.js';
 import { normalizeComponentDamage, effectiveUpgradeTiers } from '../../sim/component-damage.js';
 import { createBattleMedalTracker } from '../../sim/medals.js';
 /** Core Three.js WebGL game loop, combat physics, and simulation. */
@@ -589,8 +590,6 @@ export class TankGameEngine {
     // Destruction tiles (shared cached materials owned by the model factory).
     mf.prewarmCombatAssets?.();
     addTile(mf.createCraterBlock?.(0, 0));
-    addTile(mf.createSandBlock?.(0, 0));
-    addTile(mf.createSwampBlock?.(0, 0));
     addTile(mf.createRubbleBlock?.('house1'));
     addTile(mf.createRubbleBlock?.('house2'));
     if (mf.oilFireBedMat && mf.oilFlameSheetMat && mf.oilBoilRingMat) {
@@ -801,11 +800,20 @@ export class TankGameEngine {
 
   setupStaticEnvironment() {
     const arenaSpan = GRID_SIZE * TILE_SIZE;
+    this.groundSplatAtlas = createGroundSplatAtlas();
+    this.groundSplatMap = new GroundSplatMap(GRID_SIZE);
     const groundMat = applyGroundSurfaceFinish(new THREE.MeshStandardMaterial({
       map: this.modelFactory.groundTex,
       roughness: 0.85,
       metalness: 0.1,
-    }));
+    }), {
+      splatAtlas: this.groundSplatAtlas,
+      splatA: this.groundSplatMap.splatA,
+      splatB: this.groundSplatMap.splatB,
+      arenaSpan,
+      patternSpan: TILE_SIZE * 4,
+      gridSize: GRID_SIZE,
+    });
     this.groundMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(arenaSpan, arenaSpan),
       groundMat
@@ -858,6 +866,11 @@ export class TankGameEngine {
 
   gridToWorld(row, col) {
     return this.sectorLoader.gridToWorld(row, col);
+  }
+
+  /** Updates a single cell in the GPU ground splatmap (no-op for non-splat surfaces). */
+  setGroundSplatCell(row, col, tileType) {
+    this.groundSplatMap?.setCell(row, col, tileType);
   }
 
   worldToGrid(x, z) {
@@ -1992,6 +2005,14 @@ export class TankGameEngine {
       this.groundMesh.geometry?.dispose?.();
       this.groundMesh.material?.dispose?.();
       this.groundMesh = null;
+    }
+    if (this.groundSplatMap) {
+      this.groundSplatMap.dispose();
+      this.groundSplatMap = null;
+    }
+    if (this.groundSplatAtlas) {
+      this.groundSplatAtlas.dispose();
+      this.groundSplatAtlas = null;
     }
     if (this.legacyGroundDecal) {
       this.scene.remove(this.legacyGroundDecal);

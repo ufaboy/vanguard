@@ -190,6 +190,7 @@ export class SectorLoaderController {
     if (engine.legacyGroundDecal) engine.legacyGroundDecal.visible = !sector.decoration;
     engine.groundMesh.material.map = engine.urbanGroundTexture || engine.modelFactory.groundTex;
     updateGroundSurfaceFinish(engine.groundMesh.material, { lowQuality });
+    engine.groundSplatMap?.setFromSector(sector);
     if (engine.perimeterMesh) {
       updateMountainPerimeterQuality(engine.perimeterMesh, {
         quality: engine.isSoftwareGl ? 'low' : engine.quality,
@@ -331,27 +332,6 @@ export class SectorLoaderController {
           };
           const { roadMask, doubleLaneMask, cornerType } = computeRoadCellMasks(isRoad, r, c, GRID_SIZE);
           surfaceMesh = engine.modelFactory.createRoadBlock(x, z, roadMask, doubleLaneMask, cornerType);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.SAND && engine.modelFactory.createSandBlock) {
-          surfaceMesh = engine.modelFactory.createSandBlock(x, z);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.GRASS && engine.modelFactory.createGrassBlock) {
-          surfaceMesh = engine.modelFactory.createGrassBlock(x, z);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.STONE && engine.modelFactory.createStoneBlock) {
-          surfaceMesh = engine.modelFactory.createStoneBlock(x, z);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.SWAMP && engine.modelFactory.createSwampBlock) {
-          surfaceMesh = engine.modelFactory.createSwampBlock(x, z);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.SNOW && engine.modelFactory.createSnowBlock) {
-          surfaceMesh = engine.modelFactory.createSnowBlock(x, z);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.GRAVEL && engine.modelFactory.createGravelBlock) {
-          surfaceMesh = engine.modelFactory.createGravelBlock(x, z);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.MUD && engine.modelFactory.createMudBlock) {
-          surfaceMesh = engine.modelFactory.createMudBlock(x, z);
           engine.mapGroup.add(surfaceMesh);
         } else if (surface === TileType.PAVERS && engine.modelFactory.createPaversBlock) {
           surfaceMesh = engine.modelFactory.createPaversBlock(x, z);

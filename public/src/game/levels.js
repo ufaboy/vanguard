@@ -245,6 +245,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
           TileType.FOREST,
           TileType.ICE,
           TileType.SAND,
+          TileType.ASH,
           TileType.ROAD,
           TileType.STONE,
           TileType.GRASS,

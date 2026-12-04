@@ -22,6 +22,7 @@ const SURFACE_NAME_TO_TILE = Object.freeze({
   mud: TileType.MUD,
   pavers: TileType.PAVERS,
   oil: TileType.OIL_SLICK,
+  ash: TileType.ASH,
 });
 
 const OBJECT_NAME_TO_TILE = Object.freeze({
