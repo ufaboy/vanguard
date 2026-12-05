@@ -1294,10 +1294,6 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
     0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
-.campaign-region-map-card[hidden] {
-  display: none;
-}
-
 .region-map-svg {
   display: block;
   width: 100%;
@@ -1313,59 +1309,79 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
   stroke-width: 1;
 }
 
-.region-map-grid-label {
-  fill: rgba(148, 163, 184, 0.42);
-  font-family: var(--font-mono, monospace);
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  user-select: none;
-}
-
-.region-map-context-land {
-  fill: #0c1420;
-  stroke: #1b2838;
+.region-map-country {
+  fill: #0c1522;
+  stroke: #1d2d42;
   stroke-width: 1;
   stroke-linejoin: round;
+  transition: fill 0.18s ease, stroke 0.18s ease;
 }
 
-.region-map-active-land {
-  fill: #131f30;
-  stroke: color-mix(in srgb, var(--region-accent, #94a3b8) 65%, #334155);
-  stroke-width: 1.8;
+.region-map-country.is-active-region {
+  fill: color-mix(in srgb, var(--region-accent, #94a3b8) 10%, #15253a);
+  stroke: #476487;
+  stroke-width: 1.2;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-country.is-unlocked-region {
+  cursor: pointer;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-country.is-unlocked-region:hover {
+  fill: #17273d;
+}
+
+.region-map-lake {
+  fill: #07101c;
+  stroke: rgba(56, 189, 248, 0.25);
+  stroke-width: 0.9;
   stroke-linejoin: round;
 }
 
 .region-map-river {
   fill: none;
-  stroke: rgba(56, 189, 248, 0.34);
-  stroke-width: 1.6;
+  stroke: rgba(56, 189, 248, 0.32);
+  stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .region-map-geo-label {
-  fill: rgba(148, 163, 184, 0.24);
+  fill: rgba(148, 163, 184, 0.28);
   font-family: var(--font-mono, monospace);
-  font-size: 10px;
+  font-size: calc(10px * var(--map-text-scale, 0.35));
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   user-select: none;
+  pointer-events: none;
+}
+
+.region-map-geo-label.is-country {
+  fill: rgba(148, 163, 184, 0.22);
+  font-size: calc(8.5px * var(--map-text-scale, 0.35));
+  letter-spacing: 0.14em;
 }
 
 .region-map-route {
   stroke-linecap: round;
 }
 
+.region-map-route.is-completed {
+  stroke: #f59e0b;
+  stroke-width: 2.2;
+  opacity: 0.85;
+}
+
 .region-map-route.is-active {
-  stroke: var(--region-accent, #fbbf24);
+  stroke: #fbbf24;
   stroke-width: 2.2;
   stroke-dasharray: 6 4;
-  opacity: 0.92;
+  opacity: 0.95;
 }
 
 .region-map-route.is-locked {
-  stroke: rgba(148, 163, 184, 0.38);
-  stroke-width: 1.6;
+  stroke: rgba(148, 163, 184, 0.22);
+  stroke-width: 1.4;
   stroke-dasharray: 4 5;
 }
 
@@ -1379,6 +1395,8 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
 .region-map-marker {
   position: absolute;
   transform: translate(-50%, -50%);
+  margin-left: var(--marker-dx, 0px);
+  margin-top: var(--marker-dy, 0px);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -1390,6 +1408,46 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
   background: transparent;
   cursor: pointer;
   color: #f8fafc;
+}
+
+.region-map-marker[hidden] {
+  display: none;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker {
+  margin-left: calc(var(--marker-dx, 0px) * 0.35);
+  margin-top: calc(var(--marker-dy, 0px) * 0.35);
+  width: 14px;
+  height: 14px;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker .marker-node {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker .marker-icon {
+  width: 6px;
+  height: 6px;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker .marker-core {
+  width: 4px;
+  height: 4px;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker .marker-num {
+  display: none;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker.is-selected .marker-num {
+  display: block;
+}
+
+.campaign-region-map-card.is-europe-view .region-map-marker.is-future-region {
+  opacity: 0.42;
+  cursor: default;
 }
 
 .region-map-marker:focus-visible {
@@ -1408,7 +1466,7 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
   height: 20px;
   border-radius: 50%;
   background: #0b121c;
-  border: 2px solid var(--region-accent, #fbbf24);
+  border: 2px solid #fbbf24;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
   transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
@@ -1419,8 +1477,9 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
 }
 
 .region-map-marker.is-completed .marker-node {
-  background: var(--region-accent, #22c55e);
-  color: #080d14;
+  background: #22c55e;
+  border-color: #4ade80;
+  color: #052e16;
 }
 
 .region-map-marker.is-locked .marker-node {
@@ -1454,7 +1513,35 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--region-accent, #fbbf24);
+  background: #fbbf24;
+}
+
+.region-map-marker.mode-base_defense .marker-node {
+  border-radius: 4px;
+}
+
+.region-map-marker.mode-stronghold_assault .marker-node {
+  border-radius: 3px;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+.region-map-marker.is-boss:not(.is-locked) .marker-node,
+.region-map-marker.is-boss.is-selected .marker-node {
+  border-color: #f87171;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
+}
+
+.region-map-marker.is-boss.is-available .marker-core {
+  display: none;
+}
+
+.region-map-marker.is-boss.is-available .marker-icon-boss {
+  display: block;
+  color: #fca5a5;
+}
+
+.region-map-marker.is-boss.is-completed .marker-node {
+  border-color: #f87171;
 }
 
 .region-map-marker.is-available .marker-pulse {
@@ -1462,7 +1549,7 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
   position: absolute;
   inset: -2px;
   border-radius: 50%;
-  border: 2px solid var(--region-accent, #fbbf24);
+  border: 2px solid #fbbf24;
   animation: hq-pulse 2.2s infinite ease-out;
   pointer-events: none;
 }
@@ -1493,8 +1580,8 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
 }
 
 .region-map-marker.is-selected .marker-num {
-  border-color: var(--region-accent, #fbbf24);
-  color: var(--region-accent, #fbbf24);
+  border-color: #fbbf24;
+  color: #fbbf24;
 }
 
 .region-map-marker.is-locked .marker-num {
@@ -1555,42 +1642,96 @@ body.scrollable-page .menu-content { flex: 1; width: 100%; }
 
 .region-map-hud-top {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
+}
+
+.region-map-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.region-map-hud-top .recon-hud-pill {
+  padding: 3px 7px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.region-map-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: rgba(11, 15, 23, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
+.region-map-view-btn {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.region-map-view-btn:hover {
+  color: #f8fafc;
+}
+
+.region-map-view-btn.is-active {
+  background: var(--region-accent, #d6e7a0);
+  color: #080d14;
 }
 
 .region-map-hud-bottom {
   position: absolute;
-  bottom: 14px;
-  left: 16px;
-  right: 16px;
+  bottom: 12px;
+  left: 14px;
+  right: 14px;
   z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 6px;
   pointer-events: none;
 }
 
-.region-map-selected-pill {
-  max-width: 100%;
-  padding: 4px 10px;
+.region-map-tactical-pill {
+  padding: 3px 8px;
   border-radius: 4px;
-  background: rgba(11, 15, 23, 0.9);
-  border: 1px solid color-mix(in srgb, var(--region-accent, #fbbf24) 65%, #334155);
-  color: #f8fafc;
+  background: rgba(11, 15, 23, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
   font-family: var(--font-mono, monospace);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.region-map-tactical-pill.is-boss {
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fca5a5;
 }
 
 @media (max-width: 1180px) {

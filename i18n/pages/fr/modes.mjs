@@ -426,4 +426,8 @@ export default {
   "No. BATTLE TANK runs in your browser on desktop and landscape tablets with no download or sign-up; contracts open straight from this page.": "Non. BATTLE TANK tourne dans ton navigateur sur ordinateur et tablette en paysage, sans téléchargement ni inscription ; les contrats se lancent directement depuis cette page.",
   "BATTLE TANK special ops contracts": "Contrats d'opérations spéciales de BATTLE TANK",
   "Find the three real cargo containers among booby-trapped decoys in Hamburg's Speicherstadt and tow them to the barge.": "Trouve les trois conteneurs de vraie cargaison parmi les leurres piégés de la Speicherstadt de Hambourg et remorque-les jusqu'à la barge.",
+  "Map view": "Vue de la carte",
+  "Region": "Région",
+  "Europe": "Europe",
+  "Sector {n}/{total}": "Secteur {n}/{total}",
 };

@@ -20,6 +20,83 @@ const NAV_ICONS = Object.freeze({
     '<svg class="nav-status-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zm-7-3a2 2 0 1 1 4 0v3h-4V7zm3 8.73V17a1 1 0 1 1-2 0v-1.27a1.5 1.5 0 1 1 2 0z"/></svg>',
 });
 
+const GAME_MODE_LABELS = Object.freeze({
+  extermination: 'Extermination',
+  stronghold_assault: 'Stronghold Assault',
+  base_defense: 'Base Defense',
+});
+
+let mapViewMode = 'region';
+let currentViewBox = null;
+let viewBoxAnimId = 0;
+
+function applyMapViewBox(mapCard, svg, markers, vb) {
+  svg.setAttribute('viewBox', `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+  mapCard.style.setProperty('--map-text-scale', (vb.w / 1000).toFixed(3));
+  for (const markerEl of markers) {
+    const mx = Number(markerEl.dataset.x);
+    const my = Number(markerEl.dataset.y);
+    if (!Number.isFinite(mx) || !Number.isFinite(my)) continue;
+    markerEl.style.left = `${(((mx - vb.x) / vb.w) * 100).toFixed(2)}%`;
+    markerEl.style.top = `${(((my - vb.y) / vb.h) * 100).toFixed(2)}%`;
+  }
+}
+
+function animateMapViewBox(mapCard, targetVb, instant = false) {
+  const svg = mapCard.querySelector('.region-map-svg');
+  if (!svg || !targetVb) return;
+  const markers = mapCard.querySelectorAll('.region-map-marker');
+
+  if (viewBoxAnimId) {
+    cancelAnimationFrame(viewBoxAnimId);
+    viewBoxAnimId = 0;
+  }
+
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (instant || !currentViewBox || prefersReduced) {
+    currentViewBox = { ...targetVb };
+    applyMapViewBox(mapCard, svg, markers, currentViewBox);
+    return;
+  }
+
+  const from = { ...currentViewBox };
+  if (
+    Math.abs(from.x - targetVb.x) < 0.2 &&
+    Math.abs(from.y - targetVb.y) < 0.2 &&
+    Math.abs(from.w - targetVb.w) < 0.2
+  ) {
+    currentViewBox = { ...targetVb };
+    applyMapViewBox(mapCard, svg, markers, currentViewBox);
+    return;
+  }
+
+  const duration = 220;
+  const start = performance.now();
+
+  const step = (now) => {
+    const raw = Math.min(1, (now - start) / duration);
+    const ease = 1 - Math.pow(1 - raw, 3);
+    currentViewBox = {
+      x: from.x + (targetVb.x - from.x) * ease,
+      y: from.y + (targetVb.y - from.y) * ease,
+      w: from.w + (targetVb.w - from.w) * ease,
+      h: from.h + (targetVb.h - from.h) * ease,
+    };
+    applyMapViewBox(mapCard, svg, markers, currentViewBox);
+    if (raw < 1) {
+      viewBoxAnimId = requestAnimationFrame(step);
+    } else {
+      viewBoxAnimId = 0;
+    }
+  };
+
+  viewBoxAnimId = requestAnimationFrame(step);
+}
+
 function escapeHtml(text) {
   return String(text ?? '')
     .replace(/&/g, '&amp;')
@@ -223,60 +300,146 @@ function syncCampaignPage(completedMissions, selectedId, expandedRegions) {
   const workspace = document.querySelector('.campaign-workspace');
   if (workspace) workspace.style.setProperty('--region-accent', chapter.color);
 
-  const regionMapPanel = document.querySelector('.campaign-region-map-panel');
-  if (regionMapPanel) {
-    for (const card of regionMapPanel.querySelectorAll('.campaign-region-map-card')) {
-      const isTarget = card.dataset.regionMap === chapter.id;
-      card.hidden = !isTarget;
-      if (!isTarget) continue;
+  const mapCard = document.querySelector('[data-region-map-unified]');
+  if (mapCard) {
+    let views = {};
+    let regionIsos = {};
+    try {
+      views = JSON.parse(mapCard.dataset.views || '{}');
+      regionIsos = JSON.parse(mapCard.dataset.regionIsos || '{}');
+    } catch {
+      // ignore malformed JSON
+    }
 
-      const regionNameEl = card.querySelector('[data-map-region-name]');
-      if (regionNameEl) regionNameEl.textContent = t(chapter.name).toUpperCase();
+    const isEurope = mapViewMode === 'europe';
+    mapCard.classList.toggle('is-europe-view', isEurope);
 
-      const statusByMission = new Map();
-      for (const m of chapter.missions) {
+    for (const viewBtn of mapCard.querySelectorAll('[data-action="set-map-view"]')) {
+      const isActive = viewBtn.dataset.view === mapViewMode;
+      viewBtn.classList.toggle('is-active', isActive);
+      viewBtn.setAttribute('aria-pressed', String(isActive));
+    }
+
+    const statusByMission = new Map();
+    const missionChapterIdx = new Map();
+    CAMPAIGN_CHAPTERS.forEach((ch, idx) => {
+      for (const m of ch.missions) {
         statusByMission.set(m.id, getMissionStatus(m, completedMissions));
+        missionChapterIdx.set(m.id, idx);
       }
+    });
 
-      for (const routeEl of card.querySelectorAll('.region-map-route')) {
-        const fromStatus = statusByMission.get(routeEl.dataset.routeFrom);
-        const toStatus = statusByMission.get(routeEl.dataset.routeTo);
-        const isActive = fromStatus === 'completed' || (fromStatus === 'available' && toStatus !== 'locked');
-        routeEl.classList.toggle('is-active', isActive);
-        routeEl.classList.toggle('is-locked', !isActive);
-      }
+    const regionNameEl = mapCard.querySelector('[data-map-region-name]');
+    if (regionNameEl) {
+      regionNameEl.textContent = isEurope
+        ? t('Europe').toUpperCase()
+        : t(chapter.name).toUpperCase();
+    }
 
-      for (const markerEl of card.querySelectorAll('.region-map-marker')) {
-        const missionId = markerEl.dataset.mission;
-        const m = chapter.missions.find((item) => item.id === missionId);
-        if (!m) continue;
-        const mStatus = statusByMission.get(missionId) || 'locked';
-        const isSelected = missionId === selected.id;
-        const nameText = t(m.name);
-        const statusLabel =
-          mStatus === 'completed' ? t('completed') : mStatus === 'available' ? t('available') : t('locked');
-
-        markerEl.classList.toggle('is-completed', mStatus === 'completed');
-        markerEl.classList.toggle('is-available', mStatus === 'available');
-        markerEl.classList.toggle('is-locked', mStatus === 'locked');
-        markerEl.classList.toggle('is-selected', isSelected);
-        markerEl.setAttribute('aria-pressed', String(isSelected));
-        markerEl.setAttribute(
-          'aria-label',
-          t('Mission {n}: {name}. {status}.', { n: m.number, name: nameText, status: statusLabel })
-        );
-
-        const tooltipEl = markerEl.querySelector('.region-map-tooltip');
-        if (tooltipEl) {
-          tooltipEl.textContent = `${String(m.number).padStart(2, '0')} · ${nameText}`;
-        }
-      }
-
-      const selectedPillEl = card.querySelector('.region-map-selected-pill');
-      if (selectedPillEl) {
-        selectedPillEl.textContent = `${String(selected.number).padStart(2, '0')} · ${t(selected.name)}`;
+    const progressEl = mapCard.querySelector('[data-map-progress]');
+    if (progressEl) {
+      if (isEurope) {
+        const totalDone = CAMPAIGN_MISSIONS.filter((m) => Boolean(completedMissions[m.id])).length;
+        progressEl.textContent = `${totalDone}/${CAMPAIGN_MISSIONS.length}`;
+      } else {
+        const chDone = chapter.missions.filter((m) => Boolean(completedMissions[m.id])).length;
+        const firstNum = String(chapter.missions[0]?.number || 1).padStart(2, '0');
+        const lastNum = String(chapter.missions[chapter.missions.length - 1]?.number || 1).padStart(2, '0');
+        progressEl.textContent = `${firstNum}–${lastNum} · ${chDone}/${chapter.missions.length}`;
       }
     }
+
+    const activeIsos = new Set(regionIsos[chapter.id] || []);
+    const unlockedChapterIds = new Set(
+      CAMPAIGN_CHAPTERS.slice(0, currentChapterIdx + 1).map((c) => c.id)
+    );
+
+    for (const countryEl of mapCard.querySelectorAll('.region-map-country')) {
+      const iso = countryEl.dataset.iso;
+      const chId = countryEl.dataset.chapter;
+      countryEl.classList.toggle('is-active-region', activeIsos.has(iso));
+      countryEl.classList.toggle('is-unlocked-region', Boolean(chId && unlockedChapterIds.has(chId)));
+    }
+
+    const nextPlayableId = getNextPlayableMissionId(completedMissions);
+
+    for (const routeEl of mapCard.querySelectorAll('.region-map-route')) {
+      const fromId = routeEl.dataset.routeFrom;
+      const toId = routeEl.dataset.routeTo;
+      const fromCompleted = Boolean(completedMissions[fromId]);
+      const toCompleted = Boolean(completedMissions[toId]);
+      const isCompleted = fromCompleted && toCompleted;
+      const isActive = !isCompleted && fromCompleted && toId === nextPlayableId;
+      routeEl.classList.toggle('is-completed', isCompleted);
+      routeEl.classList.toggle('is-active', isActive);
+      routeEl.classList.toggle('is-locked', !isCompleted && !isActive);
+    }
+
+    const missionById = new Map(CAMPAIGN_MISSIONS.map((m) => [m.id, m]));
+    let selectedMarkerEl = null;
+
+    for (const markerEl of mapCard.querySelectorAll('.region-map-marker')) {
+      const missionId = markerEl.dataset.mission;
+      const m = missionById.get(missionId);
+      if (!m) continue;
+      const mStatus = statusByMission.get(missionId) || 'locked';
+      const isCompleted = Boolean(completedMissions[missionId]);
+      const isCurrentFrontier = !isCompleted && missionId === nextPlayableId;
+      const isDimmedUncompleted = !isCompleted && !isCurrentFrontier;
+      const isSelected = missionId === selected.id;
+      if (isSelected) selectedMarkerEl = markerEl;
+      const chIdx = missionChapterIdx.get(missionId) ?? 0;
+      const isFutureRegion = chIdx > currentChapterIdx;
+
+      markerEl.hidden = !isEurope && m.chapterId !== chapter.id;
+      markerEl.disabled = isFutureRegion;
+      markerEl.classList.toggle('is-completed', isCompleted);
+      markerEl.classList.toggle('is-available', isCurrentFrontier);
+      markerEl.classList.toggle('is-locked', isDimmedUncompleted);
+      markerEl.classList.toggle('is-future-region', isFutureRegion);
+      markerEl.classList.toggle('is-selected', isSelected);
+      markerEl.setAttribute('aria-pressed', String(isSelected));
+
+      const nameText = t(m.name);
+      const statusLabel = isCompleted
+        ? t('completed')
+        : isCurrentFrontier
+          ? t('available')
+          : t('locked');
+      markerEl.setAttribute(
+        'aria-label',
+        t('Mission {n}: {name}. {status}.', { n: m.number, name: nameText, status: statusLabel })
+      );
+
+      const tooltipEl = markerEl.querySelector('.region-map-tooltip');
+      if (tooltipEl) {
+        tooltipEl.textContent = `${String(m.number).padStart(2, '0')} · ${nameText}`;
+      }
+    }
+
+    const modeEl = mapCard.querySelector('[data-map-mode]');
+    if (modeEl) {
+      const modeKey = selectedMarkerEl?.dataset.gameMode || 'extermination';
+      modeEl.textContent = t(GAME_MODE_LABELS[modeKey] || 'Extermination');
+    }
+
+    const diffEl = mapCard.querySelector('[data-map-difficulty]');
+    if (diffEl) {
+      const isBoss = selectedMarkerEl?.dataset.boss === 'true';
+      diffEl.classList.toggle('is-boss', isBoss);
+      diffEl.textContent = t(selected.difficulty);
+    }
+
+    const sectorProgEl = mapCard.querySelector('[data-map-sector-progress]');
+    if (sectorProgEl) {
+      sectorProgEl.textContent = t('Sector {n}/{total}', {
+        n: String(selected.number).padStart(2, '0'),
+        total: CAMPAIGN_MISSIONS.length,
+      });
+    }
+
+    const targetVb = isEurope ? views.europe : views[chapter.id] || views.italy;
+    animateMapViewBox(mapCard, targetVb, !currentViewBox);
   }
 
   const reconSquare = document.querySelector('.campaign-recon-square');
@@ -413,11 +576,30 @@ if (root) {
   };
 
   root.addEventListener('click', (e) => {
+    const countryEl = e.target.closest('.region-map-country.is-unlocked-region[data-chapter]');
+    if (countryEl && mapViewMode === 'europe') {
+      const ch = CAMPAIGN_CHAPTERS.find((c) => c.id === countryEl.dataset.chapter);
+      if (ch) {
+        const target =
+          ch.missions.find((m) => !completedMissions[m.id] && isCampaignMissionUnlocked(m.id, completedMissions)) ||
+          ch.missions[0];
+        if (target) {
+          mapViewMode = 'region';
+          selectMission(target.id);
+          return;
+        }
+      }
+    }
+
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const action = btn.getAttribute('data-action');
 
     switch (action) {
+      case 'set-map-view':
+        mapViewMode = btn.dataset.view === 'europe' ? 'europe' : 'region';
+        syncCampaignPage(completedMissions, selectedMissionId, expandedRegions);
+        break;
       case 'select-campaign-mission':
         selectMission(btn.dataset.mission);
         break;
