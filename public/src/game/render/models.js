@@ -3063,6 +3063,7 @@ export class ModelFactory extends TextureGenerator {
     disposeBag(this.oilFlameSheetMat);
     disposeBag(this.oilBoilRingMat);
     disposeBag(this.hedgehogMat);
+    disposeBag(this.hedgehogBoltMat);
     disposeBag(this.barrelMats);
     disposeBag(this.waterTowerMats);
     disposeBag(this.themePropMats);
@@ -4073,46 +4074,92 @@ export class ModelFactory extends TextureGenerator {
     const group = new THREE.Group();
     if (!this.hedgehogMat) {
       this.hedgehogMat = new THREE.MeshStandardMaterial({
-        color: 0x475569,
-        roughness: 0.55,
-        metalness: 0.85,
+        color: 0x4b5563,
+        roughness: 0.56,
+        metalness: 0.82,
       });
       this.hedgehogBoltMat = new THREE.MeshStandardMaterial({
         color: 0x1e293b,
-        roughness: 0.4,
-        metalness: 0.9,
+        roughness: 0.42,
+        metalness: 0.88,
       });
     }
 
-    const beamGeo = this.sharedGeometry('BoxGeometry', 0.16, 1.45, 0.16);
-    const centerPlateGeo = this.sharedGeometry('BoxGeometry', 0.34, 0.34, 0.34);
+    // Three mutually orthogonal I-beams interlocked in a 3-way lap joint,
+    // tilted so (1, 1, 1) points straight up (+Y): 3 legs rest flat on y = 0
+    // and 3 spikes point upward at ~35.26 deg above horizontal.
+    const beamLen = 1.66;
+    const halfLen = beamLen * 0.5;
+    const beamHalfW = 0.065;
+    const offset = 0.062;
+    const centerY = (halfLen + 2 * beamHalfW) / Math.sqrt(3) - 0.015;
 
-    const b1 = new THREE.Mesh(beamGeo, this.hedgehogMat);
-    b1.position.set(0, 0.52, 0);
-    b1.rotation.set(0.62, 0, 0.62);
-    b1.castShadow = true;
-    b1.receiveShadow = true;
-    group.add(b1);
+    const flangeGeo = this.sharedGeometry('BoxGeometry', 0.13, beamLen, 0.024);
+    const webGeo = this.sharedGeometry('BoxGeometry', 0.024, beamLen, 0.082);
+    const gussetGeo = this.sharedGeometry('BoxGeometry', 0.022, 0.22, 0.22);
+    const boltGeo = this.sharedGeometry('CylinderGeometry', 0.016, 0.016, 0.29, 6);
 
-    const b2 = new THREE.Mesh(beamGeo, this.hedgehogMat);
-    b2.position.set(0, 0.52, 0);
-    b2.rotation.set(-0.62, 0, 0.62);
-    b2.castShadow = true;
-    b2.receiveShadow = true;
-    group.add(b2);
+    const pivot = new THREE.Group();
+    pivot.position.set(0, centerY, 0);
+    const qTilt = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(1, 1, 1).normalize(),
+      new THREE.Vector3(0, 1, 0),
+    );
+    const qSpin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 6);
+    pivot.quaternion.multiplyQuaternions(qSpin, qTilt);
 
-    const b3 = new THREE.Mesh(beamGeo, this.hedgehogMat);
-    b3.position.set(0, 0.52, 0);
-    b3.rotation.set(0, 0.785, -0.65);
-    b3.castShadow = true;
-    b3.receiveShadow = true;
-    group.add(b3);
+    const addIBeam = (px, py, pz, rx, ry, rz) => {
+      const beam = new THREE.Group();
+      beam.position.set(px, py, pz);
+      beam.rotation.set(rx, ry, rz);
 
-    const center = new THREE.Mesh(centerPlateGeo, this.hedgehogBoltMat);
-    center.position.set(0, 0.52, 0);
-    center.castShadow = true;
-    group.add(center);
+      for (const s of [-1, 1]) {
+        const flange = new THREE.Mesh(flangeGeo, this.hedgehogMat);
+        flange.position.set(0, 0, s * 0.053);
+        flange.castShadow = true;
+        flange.receiveShadow = true;
+        beam.add(flange);
+      }
 
+      const web = new THREE.Mesh(webGeo, this.hedgehogMat);
+      web.castShadow = true;
+      web.receiveShadow = true;
+      beam.add(web);
+
+      pivot.add(beam);
+    };
+
+    // Cyclic-symmetric 3-way lap joint around (1, 1, 1)
+    addIBeam(offset, 0, -offset, 0, 0, 0);
+    addIBeam(-offset, offset, 0, Math.PI / 2, 0, Math.PI / 2);
+    addIBeam(0, -offset, offset, -Math.PI / 2, -Math.PI / 2, 0);
+
+    // Bolted gusset plates at the 3 beam-pair contact planes
+    const addGusset = (px, py, pz, rx, ry, rz) => {
+      const g = new THREE.Group();
+      g.position.set(px, py, pz);
+      g.rotation.set(rx, ry, rz);
+
+      const plate = new THREE.Mesh(gussetGeo, this.hedgehogBoltMat);
+      plate.castShadow = true;
+      plate.receiveShadow = true;
+      g.add(plate);
+
+      for (const by of [-0.072, 0.072]) {
+        const bolt = new THREE.Mesh(boltGeo, this.hedgehogBoltMat);
+        bolt.position.set(0, by, -by);
+        bolt.rotation.z = Math.PI / 2;
+        g.add(bolt);
+      }
+
+      pivot.add(g);
+    };
+
+    addGusset(0, offset, -offset, 0, 0, 0);
+    addGusset(-offset, 0, offset, 0, 0, Math.PI / 2);
+    addGusset(offset, -offset, 0, 0, Math.PI / 2, 0);
+
+    group.add(pivot);
     group.userData.batchTile = true;
     return markOwned(group, { materials: false });
   }

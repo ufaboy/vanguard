@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.9",
+    "version": "4.36.9",
+    "label": "v4.36.9",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "3D MODELS",
+    "title": "Rebuilt Czech Hedgehog 3D Model",
+    "paragraphs": [
+      "Rebuilt the anti-tank Czech hedgehog (<code>createHedgehogBlock</code>) with three mutually orthogonal steel I-beams in a symmetric 3-way lap joint, bolted gusset plates, and three grounded tripod legs resting flat on the terrain."
+    ]
+  },
+  {
     "id": "v4.36.8",
     "version": "4.36.8",
     "label": "v4.36.8",
