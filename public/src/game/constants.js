@@ -252,6 +252,7 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
   // Only tanks with real hover (canHover) can pass over water.
   const canCrossWater = canHover;
   const allTerrain = Boolean(chassis.allTerrain || frame.allTerrain);
+  const canCrushHedgehog = Boolean(chassis.canCrushHedgehog);
   const allTerrainSpeedMultiplier = allTerrain
     ? Math.min(1.0, Math.max(0.1, Number(chassis.allTerrainSpeedMultiplier) || 1.0))
     : 1.0;
@@ -287,6 +288,7 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
     waterSpeedMultiplier,
     allTerrain,
     allTerrainSpeedMultiplier,
+    canCrushHedgehog,
     sizeBlocks,
     sightRadius,
     radioAlertRadius,

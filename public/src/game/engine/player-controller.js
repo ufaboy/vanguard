@@ -31,6 +31,7 @@ import {
   syncTankDamageMaterials,
 } from '../effects/tank-damage-fx.js';
 import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER } from './wreck-controller.js';
+import { HEDGEHOG_CRUSH_SLOW_DURATION, HEDGEHOG_CRUSH_SLOW_MULT } from './enemy-combat.js';
 import { markMaterialOwned, markOwned } from '../render/dispose.js';
 import { cellMovement } from '../terrains/layers.js';
 import { deckClearance } from '../render/models.js';
@@ -607,6 +608,8 @@ export class PlayerController {
     const contractMods = engine.contractState ? engine.contractDirector.movementModifiers() : null;
     engine.playerWreckSlowTimer = Math.max(0, (engine.playerWreckSlowTimer || 0) - dt);
     const wreckSlowMult = engine.playerWreckSlowTimer > 0 ? WRECK_SLOW_MULTIPLIER : 1.0;
+    engine.playerHedgehogSlowTimer = Math.max(0, (engine.playerHedgehogSlowTimer || 0) - dt);
+    const hedgehogSlowMult = engine.playerHedgehogSlowTimer > 0 ? HEDGEHOG_CRUSH_SLOW_MULT : 1.0;
     const maxSpeed = Math.min(
       terrainSpeedCap,
       engine.playerStats.moveSpeed *
@@ -615,6 +618,7 @@ export class PlayerController {
         surfMult *
         subMods.speedMultiplier *
         wreckSlowMult *
+        hedgehogSlowMult *
         (contractMods?.speedMultiplier ?? 1)
     );
 
@@ -695,10 +699,16 @@ export class PlayerController {
     const radius = 0.72;
     const playerMass = engine.playerStats?.totalMass ?? 90;
     const playerHasDozer = Boolean(engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE'));
+    const canCrushHedgehog = Boolean(engine.playerStats?.canCrushHedgehog);
     const isMoving = Math.abs(engine.playerVx) > 0.05 || Math.abs(engine.playerVz) > 0.05;
     const nextX = engine.playerX + engine.playerVx * dt;
     if (isMoving) {
       engine.enemyCombat.crushBoxObstacles(nextX, engine.playerZ, radius, true);
+      if (canCrushHedgehog && engine.enemyCombat.crushHedgehogObstacles(nextX, engine.playerZ, radius)) {
+        engine.playerHedgehogSlowTimer = HEDGEHOG_CRUSH_SLOW_DURATION;
+        engine.playerVx *= HEDGEHOG_CRUSH_SLOW_MULT;
+        engine.playerVz *= HEDGEHOG_CRUSH_SLOW_MULT;
+      }
     }
     const wreckX = engine.wreckController?.resolveTankInteraction?.(nextX, engine.playerZ, radius, {
       mass: playerMass,
@@ -729,6 +739,11 @@ export class PlayerController {
     const nextZ = engine.playerZ + engine.playerVz * dt;
     if (isMoving) {
       engine.enemyCombat.crushBoxObstacles(engine.playerX, nextZ, radius, true);
+      if (canCrushHedgehog && engine.enemyCombat.crushHedgehogObstacles(engine.playerX, nextZ, radius)) {
+        engine.playerHedgehogSlowTimer = HEDGEHOG_CRUSH_SLOW_DURATION;
+        engine.playerVx *= HEDGEHOG_CRUSH_SLOW_MULT;
+        engine.playerVz *= HEDGEHOG_CRUSH_SLOW_MULT;
+      }
     }
     const wreckZ = engine.wreckController?.resolveTankInteraction?.(engine.playerX, nextZ, radius, {
       mass: playerMass,

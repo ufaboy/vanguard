@@ -21,6 +21,7 @@ import {
   syncTankDamageMaterials,
 } from '../effects/tank-damage-fx.js';
 import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER } from './wreck-controller.js';
+import { HEDGEHOG_CRUSH_SLOW_DURATION, HEDGEHOG_CRUSH_SLOW_MULT } from './enemy-combat.js';
 import { computeSubsystemModifiers } from '../../sim/subsystems.js';
 import { JAMMER_ECM, hasJammerModule } from '../../sim/jammer.js';
 import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
@@ -1234,6 +1235,8 @@ export class EnemyAiController {
         const chargeSpeedMult = e.brainCharging ? 1.25 : 1.0;
         if (e.wreckSlowTimer > 0) e.wreckSlowTimer = Math.max(0, e.wreckSlowTimer - dt);
         const wreckSlowMult = e.wreckSlowTimer > 0 ? WRECK_SLOW_MULTIPLIER : 1.0;
+        if (e.hedgehogSlowTimer > 0) e.hedgehogSlowTimer = Math.max(0, e.hedgehogSlowTimer - dt);
+        const hedgehogSlowMult = e.hedgehogSlowTimer > 0 ? HEDGEHOG_CRUSH_SLOW_MULT : 1.0;
         // Rough ground (STONE) caps the top speed in cells per second instead of scaling it.
         const worldSpeed = Math.min(
           (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE,
@@ -1244,7 +1247,8 @@ export class EnemyAiController {
             terrainSpeedMult *
             dashSpeedMult *
             chargeSpeedMult *
-            wreckSlowMult
+            wreckSlowMult *
+            hedgehogSlowMult
         );
 
         if (e.yieldTimer > 0) {
@@ -1318,7 +1322,12 @@ export class EnemyAiController {
         if (isTryingToMove) {
           engine.enemyCombat?.crushBoxObstacles?.(nextX, e.z, radius, false);
           if (e.hp <= 0 || e._removed) continue;
-          if (e.isBoss) engine.crushBossObstacles?.(nextX, e.z, radius);
+          if (e.isBoss) {
+            engine.crushBossObstacles?.(nextX, e.z, radius);
+            if (engine.enemyCombat?.crushHedgehogObstacles?.(nextX, e.z, radius)) {
+              e.hedgehogSlowTimer = HEDGEHOG_CRUSH_SLOW_DURATION;
+            }
+          }
         }
         const wreckX = engine.wreckController?.resolveTankInteraction?.(nextX, e.z, radius, {
           mass: enemyMass,
@@ -1340,7 +1349,12 @@ export class EnemyAiController {
         if (isTryingToMove) {
           engine.enemyCombat?.crushBoxObstacles?.(e.x, nextZ, radius, false);
           if (e.hp <= 0 || e._removed) continue;
-          if (e.isBoss) engine.crushBossObstacles?.(e.x, nextZ, radius);
+          if (e.isBoss) {
+            engine.crushBossObstacles?.(e.x, nextZ, radius);
+            if (engine.enemyCombat?.crushHedgehogObstacles?.(e.x, nextZ, radius)) {
+              e.hedgehogSlowTimer = HEDGEHOG_CRUSH_SLOW_DURATION;
+            }
+          }
         }
         const wreckZ = engine.wreckController?.resolveTankInteraction?.(e.x, nextZ, radius, {
           mass: enemyMass,

@@ -38,6 +38,9 @@ import { rollBoxLoot } from '../terrains/boxes-loot.js';
 import { EnemyClass, TANK_CONFIGS, TileType, checkMapVictory } from '../types.js';
 import { t } from '../../i18n/index.js';
 
+export const HEDGEHOG_CRUSH_SLOW_DURATION = 0.5;
+export const HEDGEHOG_CRUSH_SLOW_MULT = 0.5;
+
 /** Manages enemy gunnery, artillery/missile/boss secondary attacks, obstacle crushing, and enemy damage/kill handling. */
 export class EnemyCombatController {
   constructor(engine) {
@@ -842,6 +845,33 @@ export class EnemyCombatController {
     if (crushed) {
       sound.playArmorHit({ x, z });
       engine.screenShake = Math.max(engine.screenShake || 0, 0.14);
+    }
+    return crushed;
+  }
+
+  /** Crushes Czech hedgehog obstacles under CH5 quad-tracks or boss hulls, leaving no debris. */
+  crushHedgehogObstacles(x, z, radius) {
+    const { engine } = this;
+    if (!engine.grid?.length) return false;
+    const half = (GRID_SIZE * TILE_SIZE) / 2;
+    const minCol = Math.max(0, Math.floor((x - radius + half) / TILE_SIZE));
+    const maxCol = Math.min(GRID_SIZE - 1, Math.floor((x + radius + half) / TILE_SIZE));
+    const minRow = Math.max(0, Math.floor((z - radius + half) / TILE_SIZE));
+    const maxRow = Math.min(GRID_SIZE - 1, Math.floor((z + radius + half) / TILE_SIZE));
+    let crushed = false;
+    for (let r = minRow; r <= maxRow; r++) {
+      for (let c = minCol; c <= maxCol; c++) {
+        const cell = engine.grid[r]?.[c];
+        if (!cell || cell.type !== TileType.HEDGEHOG) continue;
+        const pos = engine.gridToWorld(cell.row, cell.col);
+        engine.destroyTileCell(cell);
+        engine.spawnSparks?.(pos.x, 0.45, pos.z, 0xfbbf24, 10);
+        crushed = true;
+      }
+    }
+    if (crushed) {
+      sound.playSteelHit({ x, z });
+      engine.screenShake = Math.max(engine.screenShake || 0, 0.16);
     }
     return crushed;
   }

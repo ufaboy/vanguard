@@ -84,10 +84,15 @@ function isBreachableTile(type) {
 }
 
 function isBossCrushableTile(type) {
-  return type === NAV_TILE.BRICK || type === NAV_TILE.BOXES || type === NAV_TILE.WATER_TOWER;
+  return (
+    type === NAV_TILE.BRICK ||
+    type === NAV_TILE.BOXES ||
+    type === NAV_TILE.WATER_TOWER ||
+    type === NAV_TILE.HEDGEHOG
+  );
 }
 
-/** True for obstacles a boss cannot crush or cross (out-of-bounds, concrete, bases, hedgehogs, uncrossable water). */
+/** True for obstacles a boss cannot crush or cross (out-of-bounds, concrete, bases, uncrossable water). */
 export function isBossHardSolid(grid, row, col, canCrossWater = false) {
   if (row < 0 || col < 0 || row >= grid.length || col >= (grid[0]?.length ?? 0)) {
     return true;

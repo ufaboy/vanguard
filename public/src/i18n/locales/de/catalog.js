@@ -58,7 +58,7 @@ export default {
   "CH4 Active All-Terrain Tracks": "CH4 Aktive All-Terrain-Ketten",
   "Wide grouser-pad tracks on computer-controlled hydropneumatic struts: prevents slip on ice and oil and softens sand, swamp, stone and crater slowdowns to 80% speed (+4 HP).": "Breite Greifketten auf computergesteuerten Hydropneumatik-Federbeinen: verhindern Rutschen auf Eis und Öl und begrenzen Verlangsamungen auf Sand, Sumpf, Stein und Kratern auf 80% Tempo (+4 TP).",
   "CH5 Articulated Quad-Tracks": "CH5 Gelenkte Vierfach-Ketten",
-  "Articulated quad-track bogies with active suspension for full all-terrain mobility: crosses ice, sand, swamp, stone, oil and craters at full speed with no slowdown or slip (+12 HP).": "Gelenkte Vierfach-Kettenlaufwerke mit aktiver Federung für volle Geländemobilität: überquert Eis, Sand, Sumpf, Stein, Öl und Krater mit vollem Tempo ohne Verlust oder Rutschen (+12 TP).",
+  "Articulated quad-track bogies with active suspension for full all-terrain mobility: crosses ice, sand, swamp, stone, oil and craters at full speed with no slowdown or slip, and crushes steel Czech hedgehogs on contact (+12 HP).": "Gelenkte Vierfach-Kettenlaufwerke mit aktiver Federung für volle Geländemobilität: überquert Eis, Sand, Sumpf, Stein, Öl und Krater mit vollem Tempo ohne Verlust oder Rutschen und zerquetscht Stahl-Panzersperren bei Kontakt (+12 TP).",
   "Amphibious Hover Cushion": "Amphibisches Luftkissen",
   "Amphibious air-cushion skirt with dual lift fans capable of crossing deep water and ignoring ice (+4 HP).": "Amphibische Luftkissenschürze mit Doppel-Hubgebläsen zum Überqueren von Tiefwasser und Ignorieren von Eis (+4 TP).",
   "Ultra-Light Recon Suspension": "Ultraleichtes Aufklärungsfahrwerk",

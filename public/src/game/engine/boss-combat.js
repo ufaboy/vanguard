@@ -76,6 +76,11 @@ export class BossCombat {
 
       const radius = 1.45;
       engine.crushBossObstacles(e.x + e.infernoDashDirX * 0.9, e.z + e.infernoDashDirZ * 0.9, radius);
+      engine.enemyCombat?.crushHedgehogObstacles?.(
+        e.x + e.infernoDashDirX * 0.9,
+        e.z + e.infernoDashDirZ * 0.9,
+        radius,
+      );
 
       // Vaporize trees in front of the heated dozer blade into sand.
       const half = (GRID_SIZE * TILE_SIZE) / 2;

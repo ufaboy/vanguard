@@ -355,9 +355,9 @@ export const SURFACE_CONFIGS = Object.freeze({
     blocksProjectiles: false,
     blocksLineOfSight: false,
     description:
-      'Heavy welded three-rail steel obstacle. Completely stops tank chassis progression, but sits low enough that cannon shells, rockets, and targeting lasers fly straight over it without obstruction. Ideal for firing from covered chokepoints.',
+      'Heavy welded three-rail steel obstacle. Blocks standard tank chassis while sitting low enough that cannon shells, rockets, and targeting lasers fly straight over it. Only CH5 Articulated Quad-Tracks and Sector Bosses can crush hedgehogs on contact with a brief slowdown.',
     specs: Object.freeze([
-      Object.freeze({ label: 'TRACK PASSABILITY', value: 'Impassable (Blocks all chassis)' }),
+      Object.freeze({ label: 'TRACK PASSABILITY', value: 'Blocks CH1–CH4 & standard enemies; crushed by CH5 / Bosses' }),
       Object.freeze({ label: 'BALLISTICS', value: 'Permeable (Shells & missiles fly over)' }),
       Object.freeze({ label: 'TACTICAL ROLE', value: 'Covered firing position & ram blocker' }),
     ]),

@@ -61,7 +61,7 @@ export const CHASSIS = Object.freeze({
     tier: 5,
     name: N_('CH5 Articulated Quad-Tracks'),
     description: N_(
-      'Articulated quad-track bogies with active suspension for full all-terrain mobility: crosses ice, sand, swamp, stone, oil and craters at full speed with no slowdown or slip (+12 HP).'
+      'Articulated quad-track bogies with active suspension for full all-terrain mobility: crosses ice, sand, swamp, stone, oil and craters at full speed with no slowdown or slip, and crushes steel Czech hedgehogs on contact (+12 HP).'
     ),
     mass: 16,
     speedMultiplier: 1.4,
@@ -69,6 +69,7 @@ export const CHASSIS = Object.freeze({
     canHover: false,
     canCrossWater: false,
     allTerrain: true,
+    canCrushHedgehog: true,
     sizeBlocks: 1,
     playerAvailable: true,
   }),

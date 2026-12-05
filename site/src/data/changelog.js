@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.13",
+    "version": "4.36.13",
+    "label": "v4.36.13",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "GAMEPLAY &amp; MOBILITY",
+    "title": "CH5 &amp; Bosses Crush Czech Hedgehogs",
+    "paragraphs": [
+      "<code>CH5 Articulated Quad-Tracks</code> and all four Sector Bosses (including hover Hydra) can now crush steel Czech hedgehogs on contact with a brief 0.5s slowdown, leaving no debris behind, and boss pathfinding now routes through hedgehogs when needed."
+    ]
+  },
+  {
     "id": "v4.36.12",
     "version": "4.36.12",
     "label": "v4.36.12",
