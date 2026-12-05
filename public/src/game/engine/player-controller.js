@@ -505,6 +505,30 @@ export class PlayerController {
     if (engine.playerEmpDisruptTimer > 0) {
       engine.playerEmpDisruptTimer = Math.max(0, engine.playerEmpDisruptTimer - dt);
     }
+    const radarJammed = isPointWithinJammerRadius(
+      engine.playerX,
+      engine.playerZ,
+      engine.enemies,
+      JAMMER_ECM.RADAR_RADIUS_CELLS * TILE_SIZE
+    );
+    const apsJammed = this.isInsideJammerSystemRadius();
+    if (apsJammed && !engine._prevApsJammed) {
+      sound.playEcmStatic?.(true);
+    } else if (radarJammed && !engine._prevRadarJammed && !apsJammed) {
+      sound.playEcmStatic?.(false);
+    }
+    engine._prevRadarJammed = radarJammed;
+    engine._prevApsJammed = apsJammed;
+    if (apsJammed) {
+      engine._playerEcmSparkTimer = (engine._playerEcmSparkTimer || 0) - dt;
+      if (engine._playerEcmSparkTimer <= 0) {
+        engine._playerEcmSparkTimer = 0.38 + Math.random() * 0.25;
+        engine.fx?.electric?.(engine.playerX, 1.45, engine.playerZ, 0xfbbf24, 2, 0.65);
+        engine.spawnSparks?.(engine.playerX, 1.45, engine.playerZ, 0xfde68a, 3);
+      }
+    } else {
+      engine._playerEcmSparkTimer = 0;
+    }
     if (engine.smokeCooldown > 0) engine.smokeCooldown = Math.max(0, engine.smokeCooldown - dt);
 
     stepAutomaticTrackRepair(engine.subsystems, dt);

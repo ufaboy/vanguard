@@ -23,6 +23,7 @@ export function renderBattlefieldHud({
   const targetBadge = document.getElementById('target-badge');
   const statusToast = document.getElementById('status-toast');
   const modifiersStrip = document.getElementById('modifiers-strip');
+  const ecmVignette = document.getElementById('ecm-vignette');
   const garagePrompt = document.getElementById('garage-prompt');
   const bottomHud = document.getElementById('bottom-hud');
 
@@ -361,19 +362,25 @@ export function renderBattlefieldHud({
     }
   }
 
+  if (ecmVignette) {
+    setHidden(ecmVignette, !(hud.status === GameStatus.PLAYING && Boolean(hud.apsJammed)));
+  }
+
   // 5. Active Modifiers Strip
   if (modifiersStrip) {
     const items = [];
     if (hud.status === GameStatus.PLAYING) {
       if (hud.apsJammed) {
         items.push(`
-          <div class="bg-purple-950/95 border border-purple-500/80 px-3.5 py-1.5 rounded flex items-center gap-2 text-xs font-mono text-purple-200 shadow-lg">
+          <div class="hud-ecm-pill is-intense">
+            <span class="hud-ecm-dot" aria-hidden="true"></span>
             <span>${t('ECM JAMMING: APS & ATGM DISRUPTED')}</span>
           </div>
         `);
       } else if (hud.radarJammed) {
         items.push(`
-          <div class="bg-purple-950/95 border border-purple-500/70 px-3.5 py-1.5 rounded flex items-center gap-2 text-xs font-mono text-purple-200 shadow-lg">
+          <div class="hud-ecm-pill">
+            <span class="hud-ecm-dot" aria-hidden="true"></span>
             <span>${t('ECM RADAR INTERFERENCE')}</span>
           </div>
         `);
@@ -505,9 +512,15 @@ export function renderBattlefieldHud({
         : t('Install Smoke Screen module in Garage [G]');
 
       const atgmOwned = Boolean(hud.atgmOwned);
-      const canFireMissile = atgmOwned && hud.missileAmmo > 0 && hud.missileCooldown <= 0;
+      const atgmJammed = atgmOwned && Boolean(hud.apsJammed);
+      const canFireMissile = atgmOwned && !atgmJammed && hud.missileAmmo > 0 && hud.missileCooldown <= 0;
       const missileMax = hud.missileMaxAmmo ?? getMaxMissileAmmo(upgrades.frame);
-      const missileStateClass = canFireMissile ? 'tone-amber is-ready' : 'is-empty';
+      const missileStateClass = atgmJammed
+        ? 'is-jammed'
+        : canFireMissile
+        ? 'tone-amber is-ready'
+        : 'is-empty';
+      const missileValueText = atgmJammed ? t('JAM') : `${hud.missileAmmo}<small>/${missileMax}</small>`;
 
       const reconOwned = Boolean(hud.reconDroneOwned);
       const reconCd = hud.reconDroneCooldown || 0;
@@ -561,9 +574,9 @@ export function renderBattlefieldHud({
         : apsReady
         ? 'tone-emerald is-ready'
         : 'is-empty';
-      const apsStroke = apsJammed ? '#c084fc' : apsReady ? '#4ade80' : '#64748b';
+      const apsStroke = apsJammed ? '#f87171' : apsReady ? '#4ade80' : '#64748b';
       const apsFill = apsJammed
-        ? 'rgba(192, 132, 252, 0.18)'
+        ? 'rgba(239, 68, 68, 0.2)'
         : apsReady
         ? 'rgba(74, 222, 128, 0.18)'
         : 'rgba(100, 116, 139, 0.15)';
@@ -655,9 +668,12 @@ export function renderBattlefieldHud({
         `);
       }
 
-      const defenseKey = `${canFireMissile}|${hud.missileAmmo}|${missileMax}|${apsOwned}|${apsValueText}|${apsStateClass}`;
+      const defenseKey = `${canFireMissile}|${atgmJammed}|${missileStateClass}|${hud.missileAmmo}|${missileMax}|${apsOwned}|${apsValueText}|${apsStateClass}`;
       if (defenseSlot.__defenseKey !== defenseKey) {
         defenseSlot.__defenseKey = defenseKey;
+        const apsInnerPath = apsJammed
+          ? '<path d="M5 5l14 14" stroke="#f87171" stroke-width="1.8" stroke-linecap="round"/>'
+          : `<path d="M9 12l2 2 4-4" stroke="${apsStroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
         setHtml(defenseSlot, `
           <div class="hud-card hud-modules-card">
             <button
@@ -672,7 +688,7 @@ export function renderBattlefieldHud({
               </div>
               <div class="hud-mod-val-row">
                 ${renderPowerUpBadgeSvg(POWERUP.MISSILE, 16, false)}
-                <span class="hud-mod-val">${hud.missileAmmo}<small>/${missileMax}</small></span>
+                <span class="hud-mod-val">${missileValueText}</span>
               </div>
             </button>
 
@@ -687,7 +703,7 @@ export function renderBattlefieldHud({
               <div class="hud-mod-val-row">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
                   <path d="M12 3l7 3v5c0 4.8-3 8.6-7 10-4-1.4-7-5.2-7-10V6l7-3z" fill="${apsFill}" stroke="${apsStroke}" stroke-width="1.8"/>
-                  <path d="M9 12l2 2 4-4" stroke="${apsStroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  ${apsInnerPath}
                 </svg>
                 <span class="hud-mod-val">${apsValueText}</span>
               </div>

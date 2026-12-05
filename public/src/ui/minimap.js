@@ -63,6 +63,7 @@ const MINIMAP_SKELETON = `
     <div class="hud-radar-screen">
       <canvas data-mm="terrain" width="160" height="160" class="hud-radar-terrain"></canvas>
       <div class="hud-radar-vignette"></div>
+      <canvas data-mm="ecmNoise" width="80" height="80" class="hud-radar-ecm-noise hidden"></canvas>
       <div data-mm="ecmOverlay" class="hud-radar-ecm hidden"></div>
     </div>
     <svg viewBox="0 0 200 200" class="hud-radar-svg">
@@ -311,6 +312,60 @@ function drawTerrainViewport(canvas, hud) {
 }
 
 /**
+ * Renders animated grey-white static snow and horizontal interference bands
+ * onto the radar noise canvas, throttled to ~16 fps.
+ */
+function drawRadarEcmNoise(canvas, intense) {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (canvas.__lastNoiseAt && now - canvas.__lastNoiseAt < 62 && canvas.__lastIntense === intense) {
+    return;
+  }
+  canvas.__lastNoiseAt = now;
+  canvas.__lastIntense = intense;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  if (!canvas.__noiseImg || canvas.__noiseImg.width !== w || canvas.__noiseImg.height !== h) {
+    canvas.__noiseImg = ctx.createImageData(w, h);
+  }
+  const img = canvas.__noiseImg;
+  const data = img.data;
+  const minAlpha = intense ? 65 : 35;
+  const alphaSpan = intense ? 75 : 45;
+  const speckChance = intense ? 0.08 : 0.035;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const isSpeck = Math.random() < speckChance;
+    const lum = isSpeck ? 235 + Math.floor(Math.random() * 20) : 130 + Math.floor(Math.random() * 85);
+    data[i] = lum;
+    data[i + 1] = lum;
+    data[i + 2] = lum;
+    data[i + 3] = isSpeck
+      ? Math.min(210, minAlpha + alphaSpan + 45)
+      : minAlpha + Math.floor(Math.random() * alphaSpan);
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Rolling horizontal scan / sync-loss interference bands
+  const bandCount = intense ? 3 : 2;
+  for (let b = 0; b < bandCount; b++) {
+    const bandY = Math.floor(((now * (0.045 + b * 0.025) + b * 27) % (h + 10)) - 5);
+    const bandH = intense ? 2 + (b % 2) * 2 : 2;
+    ctx.fillStyle = intense
+      ? `rgba(248, 113, 113, ${b === 0 ? 0.28 : 0.16})`
+      : `rgba(226, 232, 240, ${b === 0 ? 0.2 : 0.12})`;
+    ctx.fillRect(0, bandY, w, bandH);
+  }
+  if (intense) {
+    const tearY = Math.floor(Math.random() * h);
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.34)';
+    ctx.fillRect(0, tearY, w, 1);
+  }
+}
+
+/**
  * The minimap is built once; each HUD tick only moves the existing SVG nodes and updates
  * the clipped terrain viewport, rotated to match the active camera angle (Camera-Up).
  */
@@ -399,6 +454,10 @@ export function renderNorthUpSensorMinimap(hud) {
     setAttr(node, 'transform', `translate(${fmt(pos.x)}, ${fmt(pos.y)})`);
   });
 
+  const ecmStage = hud.apsJammed ? 2 : hud.radarJammed ? 1 : 0;
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const flickerTick = Math.floor(nowMs / 110);
+
   const contacts = hud.sensorContacts || [];
   const contactNodes = syncPool(mm.contacts, 'g', contacts.length);
   contacts.forEach((c, i) => {
@@ -414,10 +473,20 @@ export function renderNorthUpSensorMinimap(hud) {
           '<polygon points="0,-8.8 3.2,-5.8 1.6,-5.8 0,-7.3 -1.6,-5.8 -3.2,-5.8" />';
     }
     const pos = toRadar(c.x, c.z);
+    let rx = pos.x;
+    let ry = pos.y;
     const baseOpacity = c.active ? 1.0 : Math.max(0.28, 1 - (c.age || 0) / 5.0);
-    const opacity = pos.clamped ? baseOpacity * 0.78 : baseOpacity;
+    let opacity = pos.clamped ? baseOpacity * 0.78 : baseOpacity;
+    if (ecmStage > 0) {
+      const seed = (Number(c.enemyId) || i + 1) * 13 + flickerTick * 19;
+      const jitterPx = ecmStage === 2 ? 2.4 : 1.2;
+      rx += (Math.sin(seed * 1.7) * 0.5 + Math.cos(seed * 3.1) * 0.5) * jitterPx;
+      ry += (Math.cos(seed * 2.3) * 0.5 + Math.sin(seed * 4.1) * 0.5) * jitterPx;
+      const flicker = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(seed * 2.9));
+      opacity *= flicker;
+    }
     const fill = isHeli ? '#f59e0b' : c.active ? '#ef4444' : '#f97316';
-    setAttr(node, 'transform', `translate(${fmt(pos.x)}, ${fmt(pos.y)})`);
+    setAttr(node, 'transform', `translate(${fmt(rx)}, ${fmt(ry)})`);
     setAttr(node, 'fill', fill);
     setAttr(node, 'opacity', opacity.toFixed(2));
   });
@@ -477,13 +546,25 @@ export function renderNorthUpSensorMinimap(hud) {
   }
 
   if (mm.ecmOverlay) {
-    setHidden(mm.ecmOverlay, !hud.radarJammed);
+    setHidden(mm.ecmOverlay, ecmStage === 0);
+    mm.ecmOverlay.classList.toggle('is-intense', ecmStage === 2);
+  }
+  if (mm.ecmNoise) {
+    setHidden(mm.ecmNoise, ecmStage === 0);
+    if (ecmStage > 0) {
+      drawRadarEcmNoise(mm.ecmNoise, ecmStage === 2);
+    }
+  }
+  if (mm.wrap) {
+    mm.wrap.classList.toggle('is-jammed', ecmStage > 0);
+    mm.wrap.classList.toggle('is-intense', ecmStage === 2);
   }
   if (mm.scaleLabel) {
-    const label = hud.radarJammed ? t('ECM JAMMED') : '500 m';
+    const label = ecmStage > 0 ? t('ECM JAMMED') : '500 m';
     if (mm.scaleLabel.textContent !== label) {
       mm.scaleLabel.textContent = label;
-      mm.scaleLabel.classList.toggle('is-jammed', Boolean(hud.radarJammed));
     }
+    mm.scaleLabel.classList.toggle('is-jammed', ecmStage > 0);
+    mm.scaleLabel.classList.toggle('is-intense', ecmStage === 2);
   }
 }

@@ -22,6 +22,7 @@ import {
 } from '../effects/tank-damage-fx.js';
 import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER } from './wreck-controller.js';
 import { computeSubsystemModifiers } from '../../sim/subsystems.js';
+import { JAMMER_ECM, hasJammerModule } from '../../sim/jammer.js';
 import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
 import {
   ACTION_KIND,
@@ -996,7 +997,8 @@ export class EnemyAiController {
         e.empTimer = Math.max(0, e.empTimer - dt);
       }
 
-      if (empStunned || (e.empTimer || 0) > 0) {
+      // JAMMER units carry hardened EMP shielding by design and cannot be stunned by EMP.
+      if ((empStunned || (e.empTimer || 0) > 0) && !hasJammerModule(e)) {
         // Keep fog-of-war / stealth / recon drone visibility responsive while stunned.
         const distToPlayer = Math.hypot(engine.playerX - e.x, engine.playerZ - e.z);
         this.syncEnemyVisibility(e, dt, distToPlayer);
@@ -1126,6 +1128,24 @@ export class EnemyAiController {
         : null;
 
       this.syncEnemyVisibility(e, dt, distToPlayer);
+
+      if (hasJammerModule(e)) {
+        e.jammerWaveTimer = (e.jammerWaveTimer ?? 0.35) - dt;
+        if (e.jammerWaveTimer <= 0) {
+          if (this.isEnemyVisibleToPlayer(e)) {
+            e.jammerWaveTimer = 2.4 + Math.random() * 0.5;
+            engine.fx?.jammerPulse?.(
+              e.x,
+              0.25,
+              e.z,
+              JAMMER_ECM.RADAR_RADIUS_CELLS * 0.5 * TILE_SIZE,
+              () => ({ x: engine.playerX, z: engine.playerZ })
+            );
+          } else {
+            e.jammerWaveTimer = 0.2;
+          }
+        }
+      }
 
       if (inContactRange(e, distToPlayer) && engine.enemyCombat.spendContactEnemy(e)) continue;
       if (e.hp <= 0 || e._removed) continue;

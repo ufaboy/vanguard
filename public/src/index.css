@@ -4366,9 +4366,91 @@ body[data-page="contracts"] .menu-page {
 }
 
 .hud-mod-tile.is-jammed {
-  background: rgba(88, 28, 135, 0.48);
-  border-color: rgba(192, 132, 252, 0.75);
-  color: #d8b4fe;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(127, 29, 29, 0.62) 0 6px,
+    rgba(69, 10, 10, 0.72) 6px 12px
+  );
+  border-color: rgba(248, 113, 113, 0.85);
+  color: #fecaca;
+  animation: ecmTilePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ecmTilePulse {
+  0%, 100% { border-color: rgba(248, 113, 113, 0.85); }
+  50% { border-color: rgba(251, 191, 36, 0.85); }
+}
+
+.hud-ecm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgba(20, 16, 8, 0.94);
+  border: 1px solid rgba(245, 158, 11, 0.72);
+  color: #fde68a;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.hud-ecm-pill.is-intense {
+  background: rgba(28, 10, 12, 0.95);
+  border-color: rgba(248, 113, 113, 0.88);
+  color: #fecaca;
+}
+
+.hud-ecm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex-shrink: 0;
+  animation: ecmDotPulse 1.1s ease-in-out infinite;
+}
+
+.hud-ecm-pill.is-intense .hud-ecm-dot {
+  background: #ef4444;
+}
+
+@keyframes ecmDotPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.hud-ecm-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 64%,
+    rgba(185, 28, 28, 0.14) 86%,
+    rgba(217, 119, 6, 0.26) 100%
+  );
+  animation: ecmVignettePulse 1.6s ease-in-out infinite;
+}
+
+.hud-ecm-vignette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 6px,
+    rgba(248, 113, 113, 0.05) 6px 7px
+  );
+  mask-image: radial-gradient(ellipse at center, transparent 68%, black 100%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 68%, black 100%);
+}
+
+@keyframes ecmVignettePulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 0.52; }
 }
 
 .hud-mod-tile.is-empty {
@@ -5469,13 +5551,51 @@ body[data-page="contracts"] .menu-page {
   pointer-events: none;
 }
 
+.hud-radar-ecm-noise {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+  image-rendering: pixelated;
+  opacity: 0.72;
+}
+
+.hud-radar-wrap.is-intense .hud-radar-ecm-noise {
+  opacity: 0.92;
+}
+
 .hud-radar-ecm {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at center, rgba(168, 85, 247, 0.08) 0%, rgba(168, 85, 247, 0.28) 100%);
-  border: 1px solid rgba(192, 132, 252, 0.55);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(226, 232, 240, 0.04) 0 2px,
+      rgba(15, 23, 42, 0.16) 2px 4px
+    ),
+    radial-gradient(circle at center, rgba(245, 158, 11, 0.04) 0%, rgba(217, 119, 6, 0.22) 100%);
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
   pointer-events: none;
+}
+
+.hud-radar-ecm.is-intense {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(248, 113, 113, 0.07) 0 2px,
+      rgba(15, 23, 42, 0.22) 2px 4px
+    ),
+    radial-gradient(circle at center, rgba(239, 68, 68, 0.08) 0%, rgba(185, 28, 28, 0.34) 100%);
+  border-color: rgba(248, 113, 113, 0.85);
+  animation: ecmRadarPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes ecmRadarPulse {
+  0%, 100% { border-color: rgba(248, 113, 113, 0.85); }
+  50% { border-color: rgba(251, 191, 36, 0.85); }
 }
 
 .hud-radar-svg {
@@ -5522,7 +5642,11 @@ body[data-page="contracts"] .menu-page {
 }
 
 .hud-radar-scale-text.is-jammed {
-  color: #d8b4fe;
+  color: #fbbf24;
+}
+
+.hud-radar-scale-text.is-jammed.is-intense {
+  color: #f87171;
 }
 
 .hud-radar-scale-bar {

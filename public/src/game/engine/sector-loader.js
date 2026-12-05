@@ -216,6 +216,9 @@ export class SectorLoaderController {
     engine.modelFactory?.clearPendingRigs?.();
     engine.pendingBarrelExplosions = [];
     engine.playerEmpDisruptTimer = 0;
+    engine._prevRadarJammed = false;
+    engine._prevApsJammed = false;
+    engine._playerEcmSparkTimer = 0;
     engine.crushableProps = [];
     engine.enemies = [];
     engine.brickRubble = [];

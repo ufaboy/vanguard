@@ -53,6 +53,43 @@ const EMP_DOME_FS = `
   }
 `;
 
+const ECM_WAVE_VS = `
+  varying vec2 vLocalXZ;
+  void main() {
+    vLocalXZ = position.xz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const ECM_WAVE_FS = `
+  uniform float uTime;
+  uniform float uAlpha;
+  uniform float uProgress;
+  varying vec2 vLocalXZ;
+  void main() {
+    float r = length(vLocalXZ);
+    if (r > 1.0 || r < 0.02) discard;
+    float ang = atan(vLocalXZ.y, vLocalXZ.x);
+
+    // Segmented radar-comb leading front
+    float front = smoothstep(0.065, 0.0, abs(r - 0.95));
+    float sectors = smoothstep(-0.15, 0.35, sin(ang * 4.0 + uTime * 3.4));
+    float comb = 0.55 + 0.45 * sin(ang * 26.0 - uTime * 14.0);
+    float lead = front * sectors * comb;
+
+    // Phase-shifted trailing interference ripples
+    float trailMask = smoothstep(0.45, 0.93, r) * smoothstep(0.98, 0.88, r);
+    float ripples = pow(max(0.0, sin((r - 0.95) * 44.0 - uTime * 7.0)), 2.0);
+    float trailSectors = 0.45 + 0.55 * cos(ang * 6.0 - uTime * 4.2);
+    float trail = trailMask * ripples * trailSectors * 0.48;
+
+    float intensity = (lead + trail) * uAlpha;
+    if (intensity < 0.008) discard;
+    vec3 col = mix(vec3(0.92, 0.54, 0.08), vec3(1.0, 0.93, 0.65), clamp(lead * 1.15 + (1.0 - uProgress) * 0.2, 0.0, 1.0));
+    gl_FragColor = vec4(col * intensity, clamp(intensity, 0.0, 1.0));
+  }
+`;
+
 export class FxSystem {
   /** @param {object} opts. */
   constructor({ lowQuality = false, light = null, getGroundHeight = null } = {}) {
@@ -137,6 +174,41 @@ export class FxSystem {
       this.empDomes.push({ mesh, mat, active: false, age: 0, life: 1, r0: 0.5, r1: 7, arcAcc: 0, global: false });
     }
 
+    this.ecmWaves = [];
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uAlpha: { value: 0 },
+          uProgress: { value: 0 },
+        },
+        vertexShader: ECM_WAVE_VS,
+        fragmentShader: ECM_WAVE_FS,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(ringGeo, mat);
+      mesh.visible = false;
+      mesh.renderOrder = 10;
+      this.root.add(mesh);
+      this.ecmWaves.push({
+        mesh,
+        mat,
+        active: false,
+        age: 0,
+        life: 1.6,
+        r0: 0.5,
+        r1: 20,
+        prevR: 0.5,
+        arcAcc: 0,
+        getTarget: null,
+        targetHit: false,
+      });
+    }
+
     const decalGeo = new THREE.PlaneGeometry(1, 1);
     decalGeo.rotateX(-Math.PI / 2);
     this.decals = [];
@@ -177,6 +249,11 @@ export class FxSystem {
       d.active = false;
       d.mesh.visible = false;
     });
+    this.ecmWaves.forEach((w) => {
+      w.active = false;
+      w.mesh.visible = false;
+      w.getTarget = null;
+    });
     this.decals.forEach((d) => {
       d.active = false;
       d.mesh.visible = false;
@@ -202,6 +279,10 @@ export class FxSystem {
       this.empDomes[0].mesh.geometry.dispose();
       for (const d of this.empDomes) d.mat.dispose();
       this.empDomes.length = 0;
+    }
+    if (this.ecmWaves.length > 0) {
+      for (const w of this.ecmWaves) w.mat.dispose();
+      this.ecmWaves.length = 0;
     }
     if (this.decals.length > 0) {
       this.decals[0].mesh.geometry.dispose();
@@ -257,8 +338,41 @@ export class FxSystem {
         continue;
       }
       const k = 1 - Math.pow(1 - t, 3);
-      r.mesh.scale.setScalar(r.r0 + (r.r1 - r.r0) * k);
+      const curR = r.r0 + (r.r1 - r.r0) * k;
+      r.mesh.scale.setScalar(curR);
       r.mat.opacity = r.alpha * Math.pow(1 - t, 1.3);
+
+      if (r.electric && t < 0.88) {
+        r.arcAcc += dt;
+        if (r.arcAcc >= 0.045) {
+          r.arcAcc -= 0.045;
+          const baseCount = Math.min(9, Math.max(3, Math.round(curR * 0.42)));
+          const count = this.n(baseCount);
+          const px = r.mesh.position.x;
+          const py = r.mesh.position.y;
+          const pz = r.mesh.position.z;
+          const arcAlpha = (r.electric.alpha ?? 0.9) * Math.pow(1 - t, 1.1);
+          const arcColor = r.electric.color || [0.99, 0.86, 0.48];
+          for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const span = rand(0.14, 0.32);
+            const rA = curR * rand(0.95, 1.04);
+            const rMid = curR * rand(0.9, 1.1);
+            const rB = curR * rand(0.95, 1.04);
+            const yA = py + rand(0.02, 0.22);
+            const yMid = py + rand(0.08, 0.38);
+            const yB = py + rand(0.02, 0.22);
+            const x0 = px + Math.cos(ang) * rA;
+            const z0 = pz + Math.sin(ang) * rA;
+            const xm = px + Math.cos(ang + span * 0.5) * rMid;
+            const zm = pz + Math.sin(ang + span * 0.5) * rMid;
+            const x1 = px + Math.cos(ang + span) * rB;
+            const z1 = pz + Math.sin(ang + span) * rB;
+            this.segment(x0, yA, z0, xm, yMid, zm, arcColor, 0.085, 0.1, arcAlpha);
+            this.segment(xm, yMid, zm, x1, yB, z1, arcColor, 0.085, 0.1, arcAlpha);
+          }
+        }
+      }
     }
 
     for (const d of this.empDomes) {
@@ -296,6 +410,71 @@ export class FxSystem {
           const x1 = px + Math.cos(ang + span) * rB;
           const z1 = pz + Math.sin(ang + span) * rB;
           this.segment(x0, rand(0.12, 0.55), z0, x1, rand(0.12, 0.55), z1, arcColor, 0.11, 0.12, 0.95);
+        }
+      }
+    }
+
+    for (const w of this.ecmWaves) {
+      if (!w.active) continue;
+      w.age += dt;
+      const t = w.age / w.life;
+      if (t >= 1) {
+        w.active = false;
+        w.mesh.visible = false;
+        w.getTarget = null;
+        continue;
+      }
+      const k = 1 - Math.pow(1 - t, 2.5);
+      const curR = w.r0 + (w.r1 - w.r0) * k;
+      w.mesh.scale.setScalar(curR);
+      w.mat.uniforms.uTime.value += dt;
+      w.mat.uniforms.uProgress.value = t;
+      const fadeIn = t < 0.06 ? t / 0.06 : 1;
+      w.mat.uniforms.uAlpha.value = Math.pow(1 - t, 1.2) * fadeIn * 0.85;
+
+      const px = w.mesh.position.x;
+      const py = w.mesh.position.y;
+      const pz = w.mesh.position.z;
+
+      // Induced static discharge when the wavefront sweeps over the player tank
+      if (!w.targetHit && w.getTarget) {
+        const tgt = w.getTarget();
+        if (tgt) {
+          const dist = Math.hypot(tgt.x - px, tgt.z - pz);
+          if (dist >= w.prevR && dist <= curR) {
+            w.targetHit = true;
+            this.electric(tgt.x, 1.35, tgt.z, 0xfde68a, 3, 0.75);
+            this.sparks(tgt.x, 1.35, tgt.z, 0xfbbf24, 5, { speed: 2.2, up: 1.0 });
+          }
+        }
+      }
+      w.prevR = curR;
+
+      // Edge mini-lightning + occasional vertical discharge spikes
+      w.arcAcc += dt;
+      if (t < 0.88 && w.arcAcc >= 0.045) {
+        w.arcAcc -= 0.045;
+        const count = this.n(Math.min(8, Math.max(3, Math.round(curR * 0.36))));
+        const arcAlpha = 0.88 * Math.pow(1 - t, 1.15);
+        const arcColor = [0.99, 0.88, 0.52];
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const span = rand(0.14, 0.3);
+          const rA = curR * rand(0.93, 1.02);
+          const rMid = curR * rand(0.89, 1.06);
+          const rB = curR * rand(0.93, 1.02);
+          const isVerticalSpike = i % 3 === 0;
+          const yA = py + rand(0.02, 0.16);
+          const yMid = py + (isVerticalSpike ? rand(0.36, 0.68) : rand(0.08, 0.3));
+          const yB = py + rand(0.02, 0.22);
+          const x0 = px + Math.cos(ang) * rA;
+          const z0 = pz + Math.sin(ang) * rA;
+          const xm = px + Math.cos(ang + span * 0.5) * rMid;
+          const zm = pz + Math.sin(ang + span * 0.5) * rMid;
+          const x1 = px + Math.cos(ang + span) * rB;
+          const z1 = pz + Math.sin(ang + span) * rB;
+          this.segment(x0, yA, z0, xm, yMid, zm, arcColor, 0.08, 0.1, arcAlpha);
+          this.segment(xm, yMid, zm, x1, yB, z1, arcColor, 0.08, 0.1, arcAlpha);
         }
       }
     }
@@ -403,7 +582,7 @@ export class FxSystem {
     return s;
   }
 
-  shockwave(x, y, z, r0, r1, colorHex, life = 0.4, alpha = 0.85) {
+  shockwave(x, y, z, r0, r1, colorHex, life = 0.4, alpha = 0.85, electric = null) {
     const ring = this.rings.find((r) => !r.active);
     if (!ring) return;
     ring.active = true;
@@ -412,6 +591,8 @@ export class FxSystem {
     ring.r0 = r0;
     ring.r1 = r1;
     ring.alpha = alpha;
+    ring.electric = electric;
+    ring.arcAcc = 0;
     ring.mat.color.setHex(colorHex);
     ring.mat.opacity = alpha;
     ring.mesh.position.set(x, y, z);
@@ -1415,25 +1596,55 @@ export class FxSystem {
     this.sparks(x, 0.7, z, 0x38bdf8, global ? 42 : 28, { speed: global ? 5.2 : 3.8, up: 2.2 });
   }
 
-  /** Expanding violet ECM interference pulse ring (Jammer tank / Codex preview). */
-  jammerPulse(x, y, z, radius = 3.0) {
-    this.shockwave(x, y, z, 0.35, radius, 0xa855f7, 0.85, 0.9);
-    this.schedule(0.08, () => {
-      this.shockwave(x, Math.max(0.08, y - 0.12), z, 0.3, radius * 0.85, 0xc084fc, 0.75, 0.7);
-    });
-    this.flash(x, y, z, 0xa855f7, 4.5);
+  /**
+   * Electromagnetic JAMMER pulse:
+   * 1) Double capacitor pre-pulse on the dome ("tick-tick -> wave")
+   * 2) Segmented dual-front shader wave expanding to half ECM radius
+   * 3) Edge mini-lightning + vertical spikes + induced metal discharge on target
+   */
+  jammerPulse(x, y, z, radius = 20, getTarget = null) {
+    // Tick 1: initial capacitor glint on antenna dome
+    this.electric(x, y + 1.45, z, 0xfde68a, 2, 0.55);
     this.point('glow', {
       x,
-      y,
+      y: y + 1.45,
       z,
-      life: 0.35,
-      size: 2.2,
-      size1: 4.5,
+      life: 0.16,
+      size: 1.5,
+      size1: 0.6,
       tex: FxTex.GLOW,
-      color: [0.75, 0.52, 0.99],
-      alpha: 0.8,
+      color: [1.0, 0.92, 0.62],
+      alpha: 0.75,
     });
-    this.electric(x, y, z, 0xc084fc, 3, Math.min(1.2, radius * 0.4));
+
+    // Tick 2 + release the expanding electromagnetic wave
+    this.schedule(0.14, () => {
+      this.electric(x, y + 1.45, z, 0xfbbf24, 3, 0.8);
+      const wave = this.ecmWaves.find((w) => !w.active) || this.ecmWaves[0];
+      if (wave) {
+        wave.active = true;
+        wave.age = 0;
+        wave.life = 1.65;
+        wave.r0 = 0.5;
+        wave.r1 = radius;
+        wave.prevR = 0.5;
+        wave.arcAcc = 0;
+        wave.getTarget = getTarget;
+        wave.targetHit = false;
+        wave.mesh.position.set(x, y, z);
+        wave.mesh.scale.setScalar(0.5);
+        wave.mat.uniforms.uProgress.value = 0;
+        wave.mat.uniforms.uAlpha.value = 0.85;
+        wave.mesh.visible = true;
+      }
+    });
+  }
+
+  /** Short amber-white lock-break burst when an in-flight ATGM loses guidance to ECM. */
+  missileJammed(x, y, z) {
+    this.shockwave(x, y, z, 0.15, 1.35, 0xfde68a, 0.28, 0.75);
+    this.electric(x, y, z, 0xfbbf24, 3, 0.75);
+    this.sparks(x, y, z, 0xfde68a, 8, { speed: 2.8, up: 0.8 });
   }
 
   /** Low-HP hull smoke puff (with an occasional flicker of flame). */

@@ -562,6 +562,49 @@ export class SoundManager {
     this.playBuffer('jammer', { volume: 0.60, pitchVariation: 0.04, pos });
   }
 
+  /** Plays a brief procedural radio-static crackle on entering or escalating ECM interference. */
+  playEcmStatic(intense = false) {
+    if (!this._enabled || this.paused || !this.hasUserGesture()) return;
+    if (this.shouldThrottle(intense ? 'ecm_static_hi' : 'ecm_static_lo', 0.8)) return;
+    const ctx = this.ensureContext();
+    if (!ctx || typeof ctx.createBuffer !== 'function' || typeof ctx.createBiquadFilter !== 'function') return;
+    try {
+      const duration = intense ? 0.22 : 0.14;
+      const sampleRate = ctx.sampleRate || 44100;
+      const frameCount = Math.max(1, Math.floor(sampleRate * duration));
+      const buffer = ctx.createBuffer(1, frameCount, sampleRate);
+      const ch = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i++) {
+        ch[i] = Math.random() * 2 - 1;
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = intense ? 2350 : 1950;
+      filter.Q.value = 1.8;
+
+      const gain = ctx.createGain();
+      const t = ctx.currentTime;
+      const peak = intense ? 0.18 : 0.11;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.01);
+      gain.gain.linearRampToValueAtTime(peak * 0.45, t + duration * 0.42);
+      gain.gain.linearRampToValueAtTime(peak * 0.8, t + duration * 0.58);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.compressor || ctx.destination);
+      src.start(t);
+      src.stop(t + duration + 0.01);
+    } catch {
+      // Ignore Web Audio errors in headless/test environments.
+    }
+  }
+
   playEngineerWeld(pos = null) {
     if (this.shouldThrottle('weld', 0.05)) return;
     this.playBuffer('weld', { volume: 0.55, pitchVariation: 0.08, pos });

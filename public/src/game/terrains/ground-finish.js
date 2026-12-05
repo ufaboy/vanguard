@@ -79,11 +79,11 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
           f.y
         );
       }
-      vec4 gsSampleAtlas(int slot, vec2 innerUv) {
+      vec4 gsSampleAtlas(int slot, vec2 innerUv, vec2 dUvDx, vec2 dUvDy) {
         float col = mod(float(slot), 4.0);
         float row = floor(float(slot) / 4.0);
         vec2 atlasUv = (vec2(col, row) + innerUv) * vec2(0.25, 0.5);
-        vec4 t = texture2D(uSplatAtlas, atlasUv);
+        vec4 t = textureGrad(uSplatAtlas, atlasUv, dUvDx, dUvDy);
         return vec4(pow(t.rgb, vec3(2.2)), t.a);
       }
     `
@@ -107,17 +107,22 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
         float rawSum = sA.r + sA.g + sA.b + sA.a + sB.r + sB.g + sB.b + sB.a;
         float baseRaw = max(0.0, 1.0 - rawSum);
 
-        vec2 tileUv = fract(vGroundWorld.xz / uPatternSpan);
+        vec2 rawTileUv = vGroundWorld.xz / uPatternSpan;
+        vec2 tileUv = fract(rawTileUv);
         vec2 innerUv = tileUv * (240.0 / 256.0) + (8.0 / 256.0);
+        // Compute derivatives before fract() so wrap boundaries do not trigger coarse mipmap bleeding.
+        vec2 gradScale = vec2(0.25, 0.5) * (240.0 / 256.0);
+        vec2 dUvDx = dFdx(rawTileUv) * gradScale;
+        vec2 dUvDy = dFdy(rawTileUv) * gradScale;
 
-        vec4 t0 = sA.r > 0.01 ? gsSampleAtlas(0, innerUv) : vec4(0.0);
-        vec4 t1 = sA.g > 0.01 ? gsSampleAtlas(1, innerUv) : vec4(0.0);
-        vec4 t2 = sA.b > 0.01 ? gsSampleAtlas(2, innerUv) : vec4(0.0);
-        vec4 t3 = sA.a > 0.01 ? gsSampleAtlas(3, innerUv) : vec4(0.0);
-        vec4 t4 = sB.r > 0.01 ? gsSampleAtlas(4, innerUv) : vec4(0.0);
-        vec4 t5 = sB.g > 0.01 ? gsSampleAtlas(5, innerUv) : vec4(0.0);
-        vec4 t6 = sB.b > 0.01 ? gsSampleAtlas(6, innerUv) : vec4(0.0);
-        vec4 t7 = sB.a > 0.01 ? gsSampleAtlas(7, innerUv) : vec4(0.0);
+        vec4 t0 = sA.r > 0.01 ? gsSampleAtlas(0, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t1 = sA.g > 0.01 ? gsSampleAtlas(1, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t2 = sA.b > 0.01 ? gsSampleAtlas(2, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t3 = sA.a > 0.01 ? gsSampleAtlas(3, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t4 = sB.r > 0.01 ? gsSampleAtlas(4, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t5 = sB.g > 0.01 ? gsSampleAtlas(5, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t6 = sB.b > 0.01 ? gsSampleAtlas(6, innerUv, dUvDx, dUvDy) : vec4(0.0);
+        vec4 t7 = sB.a > 0.01 ? gsSampleAtlas(7, innerUv, dUvDx, dUvDy) : vec4(0.0);
 
         float hbStrength = 0.45 * step(0.5, uDetailStrength);
         float sc0 = sA.r > 0.01 ? sA.r + t0.a * hbStrength : -1.0;
@@ -189,7 +194,7 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
       );
   };
 
-  material.customProgramCacheKey = () => 'ground-surface-finish-v4';
+  material.customProgramCacheKey = () => 'ground-surface-finish-v5';
   material.needsUpdate = true;
   return material;
 }

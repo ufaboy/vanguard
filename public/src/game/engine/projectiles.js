@@ -619,7 +619,11 @@ export class ProjectilesController {
             p.vx = Math.sin(jamHeading) * p.speed;
             p.vz = Math.cos(jamHeading) * p.speed;
             p.mesh.rotation.y = jamHeading;
-            engine.spawnSparks?.(p.x, p.flightY ?? 1.5, p.z, 0xa855f7, 6);
+            if (engine.fx?.missileJammed) {
+              engine.fx.missileJammed(p.x, p.flightY ?? 1.5, p.z);
+            } else {
+              engine.spawnSparks?.(p.x, p.flightY ?? 1.5, p.z, 0xfbbf24, 8);
+            }
             sound.playJammerPulse?.({ x: p.x, z: p.z });
           }
 
@@ -628,6 +632,13 @@ export class ProjectilesController {
             missileTargetX = p.jammedTarget.x;
             missileTargetZ = p.jammedTarget.z;
             hasMissileTarget = true;
+            p._jamTrailTimer = (p._jamTrailTimer || 0) - dt;
+            if (p._jamTrailTimer <= 0) {
+              p._jamTrailTimer = 0.08;
+              const fy = p.flightY ?? 1.5;
+              engine.spawnSparks?.(p.x, fy, p.z, 0xfbbf24, 2);
+              engine.fx?.damageSmoke?.(p.x, fy, p.z);
+            }
           } else if (engine.hardMode) {
             const guidance = resolveHardModeMissileGuidance(p, {
               enemies: engine.enemies,
