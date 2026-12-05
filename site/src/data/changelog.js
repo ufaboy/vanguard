@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.5",
+    "version": "4.36.5",
+    "label": "v4.36.5",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "COMBAT BALANCE",
+    "title": "Cannon Shells No Longer Destroy Landmines",
+    "paragraphs": [
+      "Removed the ability to detonate or destroy landmines with main cannon shots; cannon shells now fly cleanly over mines. Homing ATGM missiles still trigger and clear mines within their proximity radius."
+    ]
+  },
+  {
     "id": "v4.36.4",
     "version": "4.36.4",
     "label": "v4.36.4",
