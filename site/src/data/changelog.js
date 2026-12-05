@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.7",
+    "version": "4.36.7",
+    "label": "v4.36.7",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "CAMPAIGN MAPS",
+    "title": "Sector 21–24 Terrain, Building & Landmark Layout Refinements",
+    "paragraphs": [
+      "Updated terrain, road, building, landmark, and decal layouts across Campaign missions 21–24 (Ruhr Coal &amp; Steel, Amsterdam Canals, Rotterdam Europoort, and Brussels Cinquantenaire)."
+    ]
+  },
+  {
     "id": "v4.36.6",
     "version": "4.36.6",
     "label": "v4.36.6",
