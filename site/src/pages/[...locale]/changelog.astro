@@ -1,12 +1,37 @@
 ---
-// Static page: English source text; translations come from i18n/pages/<locale>.mjs.
+// Static page: English-only release timeline; data lives in site/src/data/changelog.js.
 import PageLayout from '../../layouts/PageLayout.astro';
+import { CHANGELOG_ENTRIES } from '../../data/changelog.js';
 import { localHref, localeStaticPaths, useTranslations } from '../../i18n/index.js';
 
 export const getStaticPaths = () => localeStaticPaths("changelog");
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const h = (href) => localHref(href, locale);
+
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const formatDate = (iso) => (iso ? dateFormatter.format(new Date(`${iso}T00:00:00Z`)) : '');
+
+const SERIES_ORDER = ['4', '3', '2', '1'];
+const seriesGroups = SERIES_ORDER
+  .map((key) => ({
+    key,
+    entries: CHANGELOG_ENTRIES.filter((entry) => entry.series === key),
+  }))
+  .filter((group) => group.entries.length > 0);
+
+const latest = CHANGELOG_ENTRIES[0];
+const totalCount = CHANGELOG_ENTRIES.length;
+const KIND_LABELS = {
+  major: 'MAJOR',
+  feature: 'FEATURE',
+  patch: 'PATCH',
+};
 
 const jsonLd = [
   {
@@ -38,1082 +63,105 @@ const jsonLd = [
   twitterDescription={"Release history and gameplay updates for BATTLE TANK 3D."}
   jsonLd={jsonLd}
   bodyPage="changelog"
-  script="src/pages/how-to-play.js"
+  script="src/pages/changelog.js"
 >
-        <h1 class="menu-page-title" tabindex="-1">{t("Changelog &amp; Patch Notes")}</h1>
-        <p class="menu-lead">
-          {t("Release history, balance tuning, and new tactical features for BATTLE TANK.")}
-        </p>
-
-        <div class="menu-grid" style="margin-top:24px;">
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.36.2 // ECM VISUALS &amp; TERRAIN SHADER")}</span>
-            <strong>{t("Military Tactical ECM Interference &amp; Ground Splat Mipmap Fix")}</strong>
-            <p>{t("Redesigned ECM jamming feedback in a strict military tactical style: animated grey-white radar snow, rolling scan/sync-loss bands, uniform contact flicker, two-stage amber/red HUD alerts, JAM state on both APS and ATGM tiles, a subtle peripheral screen-edge vignette during close-range disruption, and brief procedural radio-static cues on zone entry.")}</p>
-            <p>{t("Visible JAMMER units now emit segmented electromagnetic waves expanding to half ECM radius with a double capacitor pre-pulse, edge lightning spikes, and induced static discharges on the player tank, while jammed ATGMs burst with lock-break sparks and sputtering smoke; JAMMER units are also immune to EMP stun by design. Fixed ground-surface splat atlas mipmap bleeding at wrap boundaries using explicit textureGrad derivatives.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.36.1 // BATTLEFIELD HUD")}</span>
-            <strong>{t("Larger Top-Right HUD Controls & Cleaner Header")}</strong>
-            <p>{t("Removed the redundant GARAGE [G] button from the top-right battlefield header (keeping the [G] hotkey and base garage prompt) and redesigned the remaining 6 controls (Camera Rotate Q/E, Camera Angle C, Missile FPV V, Audio, and Pause P) into a unified chamfered HUD toolbar with large 48×48px buttons, crisp 24px SVG icons, and corner hotkey badges.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.36.0 // CAMPAIGN THEATER MAP")}</span>
-            <strong>{t("Unified Natural Earth Europe Campaign Map")}</strong>
-            <p>{t("Replaced the 7 disconnected hand-drawn region schematics with a single interactive vector map of Western & Central Europe built from Natural Earth 1:50m coastlines, country borders, rivers, and lakes. Added a smooth Region / Europe zoom toggle displaying the continuous Rome-to-Barcelona Iron Road route, mission-type and Sector Boss markers, status-colored progression (highlighting only completed sectors and the active frontier), and a compact tactical readout bar.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.35.1 // TANK WRECK ARCHETYPES")}</span>
-            <strong>{t("4 Distinct Burnt Tank Wreck Archetypes")}</strong>
-            <p>{t("Upgraded tank_wreck.glb to include 4 distinct destruction silhouettes packed into a single KTX2/Draco texture atlas: Wreck_Light (turretless blown-out hull for Scout and Stealth), Wreck_Medium (MBT hull with skewed turret), Wreck_Heavy (wide armored hull with shattered side skirts and broken twin barrels for heavy tanks and bosses), and Wreck_Hover (deflated hover skirt with ripped-out rear turbines and no tracks for Hover and Hydra).")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.35.0 // COMBAT VISUALS &amp; PHYSICS")}</span>
-            <strong>{t("Burnt Tank Wrecks &amp; Mass-Based Crushing")}</strong>
-            <p>{t("Destroyed player, enemy, and boss tanks (excluding Kamikaze units and tanks destroyed over water) now leave behind a charred, torn-apart 3D tank wreck scaled to each tank class, burning with fading fire and smoke before cooling down.")}</p>
-            <p>{t("Projectiles pass through wrecks while tank movement interacts by mass: medium, heavy, and boss tanks as well as DOZER_BLADE carriers crush wrecks into sparks and debris on contact (with a brief slowdown for standard tanks and none for bosses or dozer blades), whereas light tanks below 90t are blocked and must maneuver around.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.34.5 // SPAWN &amp; GARAGE HUD")}</span>
-            <strong>{t("Garage-Adjacent Player Spawn &amp; Prominent [G] Prompt")}</strong>
-            <p>{t("Moved player spawn cells inside the Allied Base repair and garage perimeter across all 46 Campaign, Contract, and Survival maps so players can open the Garage immediately at mission start.")}</p>
-            <p>{t("Added a large, high-visibility centered [G] PRESS [G] TO OPEN GARAGE prompt above the bottom HUD whenever the tank is inside the base repair zone.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.34.4 // AIR SUPPORT FLIGHT MODEL")}</span>
-            <strong>{t("Smooth AC-130 Tangent Approach &amp; Departure")}</strong>
-            <p>{t("Replaced the AC-130 Spooky's abrupt 90-degree turn on orbit entry with a clockwise tangent approach, rate-limited fixed-wing steering, vector-field orbit guidance, and smooth bank transitions.")}</p>
-            <p>{t("Updated departure to exit smoothly along the current tangent with wings leveling off-map, and restricted firing to the active orbit phase.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.34.3 // HUD CSS CLEANUP")}</span>
-            <strong>{t("Remove Duplicate Top Compass Media Queries")}</strong>
-            <p>{t("Removed redundant max-width: 1280px top-compass CSS overrides from the stylesheet.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.34.2 // VISUALS, BRIDGES &amp; TOUCH HUD")}</span>
-            <strong>{t("Grounded 3D Field Power-Ups, Smooth Bridge Ride Height &amp; Touch HUD")}</strong>
-            <p>{t("Replaced floating power-up badges, light beams, and ground rings with grounded 3D military field devices (EMP emitter, repair chest, open ammo crate, ATGM launch tube, APS cassette rack, and HQ comms-relay unit) featuring subtle diegetic LED, coil, beacon, and dish animations.")}</p>
-            <p>{t("Added smooth surface height interpolation across elevated stone bridges so tank tracks no longer sink into bridge decks and cross the bank seam without snapping, while placing land mines and blast scorch decals cleanly on top of bridge decks. Compacted the landscape touch-controls HUD layout for cleaner bottom-bar and silhouette alignment.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.34.1 // TEXTURES &amp; VISUALS")}</span>
-            <strong>{t("Low-Cost Procedural Texture Upgrades &amp; Prop Micro-Finish")}</strong>
-            <p>{t("Enabled anisotropic filtering and seamless wrap-around tiling across urban ground, bump maps, and the garage floor; upgraded the GPU ground splatmap with soft radial blending, periodic mud ruts, and 8px-gutter hardware mipmaps; and raised perimeter building facades, rock strata, and industrial silos to 256px.")}</p>
-            <p>{t("Added weathering and surface detail to trenches, crosswalks, gravel roads, command/enemy base props, and 128×256 wrapped bark with a bump map; applied an object-space micro-roughness shader finish to untextured tactical, bridge, and turret GLB props; and removed low-poly perimeter cone trees from forest and alpine maps.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.34.0 // TERRAIN SPLATMAP &amp; VISUALS")}</span>
-            <strong>{t("GPU Ground Splatmap, Scorched Ash, Road &amp; Landmark Visuals")}</strong>
-            <p>{t("Replaced overlapping organic ground patches with a single GPU splatmap shader with height-blending, preventing grass, stone, mud, snow, gravel, swamp, and sand from bleeding onto roads and curbs. Added a new Scorched Ash surface for burned forests, thermobaric strikes, and destroyed turrets.")}</p>
-            <p>{t("Added procedural asphalt, curb, marking, and beveled paver textures; removed the outer perimeter gap and front curb markers; fixed the landmark shader so untextured stone monuments show masonry and grounded tone; filled the shell crater center; and fixed WASD movement direction when rotating the camera.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.33.0 // TERRAIN &amp; QUALITY")}</span>
-            <strong>{t("Triplanar PBR Mountain Textures &amp; Quality Scaling")}</strong>
-            <p>{t("Added tileable WebP rock and gravel textures to the mountain perimeter, outer ground apron and rubble, scaled by the Graphics Quality setting.")}</p>
-            <p>{t("Low quality (and software WebGL) keeps vertex colors with zero extra texture downloads; Medium loads 512px albedo maps; High enables 1024px triplanar PBR with normal and roughness maps blended by slope and elevation.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.32.0 // CONTRACTS PAGE")}</span>
-            <strong>{t("Rebuilt Contracts Page with New Last Cargo Key Art")}</strong>
-            <p>{t("The Contracts page is rebuilt around Last Cargo: a new in-game dusk render of the VANGUARD towing a container off a Speicherstadt bridge, the contract's numbers and a direct deploy button up front, followed by a step-by-step guide to scanning, hooking and delivering cargo, the payout breakdown, how the garrison responds, the battlefield and a contracts FAQ. Operation contracts such as Vltava Rail Escort now sit in a compact Operations row, and completed contracts are marked on the board.")}</p>
-            <p>{t("Updated the page title, description and structured data (breadcrumbs, contract list and FAQ) for search, with Spanish, Portuguese, German and French translations.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.31.0 // LAST CARGO REWORK")}</span>
-            <strong>{t("Last Cargo Rebuilt: Hamburg Tow Raid with Booby-Trapped Decoys")}</strong>
-            <p>{t("Rebuilt the Last Cargo contract in Hamburg's Speicherstadt: warehouse blocks between three canals with eight bridges, the Wasserschloss and a barge at the Sandtorhafen quay. Seven containers stand in the district, but only three hold real cargo and the rest are booby-trapped decoys that explode and raise the alarm when hooked. Scan containers with a pulse [T], take the manifest from the flagged harbour master, hook a container on a tow cable [F] and drag it to the barge while it slows you down; heavy fire or a blast snaps the cable and enemies converge on the dropped container. The contract ends when all three real containers are on the barge, and pays ,500 per container, 00 for the manifest and a ,000 completion bonus.")}</p>
-            <p>{t("Blackout Protocol is withdrawn from the Contracts board until it is rebuilt.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.30.1 // RAILWAY MODELS")}</span>
-            <strong>{t("Rebuilt Armored Trains, Wrecks &amp; Freight Rolling Stock")}</strong>
-            <p>{t("Replaced the boxy railway models with detailed ones. The armored locomotive now has a sloped armor casing, a cab with vision slits, armored radiator louvres and a commander cupola; the artillery car carries MG sponsons and a tank-style turret with a long gun; the rocket car gets armored radar cabins with four APS launchers and an 8-tube launch container. Destroyed armored cars leave charred, rusted hulks with shell holes, peeled plates, smouldering embers and a blown-off turret or launcher. The civilian locomotive is now a European double-cab freight diesel, joined by a sliding-wall covered wagon and a high-sided open wagon loaded with crushed stone.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.30.0 // PARIS: LAST STAND REWORK")}</span>
-            <strong>{t("Survival Rebuilt: 20-Minute Holdout, Field Garage &amp; Air Supply")}</strong>
-            <p>{t("Rebuilt the Paris: Last Stand Survival map around a field garage in the city centre, with Montmartre and the Sacré-Cœur, the Arc de Triomphe, the Champs-Élysées, the Concorde, the Tuileries and the Louvre, five Seine bridges, the Île de la Cité and the Eiffel Tower on the left bank. Survival now ends only when your tank is destroyed: losing the garage takes repairs and upgrades offline, and victory comes after 20:00. Every cleared wave brings a free max-level supply air drop instead of random crates and barrels, and the HQ Guardian achievement is replaced by Paris Holdout for surviving the full Survival timer.")}</p>
-            <p>{t("Reworked the Survival waves for the 20-minute hold: there is no cap on how many enemies take the field (only a 30-tank performance guard) and every enemy that sees you may fire. On the regular wave timer Sector Bosses lead the waves at 7:00 (MAMMOTH MK-V), 13:00 (HYDRA MLRS-X) and 19:00 (SUPREME DREADNOUGHT), calling waves early brings them sooner, and attack helicopters strike at 4:00, 10:00 and 16:00 unless a Sector Boss is on the field, wave names drop the Overtime prefix, and runs now start with $1,500. Overtime grows by one tank per wave with a Sector Boss every fifth wave, starting with CERBERUS-T.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.6 // ATTACK HELICOPTER BUFF")}</span>
-            <strong>{t("Deadlier Gunship: Predictive Fire, Tracking Telegraph &amp; Faster Raids")}</strong>
-            <p>{t("Upgraded the Enemy Attack Helicopter into a relentless hunter-gunship: its chin autocannon now fires faster 5-round bursts with predictive lead and higher damage/penetration, rocket salvos fire 6 faster, heavier rockets with center coverage, and the rocket telegraph now tracks the player in amber for 0.55s before locking red. Also increased flight agility, extended raids to 5 cycles (up to 65s), and fixed projectile bullet power classification.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.5 // MEDALS REWORK")}</span>
-            <strong>{t("4 New Tactical Medals &amp; Chain Reaction Blasts")}</strong>
-            <p>{t("Removed four obsolete or broken medals (Iron Dome, Amphibious Assault, Apex Vanguard, and Saboteur) and replaced them with four new honors: three tiered career medals — Longshot (cannon kills from 16+ cells), Unbroken (5-kill no-damage streaks), and Forest Stalker (direct cannon kills from forest cover) — plus the Gold Chain Reaction medal for destroying an enemy with a detonated enemy mine or destroyed Kamikaze blast. Shooting an enemy mine now also deals splash damage to nearby enemies.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.4 // KAMIKAZE REWORK")}</span>
-            <strong>{t("Deadlier Kamikaze Warhead, Chassis Damage &amp; AI Pathing Fix")}</strong>
-            <p>{t("Reworked the Kamikaze Demolition Tank into a lethal close-range threat: increased warhead damage (60), armor penetration (65%), blast radius (2.5 cells), and contact trigger range, guaranteed a persistent chassis component fault on hit, and added a dead-man's switch detonation on death that damages both the player and nearby enemies. Also removed the early red-spark charge telegraph and fixed two AI pathing bugs that caused unarmed Kamikaze units to stall in front of destructible walls or when the player broke line of sight.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.3 // OIL SURFACE &amp; EDITOR")}</span>
-            <strong>{t("Oil Slicks Moved to Surfaces &amp; Sorted Editor Palettes")}</strong>
-            <p>{t("Moved oil slicks from object decorations to terrain surfaces across the engine, map format, and 14 campaign maps, so craters and barrels on oil work cleanly and explosions or flames ignite oil surfaces directly. Also sorted the map editor's surface, object, landmark, and decoration palettes alphabetically.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.2 // SHARE PREVIEW MARGINS")}</span>
-            <strong>{t("Link Preview Fits Cropped Cards")}</strong>
-            <p>{t("The share image keeps its title, buttons and gameplay inset clear of the edges, so link cards that crop the sides of the image no longer cut off the text.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.1 // SHARE PREVIEW")}</span>
-            <strong>{t("New Link Preview Image")}</strong>
-            <p>{t("Links to the site now show a new share image on social networks and messengers: BATTLE TANK key art with the title, a Play Free button and an inset of real gameplay from a boss duel. The image alt text is updated in every language.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.29.0 // SHOWCASE REEL")}</span>
-            <strong>{t("Gunship &amp; Armored Train Showcase Scenes")}</strong>
-            <p>{t("The promo showcase reel now has nine scenes: Gunship Hunt, an Armored Train duel on a new railway along the north edge of the showcase map, and an Air-Land Assault with a gunship covering a tank push. Showcase tanks now carry the ATGM pod and APS module whenever a scene gives them missiles or APS charges, the Oil Depot Raid jammer hides in the trees instead of a closed courtyard, and the showcase map no longer has landmarks.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.28.0 // ENEMY ATTACK HELICOPTER")}</span>
-            <strong>{t("Enemy Attack Helicopter Raider, Gravel Road Junctions &amp; Map Cleanup")}</strong>
-            <p>{t("Added the Enemy Attack Helicopter miniboss as an optional aerial raider across mid/late Campaign sectors, Contracts, and Survival waves (4, 7, 10...). The gunship flies over terrain, telegraphs unguided rocket salvos and autocannon bursts, carries 2 onboard APS charges, and requires 4 player ATGMs (with automatic priority lock-on) to shoot down. Also fixed seamless 90-degree corners and T-junctions on gravel roads, allowed Clear Object in the map editor to remove props, removed legacy path:pavers decorations, and re-baked audited Campaign maps.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.27.0 // CHASSIS &amp; WATER MOBILITY")}</span>
-            <strong>{t("Hover-Only Water Crossing &amp; CH4/CH5 All-Terrain Rework")}</strong>
-            <p>{t("Removed water traversal from CH4 Active All-Terrain Tracks and CH5 (now CH5 Articulated Quad-Tracks), restricting water crossing exclusively to true hover units (Hover Raiders and Sector Boss Hydra). CH4 now prevents slip on ice and oil and softens off-road slowdowns to 80% speed, while CH5 traverses difficult terrain at 100% speed with zero penalty.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.26.1 // REPAIR POWER-UP CLEANUP")}</span>
-            <strong>{t("Removed Bonus HP / Overheal Mechanic")}</strong>
-            <p>{t("Removed the 140% overheal (bonus durability) mechanic from REPAIR power-ups, HUD indicators, and stat recalculation. REPAIR power-ups now restore up to 100% Max HP or grant an Air Repair Drone charge when at full hull integrity.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.26.0 // TERRAINS &amp; MAP EDITOR")}</span>
-            <strong>{t("New Tactical Surfaces, Editor Rework &amp; Map Cleanup")}</strong>
-            <p>{t("Replaced legacy ground decoration zones with dedicated GROUND, TRENCH (anti-tank ditch), SNOW, GRAVEL, MUD, and PAVERS surfaces, moved RUBBLE to surfaces and OIL_SLICK to decorations, added 3D overlays for gravel roads, crosswalks, and 2×2 helipads, stripped pre-authored craters and 1-cell road/crosswalk defects across all maps, and added direct disk saving via the local producer server.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.25.3 // AIR MINE DROP FIX")}</span>
-            <strong>{t("Fixed Air Mine Landing Crash")}</strong>
-            <p>{t("Fixed a ReferenceError crash when Carpet Mines air support mines landed by passing the airStrikeId parameter into resolveAirMineLanding instead of referencing an undefined variable.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.25.2 // ENGINE &amp; TECH PAGE")}</span>
-            <strong>{t("Moved &amp; Updated Engine &amp; Tech Page to /tech")}</strong>
-            <p>{t("Moved the legacy /webgl-tank-game page to /tech to match the footer navigation, updated its copy to cover the Three.js zero-bundler runtime and Astro static site architecture, and synchronized links, sitemap, llms.txt, and all localized dictionaries.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.25.1 // AIR STRIKE BALANCE")}</span>
-            <strong>{t("Air Strike Splash vs. Defense Turrets &amp; Reduced Enemy HQ Blast Damage")}</strong>
-            <p>{t("Updated Air Strike and Thermobaric explosions so bombs and fuel-air blasts weakly damage fortified defense turrets within their blast radius instead of dealing zero damage, while reducing explosion damage against the Enemy HQ so direct tank fire remains essential to destroy fortified strongholds.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.25.0 // AIR SUPPORT &amp; GARAGE MODULES")}</span>
-            <strong>{t("Cooldown-Based Air Strikes, Shell-Only Air Drops, Drone Repairs &amp; Garage-Only Modules")}</strong>
-            <p>{t("Reworked Air Support so all Air Strike variants (Bombs, Carpet Mines, Thermobaric, AC-130) are free to call on a unified 60s cooldown instead of competing with tank component upgrades. Converted Supply Air Drops to shell-only packages scaled by HQ level (15/30/50 shells) priced dynamically at shell cost plus a 500-credit delivery fee, and replaced RM-1 repair kits with the 3D Air Repair Drone using HQ-scaled mission charges (2/3/4 drones), a 20s cooldown, and a 2,000-credit emergency call when depleted. Made Smoke Screen ($500) and Recon Drone Garage-only to install, removed the redundant HUD HQ shortcut button, updated campaign missions 34, 36, and 38, and synchronized German, French, Portuguese, and Spanish game translations.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.24.1 // ARMORED TRAINS FIXES")}</span>
-            <strong>{t("Armored Train Targeting, LOS, Real Missiles, Solid Wrecks &amp; Editor Controls")}</strong>
-            <p>{t("Fixed enemy tank and artillery targeting against allied armored trains, eliminated train LOS self-blocking, and enforced line-of-sight checks for armored train turrets. Wired Armored Rocket &amp; APS Rail Cars to fire real homing missiles, kept destroyed armored train wrecks solid against projectiles and LOS, hardened startDist and respawnSec parsing, added defeatOnLoss, direction, and startDist controls to the 3D Map Editor, and completed German, French, and Portuguese game translations.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.24.0 // ARMORED TRAINS &amp; EDITOR")}</span>
-            <strong>{t("Faction Armored Trains, Turret &amp; APS Rail Cars, and Train Editor Controls")}</strong>
-            <p>{t("Introduced faction-aware Armored Trains (enemy, allied, and neutral) featuring Armored Assault Locomotives, rotating 360° Artillery Turret Cars, and Rocket &amp; Active Protection System (APS) Rail Cars with per-car modular destruction, armor penetration scaling, EMP stun vulnerability, and configurable victory/defeat rules. Built 8 new high-detail Blender models (5 combat units plus 3 burnt wreck variants) in tactical.glb, added a Trains configuration section to the 3D Map Editor, redesigned the Prague rail operation into Vltava Rail Escort, and deployed an enemy armored train to Campaign Mission 18 (East Berlin Rail Yards).")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.23.0 // RAILROAD INFRASTRUCTURE &amp; EDITOR")}</span>
-            <strong>{t("3×3 Rail T-Junctions (Left &amp; Right), Thicker Rails &amp; Random Train Routing")}</strong>
-            <p>{t("Added left and right 3×3 railway T-junction turnouts (rail_t_junction and rail_t_junction_left) with smooth curved branches, 4-way rotation in the 3D Map Editor, and unified ballast and thicker steel rails across straight tracks, curves, and turnouts. Updated moving trains to share a route pool per connected rail network and randomly pick straight or curved branches at T-junctions, and updated campaign missions 30, 31, 32, and 35.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.22.1 // REPOSITORY MAINTENANCE")}</span>
-            <strong>{t("Build Pipeline &amp; Lint Cleanup")}</strong>
-            <p>{t("Removed legacy unit test suites, updated the deployment pipeline to skip empty test runs, and cleaned up unused module exports.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.22.0 // VEHICLES, PHYSICS &amp; ATGM VISIBILITY")}</span>
-            <strong>{t("Explosive Civilian Vehicles, Realistic 3D Car Models &amp; ATGM Visibility Sync")}</strong>
-            <p>{t("Civilian vehicles (Sedan, SUV, Van) now detonate on tank contact, direct shell/missile hits, or nearby blasts—dealing area damage equal to half of a SCOUT tank's HP. On tank impact, the matching burnt wreck (CAR_SEDAN_WRECK, CAR_SUV_WRECK, CAR_VAN_WRECK) is tossed sideways onto an adjacent free cell (or omitted if blocked) and persists as battlefield debris. Rebuilt all three civilian cars and wrecks in Blender with sculpted automotive proportions, wheel arches, 5-spoke alloys, and flush pillars. Unified Hard Mode ATGM target visibility with player visibility, including radar through-obstacle detection and preventing seeker re-acquisition onto hidden tanks.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.21.2 // 3D ASSETS &amp; CODEX POLISH")}</span>
-            <strong>{t("Civilian Vehicle Proportions, Tactical Asset Z-Fighting Fixes &amp; Codex Organization")}</strong>
-            <p>{t("Rescaled civilian car and wreck GLB models so sedans and SUVs sit realistically smaller than tanks while commercial vans remain larger. Halved container corner-frame thickness and eliminated coplanar z-fighting on sandbag rows, open rail car corners/chassis, and 2×2 Codex building showcases. Fixed the missing jammerPulse ECM effect in Codex, reorganized Surfaces, Objects &amp; Infrastructure (including Stone River Bridge), and Decorations &amp; Props tabs, darkened wooden fences, and upgraded shrubs and road barricades with realistic multi-part geometry.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.21.1 // LOGISTICS &amp; UI FIX")}</span>
-            <strong>{t("Fixed-Count Supply Air Drops &amp; Compact HQ Upgrade Buttons")}</strong>
-            <p>{t("Switched Supply Air Drop replenishment to exact fixed counts aligned with Frame 5 capacities (25/35/50 shells, 4/8/12 APS, 2/4/6 ATGMs, and 1/2/3 repair kits across HQ levels 1–3) instead of applying percentage scaling that caused APS and ATGM drops to under-deliver. Kept disabled HQ upgrade buttons compact on a single line by showing the upgrade cost while keeping the full reason in the tooltip.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.21.0 // DEPLOYMENT TERMINAL")}</span>
-            <strong>{t("Fullscreen Tactical Deployment Terminal &amp; Live Progress")}</strong>
-            <p>{t("Replaced the compact loading spinner with a fullscreen military deployment terminal featuring a 40×40 tactical sector minimap, sector recon and boss threat readout, Vanguard loadout telemetry, 4-stage loading progress (Engine, 3D Assets, Terrain, Shaders), and a live crew &amp; HQ radio log. Embedded critical styles and early boot scripts directly in battlefield.html for instant first-frame rendering without layout shift.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.20.5 // RENDERING FIX")}</span>
-            <strong>{t("Swamp &amp; Oil Ground Layer Z-Fighting Fix")}</strong>
-            <p>{t("Eliminated texture flickering where swamp or oil slick edges overlap adjacent road curbs and lane markings by raising swamp and oil ground patch heights strictly above the road surface layers while keeping them below tank tracks.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.20.4 // MAPS &amp; EDITOR")}</span>
-            <strong>{t("Longer Rail Consists &amp; Campaign Map Refinements")}</strong>
-            <p>{t("Extended rail train consists to 2–5 cars across campaign and contract maps (Milan Industrial, East Berlin Rail Yards, Remagen Bridgehead, Ruhr Coal &amp; Steel, Rotterdam Europoort, and Barcelona Port), refined terrain and prop layouts in five campaign missions, and fixed map editor asset paths.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.20.3 // STABILITY FIX")}</span>
-            <strong>{t("ATGM Minefield Chain-Detonation Crash Fix")}</strong>
-            <p>{t("Fixed a crash and game freeze when launching an ATGM over clustered landmines. The projectile loop now clamps the mine index and guards against removed entries when a chain detonation shrinks the active mine list mid-pass.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.20.2 // VISUAL FIX")}</span>
-            <strong>{t("Damaged Enemy Tank Visibility & Material Sync Fix")}</strong>
-            <p>{t("Fixed a bug where enemy tanks damaged while out of line of sight or cloaked became permanently invisible (leaving only smoke and fire visible) once they entered the player's view. Per-rig tank materials now update damage charring in place without detaching visibility fade/stealth references or dropping track and glow shader hooks, and async GLB swaps immediately resync damage and opacity.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.20.1 // STABILITY FIX")}</span>
-            <strong>{t("Battlefield Module Preload & Import Map Ordering Fix")}</strong>
-            <p>{t("Injected Battlefield modulepreload links synchronously after the Three.js import map is registered instead of declaring static modulepreload tags in HTML, preventing Chromium's preload scanner from intermittently failing to resolve \"three\" on page reload.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.20.0 // SHOWCASE DEMO")}</span>
-            <strong>{t("Interactive Showcase Demo on the Berlin Map")}</strong>
-            <p>{t("Added an interactive 6-scene Berlin showcase demo with player control. Enemy tanks can now be scripted as actors by a scenario director and handed back to their own AI mid-scene, while keeping real weapons, abilities, damage and boss phases.")}</p>
-            <p>{t("Fixed mouse clicks on the air strike variant cards, the air support Abort button and the contract action buttons, which previously passed through to the battlefield.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.19.0 // DAMAGE STATES, DIRECTIONAL HITS &amp; KAMIKAZE AI")}</span>
-            <strong>{t("4-Tier Tank Damage FX, Subsystem Hits &amp; Aggressive Kamikaze")}</strong>
-            <p>{t("Added 4-tier visual damage states (light smoke and scuffing below 100%, dark smoke and short-circuit sparks at 75%, thick soot and ember motes at 50%, and flames with heavy charring at 25%) with reversible repair recovery. Side and rear hits on regular enemies now damage tracks and engine subsystems, slowing or immobilizing them until repaired by an Engineer, while damaged enemy archetypes adapt their tactics. Overhauled Kamikaze AI to prevent wall-stuck stalls, boost interception priority, add a +25% nitro charge from 7 cells, and expand warhead proximity detonation.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.18.1 // APS HUD &amp; PICKUP FIX")}</span>
-            <strong>{t("Accurate Unowned APS Status &amp; Pickup Filtering")}</strong>
-            <p>{t("Fixed the battle HUD so the APS tile displays OFF instead of active intercept charges when the 4-Corner APS module is not installed, and prevented APS and ATGM field pickups or air drops from granting charges without owning the corresponding module.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.18.0 // MEDAL SPRITES &amp; CLEANER SAVE STORAGE")}</span>
-            <strong>{t("SVG Medal Icons &amp; Streamlined Tank Config Storage")}</strong>
-            <p>{t("Updated the Service Medals modal with custom SVG medal sprites and improved styling. Cleaned up browser storage keys by removing legacy version suffixes and unused parts inventory data, and separated persistent tank configuration (battle_tank_tank_config) from campaign profile saves so every mission starts with full ammo and intact components.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.17.1 // ROAD DEAD-ENDS &amp; CAMPAIGN POLISH")}</span>
-            <strong>{t("Square Road Dead-Ends &amp; Campaign Map Updates")}</strong>
-            <p>{t("Kept 2-lane road dead-ends square instead of rounding them like turns, so rounded corners only appear on actual 1-lane and 2-lane bends. Updated Campaign missions 11 (Moravian Karst) and 13 (Prague Charles Bridge).")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.17.0 // HARD MODE REWARDS &amp; TIERED MEDALS")}</span>
-            <strong>{t("Tiered Career Medals, Hard Mode Bonuses &amp; Air Support Honors")}</strong>
-            <p>{t("Added +25% bonus victory credits in Hard Mode and the new Vanguard-grade Iron Will medal for clearing the entire Campaign in Hard Mode. Reworked the Service Medal system into a 29-medal hybrid with progressive Bronze, Silver, and Gold tiers (Tank Ace, Double Strike, Air Support Ace, Mine Sweeper, Demolition Crew, Flank Master, Counter-Battery, Ghost Hunter, Amphibious Assault, Fortress Guardian, Hard Mode Veteran, and Paris Survivor) alongside new single-battle honors including Sky Hammer, Inferno Tamer, and Perfect Extraction.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.16.0 // ROUNDED ROADS, BUILDING ROOFS &amp; CAMPAIGN POLISH")}</span>
-            <strong>{t("Rounded Road Turns, Unified Industrial Roofs &amp; Campaign Map Fixes")}</strong>
-            <p>{t("Added smooth rounded corners, curved curbs, and arc lane markings to 1-lane and 2-lane road turns while keeping map-edge road exits straight. Fixed directional roofs on 1-story industrial building styles so multi-tile blocks unite cleanly, updated campaign maps, and improved map editor rubble rendering and decoration clearing. Trains now also run on dead-end railroads that start at the map edge: they pull in, wait at the buffer stop and back out. Maps with several railroads send trains down each of them in turn, one at a time.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.15.1 // FASTER RENDERING &amp; LIGHTER DOWNLOADS")}</span>
-            <strong>{t("Fewer Draw Calls on Bridge Maps &amp; Compressed Models")}</strong>
-            <p>{t("Merged the many small parts of procedural bridges and the Command Base into a few meshes, cutting draw calls by up to 77% on bridge-heavy maps like Amsterdam, Paris and Remagen. Compressed the Radar, battlefield props, railway bridge and defense turret models, shrinking them by about 90% with no visible change.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.15.0 // SMOOTHER COMBAT &amp; TRACK FIX")}</span>
-            <strong>{t("Shader Prewarm, Lighter Tank Models &amp; Visible Tracks on Roads")}</strong>
-            <p>{t("Removed combat freezes by compiling every map, effect and tank shader behind the loading screen, loading Survival waves and air support models between fights instead of mid-battle, and simplifying all tank models 3-5x with no visible loss of detail. Tank tracks no longer sink into roads, sand and other ground layers.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.14.0 // 3D RADAR TIERS, BOMBER AIR DROP &amp; GARAGE")}</span>
-            <strong>{t("Blender Radar R1-R5 Models, Bomber Supply Drops &amp; Garage Layout Fix")}</strong>
-            <p>{t("Added five distinct Blender-modeled 3D Radar tiers (R1-R5) with baked PBR textures mounted on the player tank turret, cleared overlapping turret mast and center antenna geometry while preserving the left-rear antenna, updated Supply Air Drop to deploy from a strategic bomber flyby, and stabilized Garage supply card heights and MAX button sizing.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.13.0 // HQ COMMAND, RECON HUD &amp; GARAGE")}</span>
-            <strong>{t("HQ Skill Tree, Recon Targeting Optics, Radar R1-R5 &amp; Garage Redesign")}</strong>
-            <p>{t("Added rank-gated air strike unlocks in Campaign, a full-screen recon plane targeting HUD with large aircraft silhouettes, a 3-branch HQ Command skill tree upgrading air support and passive radar/optics/base HP, a new 5-tier Radar component (R1-R5) enabling through-cover enemy detection up to 10 cells, purchasable APS and ATGM modules, and a redesigned Garage with inline component upgrades, 3D stage callout lines, right-side Tank Summary telemetry, and Buy Max resupply.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.12.2 // BATTLEFIELD PROPS &amp; 3D VEHICLES")}</span>
-            <strong>{t("Realistic Civilian Cars, Burnt Wrecks &amp; Larger Sandbags")}</strong>
-            <p>{t("Replaced the placeholder car prop with three detailed Blender models (C-class sedan, SUV, and full-size commercial van) with a 20-color runtime paint pool, added three matching burnt-out car wreck props (car_wreck) weathered with soot, ash, and rust patches, and scaled up sandbag barricades for clearer battlefield visibility.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.12.1 // MOBILE EDITION &amp; HOME LAYOUT")}</span>
-            <strong>{t("Mobile Edition Cross-Links &amp; Responsive Home View")}</strong>
-            <p>{t("Added direct links to BATTLE TANK Mobile (mobile.battletank.online) in the site footer across all locales and redesigned the mobile home hero to present a clean, centered mobile launch button while preserving desktop and landscape tablet layouts.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.12.0 // BATTLEFIELD OBJECTS &amp; EDITOR")}</span>
-            <strong>{t("Railroad Infrastructure, Tactical Props &amp; 3D Map Editor Upgrades")}</strong>
-            <p>{t("Added railroad tracks, 3×3 rail curves, steel through-truss railroad bridges, animated moving railway trains with horn warnings and ramming physics, diesel locomotives, freight rail cars, shipping containers, EMP transformers with outgoing shockwave FX, sandbags, and crushable 3D props across campaign missions, backed by single-mesh GLB models, static-page clean-URL routing fixes, fuel-barrel building damage fixes, and an upgraded 3D Map Editor with 4-way rotation, fixed-footprint placement, and defense turret previews.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.11.7 // CAMPAIGN MAPS")}</span>
-            <strong>{t("Campaign Missions 01–07 Terrain &amp; Layout Refinements")}</strong>
-            <p>{t("Refined road networks, bridge crossings, modular building footprints, and tactical cover across Campaign Missions 01 through 07 (Rome Forum &amp; Colosseum, Apennine Gorge, Milan Industrial, Lake Garda Verona, Dolomites Pass, Füssen Neuschwanstein, and Innsbruck Rail Tunnel).")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.11.6 // CAMPAIGN MAPS")}</span>
-            <strong>{t("Campaign Missions 28–38 Terrain &amp; Layout Polish")}</strong>
-            <p>{t("Refined terrain layouts, bridge alignments, building styles, and shoreline coverage across Campaign Missions 28 through 38 (Versailles, Lyon Industrial, Mont Blanc, Provence Lavender, Nice Côte d'Azur, Andorra Pas de la Casa, Bardenas Reales Range, Montserrat, Barcelona Gothic &amp; Sagrada Família, Barcelona Montjuïc, and Barcelona Port).")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.11.3 // CAMPAIGN MAPS &amp; EDITOR")}</span>
-            <strong>{t("Campaign Missions 24–27 Polish &amp; Map Editor Eraser Fix")}</strong>
-            <p>{t("Refined Missions 24–27 (Brussels Cinquantenaire, Antwerp Docks, Scheldt Delta Dams, and Paris Champs-Élysées) and fixed the 3D Map Editor eraser tool so it properly removes landmarks and powerup markers on their respective tabs.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.11.2 // MAP EDITOR &amp; LANDMARKS")}</span>
-            <strong>{t("3D Landmark Rotation, Real Editor Previews &amp; Rotterdam Fix")}</strong>
-            <p>{t("Added 90-degree rotation support for 3D map landmarks and aligned the Erasmus Bridge along the canal crossing on Mission 23 (Rotterdam Europoort). The 3D Map Editor now loads real GLB landmark models, supports rotating landmarks in place, and renders real ground textures, zones, paths, and decals matching the live battlefield.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.11.0 // MAP ARCHITECTURE &amp; EDITOR")}</span>
-            <strong>{t("Unified Compact Terrain Format &amp; Map Editor Improvements")}</strong>
-            <p>{t("Migrated all 47 battlefield maps to a unified compact terrain array of rectangular regions and point entities, offloading bridge orientation and building style layout from runtime loading into a parallel bake-map validation tool. The 3D Map Editor now synchronizes modular building styles in real time, merges and auto-orients bridges across water, ice, stone, swamp, and rubble, and moves objects independently of ground surfaces and decals.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.10.0 // TACTICAL MECHANICS")}</span>
-            <strong>{t("Proximity Mine Detection &amp; Radar Markers")}</strong>
-            <p>{t("Map-placed and enemy mines now remain hidden until detected within a 3-cell radius of the player tank (through obstacles) or revealed by the Recon Drone, fading smoothly into view with a mine-detector audio ping and staying marked permanently once discovered. Player air-dropped mines remain visible immediately, and all discovered mines within radar range appear as distinct amber markers on the tactical minimap unaffected by Jammer ECM.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.9.4 // PERFORMANCE")}</span>
-            <strong>{t("Combat Frame-Pacing, AI Pathfinding &amp; Rendering Optimizations")}</strong>
-            <p>{t("Eliminated mid-combat frame spikes by removing redundant TileBatcher syncs during multi-tile explosions, pre-warming procedural rubble/crater/sand/swamp assets at sector load, staggering AI alert replanning with pooled typed-array A* pathfinding, optimizing continuous water/ice surface generation, deferring mid-combat storage writes, coalescing per-frame HUD and pointer aim updates, batching oil slick tiles with lazy fire rigs, and removing per-frame material cloning and array allocations.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.9.3 // CAMPAIGN MAPS &amp; EDITOR")}</span>
-            <strong>{t("Campaign Mission 03–14 Map Refinements &amp; 3D Editor Cursor")}</strong>
-            <p>{t("Refined surface roads, tactical cover, and encounter placements across Campaign Missions 03 through 14 (Milan, Lake Garda, Dolomites, Füssen, Innsbruck, Hohensalzburg, Wachau, Vienna Hofburg, Moravian Karst, Prague Charles Bridge, and Bohemian Forest), and elevated the 3D editor tile cursor render order.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.9.2 // HOTFIX")}</span>
-            <strong>{t("Fix Import Map Ordering on Battlefield Reload")}</strong>
-            <p>{t("Moved the Three.js import map in battlefield.html ahead of render-blocking stylesheets and scripts so modulepreload links never resolve \"three\" before the import map is registered on page reload.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.9.1 // ENGINE &amp; MAP CLEANUP")}</span>
-            <strong>{t("Frame Spike PerfMonitor &amp; Encounter Roster Derivation")}</strong>
-            <p>{t("Added an opt-in ?perf frame-spike profiler (with __perfReport() console summary) to TankGameEngine, and updated map normalization to derive enemyPool and enemyCount directly from enemies.encounters across all 38 campaign missions and 5 contract maps.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.9.0 // THE IRON ROAD")}</span>
-            <strong>{t("Iron Road Campaign Story, Briefing UI &amp; /campaign/walkthrough")}</strong>
-            <p>{t("Integrated The Iron Road narrative and recon texts across all 38 missions and 5 locales, refined the Campaign briefing layout and HOSTILE FORCES roster, moved the walkthrough guide to /campaign/walkthrough with full 7-region and 38-mission coverage, and replaced legacy region thumbnails with mission renders.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.8.0 // BATTLE ECONOMY")}</span>
-            <strong>{t("Deferred Battle Credits &amp; Loss Protection")}</strong>
-            <p>{t("Battle earnings and expenses (air support, repair drones, recon drone, and in-battle garage purchases) now use temporary battle credits and are committed to your persistent balance only on victory. Defeat, aborting a mission, or reloading restores your pre-battle balance intact.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.7.0 // CAMERA &amp; FPV")}</span>
-            <strong>{t("Discrete 90° Camera Rotation &amp; Victory Shell FPV")}</strong>
-            <p>{t("Added discrete 90-degree isometric camera rotation via Q/E keys and top HUD buttons with a synchronized camera-up radar minimap, moved Contract interactions to F, upgraded cannon shells to a 3D armor-piercing model, and enabled FPV chase camera tracking for predicted final victory shells.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.8 // HARD MODE FIX")}</span>
-            <strong>{t("Fix Hard Mode ATGM Lock on Enemy HQ")}</strong>
-            <p>{t("Fixed an issue where Enemy HQ tiles blocked line-of-sight checks to themselves, preventing ATGM launches at the Enemy HQ after clearing all enemy tanks in Hard Mode.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.7 // BALANCE TUNING")}</span>
-            <strong>{t("Tier 3–5 Chassis Mass &amp; Speed Rebalance")}</strong>
-            <p>{t("Reduced chassis mass and increased speed multipliers for CH3 Heavy Torsion, CH4 Active All-Terrain, and CH5 Grav-Hover tracks.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.6 // REPOSITORY CLEANUP")}</span>
-            <strong>{t("Isolate Experimental Showcase Reel to Feature Branch")}</strong>
-            <p>{t("Moved the experimental showcase reel and scripted engine hooks out of main into a dedicated feature branch.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.5 // 96PX ICON PADDING")}</span>
-            <strong>{t("Full-Width 96x96 Tank Icon")}</strong>
-            <p>{t("Removed horizontal inner padding from icon-96.png so the tank emblem fills the full 96x96 frame for sharper visibility in Google Search results.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.4 // FAVICON &amp; APP ICONS")}</span>
-            <strong>{t("Hybrid Tank Favicons, Transparent Search Icon &amp; Touch Icons")}</strong>
-            <p>{t("Replaced the rounded-box favicon with a transparent, high-contrast tank silhouette for browser tabs (icon.svg, favicon.ico, 48x48) and a detailed transparent tank emblem for Google Search and PWA (96x96, 192x192, 512x512), plus full-bleed maskable and Apple touch icons.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.3 // GAME DESCRIPTIONS &amp; DOCS CLEANUP")}</span>
-            <strong>{t("38-Mission Campaign, Survival &amp; Contracts Copy Alignment")}</strong>
-            <p>{t("Updated remaining outdated game descriptions (35 missions, 36x36 grid references) across the Battle City comparison page and its translations, README, demo, map registry, and achievement defaults to reflect the 38-mission 7-region campaign, 40x40 arenas, Survival modes, and all 7 Contracts.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.6.0 // AIR STRIKES, GARAGE &amp; TEST ARCHITECTURE")}</span>
-            <strong>{t("Air Strike Concurrency, Garage Rename &amp; Contract-Based Test Suite")}</strong>
-            <p>{t("Limited concurrent air strikes while keeping air drops and field repairs independent, slowed aircraft flybys, and decoupled the Tactical Recon Drone module. Renamed Hangar to Garage across the game, UI, static pages, and scripts, and refactored the test suite to verify formulas, mechanics, and invariants rather than hardcoded balance numbers or engine internals.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.5.2 // Z-FIGHTING &amp; SHIMMER FIX")}</span>
-            <strong>{t("3D Landmarks, Terrain GLBs, HQ &amp; Bridge Z-Fighting Elimination")}</strong>
-            <p>{t("Eliminated coplanar z-fighting and camera-motion shimmering across all 12 landmark GLB packs (including St. Stephen's Cathedral, Verona Arena, Colosseum, Eiffel Tower, and Barcelona Cathedral), terrain GLBs (brick, concrete, and modular buildings), procedural structures (Allied HQ, Enemy Stronghold, Concrete, Crates, Barrels, and Bridges), and landmark masonry mortar lines via fwidth antialiasing. Added scripts/check-zfighting.mjs to verify zero coplanar geometry conflicts across elements and surface combinations.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.5.1 // HARD MODE ATGM &amp; HQ RECON")}</span>
-            <strong>{t("Hard Mode ATGM Seeker, 10-Cell HQ Recon &amp; Campaign Layout Polish")}</strong>
-            <p>{t("Fixed Hard Mode ATGM targeting so missiles require a visible target at launch, fly to the target's last known position if sight is lost, re-acquire non-cloaked enemies within a 4-cell seeker radius (MISSILE.SEEK_RADIUS_CELLS), and detonate at the last known point if none are found. Added a 10-cell recon perimeter around the player's living HQ (ENEMY_VISIBILITY.HQ_RECON_RADIUS_CELLS) and refined the 3-column Campaign workspace flex sizing.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.5.0 // CAMPAIGN REGION MAPS &amp; HUD FIX")}</span>
-            <strong>{t("3-Column Campaign Theater Maps &amp; Tank Silhouette Sync Fix")}</strong>
-            <p>{t("Redesigned the Campaign page into a 3-column layout with pre-rendered tactical SVG region maps for all 7 European sectors (Italy, Alps, Bohemia & Saxony, Germany, Low Countries, France, and Pyrenees & Catalonia), interactive mission markers at real geographic coordinates, and dashed route lines alongside the mission briefing and recon photo. Fixed the bottom-left tank damage silhouette cache in the battle HUD so repaired component faults and armor panels update immediately.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.4.2 // SITE GUIDES &amp; CAMPAIGN DOCS")}</span>
-            <strong>{t("Hard Mode, Tactical Recon Drone &amp; 38-Mission Campaign Docs")}</strong>
-            <p>{t("Updated the How to Play, Destructible Terrain, Arsenal, Campaign, Walkthrough, About, and Home pages (plus all 4 localized editions) to document Hard Mode line-of-sight visibility, the Tactical Recon Drone (Key R, $1,200), and the full 38-mission Iron Road campaign.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.4.1 // EXTENDED PRELOADING &amp; MODULEPRELOAD")}</span>
-            <strong>{t("Three.js Addons, Map JSONs, Priority Audio &amp; Engine Modulepreload")}</strong>
-            <p>{t("Extended background HTTP-cache preloading on menu pages to include the Three.js GLTF/Draco/KTX2 addon module chain, all 46 map JSON files (prioritizing the selected mission), fortified enemy base defense turret GLBs, and priority combat audio files. Aligned SoundManager priority keys with actual audio assets and added modulepreload links in battlefield.html for critical engine modules.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.4.0 // PERFORMANCE &amp; FASTER BATTLEFIELD LOADING")}</span>
-            <strong>{t("Background Asset Preloading, Performance Audit Fixes &amp; Clean Mission URLs")}</strong>
-            <p>{t("Added silent low-priority HTTP-cache preloading on menu pages (Home, Campaign, Survival, and Contracts) after page load and idle to warm Three.js/Draco/Basis decoders, the player tank, terrain, and mission-specific enemy and landmark GLBs before entering Battlefield. Fixed memory leaks, reduced draw calls and CPU overhead, compressed world GLBs, and simplified Battlefield URLs to a single ?mission=campaign-01 parameter.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.3.0 // 3D CODEX LANDMARKS &amp; VISUAL OVERHAUL")}</span>
-            <strong>{t("3D Codex Landmarks Tab, Realistic Monument Lighting &amp; Unified Fallback")}</strong>
-            <p>{t("Added a dedicated LANDMARKS tab to the 3D Codex studio showcasing all 43 battlefield monuments with footprint, height, collision, and GLB pack telemetry, plus copyable text across Codex panels. Darkened overly bright stone/limestone/sandstone materials across Paris, Berlin, Versailles, Brussels, Rome, Vienna, Amsterdam, Alps, Italy, and Germany landmark packs, fixed water z-fighting on Manneken Pis, rebuilt ELYSEE_RUINED, SAGRADA_FAMILIA, BARCELONA_CATHEDRAL, MONTJUIC_CASTLE, NEUSCHWANSTEIN, and VERONA_ARENA with richer architectural detail, and replaced 40+ per-landmark code fallbacks with a single unified procedural fallback.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.2.0 // HARD MODE &amp; RECON DRONE")}</span>
-            <strong>{t("Hard Mode Line-of-Sight Visibility &amp; Tactical Recon Drone")}</strong>
-            <p>{t("Added a Hard Mode setting where enemy tanks outside your direct line of sight smoothly fade out behind obstacles while radar continues tracking nearby contacts unless jammed. Audited all terrain and structure types with an explicit blocksLineOfSight flag (structures like brick, concrete, houses, landmarks, and bases block vision; water towers, crates, barrels, and hedgehogs do not; forest limits visibility beyond 7.5m). Added the purchasable Tactical Recon Drone module (Key R / HUD button) that flies to the cursor and orbits in a 4-cell radius for 12s, revealing hidden and camouflaged enemies within 6 cells.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.1.6 // HOWITZER SHELLS &amp; MAP SUPPLY BOXES")}</span>
-            <strong>{t("155mm Howitzer Shell 3D Model &amp; 8 Supply Crates Per Map")}</strong>
-            <p>{t("Rebuilt the HOWITZER indirect-fire artillery shell with a detailed 155mm 3D model (ogive nose, brass fuze, HE warning band, copper driving band, boat-tail, and tracer glow) with parabolic arc pitch and rifled spin in both battlefield combat and the 3D Codex. Distributed 8 accessible supply BOX crates across all 39 campaign, contract, and survival maps that previously had fewer.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 4.1.0 // IRON ROAD CAMPAIGN & LANDMARKS")}</span>
-            <strong>{t("38-Mission Campaign Maps, 3D Landmark Packs, Recon UI &amp; ATGM Steering")}</strong>
-            <p>{t("Authored all 37 new Rome-to-Barcelona (The Iron Road) campaign maps, added 38 mission recon preview images, and built 7 Blender 3D landmark packs (Vienna, Amsterdam, Barcelona, Alps, Italy, Germany, and Rotterdam). Redesigned the Campaign page with an operation goal banner, clean 600×600 ISR recon view with EO-IR reticle, and larger briefing typography. Added ATGM landmark-avoidance steering and dynamic climb/dive FPV camera pitch.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.4.0 // MAP TOOLING")}</span>
-            <strong>{t("Theme-Based Map Creation Workflow &amp; Editor Map Links")}</strong>
-            <p>{t("Added a map creation workflow that turns a theme or a real place into a realistic, playable 40x40 battlefield draft with rules for road networks, buildings, water, vegetation, the war layer, and tactical routes. The dev map editor can now open any map file directly from its URL. The game no longer adds walls around the allied HQ on its own: every map now draws its HQ cover itself. Five new real-place maps are now operation contracts on the Contracts board: Charles Bridge in Prague, Brandenburg Gate in Berlin, Versailles, an assault on an enemy HQ in Brussels (with the Atomium, the Cinquantenaire arch, the Town Hall and Manneken Pis) and Remagen Bridgehead. Their story is still a placeholder, and campaign missions 1-5 are temporary placeholder fields until the campaign is rewritten.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.3.0 // MAP EDITOR &amp; TERRAIN POLISH")}</span>
-            <strong>{t("3D Dev Map Editor, Oil Chain-Ignition &amp; Terrain Fixes")}</strong>
-            <p>{t("Added a standalone 3D map editor outside the deployed game bundle for authoring 40x40 terrain layers, buildings, landmarks, decorations, and spawns. Fixed grass-to-road edge z-fighting, enabled burning oil slicks to chain-ignite adjacent layered oil cells and detonate barrels on burnout, and normalized empty ground tokens across all sector maps.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.2.0 // RADAR &amp; AIR SUPPORT")}</span>
-            <strong>{t("Tactical Satellite Radar &amp; Off-Map Aircraft Approaches")}</strong>
-            <p>{t("Redesigned the bottom-right radar with a live tactical terrain map, compass degree bezel, N/E/S/W badges, 500 m scale bar, turret FOV cone, and diamond-chevron contact markers. Strategic Bomber and AC-130 Spooky air support now fly in from outside the map perimeter and depart off-map after completing their mission.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.1.0 // CINEMATICS &amp; FPV")}</span>
-            <strong>{t("Victory Orbit Camera &amp; Missile FPV Chase Cam")}</strong>
-            <p>{t("Added a 3.2s victory cinematics sequence that zooms in on the final destroyed tank or Enemy HQ, orbits 360° around it, and triggers its explosion ~1s into the orbit before showing the results modal. Added an optional Missile FPV chase camera (HUD button and V key) with 0.75× slow motion, a 1s post-explosion hold, and tuned matte missile airframes with a bluish-scarlet nozzle exhaust.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.0.4 // MAP FIX")}</span>
-            <strong>{t("Oil Surface Under Barrels Fixed")}</strong>
-            <p>{t("Updated 26 barrel cells across 5 campaign and survival maps so barrels next to oil slicks now sit directly on oil instead of clean ground, and added a map-check script.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.0.3 // BALANCE")}</span>
-            <strong>{t("Air Support Credit Costs Rebalanced")}</strong>
-            <p>{t("Increased Air Support call costs to $3,000 for Air Strikes and Carpet Air Mines and $2,000 for Air Repair Drone and Supply Air Drop, and updated the Arsenal guide accordingly.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.0.2 // ARCHITECTURE")}</span>
-            <strong>{t("Vehicles &amp; Air Ordnance Separation")}</strong>
-            <p>{t("Organized all vehicle configs (tanks, aircraft, and repair drone) under public/src/game/vehicles/ and extracted air-dropped bombs, thermobaric missiles, and air mines into public/src/game/components/ordnance.js.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.0.1 // DOCS")}</span>
-            <strong>{t("Air Support &amp; Thermobaric Guide Updates")}</strong>
-            <p>{t("Updated the How to Play, Arsenal, Destructible Terrain, and Enemies pages (across all 5 locales) with Air Support hotkeys (5–8), call specs, and the reworked 3.5-cell thermobaric ice-melting and swamp effects.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 3.0.0 // AIR SUPPORT")}</span>
-            <strong>{t("Tactical Air Support System")}</strong>
-            <p>{t("Added a permanent Air Support HUD bar with four credit-purchased combat calls: Air Strike (high-altitude 3-bomb flyby, thermobaric missile, or 15s AC-130 Spooky orbit), Air Repair drone (+20 HP and full module restoration), Carpet Air Mines (3x3 neutral mine drop), and targeted Supply Air Drop, complete with tactical pause map panning.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.10 // CONTRACTS")}</span>
-            <strong>{t("Isolated Contracts Session Economy")}</strong>
-            <p>{t("Isolated")} <code>{t("Contracts")}</code> {t("credits from the Campaign profile: every contract now deploys with a stock Tier I tank and")} <code>{t("$500")}</code> {t("in session credits (")}<code>{t("CONTRACT_CONFIG.STARTING_CREDITS")}</code>{t("), matching Survival mode.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.9 // BUGFIX")}</span>
-            <strong>{t("Forest Canopy Flicker Fix")}</strong>
-            <p>{t("Removed unnecessary")} <code>{t("transparent: true")}</code> {t("and")} <code>{t("opacity: 0.9")}</code> {t("from batched")} <code>{t("FOREST")}</code> {t("foliage materials to eliminate instanced depth-sorting flicker across dense forest clusters.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.8 // SEO")}</span>
-            <strong>{t("Expanded Multilingual About Page &amp; FAQ Schema")}</strong>
-            <p>{t("Expanded the")} <code>{t("/about")}</code> {t("page across all five locales (")}<code>{t("en")}</code>{t(",")} <code>{t("es")}</code>{t(",")} <code>{t("pt-br")}</code>{t(",")} <code>{t("de")}</code>{t(",")} <code>{t("fr")}</code>{t(") with game mode breakdowns, zero-friction browser play copy, a 4-question FAQ section, and")} <code>{t("FAQPage")}</code> {t("JSON-LD.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.7 // BUGFIX")}</span>
-            <strong>{t("Flamethrower Pathing &amp; Medal Accuracy Fixes")}</strong>
-            <p>{t("Prevented")} <code>{t("FLAMETHROWER")}</code> {t("tanks from stalling on")} <code>{t("breachTarget")}</code> {t("obstacles when the player is beyond flame range, restricted their breaching to")} <code>{t("BOXES")}</code>{t(", passed explosion hit aspect for")} <code>{t("flank_master")}</code> {t("and")} <code>{t("exploit_the_gap")}</code>{t(", fixed")} <code>{t("STEALTH")}</code> {t("stationary detection for")} <code>{t("ghost_hunter")}</code>{t(", and aligned")} <code>{t("hydra_dodger")}</code> {t("and")} <code>{t("titan_breaker")}</code> {t("with")} <code>{t("mammoth_slayer")}</code>{t(".")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.6 // BUGFIX")}</span>
-            <strong>{t("Enemy Class Normalization in Medal Tracker")}</strong>
-            <p>{t("Fixed an")} <code>{t("enemyClass")}</code> {t("case mismatch in")} <code>{t("createBattleMedalTracker")}</code> {t("where runtime")} <code>{t("EnemyClass")}</code> {t("identifiers (such as")} <code>{t("bossMammoth")}</code>{t(",")} <code>{t("bossHydra")}</code>{t(",")} <code>{t("bossTitan")}</code>{t(", and")} <code>{t("sapper")}</code>{t(") did not match uppercase medal keys, blocking boss and class-specific medals and kill XP.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.5 // BUGFIX")}</span>
-            <strong>{t("Mammoth Slayer Medal Fix")}</strong>
-            <p>{t("Removed the")} <code>{t("isVictory")}</code> {t("requirement from the")} <code>{t("mammoth_slayer")}</code> {t("medal so defeating")} <code>{t("BOSS_MAMMOTH")}</code> {t("awards the medal regardless of battle outcome, and updated its description across all locales.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.4 // TOOLING")}</span>
-            <strong>{t("Migration to pnpm")}</strong>
-            <p>{t("Migrated repository package management from npm to pnpm (v12.21.0) with")} <code>{t("pnpm-lock.yaml")}</code>{t(",")} <code>{t("pnpm-workspace.yaml")}</code>{t(", and updated build, deploy, and git hook scripts.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.3 // BALANCE")}</span>
-            <strong>{t("Frame-Scaled Repair Kits &amp; Mission 35 Air Drops")}</strong>
-            <p>{t("Scaled maximum RM-1 Field Repair Kit and emergency repair kit charges from 1 to 5 based on Frame tier (F1–F5), reduced RM-1 cooldown by ~30% (45s to 32s), and added 5 repair kit charges to Mission 35 air drops.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.2 // BUGFIX")}</span>
-            <strong>{t("JAMMER ECM Fix")}</strong>
-            <p>{t("Fixed an enemy class case mismatch in")} <code>{t("hasJammerModule")}</code> {t("that prevented")} <code>{t("JAMMER")}</code> {t("tanks from triggering 20-cell radar interference and 5-cell APS / ATGM disruption in live battles, preserved enemy")} <code>{t("loadout")}</code> {t("on spawn, and fixed the same class comparison in battle medal tracking.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.1 // SEO")}</span>
-            <strong>{t("Search-Friendly Page Copy")}</strong>
-            <p>{t("Reworded the home page and the Battle City comparison page in all five languages to match how players search for free online tank games, added a Chromebook answer to the FAQ and a short tagline under the home page title.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.3.0 // FRANÇAIS")}</span>
-            <strong>{t("French (fr) Localization")}</strong>
-            <p>{t("Added full French (fr) support across the battlefield interface (HUD, Garage, medals, settings, banners, and mission briefings) and all 15 localized static pages under")} <code>{t("/fr/")}</code> {t("with")} <code>{t("hreflang")}</code> {t("links and sitemap entries.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.2.0 // DEUTSCH")}</span>
-            <strong>{t("German (de) Localization")}</strong>
-            <p>{t("Added full German (de) support across the battlefield interface (HUD, Garage, medals, settings, banners, and mission briefings) and all 15 localized static pages under")} <code>{t("/de/")}</code> {t("with")} <code>{t("hreflang")}</code> {t("links and sitemap entries.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.1.0 // PORTUGUÊS (BRASIL)")}</span>
-            <strong>{t("Brazilian Portuguese (pt-BR) Localization")}</strong>
-            <p>{t("Added full Brazilian Portuguese (pt-BR) support across the battlefield interface (HUD, Garage, medals, settings, banners, and mission briefings) and all 15 localized static pages under")} <code>{t("/pt-br/")}</code> {t("with BCP 47")} <code>{t("pt-BR")}</code> {t("hreflang links and sitemap entries.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 2.0.0 // ASTRO SITE")}</span>
-            <strong>{t("Static Pages Built with Astro")}</strong>
-            <p>{t("All guide, mode and info pages, in English and Spanish, are now rendered at build time by Astro from one shared layout, footer and page source per page. URLs, text, meta tags and structured data stay the same, and the game itself still runs as plain ES modules with no bundler.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.31.0 // LANGUAGE MENU")}</span>
-            <strong>{t("EN / ES Language Dropdown")}</strong>
-            <p>{t("The footer language switcher is now a dropdown menu with English and Spanish options that opens the same page in the chosen language and highlights the current one. The Language setting in Settings is now a select list instead of a cycle button.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.30.0 // FULL SPANISH SITE")}</span>
-            <strong>{t("All Game Modes, Guides &amp; Info Pages in Spanish")}</strong>
-            <p>{t("Added Spanish versions under")} <code>{t("/es/")}</code> {t("for 13 more pages:")} <a href={h("./es/campaign")}>{t("Campaign")}</a>, <a href={h("./es/survival")}>{t("Survival")}</a>, <a href={h("./es/contracts")}>{t("Contracts")}</a>, <a href={h("./es/how-to-play")}>{t("How to Play")}</a>, <a href={h("./es/campaign/walkthrough")}>{t("Walkthrough")}</a>, <a href={h("./es/arsenal")}>{t("Arsenal")}</a>, <a href={h("./es/destructible-terrain")}>{t("Destructible Terrain")}</a>, <a href={h("./es/games-like-battle-city")}>{t("Games Like Battle City")}</a>, <a href={h("./es/tech")}>{t("Under the Hood")}</a>, <a href={h("./es/about")}>{t("About")}</a>, <a href={h("./es/privacy-policy")}>{t("Privacy Policy")}</a>, <a href={h("./es/terms")}>{t("Terms")}</a> {t("and")} <a href={h("./es/contact")}>{t("Contact")}</a>{t(", complete with")} <code>{t("hreflang")}</code> {t("links and sitemap entries.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.29.2 // LANGUAGE SWITCHER &amp; SITEMAP")}</span>
-            <strong>{t("Highlighted Footer Language Toggle &amp; Sitemap Hreflang Links")}</strong>
-            <p>{t("Styled the footer language switcher with an amber tactical badge and globe icon so it stands out from regular links, and added")} <code>{t("xhtml:link")}</code> <code>{t("hreflang")}</code> {t("alternates for the English and Spanish page pairs in")} <code>{t("sitemap.xml")}</code>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.29.1 // FOOTER CLEANUP")}</span>
-            <strong>{t("Removed Armored Footer Bracket Decoration")}</strong>
-            <p>{t("Removed the decorative")} <code>{t(".armored-footer-bracket")}</code> {t("element and its CSS rules across all public pages for a cleaner footer bar.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.29.0 // SPANISH LANGUAGE")}</span>
-            <strong>{t("Play BATTLE TANK in Spanish")}</strong>
-            <p>{t("The whole battlefield interface is now available in Spanish: HUD, Garage, pause and result screens, medals, status banners, tank and component names, and mission briefings shown in battle. Choose the language in Settings, or open the new Spanish")} <a href={h("./es/")}>{t("home page")}</a> {t("and")} <a href={h("./es/enemies")}>{t("enemy guide")}</a>{t(". The game remembers your choice, and every other page stays in English.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.28.0 // MARKDOWN FOR AI AGENTS")}</span>
-            <strong>{t("Markdown Copies of Every Page &amp; Full-Site llms-full.txt")}</strong>
-            <p>{t("Every public page now has a clean Markdown copy for AI assistants and agents: add")} <code>{t(".md")}</code> {t("to its address (the home page is")} <code>{t("/index.md")}</code>{t("). Each page links its copy,")} <code>{t("llms.txt")}</code> {t("now points to the Markdown versions, and the new")} <code>{t("llms-full.txt")}</code> {t("holds the whole site in one file. The copies are generated from the pages on every release, so they always match the site.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.27.0 // NEW GUIDES &amp; TERMS OF SERVICE")}</span>
-            <strong>{t("Destructible Terrain Guide, Battle City Comparison, Tech Page &amp; Terms")}</strong>
-            <p>{t("Added four new pages: a")} <a href={h("./destructible-terrain")}>{t("Destructible Terrain guide")}</a> {t("covering every wall, surface and explosive object;")} <a href={h("./games-like-battle-city")}>{t("Games Like Battle City")}</a>{t(", comparing BATTLE TANK with the 1985 arcade classic;")} <a href={h("./tech")}>{t("Under the Hood")}</a>{t(", explaining the Three.js and WebGL engine; and")} <a href={h("./terms")}>{t("Terms of Service")}</a>{t(". Every page footer now links to all guides. The game is now described as \"inspired by Battle City\" instead of a remake, and between-mission ad breaks are limited to one every 120 seconds.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.26.2 // SEO PAGE METADATA &amp; HOME FAQ")}</span>
-            <strong>{t("Search-Friendly Page Titles, Home Page FAQ &amp; Richer Structured Data")}</strong>
-            <p>{t("Rewrote the home page title, description and social cards around 3D isometric Battle City-style tank combat, co-typed its JSON-LD as")} <code>{t("VideoGame")}</code> + <code>{t("WebApplication")}</code>{t(", and added an 8-question FAQ with matching")} <code>{t("FAQPage")}</code> {t("markup. Campaign, Survival, Contracts, Arsenal, Enemies and How to Play now each have their own focused title, description, heading, intro line and image descriptions.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.26.0 // PASSIVE JAMMER ECM REWORK")}</span>
-            <strong>{t("Continuous 20-Cell Radar Interference &amp; 5-Cell APS / ATGM Disruption")}</strong>
-            <p>{t("Reworked the")} <code>{t("JAMMER")}</code> {t("module into a continuously active passive ECM system: within 20 cells it scrambles the player's radar (hiding 50% of real contacts and injecting 50% false blips), and within 5 cells it disables player APS interception, blocks ATGM launch, and makes in-flight player ATGMs lose lock and fly straight to a random impact point up to 3 cells ahead. The Jammer now screens allies from 3-5 cells in timed runs and withdraws out of sight between them. Removed the legacy periodic jammer pulse ability.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.25.2 // AIRDROP LANDING VALIDATION &amp; MID-FLIGHT DRIFT")}</span>
-            <strong>{t("Prevent AirDrop Crates from Landing on Occupied Cells &amp; Shift Target Mid-Flight")}</strong>
-            <p>{t("Updated")} <code>{t("PowerupsController")}</code> {t("and")} <code>{t("engineerSupport")}</code> {t("so parachute AirDrops avoid live turrets, burning tiles, mines, pickups, tanks, and newly built")} <code>{t("BRICK")}</code> {t("walls, allow landing on")} <code>{t("GRASS")}</code> {t("and")} <code>{t("STONE")}</code>{t(", and smoothly drift to the nearest clear cell if their target becomes occupied during descent.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.25.1 // FOREST GROUND ZONE DECORATION FIX")}</span>
-            <strong>{t("Paint Zone Surfaces Under FOREST &amp; Decoration Tiles on GROUND")}</strong>
-            <p>{t("Fixed")} <code>{t("decorationCellAllowed")}</code> {t("and")} <code>{t("paintDecoration")}</code> {t("in")} <code>{t("decoration.js")}</code> {t("and")} <code>{t("urban-ground.js")}</code> {t("to check")} <code>{t("surfaceGrid")}</code> {t("instead of the top-layer")} <code>{t("grid")}</code>{t(", preventing light-gray unmasked squares from appearing beneath")} <code>{t("FOREST")}</code> {t("clusters inside asphalt, concrete, and gravel decoration zones.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.25.0 // LAYERED TERRAIN, SURFACE &amp; OBJECT ARCHITECTURE")}</span>
-            <strong>{t("Separated Surface, Decoration, Facility &amp; Wall Layers, Removed SPAWNER &amp; Migrated All Maps")}</strong>
-            <p>{t("Reworked arena cells into explicit")} <code>{t("surface")}</code> (<code>{t("GROUND")}</code>, <code>{t("ROAD")}</code>, <code>{t("GRASS")}</code>, <code>{t("STONE")}</code>, <code>{t("SAND")}</code>, <code>{t("WATER")}</code>, <code>{t("ICE")}</code>, <code>{t("SWAMP")}</code>, <code>{t("OIL_SLICK")}</code>{t(") and primary object (")}<code>{t("decoration")}</code>, <code>{t("facility")}</code>, <code>{t("wall")}</code>{t(") layers with placement compatibility checks (")}<code>{t("layers.js")}</code>, <code>{t("surfaces.js")}</code>{t("). New")} <code>{t("STONE")}</code> {t("rocky ground caps tracked hulls at 1.5 cells/s (CH4 / CH5 / hover immune). Removed hardcoded soil decals under")} <code>{t("FOREST")}</code> {t("trees (grass and stone patches are instanced), completely removed legacy")} <code>{t("SPAWNER")}</code> {t("pads (enemies enter through each map's")} <code>{t("enemies.entrances")}</code>{t("), enabled wave-like forest fire spread, and migrated all 39 maps to dual")} <code>{t("surfaceLayout")}</code> + <code>{t("objectLayout")}</code> {t("grids. Tank traction now combines both layers from the surface catalog for the player and enemies (a crater on a road keeps part of the road bonus); craters keep the road or grass beneath them, and exploded barrels no longer leave invisible obstacles.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.24.1 // BURNING OIL SPREAD TO FOREST &amp; BUILDING DAMAGE")}</span>
-            <strong>{t("Burning Oil Slicks Ignite Adjacent Forests &amp; Damage Neighboring Buildings")}</strong>
-            <p>{t("Updated")} <code>{t("TerrainDestructionController.updateBurningOil")}</code> {t("so burning")} <code>{t("OIL_SLICK")}</code> {t("tiles ignite orthogonally adjacent")} <code>{t("FOREST")}</code> {t("cells after flashover and deal periodic fire damage (4 HP/s) to neighboring")} <code>{t("HOUSE_1")}</code> {t("and")} <code>{t("HOUSE_2")}</code> {t("buildings.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.24.0 // VOLATILE OIL SLICK INFERNO, IGNITION &amp; MAP DISTRIBUTION")}</span>
-            <strong>{t("3D Burning Oil Slick Inferno, Full Ignition Triggers &amp; Map-Wide Oil Placement")}</strong>
-            <p>{t("Overhauled burning")} <code>{t("OIL_SLICK")}</code> {t("visuals with a 3D animated fire-bed, 6 flickering flame tongues, boiling oil rings, and multi-layered fire, spark, and black smoke particles (")}<code>{t("models.js")}</code>, <code>{t("fx-system.js")}</code>{t(", and 3D Codex). Added chain ignition across adjacent oil tiles, ignition from destroyed tanks, thermobaric blasts, burning forests, and tank-hitting shells, fixed per-frame fire DoT screen-shake/audio spam, and placed 290 new")} <code>{t("OIL_SLICK")}</code> {t("tiles across all 39 campaign, contract, and survival maps.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.8 // TABLET TOUCH CONTROLS AUTO-DETECTION REFINEMENT")}</span>
-            <strong>{t("Prevent Tablet Touch Controls from Auto-Activating on Desktop Resolutions &amp; Mouse Input")}</strong>
-            <p>{t("Refined")} <code>{t("isTouchCapable()")}</code> {t("and")} <code>{t("isMobileOrTabletDevice()")}</code> {t("to exclude desktop viewports wider than 1366px and desktop touch/stylus laptops with a fine primary pointer, and updated")} <code>{t("main.js")}</code> {t("to sync touch controls on viewport resize and hide them on mouse interaction in")} <code>{t("auto")}</code> {t("mode.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.7 // PRODUCTION HOSTNAME GATE FOR GTM &amp; ADSENSE")}</span>
-            <strong>{t("Gate Google Tag Manager &amp; AdSense Script Loading to Production Domain Only")}</strong>
-            <p>{t("Restricted Google Tag Manager (")}<code>{t("gtm.js")}</code>{t(") and Google AdSense (")}<code>{t("adsbygoogle.js")}</code>{t(") script loading across all HTML pages strictly to the production hostname (")}<code>{t("battletank.online")}</code>{t("), preventing analytics and ad requests on preview deployments and localhost, and simplified the Itch.io build script in")} <code>{t("scripts/build-itch.mjs")}</code>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.6 // ANALYTICS TELEMETRY, INTERNAL TRAFFIC FLAG &amp; FPS SAMPLING")}</span>
-            <strong>{t("Refined GA4 Telemetry, Internal Traffic Filter, Average FPS Sampling &amp; Campaign Progress Property")}</strong>
-            <p>{t("Added")} <code>{t("?internal=1")}</code> {t("developer traffic tagging across all HTML pages, removed duplicate manual")} <code>{t("page_view")}</code> {t("dispatches in favor of native Google Tag tracking, and added")} <code>{t("game_ready")}</code> {t("load timing, combat")} <code>{t("fps_avg")}</code> {t("sampling,")} <code>{t("max_mission")}</code> {t("user properties, and pre-navigation")} <code>{t("mission_abort")}</code> {t("settlement.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.5 // SEO METADATA &amp; DEPLOY SITEMAP REFRESH")}</span>
-            <strong>{t("Updated Home Page SEO Metadata &amp; Automated Sitemap / JSON-LD Version Sync on Deploy")}</strong>
-            <p>{t("Refined the home page title, meta description, Open Graph, Twitter Card, and JSON-LD metadata in")} <code>{t("index.html")}</code>{t(", and updated")} <code>{t("scripts/deploy.mjs")}</code> {t("to automatically sync each sitemap URL's")} <code>{t("&lt;lastmod&gt;")}</code> {t("date from Git history and the home page JSON-LD")} <code>{t("softwareVersion")}</code> {t("from")} <code>{t("package.json")}</code> {t("during deployment.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.4 // HOME, CAMPAIGN, CONTRACTS &amp; SURVIVAL BRIEFING SECTIONS")}</span>
-            <strong>{t("Scrollable Mode Briefings &amp; Overview Sections on Home, Campaign, Contracts &amp; Survival Pages")}</strong>
-            <p>{t("Added scrollable mode overview and rules briefings to")} <code>{t("index.html")}</code>, <code>{t("campaign.html")}</code>, <code>{t("contracts.html")}</code>{t(", and")} <code>{t("survival.html")}</code> {t("along with responsive")} <code>{t(".page-briefing")}</code> {t("layout rules in")} <code>{t("src/index.css")}</code>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.3 // BURNING FOREST ENEMY KILL FIX")}</span>
-            <strong>{t("Fix Enemy Tank Freezing &amp; Becoming Invulnerable When Killed by Burning Forest")}</strong>
-            <p>{t("Fixed a bug in")} <code>{t("ForestFireController.update")}</code> {t("where direct subtraction from")} <code>{t("enemy.hp")}</code> {t("before calling")} <code>{t("damageEnemy")}</code> {t("caused enemies killed by burning forest to hit the")} <code>{t("enemy.hp &lt;= DURABILITY.ZERO_HP")}</code> {t("early return in")} <code>{t("damageEnemy")}</code>{t(", leaving an immobile, invulnerable wreck on the burned-out")} <code>{t("SAND")}</code> {t("tile.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.2 // ENEMY HQ SIEGE RESUPPLY AIR DROP")}</span>
-            <strong>{t("Automatic Air Drop Near Enemy HQ After All Enemy Tanks Are Cleared")}</strong>
-            <p>{t("On maps with a fortified Enemy Base (")}<code>{t("ENEMY_BASE")}</code>{t("), eliminating all enemy tanks while the Enemy HQ is still standing now automatically dispatches a parachute resupply Air Drop onto a passable cell 2–6 tiles from the Enemy HQ so the player can finish demolishing the stronghold without driving back to the Allied Base.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.1 // 3D CODEX BUILDING &amp; RUBBLE INSPECTOR")}</span>
-            <strong>{t("1-Story &amp; 2-Story Modular Buildings &amp; Rubble Added to 3D Codex")}</strong>
-            <p>{t("Added")} <code>{t("HOUSE_1")}</code> {t("(1-Story Modular Building),")} <code>{t("HOUSE_2")}</code> {t("(2-Story Modular Building), and")} <code>{t("RUBBLE")}</code> {t("(Concrete Building Rubble) to")} <code>{t("SURFACE_CATALOG")}</code> {t("and the 3D Codex studio. Includes an interactive Building Configurator to inspect all 8 residential styles (Iteration 1), all 4 industrial/warehouse/office styles (Iteration 2), and every progressive destruction stage down to collapsed rubble, plus live")} <code>{t("SPACE")}</code> {t("/ Test Fire demolition effects.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.23.0 // INDUSTRIAL, WAREHOUSE &amp; OFFICE BUILDINGS ACROSS ALL THEMES")}</span>
-            <strong>{t("New 1–2 Story Industrial, Warehouse &amp; Office Buildings &amp; Theme-Based Map Distribution")}</strong>
-            <p>{t("Expanded the modular building system (")}<code>{t("public/models/terrain/buildings.glb")}</code>{t(") with 4 new 1-story and 4 new 2-story industrial, warehouse, and office building styles (windowless corrugated steel warehouses, sawtooth brick factories, barrel-arch supply depots, heavy industrial plants, and high-bay logistics hubs alongside windowed site, curtain-wall, and administrative offices). Added buildings across all sector themes with theme-specific residential vs. industrial/office proportions:")} <code>{t("forest")}</code> (50%/50%), <code>{t("desert")}</code> (25%/75%), <code>{t("coast")}</code> (75%/25%), <code>{t("alpine")}</code> (50%/50%), <code>{t("industrial")}</code> {t("(25%/75%), and")} <code>{t("capital")}</code> (75%/25%).</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.22.5 // CONCRETE DAMAGE TINT FIX")}</span>
-            <strong>{t("Darkened Concrete Damage Ramp Matching Intact Concrete Tint")}</strong>
-            <p>{t("Aligned the per-hit damage darkening ramp in")} <code>{t("updateConcreteBlockDamage")}</code> {t("and procedural concrete materials with the intact")} <code>{t("CONCRETE")}</code> {t("base color (")}<code>0x8c96a3</code>{t(") so damaged concrete blocks progressively darken on hit instead of jumping to a legacy lighter shade.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.22.4 // ENEMY UPDATE LOOP CRASH FIX &amp; AUDIO AUTOPLAY GUARD")}</span>
-            <strong>{t("Multi-Kill Enemy Iteration Fix &amp; User-Gesture AudioContext Unlock")}</strong>
-            <p>{t("Fixed a runtime freeze in")} <code>{t("EnemyAiController.updateEnemies")}</code> {t("and explosion/hazard damage loops when a barrel detonation or contact warhead eliminated multiple enemies during a single iteration. Deferred")} <code>{t("AudioContext")}</code> {t("initialization until the first user gesture on the page to prevent browser autoplay console warnings while automatically starting the diesel engine loop on first input.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.22.3 // CH4 &amp; CH5 WATER TRAVERSAL BALANCE")}</span>
-            <strong>{t("CH4 Water Speed Penalty &amp; CH5 Full-Speed Amphibious Hover")}</strong>
-            <p>{t("Differentiated amphibious chassis water traversal:")} <code>{t("CH4 Active All-Terrain Tracks")}</code> {t("now crosses deep")} <code>{t("WATER")}</code> {t("at 60% speed while retaining full-speed traction across ice, sand, swamp, craters, and oil slicks, whereas")} <code>{t("CH5 Grav-Hover Hybrid")}</code> {t("glides across water at full speed with zero penalty.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.22.2 // CONTINUOUS BASE REPAIR &amp; REARM IN GARAGE")}</span>
-            <strong>{t("Base Repair &amp; Ammo Rearming Continue Inside Garage")}</strong>
-            <p>{t("Allied base hull, subsystem, and armor panel repairs as well as cannon shell rearming (up to")} <code>{t("BASE_REARM_CAP")}</code>{t(") now continue at their normal pace while the player is inside the base garage, keeping combat units and projectiles paused.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.22.1 // COMBAT HUD READABILITY &amp; URBAN BLOCKS")}</span>
-            <strong>{t("Larger Tactical HUD Panels &amp; Split Oversized City Buildings")}</strong>
-            <p>{t("Redesigned the top-left sector telemetry card (")}<code>{t("HOSTILES")}</code>, <code>{t("CREDITS")}</code>, <code>{t("CITADEL")}</code>{t(") and bottom HUD panels (")}<code>{t("HULL HP")}</code>{t(", weapon reload, and uniform")} <code>{t("REPAIR")}</code> / <code>{t("SMOKE")}</code> / <code>{t("ATGM")}</code> / <code>{t("APS")}</code> {t("module tiles) with larger typography, progress bars, and high-contrast pure-CSS state styling. Rewrote 22 campaign, contract, and survival maps to split 143 oversized building clusters into smaller houses (&le; 3&times;3) separated by 1-cell alleys.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.22.0 // HYBRID 1–2 STORY BUILDINGS, RUBBLE &amp; LOFTED MISSILES")}</span>
-            <strong>{t("Modular 1–2 Story City Buildings, Persistent Rubble &amp; Top-Attack Missiles")}</strong>
-            <p>{t("Added a Blender-built modular building system (")}<code>{t("public/models/terrain/buildings.glb")}</code>{t(") with 8 1-story and 8 2-story facade styles sharing a single 1024&times;1024 atlas and ORM map; 2&times;2+")} <code>{t("BRICK")}</code> {t("and")} <code>{t("CONCRETE")}</code> {t("clusters form cohesive multi-tile buildings with 5 (1-story) and 7 (2-story) destruction stages while 1-tile walls remain classic blocks. Destroyed buildings leave persistent")} <code>{t("RUBBLE")}</code> {t("that slows all non-boss tanks until cleared by")} <code>{t("DOZER_BLADE")}</code> {t("or heavy HE blasts, and player ATGMs now climb above rooftops before diving steeply onto targets.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.21.4 // MISSION 35 SUPPLY CRATES")}</span>
-            <strong>{t("More Destructible Supply Crates in Mission 35")}</strong>
-            <p>{t("Increased destructible supply crate (")}<code>{t("BOXES")}</code>{t(") count in Mission 35 (")}<code>{t("Vanguard Dawn")}</code>{t(") by over 30% (from 8 to 11 crates) across balanced courtyard positions.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.21.3 // MISSION 35 AIR DROP TIMING")}</span>
-            <strong>{t("Progress-Triggered Air Drops Before Boss Waves")}</strong>
-            <p>{t("Added optional battle-progress triggers (")}<code>{t("progress")}</code>{t(") to Air Drop configurations and updated Mission 35 to deploy 5 Air Drops — an early opening drop plus one ahead of each of the 4 Sector Boss stages.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.21.2 // ENGINE DISPOSAL, UI, OIL VFX &amp; CODEX FIXES")}</span>
-            <strong>{t("Memory Leak Fixes, Multi-Layered Oil Fire VFX &amp; HUD Optimization")}</strong>
-            <p>{t("Disposed remaining Three.js GPU buffers, ground decals, aim reticle, FX pools, turret fallback rigs, and ModelFactory caches on teardown; prevented duplicate modal listeners and stuck touch controls; restored SPA top compass mounting and Codex UI styles; removed dead achievement modal code and unused CSS; eliminated per-tick reload DOM thrashing in the battle HUD; and upgraded burning oil slicks with multi-layered fire, soot smoke, and embers.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.21.1 // AIR DROP GROUNDING &amp; MISSION 35 BOSS PACING")}</span>
-            <strong>{t("Grounded Air Drop Crates &amp; 4-Stage Boss Sequence")}</strong>
-            <p>{t("Grounded landed Air Drop supply crates so they sit stationary on the terrain instead of hovering and spinning, fixed")} <code>{t("bossSequence")}</code> {t("progression to count destroyed enemies rather than merely spawned ones, and split Mission 35's boss sequence into 4 separate single-boss stages (")}<code>{t("BOSS_MAMMOTH")}</code>, <code>{t("BOSS_HYDRA")}</code>, <code>{t("BOSS_INFERNO")}</code>, <code>{t("BOSS_TITAN")}</code>).</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.21.0 // PARACHUTE AIR DROPS &amp; MISSION 35 BALANCE")}</span>
-            <strong>{t("Configurable Parachute Air Drops, Boss Drops &amp; Pacing")}</strong>
-            <p>{t("Added a Blender-built 3D parachute Air Drop supply crate (")}<code>{t("public/models/air_drop.glb")}</code>{t(") with per-drop percentage configuration (")}<code>{t("airDrop")}</code> {t("array in map JSONs), increased Sector Boss kill bounties, guaranteed 3 power-up drops per defeated boss, and distributed")} <code>{t("bossSequence")}</code> {t("stages evenly across the enemy pool in Mission 35.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.20.0 // MEDALS &amp; MILITARY RANKS")}</span>
-            <strong>{t("Graded Service Medals, Rank Ladder &amp; Medal Case")}</strong>
-            <p>{t("Introduced a 20-medal tactical honors system across four grades (")}<strong>{t("Bronze")}</strong>, <strong>{t("Silver")}</strong>, <strong>{t("Gold")}</strong>{t(", and")} <strong>{t("Vanguard")}</strong>{t("), a 10-tier military rank progression driven by Service XP and medal gates, live battle telemetry tracking, an updated debriefing Service Medals &amp; Rank summary, and a")} <strong>{t("Medal Case")}</strong> {t("modal accessible from the site menu.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.19.0 // SETTINGS PROGRESS RESET")}</span>
-            <strong>{t("Reset Progress Option in Settings")}</strong>
-            <p>{t("Added a two-step")} <strong>{t("Reset Progress")}</strong> {t("control inside the Settings modal to clear campaign missions, credits, tank upgrades, survival records, contracts, and medals on the device while preserving audio, graphics, camera, and touch preferences.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.6 // HOME MODE CARDS REDESIGN")}</span>
-            <strong>{t("Cleaner Mode Deck &amp; Crisp Bordered Plates")}</strong>
-            <p>{t("Streamlined the home page")} <code>{t("command-modes-deck")}</code> {t("cards with concise copy, distinct per-mode accent stripes, and clean rounded borders without")} <code>{t("clip-path")}</code> {t("border clipping.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.5 // LEGACY CLASS CLEANUP")}</span>
-            <strong>{t("Finalized Removal of")} <code>{t("bg-[#0B1120]")}</code> {t("&amp; Tailwind Leftovers")}</strong>
-            <p>{t("Removed remaining")} <code>{t("bg-[#0B1120]")}</code> {t("and legacy Tailwind utility classes across all")} <code>{t("public/*.html")}</code> {t("pages,")} <code>{t("codex/index.html")}</code>{t(", and")} <code>{t("demo.html")}</code>{t(", and trimmed")} <code>.p-6</code> {t("and")} <code>{t(".font-semibold")}</code> {t("from")} <code>{t("public/src/index.css")}</code>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.4 // CSS &amp; MARKUP CLEANUP")}</span>
-            <strong>{t("Removed Unused CSS Rules &amp; Legacy HTML Classes")}</strong>
-            <p>{t("Cleaned up unused Tailwind utility classes and legacy component styles across")} <code>{t("public/src/index.css")}</code> {t("(384 lines removed) and")} <code>{t("public/*.html")}</code>{t(", and updated")} <code>{t("404.html")}</code> {t("to use the native")} <code>{t("menu-page")}</code> {t("design system.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.3 // LLM DISCOVERABILITY &amp; 404 PAGE")}</span>
-            <strong>{t("Added")} <code>{t("llms.txt")}</code> {t("&amp; Dedicated")} <code>{t("404.html")}</code></strong>
-            <p>{t("Added")} <code>{t("public/llms.txt")}</code> {t("with structured game documentation and canonical links for AI crawlers and LLMs, and added a themed")} <code>{t("public/404.html")}</code> {t("so missing routes (including")} <code>{t("/.well-known/ard.json")}</code>{t(") return a proper HTTP")} <code>404</code> {t("instead of falling back to")} <code>{t("index.html")}</code>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.2 // SEO CLEAN URLS &amp; GUIDE LAYOUT FIX")}</span>
-            <strong>{t("Clean Internal Links, Local Clean URLs &amp; Compact Guide Cards")}</strong>
-            <p>{t("Updated all internal navigation and footer links to canonical clean URLs without")} <code>{t(".html")}</code> {t("(while preserving")} <code>{t(".html")}</code> {t("links in itch.io builds), enabled")} <code>{t("cleanUrls")}</code> {t("in")} <code>{t("public/serve.json")}</code> {t("for local dev, and fixed scrollable guide page centering, padding, hero banner height, and compact 3-column card sizing.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.1 // SCOUT TUNING &amp; TERRAIN POLISH")}</span>
-            <strong>{t("Scout Speed Tuning, Darker Concrete &amp; Grounded Explosive Barrels")}</strong>
-            <p>{t("Tuned")} <code>{t("SCOUT")}</code> {t("base mass (")}<code>11</code>{t(", total")} <code>74</code>{t(") to reduce movement speed by ~10% and smooth hull turning, darkened the")} <code>{t("CONCRETE")}</code> {t("block base tint to")} <code>0x8c96a3</code>{t(", and removed the square pad under explosive barrels so they sit directly on the underlying ground surface.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.18.0 // SURVIVAL FORTIFICATION &amp; DIRECTIONAL WAVES")}</span>
-            <strong>{t("Chicane HQ Fortress, Clockwise Wave Assaults, Border Spawning &amp; Full HQ Rearm")}</strong>
-            <p>{t("Upgraded")} <em>{t("Paris: Last Stand")}</em> {t("with a double-ring concrete chicane fortress around the Élysée HQ that blocks direct external fire, moved nearby mines to outer approaches, removed in-map spawner pads so enemies enter from outside map bounds, rotated wave assaults clockwise (")}<code>{t("north")}</code> → <code>{t("east")}</code> → <code>{t("south")}</code> → <code>{t("west")}</code>{t(") with HUD direction indicators, and enabled Survival HQ shell replenishment up to full ammo capacity at 2× speed.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.17.2 // UNIFIED SEINE STONE BRIDGES")}</span>
-            <strong>{t("Continuous Procedural Stone Bridges in Paris Survival")}</strong>
-            <p>{t("Replaced per-cell")} <code>{t("BRIDGE_DECK")}</code> {t("segments with unified procedural stone bridges (")}<code>{t("LandmarkModels.createBridge")}</code>{t(") spanning each rectangular run of bridge cells over the Seine in")} <em>{t("Paris: Last Stand")}</em>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.17.1 // SURVIVAL WAVE BANNER FIX")}</span>
-            <strong>{t("Opaque Background &amp; Bottom Positioning for Next-Wave Banner")}</strong>
-            <p>{t("Added the missing")} <code>{t(".bottom-24")}</code> {t("and")} <code>{t(".bg-slate-950/95")}</code> {t("CSS rules in")} <code>{t("index.css")}</code> {t("and aligned the Survival intermission")} <code>{t("NEXT: WAVE")}</code> {t("banner in")} <code>{t("contract-hud.js")}</code> {t("with")} <code>{t("bg-[#0B0F17]/95")}</code> {t("so it renders with an opaque backdrop above the bottom HUD without overlapping the top compass.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.17.0 // REINFORCED CONCRETE BREACHES")}</span>
-            <strong>{t("Directional Concrete Wall Damage Models &amp; Exposed Rebar")}</strong>
-            <p>{t("Added")} <code>{t("concrete.glb")}</code> {t("and shared directional breach rendering (")}<code>{t("breach-models.js")}</code>, <code>{t("concrete-models.js")}</code>{t(") so reinforced concrete walls open craters on the specific faces hit by shells and blasts, exposing internal steel rebar.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.16.3 // CLEANER BRICK BREACHES")}</span>
-            <strong>{t("No Stray Slabs Beside Breached Brick Walls")}</strong>
-            <p>{t("Rebuilt")} <code>{t("brick.glb")}</code> {t("so corner and two-face breach states keep only connected masonry; bricks cut off by two craters no longer remain as a loose slab next to the wall.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.16.2 // DIRECTIONAL BRICK BREACHES")}</span>
-            <strong>{t("Multi-Face Brick Damage Models &amp; Updated Brick Asset")}</strong>
-            <p>{t("Updated")} <code>{t("brick.glb")}</code> {t("and brick damage state rendering in")} <code>{t("brick-models.js")}</code>, <code>{t("brick-finish.js")}</code>, <code>{t("terrain-destruction.js")}</code>{t(", and")} <code>{t("projectiles.js")}</code> {t("so brick walls reflect directional, corner, and multi-face shell breaches.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.16.1 // BATTLE HUD LAYOUT &amp; CONTROLS")}</span>
-            <strong>{t("Relocated Hull HP &amp; APS Indicators, Clearer Camera Toggle Button")}</strong>
-            <p>{t("Moved the")} <code>{t("HULL HP")}</code> {t("card to the bottom-left corner next to the tank component damage silhouette, integrated the passive")} <code>{t("AUTO APS")}</code> {t("status tile into the bottom module bar alongside")} <code>{t("RM-1")}</code>, <code>{t("SMOKE")}</code>{t(", and")} <code>{t("ATGM")}</code>{t(", and replaced the ambiguous top-right camera glyph with a crisp camera SVG icon and")} <code>[C]</code> {t("preset label.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.16.0 // DETAILED GROUND DECORATIONS")}</span>
-            <strong>{t("World-Space Ground Shader, Procedural Surface Patterns &amp; Campaign Import Map Fix")}</strong>
-            <p>{t("Upgraded battlefield ground rendering with a world-space GLSL surface finish (multi-scale mineral grain, weathering, and micro-roughness variation) paired with procedural tileable surface patterns for asphalt, concrete, pavers, dirt, gravel, and snow, 2048px high-quality ground textures, and richer decals and road/railway markings. Also added the missing Three.js import map to")} <code>{t("campaign.html")}</code> {t("so campaign missions launch cleanly.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.15.0 // PARIS: LAST STAND &amp; CINEMATIC DEFEAT")}</span>
-            <strong>{t("Paris Survival Rework, Textured 3D Landmarks, Turret-Pop Destruction &amp; On-Demand Model Loading")}</strong>
-            <p>{t("Reworked Survival mode into")} <em>{t("Paris: Last Stand")}</em>{t("—a 40×40 fortified central Paris arena with a 120 HP Élysée Palace HQ, timed 60-second waves, 7:00 Victory &amp; Overtime mode, neutral map mines, Seine bridges, and PBR-textured 3D Paris landmarks (Eiffel Tower, Arc de Triomphe, Notre-Dame, Louvre Pyramid, Sacré-Cœur, Concorde Obelisk). Added catastrophic player tank destruction with 3D turret blow-off, secondary cook-off blasts, and a 2.8 s defeat camera delay, fixed HQ projectile/LOS blocking, and implemented per-map lazy loading and unloading of landmark and enemy tank GLB models.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.14.0 // TACTICAL SURFACES &amp; CODEX")}</span>
-            <strong>{t("New Battlefield Surfaces, Water Towers &amp; 3D Codex Fixes")}</strong>
-            <p>{t("Added five tactical arena surfaces and interactive hazards—")}<code>{t("ROAD")}</code>, <code>{t("SWAMP")}</code>, <code>{t("OIL_SLICK")}</code> {t("(ignites on fire/blast),")} <code>{t("CRATER")}</code> {t("(3D blast funnel with scorched debris), and destructible")} <code>{t("WATER_TOWER")}</code> {t("(floods nearby tiles to swamp and extinguishes fires)—along with urban perimeter buildings, campaign/contract/survival map updates, darker weathered wooden crates, and standalone 3D Codex studio fixes.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.13.3 // SENSOR RADAR")}</span>
-            <strong>{t("Player-Centered Tactical Radar")}</strong>
-            <p>{t("Centered the battlefield sensor radar on the player tank with a 16-cell tactical radius, dynamically positioning HQ, enemy contacts, loot, and contract objectives relative to the player and clamping distant bearings to the outer ring.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.13.2 // ENEMY AGILITY")}</span>
-            <strong>{t("Enemy Hull Turn Rate Tuning")}</strong>
-            <p>{t("Increased enemy tank hull turn rate by 10% across movement speed tiers for more responsive maneuvering.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.13.1 // UI POLISH &amp; HUD CLARITY")}</span>
-            <strong>{t("Button Redesign &amp; Tank Damage Silhouette Fix")}</strong>
-            <p>{t("Redesigned menu, modal, share, and drawer-handle buttons with crisp borders and steady glow-ring hover states, centered the contract quick-deploy chevron icon, and updated the battlefield tank silhouette so red highlights persistent component faults requiring paid garage repair while combat damage displays in yellow.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.13.0 // PWA &amp; BRAND ICONS")}</span>
-            <strong>{t("Web App Manifest &amp; Custom Tank Icon Suite")}</strong>
-            <p>{t("Added")} <code>{t("manifest.webmanifest")}</code> {t("with standalone landscape PWA configuration, a flat-color dark-mode-aware SVG tank icon (")}<code>{t("icon.svg")}</code>{t("), and regenerated")} <code>{t("favicon.ico")}</code>, <code>{t("apple-touch-icon.png")}</code>, <code>{t("icon-192.png")}</code>, <code>{t("icon-512.png")}</code>{t(", and maskable")} <code>{t("icon-mask.png")}</code>.</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.12.1 // TABLET PERFORMANCE")}</span>
-            <strong>{t("Battlefield Optimization for Tablets")}</strong>
-            <p>{t("Auto-selects the")} <code>{t("Low")}</code> {t("graphics preset on mobile and tablet devices by default, disables heavy")} <code>{t("RoomEnvironment")}</code> {t("IBL and dynamic explosion lights on")} <code>{t("Low")}</code>{t(", and reduces HUD/compass DOM rebuild frequency during combat.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.12.0 // TABLET CONTROLS &amp; HUD")}</span>
-            <strong>{t("Landscape Touch Controls &amp; Compact Battle HUD")}</strong>
-            <p>{t("Added an on-screen virtual joystick, Fire button, and enlarged combat module buttons for landscape tablets (with Auto/On/Off in Settings), fixed campaign mission URL parameter routing, and streamlined the top-left mission HUD strip.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.11.0 // DISTRIBUTION &amp; HOME UI")}</span>
-            <strong>{t("Home Overview &amp; Distribution Polish")}</strong>
-            <p>{t("Refined the home hero briefing and overview strip layout, improved desktop/tablet viewport scaling, and added HTML5 distribution support.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.10 // FIELD GUIDES &amp; SEO")}</span>
-            <strong>{t("Walkthrough, Enemy &amp; Arsenal Guides")}</strong>
-            <p>{t("Added dedicated field guides for all 12 enemy classes and 4 Sector Bosses (")}<code>{t("/enemies")}</code>{t("), VANGUARD modular upgrades and APS rules (")}<code>{t("/arsenal")}</code>{t("), 35-mission region walkthrough (")}<code>{t("/walkthrough")}</code>{t("), and structured FAQ/Schema metadata.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.9.2 // COMBAT AI")}</span>
-            <strong>{t("Tracked Movement &amp; Flank Reaction Tuning")}</strong>
-            <p>{t("Capped enemy hull turn rates, aligned tracked movement physics, and added realistic flank reaction delays for smoother tactical engagements.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("VERSION 1.9.0 // TELEMETRY &amp; SUPPLIES")}</span>
-            <strong>{t("BOX Power-Up Balance &amp; Mission Victory Restore")}</strong>
-            <p>{t("Updated BOX power-up drop probabilities and AMMO pickup range; full ammo, hull HP, and components now restore cleanly on mission victory; added battle achievement highlights.")}</p>
-          </article>
-
-          <article class="menu-card" style="cursor:default">
-            <span class="menu-kicker">{t("GARAGE UPDATE // UI REWORK")}</span>
-            <strong>{t("Garage Layout &amp; Component Diagnostics")}</strong>
-            <p>{t("Reworked the in-mission Garage UI layout (")}<code>U</code> {t("key) with clearer component condition indicators, repair pricing by tier, and APS/ATGM magazine capacity scaling.")}</p>
-          </article>
+  <header class="cl-header">
+    <div class="cl-header-copy">
+      <h1 class="menu-page-title" tabindex="-1">{t("Changelog &amp; Patch Notes")}</h1>
+      <p class="menu-lead">
+        {t("Release history, balance tuning, and new tactical features for BATTLE TANK.")}
+      </p>
+    </div>
+    <div class="cl-stats" aria-label={t("Release summary")}>
+      <div class="cl-stat">
+        <span class="cl-stat-label">{t("LATEST")}</span>
+        <strong class="cl-stat-value">{latest.label}</strong>
+      </div>
+      {latest.date && (
+        <div class="cl-stat">
+          <span class="cl-stat-label">{t("UPDATED")}</span>
+          <strong class="cl-stat-value">
+            <time datetime={latest.date}>{formatDate(latest.date)}</time>
+          </strong>
+        </div>
+      )}
+      <div class="cl-stat">
+        <span class="cl-stat-label">{t("RELEASES")}</span>
+        <strong class="cl-stat-value">{totalCount}</strong>
+      </div>
+      <a class="menu-primary cl-play-btn" href={h("./campaign")}>{t("Play Now →")}</a>
+    </div>
+  </header>
+
+  <div class="cl-timeline" data-cl-timeline>
+    {seriesGroups.map((group) => (
+      <section class="cl-series" data-series={group.key} id={`series-${group.key}`}>
+        <div class="cl-series-head">
+          <span class="cl-series-label">SERIES v{group.key}.x</span>
+          <span class="cl-series-rule" aria-hidden="true"></span>
+          <span class="cl-series-count">{group.entries.length} releases</span>
         </div>
 
-        <div class="menu-actions" style="margin-top:28px;">
-          <a class="menu-primary" href={h("./campaign")}>{t("Launch Campaign →")}</a>
-          <a class="menu-secondary" href={h("./campaign/walkthrough")}>{t("Campaign Walkthrough")}</a>
-          <a class="menu-secondary" href={h("./enemies")}>{t("Enemy &amp; Boss Guide")}</a>
-          <a class="menu-secondary" href={h("./arsenal")}>{t("Tank Arsenal")}</a>
-        </div>
+        {group.entries.map((entry) => (
+          <article
+            class={`cl-entry cl-entry--${entry.kind}`}
+            id={entry.id}
+            data-kind={entry.kind}
+            data-series={entry.series}
+          >
+            <div class="cl-meta">
+              <div class="cl-version-row">
+                <span class="cl-version">{entry.label}</span>
+                <a
+                  class="cl-anchor"
+                  href={`#${entry.id}`}
+                  data-cl-copy={entry.id}
+                  title={t("Copy link to release")}
+                  aria-label={`Copy link to ${entry.label}`}
+                >
+                  #
+                </a>
+              </div>
+              {entry.date && (
+                <time class="cl-date" datetime={entry.date}>
+                  {formatDate(entry.date)}
+                </time>
+              )}
+              <span class={`cl-kind cl-kind--${entry.kind}`}>
+                {KIND_LABELS[entry.kind]}
+              </span>
+            </div>
+
+            <div class="cl-rail" aria-hidden="true">
+              <span class="cl-node"></span>
+            </div>
+
+            <div class="cl-body">
+              <div class="cl-tag">{entry.tag}</div>
+              <h2 class="cl-title">{entry.title}</h2>
+              <div class="cl-copy">
+                {entry.paragraphs.map((paragraph) => (
+                  <p set:html={paragraph} />
+                ))}
+              </div>
+            </div>
+          </article>
+        ))}
+      </section>
+    ))}
+  </div>
+
+  <div class="menu-actions cl-footer-actions">
+    <a class="menu-primary" href={h("./campaign")}>{t("Launch Campaign →")}</a>
+    <a class="menu-secondary" href={h("./campaign/walkthrough")}>{t("Campaign Walkthrough")}</a>
+    <a class="menu-secondary" href={h("./enemies")}>{t("Enemy &amp; Boss Guide")}</a>
+    <a class="menu-secondary" href={h("./arsenal")}>{t("Tank Arsenal")}</a>
+  </div>
 
   <Fragment slot="noscript">
-      <main style="max-width:720px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;color:#f8fafc;">
-        <h1>{t("Changelog &amp; Patch Notes — BATTLE TANK")}</h1>
-        <p>{t("Latest updates and release history for BATTLE TANK.")}</p>
-      </main>
+    <main style="max-width:720px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;color:#f8fafc;">
+      <h1>{t("Changelog &amp; Patch Notes — BATTLE TANK")}</h1>
+      <p>{t("Latest updates and release history for BATTLE TANK.")}</p>
+    </main>
   </Fragment>
 </PageLayout>
