@@ -12,27 +12,51 @@ export const WRECK_SLOW_DURATION = 0.45;
 export const WRECK_SLOW_MULTIPLIER = 0.55;
 
 const DEFAULT_WRECK_SCALE = 0.26;
+const WRECK_VARIANTS = ['Wreck_Light', 'Wreck_Medium', 'Wreck_Heavy', 'Wreck_Hover'];
+
+/** Maps a tank class to one of the 4 wreck archetypes in `tank_wreck.glb`. */
+function getWreckVariant(enemyClass = null, isBoss = false) {
+  switch (enemyClass) {
+    case EnemyClass.SCOUT:
+    case EnemyClass.STEALTH:
+      return 'Wreck_Light';
+    case EnemyClass.HOVER:
+    case EnemyClass.BOSS_HYDRA:
+      return 'Wreck_Hover';
+    case EnemyClass.ARMOR:
+    case EnemyClass.SAPPER:
+    case EnemyClass.HOWITZER:
+    case EnemyClass.BOSS_MAMMOTH:
+    case EnemyClass.BOSS_INFERNO:
+    case EnemyClass.BOSS_TITAN:
+      return 'Wreck_Heavy';
+    default:
+      return isBoss ? 'Wreck_Heavy' : 'Wreck_Medium';
+  }
+}
 
 /** Returns the wreck GLB scale matching a tank class's battlefield footprint. */
 function getWreckScale(enemyClass = null, isBoss = false) {
   switch (enemyClass) {
     case EnemyClass.SCOUT:
     case EnemyClass.STEALTH:
-      return 0.23;
+      return 0.25;
     case EnemyClass.ARMOR:
     case EnemyClass.SAPPER:
+    case EnemyClass.HOWITZER:
+      return 0.27;
     case EnemyClass.STRIKER:
-      return 0.29;
+      return 0.28;
     case EnemyClass.BOSS_HYDRA:
-      return 0.36;
+      return 0.35;
     case EnemyClass.BOSS_MAMMOTH:
-      return 0.39;
+      return 0.36;
     case EnemyClass.BOSS_INFERNO:
-      return 0.42;
+      return 0.38;
     case EnemyClass.BOSS_TITAN:
-      return 0.44;
+      return 0.39;
     default:
-      return isBoss ? 0.39 : DEFAULT_WRECK_SCALE;
+      return isBoss ? 0.36 : DEFAULT_WRECK_SCALE;
   }
 }
 
@@ -45,7 +69,8 @@ export class WreckController {
   constructor(engine) {
     this.engine = engine;
     this.glbTemplate = null;
-    /** Active wrecks: { mesh, owned, x, z, radius, isBoss, burnTimer, burnDuration, fxTimer } */
+    this.variantTemplates = new Map();
+    /** Active wrecks: { mesh, x, z, radius, isBoss, burnTimer, burnDuration, fxTimer } */
     this.wrecks = [];
     this.preloadPromise = null;
     this.preloadToken = null;
@@ -76,6 +101,12 @@ export class WreckController {
         (gltf) => {
           if (gltf?.scene && token === this.preloadToken) {
             this.glbTemplate = gltf.scene;
+            this.variantTemplates.clear();
+            gltf.scene.traverse((node) => {
+              if (WRECK_VARIANTS.includes(node.name)) {
+                this.variantTemplates.set(node.name, node);
+              }
+            });
           }
           resolve();
         },
@@ -85,7 +116,7 @@ export class WreckController {
     })
       .then(() => {
         if (token !== this.preloadToken || !this.glbTemplate) return null;
-        const mesh = this.createWreckMesh({ scale: DEFAULT_WRECK_SCALE });
+        const mesh = this.createWreckMesh({ variant: 'Wreck_Medium', scale: DEFAULT_WRECK_SCALE });
         return mesh ? warmupObject(this.engine, mesh) : null;
       })
       .catch(() => {});
@@ -93,10 +124,15 @@ export class WreckController {
     return this.preloadPromise;
   }
 
-  /** Creates a wreck mesh from the shared GLB template, or null until loaded. */
-  createWreckMesh({ scale = DEFAULT_WRECK_SCALE } = {}) {
-    if (!this.engine?.fxGroup || !this.glbTemplate) return null;
-    const clone = this.glbTemplate.clone(true);
+  /** Creates a wreck mesh for the given archetype from the shared GLB, or null until loaded. */
+  createWreckMesh({ variant = 'Wreck_Medium', scale = DEFAULT_WRECK_SCALE } = {}) {
+    const tpl =
+      this.variantTemplates.get(variant) ||
+      this.variantTemplates.get('Wreck_Medium') ||
+      this.glbTemplate;
+    if (!this.engine?.fxGroup || !tpl) return null;
+    const clone = tpl.clone(true);
+    clone.position.set(0, 0, 0);
     clone.traverse((node) => {
       if (!node.isMesh) return;
       node.castShadow = true;
@@ -123,8 +159,9 @@ export class WreckController {
     const cell = cellPos ? engine.grid?.[cellPos.row]?.[cellPos.col] : null;
     if (cell?.type === TileType.WATER) return null;
 
+    const variant = getWreckVariant(enemyClass, isBoss);
     const resolvedScale = scale ?? getWreckScale(enemyClass, isBoss);
-    const mesh = this.createWreckMesh({ scale: resolvedScale });
+    const mesh = this.createWreckMesh({ variant, scale: resolvedScale });
     if (!mesh) return null;
 
     mesh.position.set(x, TANK_RIDE_HEIGHT, z);
