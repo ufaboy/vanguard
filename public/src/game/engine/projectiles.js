@@ -1098,7 +1098,9 @@ export class ProjectilesController {
             : unit.cfg.normalShellDamage;
           if (p.fromPlayer && !p.trainFaction) engine.shotsHit++;
           if (p.isMissile) engine.detonateMissile(p);
-          engine.trainController.damageUnit(train, unit, dmg, p.x, p.z, p.penetration || 0);
+          engine.trainController.damageUnit(train, unit, dmg, p.x, p.z, p.penetration || 0, {
+            fromPlayer: Boolean(p.fromPlayer && !p.trainFaction),
+          });
           engine.removeProjectile(i);
           continue;
         }

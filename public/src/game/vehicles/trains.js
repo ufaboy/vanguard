@@ -1,5 +1,7 @@
 /** Railway rolling stock & moving train configurations (Locomotives and Freight Rail Cars). */
 
+import { N_ } from '../../i18n/index.js';
+
 export const TRAIN_FACTIONS = Object.freeze({
   NEUTRAL: 'neutral',
   ENEMY: 'enemy',
@@ -70,7 +72,8 @@ export const TRAIN_UNIT_CONFIGS = Object.freeze({
     glbKey: 'LOCOMOTIVE',
     isArmored: true,
     isLocomotive: true,
-    name: 'Armored Assault Locomotive',
+    name: N_('Armored Assault Locomotive'),
+    creditReward: 300,
     maxHP: 240,
     armor: 50,
     spanCells: 2,
@@ -90,7 +93,8 @@ export const TRAIN_UNIT_CONFIGS = Object.freeze({
     variant: 'closed',
     isArmored: true,
     weaponKind: 'cannon',
-    name: 'Armored Artillery Rail Car',
+    name: N_('Armored Artillery Rail Car'),
+    creditReward: 150,
     maxHP: 140,
     armor: 42,
     spanCells: 2,
@@ -115,7 +119,8 @@ export const TRAIN_UNIT_CONFIGS = Object.freeze({
     variant: 'open',
     isArmored: true,
     weaponKind: 'rocket_aps',
-    name: 'Armored Rocket & APS Rail Car',
+    name: N_('Armored Rocket & APS Rail Car'),
+    creditReward: 150,
     maxHP: 120,
     armor: 38,
     spanCells: 2,

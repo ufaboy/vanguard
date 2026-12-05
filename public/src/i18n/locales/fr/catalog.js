@@ -455,4 +455,10 @@ export default {
   "CITADEL VANGUARD": "AVANT-GARDE DE LA CITADELLE",
   "COMBINED ARMS ESCALATION": "ESCALADE INTERARMES",
   "WAVE {wave}": "VAGUE {wave}",
+  "Armored Assault Locomotive": "Locomotive d'Assaut Blindée",
+  "Armored Artillery Rail Car": "Wagon d'Artillerie Blindé",
+  "Armored Rocket & APS Rail Car": "Wagon Blindé Roquettes & APS",
+  "Railbreaker": "Briseur de Rails",
+  "Combat": "Combat",
+  "Destroy enemy armored train cars or locomotives.": "Détruisez des wagons ou locomotives de trains blindés ennemis.",
 };

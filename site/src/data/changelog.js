@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.6",
+    "version": "4.36.6",
+    "label": "v4.36.6",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "ARMORED TRAINS & MEDALS",
+    "title": "Armored Train Credit Bounties, Railbreaker Medal & Random Rail Encounters",
+    "paragraphs": [
+      "Added credit bounties for destroying enemy armored train sections with player-delivered finishing blows: <code>+150</code> credits per armored turret or rocket rail car and <code>+300</code> credits per armored assault locomotive.",
+      "Added the tiered <strong>Railbreaker</strong> career medal (Bronze 3 / Silver 10 / Gold 25) tracking enemy armored train cars and locomotives destroyed by the player, and updated railroad maps without explicit train overrides to randomly spawn either an enemy armored train or a regular freight train."
+    ]
+  },
+  {
     "id": "v4.36.5",
     "version": "4.36.5",
     "label": "v4.36.5",

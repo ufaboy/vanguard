@@ -455,4 +455,10 @@ export default {
   "CITADEL VANGUARD": "VANGUARDA DA CIDADELA",
   "COMBINED ARMS ESCALATION": "ESCALADA DE ARMAS COMBINADAS",
   "WAVE {wave}": "ONDA {wave}",
+  "Armored Assault Locomotive": "Locomotiva de Assalto Blindada",
+  "Armored Artillery Rail Car": "Vagão de Artilharia Blindado",
+  "Armored Rocket & APS Rail Car": "Vagão Blindado de Foguetes e APS",
+  "Railbreaker": "Quebra-Trilhos",
+  "Combat": "Combate",
+  "Destroy enemy armored train cars or locomotives.": "Destrua vagões ou locomotivas de trens blindados inimigos.",
 };

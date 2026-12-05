@@ -12,6 +12,7 @@ import { setCellObject } from '../terrains/layers.js';
 import { extractRailTracks, sampleTrackAt } from '../terrains/rail-paths.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
+import { t } from '../../i18n/index.js';
 
 function cellCenterWorld(r, c) {
   const half = (GRID_SIZE * TILE_SIZE) / 2;
@@ -151,7 +152,12 @@ export class TrainController {
         track = routePool[Math.floor(Math.random() * routePool.length)];
       }
 
-      const defaultList = override?.armored
+      const spawnArmored =
+        override?.armored != null
+          ? Boolean(override.armored)
+          : !override?.consist?.length && Math.random() < 0.5;
+
+      const defaultList = spawnArmored
         ? TRAIN_DEFAULTS.armoredDefaultConsist
         : TRAIN_DEFAULTS.defaultConsist;
       const consistSpecs = override?.consist?.length
@@ -159,7 +165,7 @@ export class TrainController {
             kind,
             colorIndex: i % 4,
           }))
-        : override?.armored
+        : spawnArmored
         ? defaultList.map((kind, i) => ({
             kind,
             colorIndex: (idx + i) % 4,
@@ -172,7 +178,7 @@ export class TrainController {
           }));
 
       const isArmored =
-        Boolean(override?.armored) ||
+        spawnArmored ||
         consistSpecs.some((s) => Boolean(TRAIN_UNIT_CONFIGS[s.kind]?.isArmored));
       const faction =
         override?.faction || (isArmored ? TRAIN_FACTIONS.ENEMY : TRAIN_FACTIONS.NEUTRAL);
@@ -200,7 +206,7 @@ export class TrainController {
 
       if (override?.startDist != null && override.startDist !== '' && Number.isFinite(Number(override.startDist))) {
         startHeadDist = Number(override.startDist);
-      } else if (placed && placed.locoPos && !override?.armored) {
+      } else if (placed && placed.locoPos && !isArmored) {
         parked = track.mode === 'spur';
         const proj = projectOntoTrack(track, placed.locoPos.x, placed.locoPos.z);
         startHeadDist = proj.dist;
@@ -1009,8 +1015,9 @@ export class TrainController {
   }
 
   /** Applies shell/missile/splash damage to a train unit and triggers modular or full wreck on 0 HP. */
-  damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0) {
+  damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0, options = {}) {
     if (!unit.alive || train.destroyed) return;
+    const fromPlayer = Boolean(options?.fromPlayer);
     const rawAmount = Number(amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
     const effAmount = unit.cfg.isArmored
@@ -1034,14 +1041,14 @@ export class TrainController {
 
     if (unit.hp <= 0) {
       if (train.isArmored) {
-        this._destroyArmoredUnit(train, unit);
+        this._destroyArmoredUnit(train, unit, { fromPlayer });
       } else {
         this._destroyUnitAndHaltTrain(train, unit);
       }
     }
   }
 
-  _destroyArmoredUnit(train, destroyedUnit) {
+  _destroyArmoredUnit(train, destroyedUnit, { fromPlayer = false } = {}) {
     const engine = this.engine;
     destroyedUnit.alive = false;
     destroyedUnit.turretAlive = false;
@@ -1058,6 +1065,22 @@ export class TrainController {
     engine.spawnSparks?.(destroyedUnit.x, 1.1, destroyedUnit.z, 0xff5500, 20);
     sound.playExplosion?.(destroyedUnit.isLocomotive ? 2.0 : 1.6, { x: destroyedUnit.x, z: destroyedUnit.z });
     engine.screenShake = Math.max(engine.screenShake || 0, destroyedUnit.isLocomotive ? 0.75 : 0.45);
+
+    if (fromPlayer && train.faction === TRAIN_FACTIONS.ENEMY) {
+      const bounty = Number(destroyedUnit.cfg?.creditReward) || 0;
+      if (bounty > 0) {
+        if (engine.addBattleCredits) {
+          engine.addBattleCredits(bounty);
+        } else if (engine.playerSave) {
+          engine.playerSave.credits = (engine.playerSave.credits || 0) + bounty;
+          engine.creditsEarnedThisMission = (engine.creditsEarnedThisMission || 0) + bounty;
+          engine.syncCampaignCredits?.();
+        }
+        const unitName = t(destroyedUnit.cfg?.name || 'Armored Train Unit');
+        engine.setStatusBanner?.(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 2.0);
+      }
+      engine.medalTracker?.recordArmoredTrainUnitDestroyed?.();
+    }
 
     if (engine.modelFactory?.createArmoredTrainWreckBlock && engine.mapGroup) {
       const wreckMesh = engine.modelFactory.createArmoredTrainWreckBlock(destroyedUnit.kind);

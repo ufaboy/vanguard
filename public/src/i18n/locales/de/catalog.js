@@ -455,4 +455,10 @@ export default {
   "CITADEL VANGUARD": "ZITADELLEN-VORHUT",
   "COMBINED ARMS ESCALATION": "ESKALATION DER VERBUNDENEN WAFFEN",
   "WAVE {wave}": "WELLE {wave}",
+  "Armored Assault Locomotive": "Gepanzerte Sturmlokomotive",
+  "Armored Artillery Rail Car": "Gepanzerter Artilleriewagen",
+  "Armored Rocket & APS Rail Car": "Gepanzerter Raketen- & APS-Wagen",
+  "Railbreaker": "Schienenbrecher",
+  "Combat": "Gefecht",
+  "Destroy enemy armored train cars or locomotives.": "Zerstöre gegnerische Panzerzugwagen oder Lokomotiven.",
 };

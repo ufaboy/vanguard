@@ -348,6 +348,19 @@ export const MEDAL_CATALOG = Object.freeze([
     ]),
     description: N_('Survive waves in a single Survival run.'),
   }),
+  Object.freeze({
+    id: 'railbreaker',
+    name: N_('Railbreaker'),
+    grade: 'bronze',
+    category: N_('Combat'),
+    progressKey: 'armoredTrainUnitsDestroyed',
+    tiers: Object.freeze([
+      Object.freeze({ grade: 'bronze', threshold: 3 }),
+      Object.freeze({ grade: 'silver', threshold: 10 }),
+      Object.freeze({ grade: 'gold', threshold: 25 }),
+    ]),
+    description: N_('Destroy enemy armored train cars or locomotives.'),
+  }),
 
   // --- SINGLE-BATTLE TACTICAL & ARSENAL MEDALS ---
   Object.freeze({
@@ -528,6 +541,7 @@ export function createBattleMedalTracker() {
       missileFired: false,
       killsByClass: {},
       killsByClassTotal: 0,
+      armoredTrainUnitsDestroyed: 0,
     };
   }
 
@@ -538,6 +552,10 @@ export function createBattleMedalTracker() {
 
     recordMineShot() {
       state.minesShot += 1;
+    },
+
+    recordArmoredTrainUnitDestroyed() {
+      state.armoredTrainUnitsDestroyed += 1;
     },
 
     recordConcreteDestroyed(nowMs = Date.now()) {
@@ -723,6 +741,9 @@ function computeNextMedalProgress(
     fortressVictories: (Number(prev.fortressVictories) || 0) + (fullHqVictory ? 1 : 0),
     hardModeVictories: (Number(prev.hardModeVictories) || 0) + (isVictory && hardMode ? 1 : 0),
     bestSurvivalWaves: Math.max(Number(prev.bestSurvivalWaves) || 0, survivalWavesCleared),
+    armoredTrainUnitsDestroyed:
+      (Number(prev.armoredTrainUnitsDestroyed) || 0) +
+      (Number(tState.armoredTrainUnitsDestroyed) || 0),
   };
 }
 

@@ -593,7 +593,9 @@ export class TerrainDestructionController {
         for (const unit of train.units) {
           if (!unit.alive) continue;
           if (Math.hypot(unit.x - x, unit.z - z) <= blastRadius + unit.hitRadius) {
-            engine.trainController.damageUnit(train, unit, 4, unit.x, unit.z);
+            engine.trainController.damageUnit(train, unit, 4, unit.x, unit.z, 0, {
+              fromPlayer: Boolean(fromPlayer),
+            });
           }
         }
       }

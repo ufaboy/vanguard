@@ -411,7 +411,9 @@ export class ExplosionsController {
           if (!unit.alive) continue;
           const d = Math.hypot(unit.x - x, unit.z - z);
           if (d <= radius + unit.hitRadius) {
-            engine.trainController.damageUnit(train, unit, unit.cfg.artilleryDamage, unit.x, unit.z);
+            engine.trainController.damageUnit(train, unit, unit.cfg.artilleryDamage, unit.x, unit.z, 0, {
+              fromPlayer: Boolean(fromPlayer),
+            });
           }
         }
       }
@@ -561,7 +563,9 @@ export class ExplosionsController {
           if (!unit.alive) continue;
           const d = Math.hypot(unit.x - x, unit.z - z);
           if (d <= radius + unit.hitRadius) {
-            engine.trainController.damageUnit(train, unit, unit.cfg.artilleryDamage, unit.x, unit.z);
+            engine.trainController.damageUnit(train, unit, unit.cfg.artilleryDamage, unit.x, unit.z, 0, {
+              fromPlayer: Boolean(fromPlayer),
+            });
           }
         }
       }
