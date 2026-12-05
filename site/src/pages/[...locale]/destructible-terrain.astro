@@ -44,37 +44,39 @@ const jsonLd = [
 
         <h2 style="margin-top:40px;font-size:24px;font-weight:800;">{t("Destructible Structures &amp; Objects")}</h2>
         <p style="margin-top:12px;">{t("Structures control lanes, block line of sight, and shield your Command Base HQ. How quickly they fall depends on your cannon: Mk1–Mk3 shells chip masonry slowly, while heavy Mk4 and Mk5 guns tear down walls and buildings several times faster.")}</p>
-        <figure class="menu-card" style="cursor:default;padding:14px;margin-top:16px;">
-          <img src={h("./images/home-battle.webp")} alt={t("VANGUARD tank firing through destructible brick walls in a 3D isometric urban arena")} loading="lazy" width="1280" height="720" style="width:100%;height:auto;border-radius:4px;display:block;">
-          <figcaption style="margin-top:10px;color:#acbcbd;font-size:13px;">{t("Brick walls break into sub-blocks hit by hit; concrete, buildings, and rail stock collapse into persistent rubble.")}</figcaption>
-        </figure>
         <div class="menu-grid" style="margin-top:16px;">
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_brick.webp")} alt={t("Destructible Brick Wall")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("BRICK // 4 HP")}</span>
             <strong>{t("Destructible Brick Wall")}</strong>
             <p>{t("Each cell is built from 4 sub-blocks. Mk1–Mk3 shells remove one layer per hit; Mk4/Mk5 heavy shells remove two. Destroyed brick leaves brief scatter debris, and enemy Engineer tanks can rebuild brick walls during combat.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_concrete.webp")} alt={t("Reinforced Concrete")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("CONCRETE // 16 HP")}</span>
             <strong>{t("Reinforced Concrete")}</strong>
             <p>{t("A hard wall with a steel rebar cage. Standard shells deal 1 HP per hit (16 hits), Mk4/Mk5 shells deal 4 HP, and artillery blasts 6 HP. Craters open on hit faces to expose the rebar before the wall collapses into persistent Concrete Rubble.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_building.webp")} alt={t("Houses, Factories &amp; Offices")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("BUILDINGS // 25–70 HP")}</span>
             <strong>{t("Houses, Factories &amp; Offices")}</strong>
             <p>{t("One-story (25 HP) and two-story (70 HP) modular buildings with 5 to 7 visible damage stages. Shells strip the facade and roof down to the frame, then the building collapses into persistent Concrete Rubble that slows every tank.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_container.webp")} alt={t("Shipping Containers")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("CONTAINERS // 8 HP")}</span>
             <strong>{t("Shipping Containers")}</strong>
             <p>{t("Heavy-gauge corrugated steel cargo containers. Stronger than brick masonry, they block movement, line of sight, and direct shells, and clear cleanly without leaving rubble when demolished.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_rail_stock.webp")} alt={t("Parked Rail Cars &amp; Locomotives")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("RAIL STOCK // 10–16 HP")}</span>
             <strong>{t("Parked Rail Cars &amp; Locomotives")}</strong>
             <p>{t("Armored freight rail cars (10 HP) and heavy diesel locomotives (16 HP) parked on railway tracks. Both block sight and direct fire until destroyed, collapsing into persistent Concrete Rubble on the rail bed.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_fortress.webp")} alt={t("Enemy Strongholds &amp; Turrets")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("FORTRESS // 48–100 HP")}</span>
             <strong>{t("Enemy Strongholds &amp; Turrets")}</strong>
             <p>{t("In stronghold assault missions the enemy citadel (48 HP) is ringed by concrete and guarded by cannon, howitzer, and MLRS turrets (100 HP each). Concrete beneath a live turret is protected as its barbette until the turret is destroyed.")}</p>
@@ -85,31 +87,37 @@ const jsonLd = [
         <p style="margin-top:12px;">{t("Battlefield props and vehicles react to shells, explosions, and tank treads—triggering chain blasts, leaving wrecks that block light hulls, or flooding fires.")}</p>
         <div class="menu-grid" style="margin-top:16px;">
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_barrel.webp")} alt={t("Explosive Barrels")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("FUEL DRUMS // 1 HIT")}</span>
             <strong>{t("Explosive Barrels")}</strong>
             <p>{t("Any hit detonates a drum for 35 damage in a 2.8-cell radius. The blast knocks down nearby brick, damages concrete, ignites oil slicks, and sets off neighbouring drums in a chain reaction.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_car.webp")} alt={t("Sedans, SUVs &amp; Vans")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("CIVILIAN CARS // EXPLOSIVE")}</span>
             <strong>{t("Sedans, SUVs &amp; Vans")}</strong>
             <p>{t("Civilian vehicles detonate on tank contact, direct shell or missile hits, or nearby blasts (1.6-cell radius, damage equal to half a Scout's HP). Ramming tosses the burnt car wreck onto an adjacent free cell as persistent battlefield debris.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_wreck.webp")} alt={t("Burnt Tank Wrecks")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("TANK WRECKS // MASS CRUSH")}</span>
             <strong>{t("Burnt Tank Wrecks")}</strong>
             <p>{t("Destroyed tanks (except Kamikaze units or tanks sunk in water) leave charred 3D wrecks that burn briefly. Shells fly through wrecks; tanks 90t+ or fitted with a Dozer Blade crush them into debris (standard tanks take a brief slowdown, bosses and Dozer Blades do not), while light tanks under 90t must maneuver around.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_water_tower.webp")} alt={t("Pressurized Water Towers")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("WATER TOWERS // 2 HP")}</span>
             <strong>{t("Pressurized Water Towers")}</strong>
             <p>{t("Shooting a tower floods surrounding dirt, grass, stone, road, sand, ash, and oil cells into Swamp and extinguishes every forest and oil fire within 2.5 cells.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_boxes.webp")} alt={t("Wooden Supply Caches")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("SUPPLY BOXES // 2 HP")}</span>
             <strong>{t("Wooden Supply Caches")}</strong>
             <p>{t("Two hits open a cache. Only crates destroyed by the player drop a field power-up (repair, EMP, APS charge, missile, cannon shells, or HQ restore) — enemy fire destroys the contents.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_props.webp")} alt={t("Lamps, Fences, Shrubs &amp; Barricades")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("STREET PROPS // CRUSHABLE")}</span>
             <strong>{t("Lamps, Fences, Shrubs &amp; Barricades")}</strong>
             <p>{t("Light street props—including lamps, wooden fences, shrubs, and road barricades—are crushed cleanly under tank treads or nearby blasts with zero speed penalty.")}</p>
@@ -120,41 +128,49 @@ const jsonLd = [
         <p style="margin-top:12px;">{t("Every cell has a ground surface layer that controls speed, traction, and turning. Explosions, fire, and ruptured towers actively transform surfaces mid-battle. The")} <a href={h("./arsenal")}>{t("CH4 Active All-Terrain and CH5 Articulated Quad-Track chassis")}</a> {t("prevent ice/oil slippage and soften or eliminate difficult-terrain penalties, though neither can cross deep water.")}</p>
         <div class="menu-grid" style="margin-top:16px;">
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_road.webp")} alt={t("Highways, Pavers, Rail &amp; Bridges")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("PAVED &amp; RAIL // +10% TO +20%")}</span>
             <strong>{t("Highways, Pavers, Rail &amp; Bridges")}</strong>
             <p>{t("Asphalt highways and stone river bridges give +20% top speed and +25% acceleration; cobblestone plazas give +12%; heavy rail corridors and steel rail bridges give +10%.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_ground.webp")} alt={t("Open Dirt, Grass &amp; Gravel")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("STANDARD GROUND // 94–100%")}</span>
             <strong>{t("Open Dirt, Grass &amp; Gravel")}</strong>
             <p>{t("Open soil and meadow turf provide baseline off-road traction (acceleration 22, zero cover). Crushed gravel roadbeds run at 94% speed and 95% turn rate with slightly softer braking.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_swamp.webp")} alt={t("Snow, Mud &amp; Deep Swamp")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("OFF-ROAD HAZARDS // 58–84%")}</span>
             <strong>{t("Snow, Mud &amp; Deep Swamp")}</strong>
             <p>{t("Packed snow slows conventional tracks to 84% speed (88% turn), churning mud to 68% (72% turn), and deep swamp to 58% (65% turn). CH4 holds 80% speed without turn loss; CH5 keeps 100% speed.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_trench.webp")} alt={t("Anti-Tank Trenches &amp; Rock Fields")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("TRENCHES &amp; STONE")}</span>
             <strong>{t("Anti-Tank Trenches &amp; Rock Fields")}</strong>
             <p>{t("Excavated anti-tank trenches slow all tracked tanks (CH1–CH5) to 65% speed and 75% turn rate while shells fly over—only hover units or bridges cross unpenalized. Boulder fields cap conventional tracks at 1.5 cells per second.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_water_ice.webp")} alt={t("Deep Water &amp; Glacier Ice")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("WATER &amp; ICE")}</span>
             <strong>{t("Deep Water &amp; Glacier Ice")}</strong>
             <p>{t("Tracked tanks (CH1–CH5) cannot enter deep water (only hover enemies such as Hover Raiders and Boss Hydra cross it), while shells fly across freely. Glacier ice cuts speed to 85%, acceleration to 4.5, and braking drag from 14 to 1.8.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_rubble.webp")} alt={t("Concrete Building Rubble")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("RUBBLE // DESTRUCTIBLE SURFACE")}</span>
             <strong>{t("Concrete Building Rubble")}</strong>
             <p>{t("Left behind when concrete walls, buildings, rail cars, or locomotives collapse. Slows standard, all-terrain, and hover chassis by 55% (bosses unaffected). Cleared back to flat ground with a Dozer Blade, heavy HE blasts, or thermobaric strikes.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_oil_slick.webp")} alt={t("Volatile Oil Slicks")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("OIL SLICKS // IGNITABLE SURFACE")}</span>
             <strong>{t("Volatile Oil Slicks")}</strong>
             <p>{t("Slick crude oil pools (90% speed) make conventional tracks drift like ice. Any shell impact, flame stream, or nearby explosion ignites the slick for 7 seconds of fire damage and thick smoke cover before it burns out.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_crater.webp")} alt={t("Scorched Ash &amp; Blast Craters")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("ASH &amp; CRATERS // BATTLE DAMAGE")}</span>
             <strong>{t("Scorched Ash &amp; Blast Craters")}</strong>
             <p>{t("Burned forests and thermobaric strikes convert walls, buildings, rubble, ice, and water into Scorched Ash (78% speed, 82% turn; bases, landmarks, bridges, and water towers survive). Heavy blasts gouge craters (85% speed, 30% less splash and artillery damage taken).")}</p>
@@ -165,16 +181,19 @@ const jsonLd = [
         <p style="margin-top:12px;">{t("Directional armor makes positioning decisive: tanks are strongest from the front and weakest from the rear, so terrain that hides your flank is worth as much as a cannon upgrade. Enemy AI actively uses forest cover, chokepoints, and blind corners.")}</p>
         <div class="menu-grid" style="margin-top:16px;">
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_forest.webp")} alt={t("Camouflage Canopy")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("FOREST // BURNABLE")}</span>
             <strong>{t("Camouflage Canopy")}</strong>
             <p>{t("Tanks inside forest cells are hidden from view and break the lock of enemy guided missiles. Flamethrowers, air-dropped bombs, and thermobaric blasts ignite forests, burning them down to Scorched Ash.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_hedgehog.webp")} alt={t("Anti-Tank Obstacles")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("HEDGEHOGS // INDESTRUCTIBLE")}</span>
             <strong>{t("Anti-Tank Obstacles")}</strong>
             <p>{t("Steel Czech hedgehogs block every chassis permanently while sitting low enough for shells and missiles to fly over them, creating durable firing positions at chokepoints.")}</p>
           </article>
           <article class="menu-card" style="cursor:default">
+            <img src={h("./images/terrain/preview_landmark.webp")} alt={t("Monuments")} loading="lazy" width="640" height="360" style="width:100%;height:auto;border-radius:4px;margin-bottom:14px;display:block;">
             <span class="menu-kicker">{t("LANDMARKS // INDESTRUCTIBLE")}</span>
             <strong>{t("Monuments")}</strong>
             <p>{t("Indestructible landmarks block movement, shells, missiles, and line of sight completely. They are permanent cover that no weapon can remove.")}</p>

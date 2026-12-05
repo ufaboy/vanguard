@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.4",
+    "version": "4.36.4",
+    "label": "v4.36.4",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "DESTRUCTIBLE TERRAIN GUIDE",
+    "title": "3D In-Engine Previews for All Terrain Surfaces & Objects",
+    "paragraphs": [
+      "Replaced the generic battle screenshot on /destructible-terrain with 23 dedicated 3D in-engine WebP previews rendered directly from the game's models and surface builders (brick, concrete, buildings, shipping containers, rail stock, strongholds, explosive barrels, civilian vehicles, burnt tank wrecks, water towers, supply caches, crushable props, bridges, grass, swamp, anti-tank trenches, ice, rubble, burning oil slicks, blast craters, forest, hedgehogs, and landmarks)."
+    ]
+  },
+  {
     "id": "v4.36.3",
     "version": "4.36.3",
     "label": "v4.36.3",
