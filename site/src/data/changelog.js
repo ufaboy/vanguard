@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.8",
+    "version": "4.36.8",
+    "label": "v4.36.8",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "CAMPAIGN MAPS",
+    "title": "Campaign Terrain, Road & Prop Layout Refinements",
+    "paragraphs": [
+      "Refined terrain, road, rubble, and prop layouts across Campaign missions 01–04, 06–08, 12, 14–15, 24, 30, 34, and 37–38."
+    ]
+  },
+  {
     "id": "v4.36.7",
     "version": "4.36.7",
     "label": "v4.36.7",
