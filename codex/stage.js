@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { EnemyClass } from '../public/src/game/types.js';
 import { createArtilleryShellVisual, createMissileVisual, animateMissileVisual } from '../public/src/game/effects/index.js';
 import { sound } from '../public/src/game/sound.js';
+import { describeRoofCell } from '../public/src/game/terrains/house-roofs.js';
 
 export class CodexStage {
   constructor(engine) {
@@ -633,7 +634,9 @@ export class CodexStage {
         rubble.rotation.y = c.yaw;
         root.add(rubble);
       } else {
-        const built = e.modelFactory.createBuildingBlock(kind, 'corner', c.yaw, hp, maxHp, style);
+        // The four cells form one 2 x 2 building, so they share one hipped roof.
+        const roofCell = describeRoofCell((r, col) => r >= 0 && r < 2 && col >= 0 && col < 2, (c.z + 1) / 2, (c.x + 1) / 2);
+        const built = e.modelFactory.createBuildingBlock(kind, 'corner', c.yaw, hp, maxHp, style, roofCell);
         built.group.position.set(c.x, 0, c.z);
         root.add(built.group);
       }

@@ -548,7 +548,8 @@ export class Viewport3D {
         prev.kind !== next.kind ||
         prev.part !== next.part ||
         prev.yaw !== next.yaw ||
-        prev.style !== next.style
+        prev.style !== next.style ||
+        prev.roofMask !== next.roofMask
       ) {
         const [r, c] = key.split(',').map(Number);
         this.updateCell(r, c, false);
@@ -728,7 +729,9 @@ export class Viewport3D {
         style: 0,
       };
       const hp = BUILDING_MAX_HP[b.kind] || 25;
-      oMesh = this.modelFactory.createBuildingBlock(b.kind, b.part, b.yaw + rotRad, hp, hp, b.style).group;
+      oMesh = this.modelFactory.createBuildingBlock(
+        b.kind, b.part, b.yaw + rotRad, hp, hp, b.style, b.roofMask === undefined ? null : b
+      ).group;
       oMesh.position.set(x, 0, z);
     } else if (object === TileType.ENEMY_BASE) {
       oMesh = this.modelFactory.createEnemyBaseBlock();

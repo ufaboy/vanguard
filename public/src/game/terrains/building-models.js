@@ -6,6 +6,16 @@
 
 import * as THREE from 'three';
 import { getSharedGltfLoader } from '../render/gltf-loader.js';
+import {
+  HIP_ROOF_MIN_STATE,
+  canonicalRoof,
+  chimneyPlacement,
+  createChimneyGeometry,
+  createRoofGeometry,
+  stripBakedRoof,
+} from './house-roofs.js';
+
+const ROOF_MERGE_LAYER = 'house-roofs';
 
 export const BUILDING_MAX_HP = Object.freeze({
   house1: 25,
@@ -36,6 +46,8 @@ export class BuildingModels {
     this.url = new URL('../../../models/terrain/buildings.glb', import.meta.url).href;
     /** Geometries keyed by `house1_s{0..11}_{part}_5`, `house1_r{0..7}_{part}_{3..4}`, `house1_{part}_{1..2}`, `house1_0`, etc. */
     this.geometries = new Map();
+    /** Roofless modules, hipped roof pieces and chimneys, built on demand. */
+    this.derived = new Map();
     this.material = null;
     this.disposed = false;
   }
@@ -81,8 +93,10 @@ export class BuildingModels {
 
   /**
    * Applies the requested building module, style (0..11 for intact), and destruction state to `group`.
+   * `roof` (`{ roofMask, chimney, yaw, capSides }`, see `describeRoofCell` / `roofCapSides`) swaps the baked per-module roof of
+   * residential 1-story buildings for a hipped roof that follows the whole footprint.
    */
-  apply(group, kind, part, state, style = 0, materialOverride = null) {
+  apply(group, kind, part, state, style = 0, materialOverride = null, roof = null) {
     const maxState = kind === 'house2' ? 7 : 5;
     const s = Math.max(0, Math.min(maxState, Math.round(state)));
     const normalizedStyle = ((style % 12) + 12) % 12;
@@ -95,27 +109,96 @@ export class BuildingModels {
           : kind === 'house1' && (s === 4 || s === 3)
             ? `${kind}_r${rStyle}_${part}_${s}`
             : `${kind}_${part}_${s}`;
-    const geometry = this.geometries.get(key);
     const material = materialOverride || this.material;
+    // Intact (5) and lightly damaged (4) residential houses: hipped roof over the footprint.
+    const hipRoof = Boolean(roof) && kind === 'house1' && s >= HIP_ROOF_MIN_STATE && normalizedStyle < 8;
+    const geometry = hipRoof ? this.roofless(key) : this.geometries.get(key);
     if (!geometry || !material || this.disposed) return false;
 
+    // Rotation-canonical roof: cells whose neighbourhoods differ only by a quarter turn share a geometry.
+    const canon = hipRoof ? canonicalRoof(roof.roofMask, roof.capSides || 0) : null;
+    const roofGeometry = canon
+      ? this.roofGeometry(canon.roofMask, 16 + (normalizedStyle % 4), canon.capSides)
+      : null;
+    const chimney = hipRoof && s === 5 && roof.chimney ? chimneyPlacement(roof.roofMask, roof.chimney) : null;
+
     const shown = group.userData.tileModel === this && group.children[0];
-    if (shown && shown.geometry === geometry && shown.material === material) return false;
+    if (
+      shown &&
+      shown.geometry === geometry &&
+      shown.material === material &&
+      group.children[1]?.geometry === (roofGeometry ?? undefined)
+    ) {
+      return false;
+    }
 
     group.clear();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = s > 0;
     mesh.receiveShadow = true;
     group.add(mesh);
+    if (roofGeometry) {
+      // The roof is built in map axes: undo the module's yaw, then turn the canonical roof into place.
+      const roofMesh = new THREE.Mesh(roofGeometry, material);
+      roofMesh.rotation.y = canon.yaw - (roof.yaw || 0);
+      roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
+      // The tile batcher bakes every roof and chimney of the map into one mesh (one draw, not one per shape).
+      roofMesh.userData.batchMerge = ROOF_MERGE_LAYER;
+      group.add(roofMesh);
+      if (chimney) {
+        // One shared unit box for every chimney: placed and sized by the transform, in map axes.
+        const pivot = new THREE.Group();
+        pivot.rotation.y = -(roof.yaw || 0);
+        const chimneyMesh = new THREE.Mesh(this.chimneyGeometry(), material);
+        chimneyMesh.position.set(chimney.x, chimney.y, chimney.z);
+        chimneyMesh.scale.set(chimney.size, chimney.height, chimney.size);
+        chimneyMesh.castShadow = true;
+        chimneyMesh.receiveShadow = true;
+        chimneyMesh.userData.batchMerge = ROOF_MERGE_LAYER;
+        pivot.add(chimneyMesh);
+        group.add(pivot);
+      }
+    }
     group.userData.tileModel = this;
     group.userData.batchRevision = (group.userData.batchRevision || 0) + 1;
     return true;
+  }
+
+  /** Cached copy of a module without its baked roof. */
+  roofless(key) {
+    const cacheKey = `${key}:roofless`;
+    let geometry = this.derived.get(cacheKey);
+    if (!geometry) {
+      const source = this.geometries.get(key);
+      if (!source) return null;
+      geometry = stripBakedRoof(source);
+      this.derived.set(cacheKey, geometry);
+    }
+    return geometry;
+  }
+
+  roofGeometry(roofMask, roofTid, capSides) {
+    const cacheKey = `roof:${roofMask}:${roofTid}:${capSides}`;
+    let geometry = this.derived.get(cacheKey);
+    if (!geometry) {
+      geometry = createRoofGeometry(roofMask, roofTid, capSides);
+      this.derived.set(cacheKey, geometry);
+    }
+    return geometry;
+  }
+
+  chimneyGeometry() {
+    if (!this.derived.has('chimney')) this.derived.set('chimney', createChimneyGeometry());
+    return this.derived.get('chimney');
   }
 
   dispose() {
     this.disposed = true;
     for (const geometry of this.geometries.values()) geometry.dispose();
     this.geometries.clear();
+    for (const geometry of this.derived.values()) geometry?.dispose();
+    this.derived.clear();
     this.material?.map?.dispose();
     this.material?.roughnessMap?.dispose();
     this.material?.metalnessMap?.dispose();

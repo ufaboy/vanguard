@@ -15,6 +15,22 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.10",
+    "version": "4.36.10",
+    "label": "v4.36.10",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "3D MODELS",
+    "title": "Hipped House Roofs, Freight Train Wrecks & Weathered Containers",
+    "paragraphs": [
+      "One-story houses now get a single hipped roof that follows the whole building footprint, so 2–6-cell houses no longer show a row of separate roofs. Chimneys sit on the roof slopes, and when a house is shot down to its heavier damage stages its roof drops away and the neighbouring roofs close with attic gables.",
+      "All roofs and chimneys of a map are drawn as one merged mesh, so the new roofs cost no extra frame time.",
+      "Destroyed freight wagons and locomotives now leave burnt wrecks that block movement, shells and line of sight, like the armored train.",
+      "Shipping containers have paler, weathered paint and a matte frame on every edge."
+    ]
+  },
+  {
     "id": "v4.36.9",
     "version": "4.36.9",
     "label": "v4.36.9",

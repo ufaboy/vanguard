@@ -181,7 +181,8 @@ export class TacticalModels {
   }
 }
 
-const CONTAINER_COLORS = Object.freeze([0x1d4ed8, 0xb91c1c, 0x15803d, 0xeab308]);
+/** Weathered, dusty container paints (faded blue, oxide red, faded green, ochre), not saturated primaries. */
+const CONTAINER_COLORS = Object.freeze([0x45627c, 0x8a3e31, 0x4f6a52, 0xb08f4a]);
 
 function ensureTacticalMaterials(factory) {
   if (factory._tacticalMats) return factory._tacticalMats;
@@ -591,6 +592,7 @@ export function createRailCarBlock(factory, orientation = 'ns', variant = 'close
       if (!isPair) group.scale.z = 0.5;
       if (orientation === 'ew') group.rotation.y = Math.PI / 2;
       group.userData.railCarPaintHex = paintHex;
+      group.userData.railStockKind = isOpen ? 'open' : 'closed';
       group.userData.batchTile = true;
       return markOwned(group, { geometries: false, materials: false });
     }
@@ -658,6 +660,7 @@ export function createRailCarBlock(factory, orientation = 'ns', variant = 'close
   group.userData.railCarBody = body;
   group.userData.railCarHullMat = hullMat;
   group.userData.railCarVariant = isOpen ? 'open' : 'closed';
+  group.userData.railStockKind = isOpen ? 'open' : 'closed';
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
 }
@@ -683,6 +686,7 @@ export function createLocomotiveBlock(factory, orientation = 'ns', spanCells = 2
     if (factory.tacticalModels.apply(group, 'LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex: 0x2563eb, glowHex: 0xfef08a })) {
       if (!isPair) group.scale.z = 0.5;
       if (orientation === 'ew') group.rotation.y = Math.PI / 2;
+      group.userData.railStockKind = 'locomotive';
       group.userData.batchTile = true;
       return markOwned(group, { geometries: false, materials: false });
     }
@@ -718,8 +722,45 @@ export function createLocomotiveBlock(factory, orientation = 'ns', spanCells = 2
 
   if (orientation === 'ew') group.rotation.y = Math.PI / 2;
   group.userData.locomotiveBody = body;
+  group.userData.railStockKind = 'locomotive';
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
+}
+
+const RAIL_STOCK_WRECK_KEYS = Object.freeze({
+  closed: 'RAIL_CAR_CLOSED_WRECK',
+  open: 'RAIL_CAR_OPEN_WRECK',
+  locomotive: 'LOCOMOTIVE_WRECK',
+});
+
+/**
+ * Burnt-out hulk of a freight wagon or locomotive (`kind`: 'closed' | 'open' | 'locomotive', the
+ * `railStockKind` of the intact mesh). Built north-south over two cells at the origin; callers copy
+ * the intact mesh's transform onto it. Wrecks carry no paint slot, so they are never tinted.
+ */
+export function createRailStockWreckBlock(factory, kind = 'closed') {
+  const key = RAIL_STOCK_WRECK_KEYS[kind] || RAIL_STOCK_WRECK_KEYS.closed;
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
+    const group = new THREE.Group();
+    // Smouldering embers: the glow slot's emissive ignores vertex colour, so tint it orange here.
+    if (factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true, glowHex: 0xf97316 })) {
+      group.userData.railStockKind = kind;
+      group.userData.batchTile = true;
+      return markOwned(group, { geometries: false, materials: false });
+    }
+  }
+  // Procedural fallback: the intact block, every part scorched to one dark material.
+  const group =
+    kind === 'locomotive'
+      ? createLocomotiveBlock(factory, 'ns', 2)
+      : createRailCarBlock(factory, 'ns', kind === 'open' ? 'open' : 'closed', 2, 0);
+  const charred = ensureTacticalMaterials(factory).railCarDamaged;
+  group.traverse((node) => {
+    if (node.isMesh) node.material = charred;
+  });
+  group.rotation.y = 0;
+  group.userData.railStockKind = kind;
+  return group;
 }
 
 export function updateLocomotiveDamage(factory, mesh, hp, maxHp = 16) {

@@ -34,6 +34,7 @@ import {
   createRailBlock as buildRailBlock,
   createRailBridgeBlock as buildRailBridgeBlock,
   createRailCarBlock as buildRailCarBlock,
+  createRailStockWreckBlock as buildRailStockWreckBlock,
   createArmoredLocomotiveBlock as buildArmoredLocomotiveBlock,
   createArmoredRailCarBlock as buildArmoredRailCarBlock,
   createArmoredTrainWreckBlock as buildArmoredTrainWreckBlock,
@@ -2120,14 +2121,18 @@ export class ModelFactory extends TextureGenerator {
     return markOwned(group, { materials: false });
   }
 
-  /** Creates a 1-story (house1) or 2-story (house2) modular building tile. */
-  createBuildingBlock(kind, part, yaw, hp, maxHp, style = 0) {
+  /**
+   * Creates a 1-story (house1) or 2-story (house2) modular building tile.
+   * `roofCell` (`{ roofMask, chimney }` from `resolveBuildingCell`) gives residential houses a hipped roof.
+   */
+  createBuildingBlock(kind, part, yaw, hp, maxHp, style = 0, roofCell = null) {
     const state = buildingDamageState(hp, maxHp, kind);
+    const roof = roofCell ? { roofMask: roofCell.roofMask, chimney: roofCell.chimney, yaw } : null;
     let group;
     let subMeshes;
     if (this.useBlenderBuildings && this.buildingModels.ready) {
       group = new THREE.Group();
-      this.buildingModels.apply(group, kind, part, state, style);
+      this.buildingModels.apply(group, kind, part, state, style, null, roof);
     } else if (kind === 'house2') {
       group = this.createConcreteBlock();
     } else {
@@ -2137,7 +2142,7 @@ export class ModelFactory extends TextureGenerator {
     }
     group.rotation.y = yaw;
     group.userData.batchTile = true;
-    group.userData.building = { kind, part, yaw, style, hp, maxHp };
+    group.userData.building = { kind, part, yaw, style, hp, maxHp, roof };
     return { group, subMeshes };
   }
 
@@ -2556,7 +2561,7 @@ export class ModelFactory extends TextureGenerator {
         delete group.userData.isConcreteBlock;
       }
       group.rotation.y = info.yaw;
-      this.buildingModels.apply(group, info.kind, info.part, state, info.style || 0);
+      this.buildingModels.apply(group, info.kind, info.part, state, info.style || 0, null, info.roof);
       return;
     }
     if (info.kind === 'house2') {
@@ -5348,6 +5353,11 @@ export class ModelFactory extends TextureGenerator {
 
   createArmoredTrainWreckBlock(kind = 'ARMORED_TURRET_CAR') {
     return buildArmoredTrainWreckBlock(this, kind);
+  }
+
+  /** Burnt wreck of a freight wagon or locomotive; `kind` is the intact mesh's `railStockKind`. */
+  createRailStockWreckBlock(kind = 'closed') {
+    return buildRailStockWreckBlock(this, kind);
   }
 
   updateRailCarDamage(mesh, hp, maxHp = 10) {

@@ -6,6 +6,7 @@
  * - Iteration 2 (styles 8..11): 4 industrial / warehouse / office styles per tier
  */
 
+import { describeRoofCell } from '../../public/src/game/terrains/house-roofs.js';
 import { TileType } from '../../public/src/game/terrains/surfaces.js';
 
 const BUILDING_KINDS = Object.freeze({
@@ -124,7 +125,10 @@ export function computeBuildingLayout(rawGrid, theme = 'urban') {
         yaw = -Math.PI / 2;
       }
 
-      layout.set(`${r},${c}`, { kind, part, yaw, style });
+      layout.set(`${r},${c}`, {
+        kind, part, yaw, style,
+        ...describeRoofCell((rr, cc) => isSameKind(rr, cc, t), r, c),
+      });
     }
   }
 

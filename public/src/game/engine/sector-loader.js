@@ -401,7 +401,7 @@ export class SectorLoaderController {
           if (building) {
             hp = BUILDING_MAX_HP[building.kind];
             const built = engine.modelFactory.createBuildingBlock(
-              building.kind, building.part, building.yaw + rotRad, hp, hp, building.style
+              building.kind, building.part, building.yaw + rotRad, hp, hp, building.style, building
             );
             built.group.position.set(x, 0, z);
             engine.mapGroup.add(built.group);

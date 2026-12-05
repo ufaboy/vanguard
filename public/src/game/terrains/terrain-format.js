@@ -3,6 +3,7 @@
  * Converts `{ t, r, c, h?, w?, ... }` entries into 2D grids and entity lists.
  */
 
+import { describeRoofCell } from './house-roofs.js';
 import { TileType } from './surfaces.js';
 
 const SURFACE_NAME_TO_TILE = Object.freeze({
@@ -543,5 +544,6 @@ export function resolveBuildingCell(objectGrid, buildingStyles, r, c) {
     part,
     yaw,
     style: Math.max(0, buildingStyles?.[r]?.[c] ?? 0),
+    ...describeRoofCell(isSame, r, c),
   };
 }

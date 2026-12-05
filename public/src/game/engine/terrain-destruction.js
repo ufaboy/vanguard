@@ -15,6 +15,8 @@ import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { rollBoxLoot } from '../terrains/boxes-loot.js';
 import { breachPointToward } from '../terrains/breach-models.js';
+import { buildingDamageState } from '../terrains/building-models.js';
+import { HIP_ROOF_MIN_STATE, roofCapSides } from '../terrains/house-roofs.js';
 import { canPlaceOnSurface, setCellObject, syncCellType } from '../terrains/layers.js';
 import { GameStatus, TileType, checkMapDefeat, checkMapVictory } from '../types.js';
 import { t } from '../../i18n/index.js';
@@ -89,7 +91,7 @@ export class TerrainDestructionController {
     if (!cell) return;
     syncCellType(cell);
     if (cell.surface === TileType.ASH && cell.object == null) return;
-    if (SAND_PROOF_OBJECTS.has(cell.object)) return;
+    if (SAND_PROOF_OBJECTS.has(cell.object) || cell.railWreck) return;
     if (cell.type === TileType.FOREST && engine.burningForests?.length) {
       const idx = engine.burningForests.findIndex((bf) => bf.cell === cell);
       if (idx >= 0) engine.burningForests.splice(idx, 1);
@@ -295,6 +297,12 @@ export class TerrainDestructionController {
     const { engine } = this;
     // The concrete under a live turret is its barbette; only the turret itself takes damage.
     if (cell.defenseTurret?.alive) return;
+    // A burnt rolling-stock hulk is permanent cover: hits only spark off it.
+    if (cell.railWreck) {
+      sound.playSteelHit({ x: hitX, z: hitZ });
+      engine.fx.armorHit(hitX, 0.85, hitZ, { scale: 0.8, colorHex: 0x78716c });
+      return;
+    }
     if (cell.type === TileType.BOXES) {
       if (cell.hp <= 0 || dmg <= 0) return;
       cell.hp = Math.max(0, cell.hp - 1);
@@ -327,6 +335,7 @@ export class TerrainDestructionController {
           cell.maxHp || (cell.type === TileType.HOUSE_2 ? 70 : 25)
         );
       }
+      if (cell.type === TileType.HOUSE_1) this.refreshRoofCaps(cell);
     } else if (cell.type === TileType.CONCRETE) {
       sound.playBrickHit({ x: hitX, z: hitZ });
       engine.fx.masonryHit(hitX, 0.78, hitZ, { concrete: true, heavy: dmg >= 4 });
@@ -368,6 +377,32 @@ export class TerrainDestructionController {
     }
   }
 
+  /**
+   * Closes the hipped roofs around `cell` with broken gables where a neighbouring cell of the
+   * same house has lost its roof (heavy damage or destroyed), so no roof ends in a hollow cut.
+   */
+  refreshRoofCaps(cell) {
+    const { engine } = this;
+    const hasRoof = (row, col) => {
+      const other = engine.grid[row]?.[col];
+      const info = other?.mesh?.userData?.building;
+      if (!other || other.type !== TileType.HOUSE_1 || !info) return false;
+      return buildingDamageState(info.hp, info.maxHp, 'house1') >= HIP_ROOF_MIN_STATE;
+    };
+    for (const [dr, dc] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const row = cell.row + dr;
+      const col = cell.col + dc;
+      const mesh = engine.grid[row]?.[col]?.mesh;
+      const roof = mesh?.userData?.building?.roof;
+      if (!roof || !hasRoof(row, col)) continue;
+      const capSides = roofCapSides(roof.roofMask, (r, c) => hasRoof(row + r, col + c));
+      if (capSides === (roof.capSides || 0)) continue;
+      roof.capSides = capSides;
+      engine.modelFactory.updateBuildingBlockDamage(mesh, mesh.userData.building.hp, mesh.userData.building.maxHp);
+      engine.tileBatcher.markDirty(mesh);
+    }
+  }
+
   /** Offset of a hit from the centre of `cell`: it tells the tile model which face to breach. */
   hitOffset(cell, hitX, hitZ) {
     const centre = this.engine.gridToWorld(cell.row, cell.col);
@@ -376,13 +411,16 @@ export class TerrainDestructionController {
 
   destroyTileCell(cell) {
     const { engine } = this;
-    if (!cell || cell.type === TileType.EMPTY) return;
+    if (!cell || cell.type === TileType.EMPTY || cell.railWreck) return;
     if (cell.type === TileType.BARREL) {
       engine.explodeBarrel(cell, true);
       return;
     }
     if (cell.type === TileType.WATER_TOWER) {
       this.ruptureWaterTower(cell);
+      return;
+    }
+    if ((cell.type === TileType.RAIL_CAR || cell.type === TileType.LOCOMOTIVE) && this.wreckRailStockCell(cell)) {
       return;
     }
     const { x, z } = engine.gridToWorld(cell.row, cell.col);
@@ -445,6 +483,7 @@ export class TerrainDestructionController {
       cell.hp = 0;
     }
     engine.blocksDestroyed++;
+    if (buildingInfo?.kind === 'house1') this.refreshRoofCaps(cell);
 
     engine.fx.blockDestroyed(
       x,
@@ -455,6 +494,42 @@ export class TerrainDestructionController {
     if (partner && partner.type !== TileType.EMPTY) {
       this.destroyTileCell(partner);
     }
+  }
+
+  /**
+   * Burns a parked wagon or locomotive (and its pair cell) out into a permanent hulk: the cells keep
+   * their RAIL_CAR / LOCOMOTIVE object, so they still block tracks, shells and line of sight, and
+   * `railWreck` makes them indestructible. Returns false when no wreck model can be built.
+   */
+  wreckRailStockCell(cell) {
+    const { engine } = this;
+    const prevMesh = cell.mesh;
+    const kind = prevMesh?.userData?.railStockKind ?? (cell.type === TileType.LOCOMOTIVE ? 'locomotive' : 'closed');
+    const wreck = engine.modelFactory?.createRailStockWreckBlock?.(kind);
+    if (!wreck || !engine.mapGroup) return false;
+    const partner = cell.pairPartner || null;
+    const { x, z } = engine.gridToWorld(cell.row, cell.col);
+    if (prevMesh) {
+      wreck.position.copy(prevMesh.position);
+      wreck.rotation.copy(prevMesh.rotation);
+      wreck.scale.copy(prevMesh.scale);
+      engine.mapGroup.remove(prevMesh);
+    } else {
+      wreck.position.set(x, cell.railBridge ? 0.2 : 0, z);
+    }
+    engine.mapGroup.add(wreck);
+    engine.tileBatcher?.markDirty(wreck);
+    for (const c of partner ? [cell, partner] : [cell]) {
+      c.railWreck = true;
+      c.mesh = wreck;
+      c.hp = 1;
+      c.maxHp = 1;
+    }
+    engine.blocksDestroyed++;
+    engine.fx?.explosion?.(wreck.position.x, 0.9, wreck.position.z, { scale: 1.6, tint: 0xff7a2a });
+    sound.playExplosion?.(1.4, { x: wreck.position.x, z: wreck.position.z });
+    engine.screenShake = Math.max(engine.screenShake || 0, 0.35);
+    return true;
   }
 
   updateBrickRubble(dt) {

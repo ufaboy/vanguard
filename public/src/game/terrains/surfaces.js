@@ -1057,11 +1057,11 @@ export const SURFACE_CONFIGS = Object.freeze({
     blocksProjectiles: true,
     blocksLineOfSight: true,
     description:
-      'Heavy steel-and-timber freight boxcar parked on railway tracks (10 HP). Blocks line of sight and direct shells before collapsing into persistent rubble.',
+      'Heavy steel-and-timber freight boxcar parked on railway tracks (10 HP). Blocks line of sight and direct shells, then burns out into a permanent, indestructible wreck that still blocks tanks, shells and sight.',
     specs: Object.freeze([
       Object.freeze({ label: 'DURABILITY', value: '10 HP (Mk1–3: -1 / Mk4–5: -2 / Blast: -4)' }),
       Object.freeze({ label: 'PLACEMENT', value: 'Railroad Track (RAIL) only' }),
-      Object.freeze({ label: 'AFTERMATH', value: 'Collapses into persistent RUBBLE' }),
+      Object.freeze({ label: 'AFTERMATH', value: 'Burns out into a permanent, indestructible wreck' }),
     ]),
   }),
 
@@ -1083,11 +1083,11 @@ export const SURFACE_CONFIGS = Object.freeze({
     blocksProjectiles: true,
     blocksLineOfSight: true,
     description:
-      'Heavy diesel-electric railway locomotive parked on tracks (16 HP). Blocks line of sight and direct fire like reinforced concrete before collapsing into persistent rubble.',
+      'Heavy diesel-electric railway locomotive parked on tracks (16 HP). Blocks line of sight and direct fire like reinforced concrete, then burns out into a permanent, indestructible wreck that still blocks tanks, shells and sight.',
     specs: Object.freeze([
       Object.freeze({ label: 'DURABILITY', value: '16 HP (Mk1–3: -1 / Mk4–5: -2 / Blast: -4)' }),
       Object.freeze({ label: 'PLACEMENT', value: 'Railroad Track (RAIL) only' }),
-      Object.freeze({ label: 'AFTERMATH', value: 'Collapses into persistent RUBBLE' }),
+      Object.freeze({ label: 'AFTERMATH', value: 'Burns out into a permanent, indestructible wreck' }),
     ]),
   }),
 });

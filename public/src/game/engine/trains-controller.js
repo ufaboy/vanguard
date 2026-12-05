@@ -1146,9 +1146,20 @@ export class TrainController {
     sound.playExplosion?.(1.6, { x: destroyedUnit.x, z: destroyedUnit.z });
     engine.screenShake = Math.max(engine.screenShake || 0, 0.45);
 
+    // The destroyed unit burns out in place into a permanent, indestructible hulk
+    let wreckMesh = null;
     if (destroyedUnit.mesh && engine.mapGroup) {
+      const kind = destroyedUnit.mesh.userData?.railStockKind ?? (destroyedUnit.isLocomotive ? 'locomotive' : 'closed');
+      wreckMesh = engine.modelFactory?.createRailStockWreckBlock?.(kind) || null;
+      if (wreckMesh) {
+        wreckMesh.userData.batchTile = false;
+        wreckMesh.position.copy(destroyedUnit.mesh.position);
+        wreckMesh.rotation.copy(destroyedUnit.mesh.rotation);
+        wreckMesh.scale.copy(destroyedUnit.mesh.scale);
+        engine.mapGroup.add(wreckMesh);
+      }
       engine.mapGroup.remove(destroyedUnit.mesh);
-      destroyedUnit.mesh = null;
+      destroyedUnit.mesh = wreckMesh;
     }
 
     // Replace wrecked unit & all stopped surviving units with permanent grid obstacles blocking this branch
@@ -1165,7 +1176,24 @@ export class TrainController {
         }
       }
 
-      if (unit === destroyedUnit) {
+      if (unit === destroyedUnit && wreckMesh) {
+        const wreckCells = [];
+        for (const gc of occupiedCells) {
+          const cell = engine.grid[gc.row]?.[gc.col];
+          if (!cell) continue;
+          if (cell.mesh && cell.mesh !== wreckMesh && engine.mapGroup) engine.mapGroup.remove(cell.mesh);
+          setCellObject(cell, unit.isLocomotive ? TileType.LOCOMOTIVE : TileType.RAIL_CAR);
+          cell.railWreck = true;
+          cell.hp = 1;
+          cell.maxHp = 1;
+          cell.mesh = wreckMesh;
+          wreckCells.push(cell);
+        }
+        if (wreckCells.length === 2) {
+          wreckCells[0].pairPartner = wreckCells[1];
+          wreckCells[1].pairPartner = wreckCells[0];
+        }
+      } else if (unit === destroyedUnit) {
         for (const gc of occupiedCells) {
           const cell = engine.grid[gc.row]?.[gc.col];
           if (!cell) continue;
