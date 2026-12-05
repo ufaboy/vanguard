@@ -3924,7 +3924,94 @@ body[data-page="contracts"] .menu-page {
 .hud-util-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 5px 6px;
+}
+
+.hud-util-sep {
+  width: 1px;
+  height: 28px;
+  margin: 0 2px;
+  background: rgba(71, 85, 105, 0.65);
+  flex: 0 0 auto;
+}
+
+.hud-util-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(71, 85, 105, 0.7);
+  background: rgba(15, 23, 42, 0.92);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.hud-util-btn svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.hud-util-btn:hover {
+  background: rgba(30, 41, 59, 0.96);
+  border-color: rgba(148, 163, 184, 0.85);
+  color: #f8fafc;
+}
+
+.hud-util-btn:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
+}
+
+.hud-util-btn.is-active-cyan {
+  background: rgba(8, 51, 68, 0.72);
+  border-color: rgba(34, 211, 238, 0.85);
+  color: #67e8f9;
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.3);
+}
+
+.hud-util-btn.is-muted {
+  background: rgba(69, 10, 10, 0.55);
+  border-color: rgba(239, 68, 68, 0.75);
+  color: #fca5a5;
+}
+
+.hud-util-btn.is-amber {
+  color: #fbbf24;
+}
+
+.hud-util-btn.is-active-amber {
+  background: rgba(120, 53, 15, 0.65);
+  border-color: rgba(251, 191, 36, 0.85);
+  color: #fef08a;
+}
+
+.hud-util-key {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  padding: 0 3px;
+  min-width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: rgba(2, 6, 23, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: #f1f5f9;
+  pointer-events: none;
 }
 
 /* Bottom-Left Tank Damage Silhouette & Hull HP */
@@ -6672,11 +6759,17 @@ body.scrollable-page .menu-content:not(.command-home-content) .menu-card p {
 
   #top-controls .hud-util-row {
     gap: 4px;
+    padding: 4px 5px;
   }
 
-  #top-controls .hud-util-row button {
-    padding: 4px 6px;
-    font-size: 10px;
+  #top-controls .hud-util-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  #top-controls .hud-util-btn svg {
+    width: 21px;
+    height: 21px;
   }
 
   #game-shell.has-touch-controls #bottom-hud {

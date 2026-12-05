@@ -115,97 +115,124 @@ export function renderBattlefieldHud({
 
   // 2. Top-Right Compact Utility Controls
   if (topControls) {
-    const controlsKey = `${Boolean(hud.inBaseRepairZone)}|${state.cameraPreset}|${Boolean(state.missileFpvEnabled)}|${Boolean(state.soundEnabled)}|${hud.status}`;
+    const controlsKey = `${state.cameraPreset}|${Boolean(state.missileFpvEnabled)}|${Boolean(state.soundEnabled)}|${hud.status}`;
     if (topControls.__controlsKey !== controlsKey) {
       topControls.__controlsKey = controlsKey;
-      setHtml(topControls, `
-      <div class="hud-util-row">
-        <button
-          data-action="toggle-upgrades"
-          class="flex items-center gap-1.5 bg-[#0B0F17]/95 hover:bg-slate-800 border ${
-            hud.inBaseRepairZone
-              ? 'border-teal-400 text-teal-300 ring-2 ring-teal-400/50 animate-pulse'
-              : 'border-amber-500/60 text-amber-400'
-          } px-2.5 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer"
-          title="${t('Allied Base Garage & Upgrades [G]')}"
-        >
-          <span>⚙</span>
-          <span class="hidden sm:inline">${t('GARAGE [G]')}</span>
-        </button>
+      const cameraModeLabel = t(cameraLabels[state.cameraPreset]);
+      const pauseBtnHtml =
+        hud.status === GameStatus.PLAYING || hud.status === GameStatus.PAUSED
+          ? `<button
+              type="button"
+              data-action="toggle-pause"
+              aria-pressed="${hud.status === GameStatus.PAUSED}"
+              class="hud-util-btn is-amber${hud.status === GameStatus.PAUSED ? ' is-active-amber' : ''}"
+              title="${t('Pause [ESC / P]')}"
+              aria-label="${t('Pause [ESC / P]')}"
+            >
+              ${
+                hud.status === GameStatus.PAUSED
+                  ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                      <path d="M8 5.5v13l10.5-6.5L8 5.5z"/>
+                    </svg>`
+                  : `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="5" width="4" height="14" rx="1"/>
+                      <rect x="14" y="5" width="4" height="14" rx="1"/>
+                    </svg>`
+              }
+              <span class="hud-util-key" aria-hidden="true">P</span>
+            </button>`
+          : '';
 
+      setHtml(topControls, `
+      <div class="hud-card hud-util-row" role="toolbar">
         <button
+          type="button"
           data-action="rotate-camera"
           data-dir="-1"
-          class="flex items-center gap-1 bg-[#0B0F17]/95 hover:bg-slate-800 border border-slate-700/70 px-2 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider text-slate-200 transition-colors cursor-pointer"
+          class="hud-util-btn"
           title="${t('Rotate Camera Left 90° [Q]')}"
           aria-label="${t('Rotate Camera Left 90° [Q]')}"
         >
-          <span>↶</span>
-          <span class="hidden sm:inline">Q</span>
-        </button>
-
-        <button
-          data-action="cycle-camera"
-          class="flex items-center gap-1.5 bg-[#0B0F17]/95 hover:bg-slate-800 border border-slate-700/70 px-2.5 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider text-slate-200 transition-colors cursor-pointer"
-          title="${t('Cycle Camera Angle [C]')}"
-          aria-label="${t('Cycle Camera Angle [C]')}"
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
-            <circle cx="12" cy="13" r="3"/>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
           </svg>
-          <span class="hidden sm:inline">${t(cameraLabels[state.cameraPreset])} [C]</span>
+          <span class="hud-util-key" aria-hidden="true">Q</span>
         </button>
 
         <button
+          type="button"
+          data-action="cycle-camera"
+          class="hud-util-btn is-amber"
+          title="${t('Cycle Camera Angle [C]')} · ${cameraModeLabel}"
+          aria-label="${t('Cycle Camera Angle [C]')}: ${cameraModeLabel}"
+        >
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3.25"/>
+          </svg>
+          <span class="hud-util-key" aria-hidden="true">C</span>
+        </button>
+
+        <button
+          type="button"
           data-action="rotate-camera"
           data-dir="1"
-          class="flex items-center gap-1 bg-[#0B0F17]/95 hover:bg-slate-800 border border-slate-700/70 px-2 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider text-slate-200 transition-colors cursor-pointer"
+          class="hud-util-btn"
           title="${t('Rotate Camera Right 90° [E]')}"
           aria-label="${t('Rotate Camera Right 90° [E]')}"
         >
-          <span class="hidden sm:inline">E</span>
-          <span>↷</span>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+          <span class="hud-util-key" aria-hidden="true">E</span>
         </button>
 
+        <span class="hud-util-sep" aria-hidden="true"></span>
+
         <button
+          type="button"
           data-action="toggle-missile-fpv"
           aria-pressed="${Boolean(state.missileFpvEnabled)}"
-          class="flex items-center gap-1.5 bg-[#0B0F17]/95 hover:bg-slate-800 border ${
-            state.missileFpvEnabled
-              ? 'border-cyan-400 text-cyan-300 ring-1 ring-cyan-400/40'
-              : 'border-slate-700/70 text-slate-300'
-          } px-2.5 py-1.5 rounded text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer"
+          class="hud-util-btn${state.missileFpvEnabled ? ' is-active-cyan' : ''}"
           title="${t('Missile Chase Camera [V]')}"
           aria-label="${t('Missile Chase Camera [V]')}"
         >
-          <span>${t('FPV [V]')}</span>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="7"/>
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          </svg>
+          <span class="hud-util-key" aria-hidden="true">V</span>
         </button>
+
+        <span class="hud-util-sep" aria-hidden="true"></span>
 
         <button
+          type="button"
           data-action="toggle-sound"
           aria-pressed="${state.soundEnabled}"
-          class="bg-[#0B0F17]/95 hover:bg-slate-800 border ${
-            state.soundEnabled
-              ? 'border-slate-700/70 text-slate-200 hover:text-white'
-              : 'border-red-500/70 text-red-300 hover:text-red-200'
-          } px-2 py-1.5 rounded text-[11px] font-mono transition-colors cursor-pointer"
+          class="hud-util-btn${state.soundEnabled ? '' : ' is-muted'}"
           title="${t('Toggle Combat Audio')}"
+          aria-label="${t('Toggle Combat Audio')}"
         >
-          ${state.soundEnabled ? '🔊' : '🔇'}
+          ${
+            state.soundEnabled
+              ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>`
+              : `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/>
+                  <line x1="22" y1="9" x2="16" y2="15"/>
+                  <line x1="16" y1="9" x2="22" y2="15"/>
+                </svg>`
+          }
         </button>
 
-        ${
-          hud.status === GameStatus.PLAYING || hud.status === GameStatus.PAUSED
-            ? `<button
-                data-action="toggle-pause"
-                class="bg-[#0B0F17]/95 hover:bg-slate-800 border border-slate-700/70 px-2.5 py-1.5 rounded text-[11px] font-mono text-amber-400 hover:text-white transition-colors cursor-pointer"
-                title="${t('Pause [ESC / P]')}"
-              >
-                ${hud.status === GameStatus.PAUSED ? '▶' : '❚❚'}
-              </button>`
-            : ''
-        }
+        ${pauseBtnHtml}
       </div>
     `);
     }
