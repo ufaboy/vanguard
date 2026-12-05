@@ -150,11 +150,12 @@ The game and every file it needs reside inside `/public` and are served as writt
 ├── package.json            # Single runtime dependency ("three"); dev-only GLB tooling and wrangler in devDependencies
 ├── assets/                 # (git-ignored) Blender builds (assets/blender/<model>/) and source art
 ├── scripts/
-│   ├── lint.mjs            # `pnpm run lint` / `pnpm run build`: syntax check of every module in public/src/, then lint-methods.mjs and lint-dead-code.mjs
+│   ├── lint.mjs            # `pnpm run lint` / `pnpm run build`: syntax check of every module in public/src/, then lint-methods.mjs, lint-dead-code.mjs and lint-models.mjs
 │   ├── i18n-keys.mjs       # Collects every translatable UI string (t / N_ calls, map text, runtime enums); `node scripts/i18n-keys.mjs es` lists missing keys
 │   ├── site.mjs            # SITE_DIR (dist/site), buildSite() and ensureSite() for deploy, itch, Markdown and smoke scripts
 │   ├── lint-methods.mjs    # Fails on calls to methods that do not exist (`// lint-methods-ignore` skips a line)
 │   ├── lint-dead-code.mjs  # Fails on unused imports, exports, methods and write-only fields (`// lint-dead-ignore` keeps one)
+│   ├── lint-models.mjs     # Fails on any public/models GLB without Draco geometry or with non-KTX2 textures (compress with optimize-models.mjs)
 │   ├── bump-version.mjs    # Patch / --minor version bump of package.json
 │   ├── deploy.mjs          # `pnpm run deploy`: lint, tests, `astro build`, then Cloudflare Pages deploy of dist/site; syncs sitemap <lastmod> from the page sources, publishes Markdown for agents
 │   ├── build-markdown.mjs  # Markdown for agents: <page>.md for every sitemap page + llms-full.txt (`pnpm run build:md` previews into dist/agent-markdown)

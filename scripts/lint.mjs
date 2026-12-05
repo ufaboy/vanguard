@@ -3,6 +3,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import { checkMissingMethods } from './lint-methods.mjs';
 import { checkDeadCode } from './lint-dead-code.mjs';
+import { checkModelCompression } from './lint-models.mjs';
 
 function getJsFiles(dir, extensions = ['.js']) {
   let results = [];
@@ -62,5 +63,19 @@ if (dead.length > 0) {
   process.exit(1);
 }
 
-console.log(`Lint passed: checked ${files.length} source files successfully (syntax + method calls + unused code).`);
+const uncompressed = checkModelCompression();
+for (const problem of uncompressed) {
+  console.error(`${problem.file}  ${problem.message}`);
+}
+if (uncompressed.length > 0) {
+  console.error(
+    `Lint failed: ${uncompressed.length} uncompressed model problem(s). ` +
+      'Run node scripts/optimize-models.mjs --world <file> (tanks: pnpm run optimize-models).'
+  );
+  process.exit(1);
+}
+
+console.log(
+  `Lint passed: checked ${files.length} source files successfully (syntax + method calls + unused code + compressed models).`
+);
 

@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.12",
+    "version": "4.36.12",
+    "label": "v4.36.12",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "PERFORMANCE",
+    "title": "Compressed Power-Up Models",
+    "paragraphs": [
+      "The field power-up models now ship with compressed geometry and GPU textures, cutting their download from 1.3 MB to 0.33 MB. A new build check stops any uncompressed 3D model from reaching the game."
+    ]
+  },
+  {
     "id": "v4.36.11",
     "version": "4.36.11",
     "label": "v4.36.11",
