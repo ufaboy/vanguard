@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.36.11",
+    "version": "4.36.11",
+    "label": "v4.36.11",
+    "series": "4",
+    "kind": "patch",
+    "date": "2026-12-05",
+    "tag": "3D MODELS",
+    "title": "Removed Last Sandbag Remnants",
+    "paragraphs": [
+      "Removed the leftover sandbag bunkers from the Élysée Palace landmark model, the last sandbag geometry in the game assets."
+    ]
+  },
+  {
     "id": "v4.36.10",
     "version": "4.36.10",
     "label": "v4.36.10",
