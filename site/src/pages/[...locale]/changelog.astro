@@ -17,7 +17,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
 });
 const formatDate = (iso) => (iso ? dateFormatter.format(new Date(`${iso}T00:00:00Z`)) : '');
 
-const SERIES_ORDER = ['4', '3', '2', '1'];
+const SERIES_ORDER = ['5', '4', '3', '2', '1'];
 const seriesGroups = SERIES_ORDER
   .map((key) => ({
     key,

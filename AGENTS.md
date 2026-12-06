@@ -148,7 +148,7 @@ The game and every file it needs reside inside `/public` and are served as writt
 ├── tests/                  # `pnpm test`: node:test suites (tank stats, AI behavior, bosses, maps, garage, ...)
 ├── metadata.json           # AI Studio applet metadata (dev/config)
 ├── package.json            # Single runtime dependency ("three"); dev-only GLB tooling and wrangler in devDependencies
-├── assets/                 # (git-ignored) Blender builds (assets/blender/<model>/) and source art
+├── assets/                 # Blender build scripts (assets/blender/<model>/*.py); only sources are tracked, build outputs are git-ignored (see assets/README.md)
 ├── scripts/
 │   ├── lint.mjs            # `pnpm run lint` / `pnpm run build`: syntax check of every module in public/src/, then lint-methods.mjs, lint-dead-code.mjs and lint-models.mjs
 │   ├── i18n-keys.mjs       # Collects every translatable UI string (t / N_ calls, map text, runtime enums); `node scripts/i18n-keys.mjs es` lists missing keys
@@ -223,5 +223,6 @@ The game and every file it needs reside inside `/public` and are served as writt
 - **Verification**:
   - Always run `compile_applet` (`pnpm run build`: lint + Astro build) and `lint_applet` (`pnpm run lint`) after making code changes to verify zero build or syntax errors. Lint also fails on calls to missing methods and on unused code: delete what it reports, or drop the needless `export`, instead of silencing it.
 - **Blender Builds (`assets/blender/`)**:
+  - Git tracks only the build sources (`*.py`, `*.mjs`, `*.md`). Everything a build writes (`.blend`, raw `.glb`, baked `textures/`, atlases, `manifest.json`, renders) is regenerated and stays git-ignored; the shipped result is the optimized GLB in `public/models/`. Never commit build outputs or add binary art to `assets/`. Workflow: `assets/README.md`.
   - ATGM geometry lives in `assets/blender/common/missilekit.py` and is shared by `missiles/build_missiles.py` (flight models -> `public/models/missiles.glb`, via `bake_export.py` and `pnpm run optimize-models -- missiles`) and the player's turret pod in `player/build_player.py`. Motor plumes stay procedural FX in `effects/projectile-visuals.js`.
   - Always pass an **absolute** output directory inside `assets/blender/<tank>/` after `--` (e.g. `-- C:/projects/.../assets/blender/armor`). On Windows, Blender resolves relative image/render paths against the drive root, so a relative path like `-- armor` writes to `C:\armor\`. The build and bake scripts refuse any output directory outside `assets/blender/`.

@@ -1,5 +1,6 @@
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { applyGroundSurfaceFinish } from '../terrains/ground-finish.js';
+import { setLiteShading } from '../render/lite-shading.js';
 import { createGroundSplatAtlas, GroundSplatMap } from '../terrains/ground-splat.js';
 import { normalizeComponentDamage, effectiveUpgradeTiers } from '../../sim/component-damage.js';
 import { createBattleMedalTracker } from '../../sim/medals.js';
@@ -69,12 +70,53 @@ import { t } from '../../i18n/index.js';
 /** Upper bound for the loading-screen shader warmup; past it the mission starts anyway. */
 const SCENE_PREWARM_TIMEOUT_MS = 12000;
 
-/** Graphics quality presets. Pixel ratio, shadows, IBL and particle budget apply immediately. */
+/**
+ * Graphics quality presets. Pixel ratio, shadows, IBL, lite shading and particle budget apply
+ * immediately. Low is the tablet / weak-GPU preset: besides dropping shadows and IBL it compiles
+ * the decorative surface finishes without their noise (`liteShading`), drops the rim light and
+ * lowers the 3D render resolution while frames run late (`dynamicResolution`).
+ */
 export const QUALITY_PRESETS = Object.freeze({
-  low: { label: 'Low', pixelRatio: 1, shadows: false, fx: 0.45, antialias: false, physicalWater: false, envLighting: false },
-  medium: { label: 'Medium', pixelRatio: 1.5, shadows: true, fx: 0.8, antialias: true, physicalWater: false, envLighting: true },
-  high: { label: 'High', pixelRatio: 2, shadows: true, fx: 1, antialias: true, physicalWater: true, envLighting: true },
+  low: {
+    label: 'Low', pixelRatio: 1, shadows: false, fx: 0.45, antialias: false, physicalWater: false, envLighting: false,
+    liteShading: true, dynamicResolution: true,
+  },
+  medium: { label: 'Medium', pixelRatio: 1.5, shadows: true, shadowMapSize: 1024, fx: 0.8, antialias: true, physicalWater: false, envLighting: true },
+  high: { label: 'High', pixelRatio: 2, shadows: true, shadowMapSize: 2048, fx: 1, antialias: true, physicalWater: true, envLighting: true },
 });
+/**
+ * Dynamic resolution (presets with `dynamicResolution`): every WINDOW_SEC the average frame time is
+ * compared with the frame-rate target. Late frames lower the 3D render scale by STEP_DOWN (down to
+ * MIN_SCALE); after GOOD_WINDOWS on-time windows it rises by STEP_UP. If a step down does not speed
+ * frames up, the bottleneck is not the GPU fill rate and the scale is restored and left alone.
+ * The HUD is DOM and stays sharp.
+ *
+ * Resizing the canvas clears it, so a new scale is applied at the start of the next frame, right
+ * before it is drawn (resizing after the draw presents a black frame). The window after a change
+ * is discarded: it contains the buffer reallocation, not the steady frame time.
+ */
+const DYNAMIC_RESOLUTION = Object.freeze({
+  WINDOW_SEC: 1.5,
+  MIN_SCALE: 0.6,
+  STEP_DOWN: 0.1,
+  STEP_UP: 0.05,
+  GOOD_WINDOWS: 3,
+  LATE_FACTOR: 1.2,
+  ON_TIME_FACTOR: 1.08,
+  NO_GAIN_RATIO: 0.95,
+});
+
+/**
+ * Hemisphere fill. With image-based lighting the studio environment carries most of the ambient
+ * light, so the hemisphere only adds a cool sky tint. Presets without IBL (Low, software GL) get a
+ * strong neutral fill instead: it brings the frame to roughly the brightness of Medium / High at the
+ * cost of one cheap light, where the PMREM lookups of IBL cost several texture fetches per pixel.
+ */
+const HEMI_FILL = Object.freeze({
+  IBL: { sky: 0x93c5fd, ground: 0x1e293b, intensity: 0.78 },
+  NO_IBL: { sky: 0xe8eef5, ground: 0x8a8274, intensity: 7.5 },
+});
+
 /** Half-amplitude (radians) of the KAMIKAZE zigzag during its final charge. */
 
 export class TankGameEngine {
@@ -117,6 +159,8 @@ export class TankGameEngine {
     this.aimWorld = new THREE.Vector3(0, 0, 0);
     this.raycaster = new THREE.Raycaster();
     this.isMouseDown = false;
+    /** 'mouse' or 'touch': which pointer set the aim point (touch shots wait for the turret). */
+    this.aimPointerType = 'mouse';
     this._pendingTimeouts = new Set();
 
     this.status = GameStatus.MENU;
@@ -319,8 +363,10 @@ export class TankGameEngine {
     this.scene.fog = new THREE.FogExp2(0x0b1120, 0.012);
 
     this._envTexture = null;
+    this._sectorEnv = null;
+    this.envTint = null;
     if (initialPreset.envLighting) {
-      this.scene.environment = this._getEnvTexture();
+      this.scene.environment = this._getBattlefieldEnvTexture();
     }
 
     const aspect =
@@ -436,6 +482,10 @@ export class TankGameEngine {
   startSector(sectorIdx) {
     this.fpsSampleFrames = 0;
     this.fpsSampleSec = 0;
+    // A new map may load the GPU differently: re-measure, but start from the scale that fit last time.
+    const keptScale = this.resolutionScale ?? 1;
+    this.resetDynamicResolution();
+    this.resolutionScale = keptScale;
     this.profileSave.startSector(sectorIdx);
   }
 
@@ -515,38 +565,174 @@ export class TankGameEngine {
     this.applyQuality();
   }
 
-  /** Lazily generates and caches the PMREM environment texture for IBL-enabled presets. */
+  /** Lazily generates and caches the neutral PMREM environment (garage interior, menus). */
   _getEnvTexture() {
-    if (!this._envTexture) {
-      const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-      this._envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmremGenerator.dispose();
-    }
+    if (!this._envTexture) this._envTexture = this._bakeRoomEnvironment(null);
     return this._envTexture;
+  }
+
+  /** Environment the garage stage is built with: neutral studio light, or none on presets without IBL. */
+  getGarageEnvironment() {
+    return QUALITY_PRESETS[this.quality]?.envLighting ? this._getEnvTexture() : null;
+  }
+
+  /**
+   * Bakes the studio room into a PMREM texture. With a tint, the room walls take a lifted, desaturated
+   * version of the sector sky so metal and paint reflect the mission's atmosphere instead of a grey
+   * room. One bake per sector load; nothing changes per frame.
+   */
+  _bakeRoomEnvironment(tintHex) {
+    const room = new RoomEnvironment();
+    if (tintHex != null) {
+      const sky = new THREE.Color(tintHex);
+      const hsl = sky.getHSL({});
+      sky.setHSL(hsl.h, Math.min(hsl.s, 0.35), 0.72);
+      const wall = new THREE.Color(0xffffff).lerp(sky, 0.55);
+      room.traverse((node) => {
+        const mat = node.material;
+        if (node.isMesh && mat?.isMeshStandardMaterial) mat.color.copy(wall);
+      });
+    }
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    const texture = pmremGenerator.fromScene(room, 0.04).texture;
+    pmremGenerator.dispose();
+    room.dispose();
+    return texture;
+  }
+
+  /** Sector-tinted environment for the battlefield; falls back to the neutral room without a tint. */
+  _getBattlefieldEnvTexture() {
+    if (this.envTint == null) return this._getEnvTexture();
+    if (this._sectorEnv?.tint !== this.envTint) {
+      this._sectorEnv?.texture.dispose();
+      this._sectorEnv = { tint: this.envTint, texture: this._bakeRoomEnvironment(this.envTint) };
+    }
+    return this._sectorEnv.texture;
+  }
+
+  /** Tints image-based lighting with the sector sky (fog) colour; called on every sector load. */
+  setEnvironmentTint(hex) {
+    this.envTint = hex;
+    if (QUALITY_PRESETS[this.quality]?.envLighting) this.scene.environment = this._getBattlefieldEnvTexture();
+  }
+
+  /** Applies the preset pixel ratio times the dynamic resolution scale. */
+  applyPixelRatio() {
+    const preset = QUALITY_PRESETS[this.quality];
+    const base = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
+    const scale = preset.dynamicResolution && !this.isSoftwareGl ? this.resolutionScale : 1;
+    const pixelRatio = base * scale;
+    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
+  }
+
+  /** Starts dynamic resolution over at full scale (new preset or new mission). */
+  resetDynamicResolution() {
+    this.resolutionScale = 1;
+    this.dynamicResolution = { sec: 0, frames: 0, good: 0, lastMs: 0, lastStep: null, prevScale: 1, ceiling: 1, frozen: false, settle: false };
+    this.pixelRatioDirty = false;
+  }
+
+  /** Feeds one presented frame into dynamic resolution (see DYNAMIC_RESOLUTION). */
+  updateDynamicResolution(rawDelta) {
+    if (this.isSoftwareGl || !QUALITY_PRESETS[this.quality]?.dynamicResolution) return;
+    const dr = this.dynamicResolution;
+    if (!dr || dr.frozen || !(rawDelta > 0) || rawDelta > 0.25) return;
+    dr.sec += rawDelta;
+    dr.frames += 1;
+    if (dr.sec < DYNAMIC_RESOLUTION.WINDOW_SEC) return;
+    const frameMs = (dr.sec / dr.frames) * 1000;
+    dr.sec = 0;
+    dr.frames = 0;
+    if (dr.settle) {
+      dr.settle = false;
+      return;
+    }
+    const targetMs = 1000 / (this.fpsCap > 0 ? Math.min(this.fpsCap, 60) : 60);
+    const scale = this.resolutionScale;
+    let next = scale;
+    if (frameMs > targetMs * DYNAMIC_RESOLUTION.LATE_FACTOR) {
+      dr.good = 0;
+      if (dr.lastStep === 'down' && frameMs > dr.lastMs * DYNAMIC_RESOLUTION.NO_GAIN_RATIO) {
+        // Fewer pixels did not help: the frame is CPU- or vertex-bound. Keep the sharper image.
+        next = dr.prevScale;
+        dr.frozen = true;
+      } else if (dr.lastStep === 'up') {
+        // The last step up made frames late again: settle one step below it for this mission.
+        next = dr.prevScale;
+        dr.ceiling = dr.prevScale;
+        dr.lastStep = null;
+      } else if (scale > DYNAMIC_RESOLUTION.MIN_SCALE) {
+        next = Math.max(DYNAMIC_RESOLUTION.MIN_SCALE, scale - DYNAMIC_RESOLUTION.STEP_DOWN);
+        dr.lastStep = 'down';
+      }
+    } else if (frameMs < targetMs * DYNAMIC_RESOLUTION.ON_TIME_FACTOR && scale < dr.ceiling) {
+      dr.good += 1;
+      dr.lastStep = null;
+      if (dr.good >= DYNAMIC_RESOLUTION.GOOD_WINDOWS) {
+        dr.good = 0;
+        next = Math.min(dr.ceiling, scale + DYNAMIC_RESOLUTION.STEP_UP);
+        dr.lastStep = 'up';
+      }
+    } else {
+      dr.lastStep = null;
+    }
+    dr.lastMs = frameMs;
+    if (next !== scale) {
+      dr.prevScale = scale;
+      dr.settle = true;
+      this.resolutionScale = Math.round(next * 100) / 100;
+      this.pixelRatioDirty = true;
+    }
   }
 
   applyQuality() {
     const preset = QUALITY_PRESETS[this.quality];
-    const pixelRatio = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
-    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
+    this.resetDynamicResolution();
+    this.applyPixelRatio();
 
+    let recompile = false;
     const shadows = !this.isSoftwareGl && preset.shadows;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
-      this.keyLight.castShadow = shadows;
+      recompile = true;
+    }
+    if (this.keyLight) this.keyLight.castShadow = shadows;
+
+    // Lite shading: decorative finishes compile without noise; the rim light goes too (one fewer
+    // directional light evaluated per pixel), the neutral hemisphere fill (HEMI_FILL) makes up for it.
+    const lite = this.isSoftwareGl || Boolean(preset.liteShading);
+    if (setLiteShading(lite)) recompile = true;
+    if (this.rimLight && this.rimLight.visible === lite) {
+      this.rimLight.visible = !lite;
+      recompile = true;
+    }
+    if (recompile) {
       this.scene.traverse((node) => {
         if (!node.material) return;
         (Array.isArray(node.material) ? node.material : [node.material]).forEach((m) => {
           m.needsUpdate = true;
         });
       });
-    } else if (this.keyLight) {
-      this.keyLight.castShadow = shadows;
+    }
+
+    // The shadow camera spans the whole arena: 1024 px leaves ~11 texels per tile, 2048 px sharpens
+    // tank and prop shadows at the cost of one depth-only pass at higher resolution.
+    const shadowMapSize = preset.shadowMapSize || 1024;
+    const shadow = this.keyLight?.shadow;
+    if (shadow && shadow.mapSize.x !== shadowMapSize) {
+      shadow.mapSize.set(shadowMapSize, shadowMapSize);
+      shadow.map?.dispose();
+      shadow.map = null;
     }
 
     const useEnv = Boolean(preset.envLighting);
-    this.scene.environment = useEnv ? this._getEnvTexture() : null;
-    if (this.hemiLight) this.hemiLight.intensity = useEnv ? 0.78 : 1.15;
+    this.scene.environment = useEnv ? this._getBattlefieldEnvTexture() : null;
+    if (this.hemiLight) {
+      const fill = useEnv ? HEMI_FILL.IBL : HEMI_FILL.NO_IBL;
+      this.hemiLight.color.setHex(fill.sky);
+      this.hemiLight.groundColor.setHex(fill.ground);
+      this.hemiLight.intensity = fill.intensity;
+    }
     if (this.explosionLight) this.explosionLight.visible = useEnv;
 
     const fxScale = this.isSoftwareGl ? Math.min(0.55, preset.fx) : preset.fx;
@@ -775,7 +961,7 @@ export class TankGameEngine {
   syncApsVisuals() { this.playerController.syncApsVisuals(); }
 
   setupLighting() {
-    this.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.78);
+    this.hemiLight = new THREE.HemisphereLight(HEMI_FILL.IBL.sky, HEMI_FILL.IBL.ground, HEMI_FILL.IBL.intensity);
     this.hemiLight.position.set(0, 60, 0);
     this.scene.add(this.hemiLight);
 
@@ -795,9 +981,9 @@ export class TankGameEngine {
     this.keyLight.shadow.normalBias = 0.02;
     this.scene.add(this.keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
-    rimLight.position.set(-38, 30, -34);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+    this.rimLight.position.set(-38, 30, -34);
+    this.scene.add(this.rimLight);
 
     this.explosionLight = new THREE.PointLight(0xf97316, 0, 20, 2);
     this.explosionLight.position.set(0, 2.5, 0);
@@ -970,6 +1156,8 @@ export class TankGameEngine {
   isSegmentInSmoke(x0, z0, x1, z1) { return this.playerController.isSegmentInSmoke(x0, z0, x1, z1); }
 
   setGarageOpen(open) { return this.garageOps.setOpen(open); }
+
+  preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
   persistComponentDamage() { this.garageOps.persistComponentDamage(); }
 
@@ -1389,8 +1577,14 @@ export class TankGameEngine {
           if (perf) perf.recordPhase('tileBatcher', performance.now() - t0);
 
           t0 = perf ? performance.now() : 0;
+          if (this.pixelRatioDirty) {
+            // Resize right before drawing: the resize clears the canvas (see DYNAMIC_RESOLUTION).
+            this.pixelRatioDirty = false;
+            this.applyPixelRatio();
+          }
           this.renderer.render(this.scene, this.getActiveCamera());
           if (perf) perf.recordPhase('render', performance.now() - t0);
+          if (this.status === GameStatus.PLAYING) this.updateDynamicResolution(rawDelta);
 
           // Skip long gaps (hidden tab, debugger) so they don't drag the average down.
           if (this.status === GameStatus.PLAYING && rawDelta > 0 && rawDelta < 1) {
@@ -1592,6 +1786,7 @@ export class TankGameEngine {
   updateApsInterception() { this.playerController.updateApsInterception(); }
 
   tryPlayerFire() { this.playerController.tryPlayerFire(); }
+  queueTapShot() { this.playerController.queueTapShot(); }
 
   contractInteract() { return this.contractState ? this.contractDirector.interactObjective() : false; }
 
@@ -2075,6 +2270,8 @@ export class TankGameEngine {
 
     this._envTexture?.dispose();
     this._envTexture = null;
+    this._sectorEnv?.texture.dispose();
+    this._sectorEnv = null;
     this.urbanGroundTexture?.dispose();
     if (this.perimeterMesh) {
       this.perimeterMesh.traverse(node => { if (node.isInstancedMesh) node.dispose(); });

@@ -736,14 +736,16 @@ async function startSector(sectorIndex) {
     await engine?.startSectorWarm(sectorIndex, {
       onStage: (stage) => setLoaderStage(stage, sectorIndex),
     });
-    const preloadAirAndDrone = () => {
+    // Battle map is running: warm models that are needed only later, when the browser is idle
+    const preloadDeferredModels = () => {
       engine?.airSupportController?.preloadGlbModels?.();
       engine?.reconDroneController?.preloadGlbModel?.();
+      engine?.preloadGarageStage?.();
     };
     if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(preloadAirAndDrone, { timeout: 3500 });
+      requestIdleCallback(preloadDeferredModels, { timeout: 3500 });
     } else {
-      setTimeout(preloadAirAndDrone, 2500);
+      setTimeout(preloadDeferredModels, 2500);
     }
     missionStartedAt = performance.now();
     syncCampaignProgressProperty();

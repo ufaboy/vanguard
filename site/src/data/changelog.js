@@ -6,7 +6,7 @@
  * - id: anchor slug ("v4.36.2")
  * - version: SemVer string or null
  * - label: short badge shown in the timeline rail ("v4.36.2")
- * - series: major series bucket ("4" | "3" | "2" | "1")
+ * - series: major series bucket ("5" | "4" | "3" | "2" | "1")
  * - kind: "major" | "feature" | "patch"
  * - date: ISO YYYY-MM-DD release date or null
  * - tag: uppercase area label
@@ -14,6 +14,25 @@
  * - paragraphs: array of HTML paragraph strings (supports <code>, <em>, <a>)
  */
 export const CHANGELOG_ENTRIES = [
+  {
+    "id": "v5.0.0",
+    "version": "5.0.0",
+    "label": "v5.0.0",
+    "series": "5",
+    "kind": "major",
+    "date": "2026-12-06",
+    "tag": "GRAPHICS &amp; PERFORMANCE",
+    "title": "Blender Garage, HQ &amp; Props Models, New Forests and Low-Preset Optimizations",
+    "paragraphs": [
+      "The Garage workshop (<code>garage_stage.glb</code>), both HQ bases (<code>hq_bases.glb</code>), and small arena props (<code>props.glb</code>) have been migrated to Draco- and KTX2-compressed Blender models with baked textures and ambient occlusion, removing bloated procedural fallbacks and 7 obsolete runtime canvas texture generators.",
+      "Forests are now made of realistic Norway spruces with drooping branch tiers and Scots pines with a bare orange-barked stem and a flat, clumped crown. Each tree draws with just two materials, so the map editor renders large forests faster than before.",
+      "Computers without a hardware GPU (software WebGL) now show the real HQ bases, arena props and rail stock instead of grey placeholder boxes, and destroying one prop no longer forces every copy of it to be re-uploaded to the GPU.",
+      "The rubble left by destroyed buildings is now a 3D pile of fractured slabs, masonry chunks, gravel and rebar that sits cleanly on any ground.",
+      "The Low graphics preset is now lighter and brighter on weak GPUs without image-based lighting, and black frames when dynamic resolution changes scale have been fixed.",
+      "Touch taps now fire shots accurately at the tapped point.",
+      "The SCOUT recon tank now carries a visible 30mm autocannon with a perforated muzzle brake and a turret-side ammunition box, matching its rapid-fire <code>AUTOCANNON</code> weapon."
+    ]
+  },
   {
     "id": "v4.37.0",
     "version": "4.37.0",

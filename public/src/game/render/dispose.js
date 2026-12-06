@@ -6,10 +6,15 @@ function forEachMaterial(node, fn) {
   else fn(node.material);
 }
 
-/** Tags geometries and/or materials in `root`'s subtree as owned by it. */
+/**
+ * Tags geometries and/or materials in `root`'s subtree as owned by it. Geometries flagged
+ * `userData.shared` (cached primitives, GLB templates) are reused by many objects and never owned.
+ */
 export function markOwned(root, { geometries = true, materials = true } = {}) {
   root.traverse((node) => {
-    if (geometries && node.geometry && !node.isSprite) node.geometry.userData.owned = true;
+    if (geometries && node.geometry && !node.isSprite && !node.geometry.userData.shared) {
+      node.geometry.userData.owned = true;
+    }
     if (materials) forEachMaterial(node, (m) => (m.userData.owned = true));
   });
   return root;

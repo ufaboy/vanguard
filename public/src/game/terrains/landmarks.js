@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { getSharedGltfLoader } from '../render/gltf-loader.js';
 import { autoDisposeOwned, disposeOwned, markOwned } from '../render/dispose.js';
 import { mergeStaticMeshes } from '../render/static-merge.js';
+import { isLiteShading, liteShadingKey } from '../render/lite-shading.js';
 
 const ALL = (cols, rows) => {
   const cells = [];
@@ -200,6 +201,8 @@ function applyLandmarkFinish(material) {
   material.userData.landmarkFinishApplied = true;
   const untextured = material.map ? 0.0 : 1.0;
   material.onBeforeCompile = (shader) => {
+    // Lite shading (Low preset): grain and weathering noise become their mean; masonry joints stay.
+    const lite = isLiteShading();
     shader.uniforms.uLmUntextured = { value: untextured };
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -275,9 +278,13 @@ function applyLandmarkFinish(material) {
         diffuseColor.rgb *= (1.0 - brightExcess * 0.34) * 0.86;
       }
 
+${lite ? `
+      float fineGrain = 0.5;
+      float weather = 0.5;
+      float broadWear = 0.5;` : `
       float fineGrain = lmNoise(wp * 6.5) * 0.5 + lmNoise(wp * 15.0) * 0.5;
       float weather = lmNoise(wp * vec3(0.9, 0.45, 0.9) + 11.7);
-      float broadWear = lmNoise(wp * 1.4 + 3.1);
+      float broadWear = lmNoise(wp * 1.4 + 3.1);`}
       float detailBoost = mix(1.0, 1.45, uLmUntextured);
 
       if (isMasonry) {
@@ -313,7 +320,7 @@ function applyLandmarkFinish(material) {
     `
       );
   };
-  material.customProgramCacheKey = () => 'paris-landmark-finish-v2';
+  material.customProgramCacheKey = () => `paris-landmark-finish-v2-${liteShadingKey()}`;
   material.needsUpdate = true;
   return material;
 }
