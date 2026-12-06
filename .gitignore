@@ -8,7 +8,13 @@
 !.env.example
 .astro/
 
-assets/
+# assets/: only the Blender build sources are tracked; every build output
+# (.blend, .glb, baked textures, atlases, manifests, renders) is regenerated.
+assets/**
+!assets/**/
+!assets/**/*.py
+!assets/**/*.mjs
+!assets/**/*.md
 artifacts/
 node_modules/
 build/
