@@ -1,7 +1,8 @@
 """BATTLE TANK - Small Arena Props Blender Pack Build Script.
 
 Builds `public/models/terrain/props.glb` containing named root objects:
-  - FOREST_TREE_A, FOREST_TREE_B: stylized conifer trees
+  - FOREST_TREE_A, FOREST_TREE_B: Norway spruce (drooping branch whorls) and Scots pine
+    (bare leaning trunk with orange upper bark, clumped flat crown)
   - HEDGEHOG: Czech anti-tank steel I-beam obstacle
   - BARREL: 3-drum military fuel barrel cluster (uses Prop_Painted)
   - CRATE_LOW, CRATE_TALL: slatted wooden supply crates
@@ -24,10 +25,10 @@ import random
 import sys
 import bpy
 import bmesh
-from mathutils import Euler, Matrix
+from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common'))
-from surface_textures import apply_uvs, detail_material  # noqa: E402
+from surface_textures import apply_uvs, detail_material, hex_linear  # noqa: E402
 from vertex_ao import GLTF_AO_EXPORT_OPTIONS, bake_vertex_ao  # noqa: E402
 
 OUT_GLB = os.path.abspath(
@@ -109,15 +110,165 @@ def finalize_object(scene, name, bm, mats, ground=True):
     return obj
 
 
+def finalize_shaded(scene, name, bm, mats, shades):
+    """Like finalize_object, but folds several shades into one material per part.
+
+    Faces are built with an index into `shades`, each (material index, base hex, shade hex). After
+    the AO bake every face's AO colour is multiplied by shade / base (linear) and the face moves to
+    its material. A tree then costs one draw per material (bark, foliage) instead of one per shade,
+    which matters where trees are not instanced (the map editor draws every tile on its own).
+    """
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    apply_uvs(bm, [mats[target] for target, _, _ in shades])
+    mesh = bpy.data.meshes.new(f'{name}_Mesh')
+    bm.to_mesh(mesh)
+    bm.free()
+    attr = bake_vertex_ao(mesh)
+    factors = []
+    for _, base_hex, shade_hex in shades:
+        base, shade = hex_linear(base_hex), hex_linear(shade_hex)
+        factors.append(tuple(min(1.0, s / b) if b > 0 else 1.0 for s, b in zip(shade, base)))
+    for poly in mesh.polygons:
+        shade_idx = poly.material_index
+        k = factors[shade_idx]
+        for li in poly.loop_indices:
+            c = attr.data[li].color
+            attr.data[li].color = (c[0] * k[0], c[1] * k[1], c[2] * k[2], 1.0)
+        poly.material_index = shades[shade_idx][0]
+    for m in mats:
+        mesh.materials.append(m)
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    return obj
+
+
+# Tree palettes: (material slot, material base hex, shade hex). The foliage material carries the
+# lightest shade; darker shades come from vertex colour, so each tree draws with 2 materials.
+FOLIAGE_HEX = 0x4A9154
+BARK_HEX = 0x5C3A21
+PINE_BARK_HEX = 0x9A5A34
+SPRUCE_SHADES = (
+    (0, BARK_HEX, BARK_HEX),        # 0 trunk
+    (1, FOLIAGE_HEX, 0x2A5E35),     # 1 lower boughs (dark)
+    (1, FOLIAGE_HEX, 0x377A44),     # 2 middle boughs
+    (1, FOLIAGE_HEX, FOLIAGE_HEX),  # 3 young top (light)
+)
+PINE_SHADES = (
+    (0, PINE_BARK_HEX, BARK_HEX),       # 0 dark furrowed foot
+    (0, PINE_BARK_HEX, PINE_BARK_HEX),  # 1 orange upper bark, limbs
+    (1, FOLIAGE_HEX, 0x2A5E35),         # 2 dark clumps
+    (1, FOLIAGE_HEX, 0x377A44),         # 3 mid clumps
+    (1, FOLIAGE_HEX, FOLIAGE_HEX),      # 4 light clumps
+)
+
+
+def add_branch_whorl(bm, mat_idx, center, z_base, height, radius, rng, spikes=8, droop=0.1):
+    """One spruce branch whorl (Blender coords, Z up): a low cone whose rim alternates long,
+    drooping branch tips and short notches, so the silhouette reads as layered, sagging boughs.
+    Closed by a shallow inverted cone underneath (visible in shadows and from low angles)."""
+    cx, cy = center
+    apex = bm.verts.new((cx + rng.uniform(-0.02, 0.02), cy + rng.uniform(-0.02, 0.02), z_base + height))
+    under = bm.verts.new((cx, cy, z_base + height * 0.22))
+    rot = rng.uniform(0.0, 2.0 * math.pi)
+    rim = []
+    for k in range(spikes * 2):
+        step = math.pi / spikes
+        a = rot + k * step + rng.uniform(-0.18, 0.18) * step
+        if k % 2 == 0:
+            r = radius * rng.uniform(0.86, 1.1)
+            z = z_base - droop * rng.uniform(0.7, 1.25)
+        else:
+            r = radius * rng.uniform(0.56, 0.7)
+            z = z_base + height * rng.uniform(0.04, 0.12)
+        rim.append(bm.verts.new((cx + r * math.cos(a), cy + r * math.sin(a), z)))
+    n = len(rim)
+    for k in range(n):
+        a_v, b_v = rim[k], rim[(k + 1) % n]
+        bm.faces.new((apex, a_v, b_v)).material_index = mat_idx
+        bm.faces.new((under, b_v, a_v)).material_index = mat_idx
+
+
+def add_limb(bm, mat_idx, p0_three, p1_three, r0, r1, segments=4):
+    """Tapered branch from p0 to p1 (Three coords)."""
+    a, b = Vector(to_blender(p0_three)), Vector(to_blender(p1_three))
+    d = b - a
+    rot = d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    m = Matrix.Translation((a + b) * 0.5) @ rot
+    ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=r0, radius2=r1,
+                                depth=d.length, matrix=m)
+    tag_faces(bm, set(ret['verts']), mat_idx)
+
+
+def add_needle_clump(bm, mat_idx, center_bl, size, rng):
+    """Irregular, flattened needle clump for a pine crown (Blender coords, Z up)."""
+    ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    verts = ret['verts']
+    sx, sy, sz = size
+    for v in verts:
+        jitter = rng.uniform(0.78, 1.16)
+        z = v.co.z * (0.55 if v.co.z < 0 else 1.0)
+        v.co.x, v.co.y, v.co.z = v.co.x * sx * jitter, v.co.y * sy * jitter, z * sz * jitter
+    bmesh.ops.translate(bm, vec=center_bl, verts=verts)
+    tag_faces(bm, set(verts), mat_idx)
+
+
+def build_spruce(scene, mats):
+    """FOREST_TREE_A: Norway spruce, about 2.1 m tall. Mats: bark, foliage (SPRUCE_SHADES).
+    Seven whorls narrow towards a thin leader; the lowest boughs are darkest, the young top lightest."""
+    rng = random.Random(4101)
+    bm = bmesh.new()
+    add_cone(bm, 0, 0.085, 0.03, 1.9, segments=6, pos_three=(0, 0.95, 0))
+    whorls = 7
+    for i in range(whorls):
+        t = i / (whorls - 1)
+        z_base = 0.30 + t * 1.42
+        radius = 0.13 + 0.50 * (1.0 - t) ** 0.95
+        height = 0.40 - 0.14 * t
+        mat_idx = 1 if t < 0.34 else (2 if t < 0.72 else 3)
+        add_branch_whorl(bm, mat_idx, (0.0, 0.0), z_base, height, radius, rng,
+                         spikes=7 if t < 0.6 else 5, droop=0.12 - 0.06 * t)
+    add_cone(bm, 3, 0.05, 0.006, 0.34, segments=5, pos_three=(0, 2.0, 0))
+    finalize_shaded(scene, 'FOREST_TREE_A', bm, mats, SPRUCE_SHADES)
+
+
+def build_pine(scene, mats):
+    """FOREST_TREE_B: Scots pine, about 2.25 m tall. Mats: bark, foliage (PINE_SHADES). A slightly leaning bare trunk with dark, furrowed bark at the foot and the
+    orange upper bark of the species, a few dead branch stubs and an irregular crown of clumps."""
+    rng = random.Random(4202)
+    bm = bmesh.new()
+    # Trunk: dark furrowed foot, then the thinner orange upper stem up into the crown
+    add_cone(bm, 0, 0.095, 0.072, 0.62, segments=7, pos_three=(0, 0.31, 0))
+    add_cone(bm, 1, 0.072, 0.035, 1.40, segments=6, pos_three=(0, 1.31, 0))
+    # Two short dead stubs low on the stem
+    for y, ang in ((0.86, 0.5), (1.08, 3.3)):
+        tip = (math.cos(ang) * 0.15, y + 0.05, math.sin(ang) * 0.15)
+        add_limb(bm, 1, (0, y, 0), tip, 0.018, 0.006)
+    # Crown: limbs from the stem carry overlapping, flattened needle clumps (Three coords, Y up).
+    clumps = (
+        ((0.00, 1.86, 0.00), (0.34, 0.32, 0.20), 3, None),
+        ((0.30, 1.70, -0.10), (0.26, 0.23, 0.15), 2, 1.50),
+        ((-0.30, 1.74, 0.12), (0.27, 0.24, 0.15), 2, 1.52),
+        ((0.08, 1.66, 0.32), (0.24, 0.22, 0.14), 2, 1.46),
+        ((-0.12, 1.70, -0.30), (0.24, 0.22, 0.14), 2, 1.48),
+        ((0.20, 1.98, 0.16), (0.24, 0.22, 0.14), 4, 1.80),
+        ((-0.16, 2.04, -0.10), (0.24, 0.22, 0.14), 3, 1.82),
+    )
+    for pos, (sx, sz3, sy), mat_idx, limb_y in clumps:
+        if limb_y is not None:
+            add_limb(bm, 1, (0, limb_y, 0), (pos[0] * 0.8, pos[1] - 0.02, pos[2] * 0.8), 0.026, 0.012)
+        add_needle_clump(bm, mat_idx, to_blender(pos), (sx, sz3, sy), rng)
+    finalize_shaded(scene, 'FOREST_TREE_B', bm, mats, PINE_SHADES)
+
+
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
     m_painted = detail_material('Prop_Painted', 'paint', 0xE5E7EB, roughness=0.50, metallic=0.42, scale=1.2)
-    m_trunk = detail_material('Prop_Trunk', 'bark', 0x5C3A21, roughness=0.92, metallic=0.02, uv='cyl', scale=1.5)
-    m_foliage1 = detail_material('Prop_Foliage_Dark', 'needles', 0x2A5E35, roughness=0.86, metallic=0.02, uv='cyl', scale=1.4)
-    m_foliage2 = detail_material('Prop_Foliage_Mid', 'needles', 0x377A44, roughness=0.84, metallic=0.02, uv='cyl', scale=1.4)
-    m_foliage3 = detail_material('Prop_Foliage_Light', 'needles', 0x4A9154, roughness=0.82, metallic=0.02, uv='cyl', scale=1.4)
+    m_trunk = detail_material('Prop_Trunk', 'bark', BARK_HEX, roughness=0.92, metallic=0.02, uv='cyl', scale=1.5)
+    m_foliage = detail_material('Prop_Foliage', 'needles', FOLIAGE_HEX, roughness=0.84, metallic=0.02, uv='cyl', scale=1.4)
+    m_trunk_pine = detail_material('Prop_Trunk_Pine', 'bark', PINE_BARK_HEX, roughness=0.88, metallic=0.02, uv='cyl', scale=1.8)
     m_steel = detail_material('Prop_Steel', 'steel', 0x334155, roughness=0.45, metallic=0.80, scale=1.5)
     m_steel_dark = detail_material('Prop_Steel_Dark', 'steel', 0x1E293B, roughness=0.50, metallic=0.80, scale=1.5)
     m_bolt = detail_material('Prop_Steel_Bolt', 'steel', 0x64748B, roughness=0.35, metallic=0.85, scale=2.0)
@@ -138,15 +289,9 @@ def build():
     m_barge_cabin = detail_material('Prop_Barge_Cabin', 'paint', 0xE2E8F0, roughness=0.50, metallic=0.20, scale=0.8)
     m_barge_glass = detail_material('Prop_Barge_Glass', None, 0x0F172A, roughness=0.20, metallic=0.60)
 
-    # 1. FOREST_TREE_A & FOREST_TREE_B
-    for idx, (t_name, s_fol) in enumerate((('FOREST_TREE_A', m_foliage1), ('FOREST_TREE_B', m_foliage2))):
-        bm = bmesh.new()
-        add_cone(bm, 0, 0.14, 0.10, 0.62, segments=7, pos_three=(0, 0.31, 0))
-        add_cone(bm, 1, 0.58, 0.06, 0.92, segments=7, pos_three=(0, 0.88, 0))
-        add_cone(bm, 2, 0.44, 0.04, 0.80, segments=7, pos_three=(0, 1.36, 0))
-        if idx == 1:
-            add_cone(bm, 1, 0.28, 0.01, 0.55, segments=7, pos_three=(0, 1.78, 0))
-        finalize_object(scene, t_name, bm, [m_trunk, s_fol, m_foliage3])
+    # 1. FOREST_TREE_A (Norway spruce) & FOREST_TREE_B (Scots pine)
+    build_spruce(scene, [m_trunk, m_foliage])
+    build_pine(scene, [m_trunk_pine, m_foliage])
 
     # 2. HEDGEHOG
     bm = bmesh.new()
