@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.38.0",
+    "version": "4.38.0",
+    "label": "v4.38.0",
+    "series": "4",
+    "kind": "feature",
+    "date": "2026-12-06",
+    "tag": "GRAPHICS &amp; PERFORMANCE",
+    "title": "Blender Garage, HQ &amp; Props Models and Low-Preset Optimizations",
+    "paragraphs": [
+      "The Garage workshop (<code>garage_stage.glb</code>), both HQ bases (<code>hq_bases.glb</code>), and small arena props (<code>props.glb</code>) have been migrated to Draco- and KTX2-compressed Blender models with baked textures and ambient occlusion, removing bloated procedural fallbacks and 7 obsolete runtime canvas texture generators.",
+      "The Low graphics preset is now lighter and brighter on weak GPUs without image-based lighting, and black frames when dynamic resolution changes scale have been fixed.",
+      "Touch taps now fire shots accurately at the tapped point."
+    ]
+  },
+  {
     "id": "v4.37.0",
     "version": "4.37.0",
     "label": "v4.37.0",
