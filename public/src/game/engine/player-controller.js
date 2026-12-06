@@ -56,6 +56,17 @@ import { t } from '../../i18n/index.js';
 
 const DEFAULT_SENSOR_TURRET = Object.freeze({ visionRange: 75 });
 
+/**
+ * Touch aiming. A mouse keeps the turret on the cursor, so a click fires at once. A tap sets the
+ * aim point and the turret still has to traverse to it, so touch shots wait until the turret is
+ * within ALIGN_RAD of the aim point. A tap queues one shot for up to TAP_TIMEOUT_SEC (covers the
+ * traverse and a reload in progress); a held finger keeps firing while aligned.
+ */
+const TOUCH_FIRE = Object.freeze({
+  ALIGN_RAD: (4 * Math.PI) / 180,
+  TAP_TIMEOUT_SEC: 2.0,
+});
+
 /** Distributes up to `count` APS rounds across launchers in fill order without exceeding `maxTotal`. */
 export function distributeApsRounds(apsAmmo, count, maxTotal) {
   const maxPerLauncher = Math.ceil(maxTotal / APS.LAUNCHERS.length);
@@ -78,6 +89,7 @@ export function distributeApsRounds(apsAmmo, count, maxTotal) {
 
 export class PlayerController {
   constructor(engine) {
+    this.tapShotTimer = 0;
     this.engine = engine;
   }
 
@@ -809,6 +821,7 @@ export class PlayerController {
 
     const dx = engine.aimWorld.x - engine.playerX;
     const dz = engine.aimWorld.z - engine.playerZ;
+    let turretAligned = true;
     if (dx * dx + dz * dz > 0.01) {
       const targetTurretAngle = Math.atan2(dx, dz);
       const maxTurretStep =
@@ -821,6 +834,8 @@ export class PlayerController {
         targetTurretAngle,
         maxTurretStep
       );
+      turretAligned =
+        Math.abs(normalizeAngleSigned(targetTurretAngle - engine.playerTurretAngle)) <= TOUCH_FIRE.ALIGN_RAD;
     }
 
     engine.playerRecoil = THREE.MathUtils.damp(engine.playerRecoil, 0, 14, dt);
@@ -866,9 +881,18 @@ export class PlayerController {
     engine.playerForwardSpeed = speedMag;
     engine.playerController.syncPlayerVisuals(speedMag * dt * 2.5, elapsed);
 
-    if (engine.isMouseDown) {
+    const touchAim = engine.aimPointerType === 'touch';
+    if (engine.isMouseDown && (!touchAim || turretAligned)) {
       engine.tryPlayerFire();
+    } else if (this.tapShotTimer > 0) {
+      this.tapShotTimer = Math.max(0, this.tapShotTimer - dt);
+      if (turretAligned && engine.playerFireCooldown <= 0) engine.tryPlayerFire();
     }
+  }
+
+  /** A canvas tap: fire one shot at the tapped point once the turret is on it (see TOUCH_FIRE). */
+  queueTapShot() {
+    this.tapShotTimer = TOUCH_FIRE.TAP_TIMEOUT_SEC;
   }
 
   updateBaseMaintenance(dt) {
@@ -1111,6 +1135,7 @@ export class PlayerController {
   tryPlayerFire() {
     const engine = this.engine;
     if (engine.playerFireCooldown > 0) return;
+    this.tapShotTimer = 0;
     if (engine.cannonAmmo <= 0) {
       sound.playDryFire();
       engine.setStatusBanner(t('OUT OF AMMO! REARM AT BASE OR FIND AMMO CRATES'), 2.0);

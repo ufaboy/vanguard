@@ -155,6 +155,8 @@ export class TankGameEngine {
     this.aimWorld = new THREE.Vector3(0, 0, 0);
     this.raycaster = new THREE.Raycaster();
     this.isMouseDown = false;
+    /** 'mouse' or 'touch': which pointer set the aim point (touch shots wait for the turret). */
+    this.aimPointerType = 'mouse';
     this._pendingTimeouts = new Set();
 
     this.status = GameStatus.MENU;
@@ -1769,6 +1771,7 @@ export class TankGameEngine {
   updateApsInterception() { this.playerController.updateApsInterception(); }
 
   tryPlayerFire() { this.playerController.tryPlayerFire(); }
+  queueTapShot() { this.playerController.queueTapShot(); }
 
   contractInteract() { return this.contractState ? this.contractDirector.interactObjective() : false; }
 

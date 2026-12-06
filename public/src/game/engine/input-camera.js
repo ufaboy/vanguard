@@ -248,7 +248,13 @@ export class InputCameraController {
       } else if (e.button === 0) {
         engine.activeAimPointerId = e.pointerId;
         engine.isMouseDown = true;
-        engine.tryPlayerFire();
+        engine.aimPointerType = e.pointerType === 'touch' ? 'touch' : 'mouse';
+        if (engine.aimPointerType === 'touch') {
+          // The turret still has to turn onto the tapped point: the shot waits for it.
+          engine.queueTapShot();
+        } else {
+          engine.tryPlayerFire();
+        }
       }
     };
 
