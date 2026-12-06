@@ -6,6 +6,7 @@ import { mergeStaticMeshes } from './static-merge.js';
 import { POWERUP, POWERUP_TYPES } from '../constants.js';
 import { disposeOwned, markMaterialOwned, markOwned } from './dispose.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
+import { useMissileGlb } from '../effects/projectile-visuals.js';
 import { EnemyClass } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { TextureGenerator, mulberry32 } from './texture-gen.js';
@@ -247,6 +248,9 @@ function completeGearAttributes(geometry) {
 }
 
 const UNMERGED_PARTS = new Set(['Turret_Dish']);
+
+/** One shared request for the flight-model ATGM GLB across every ModelFactory. */
+let missileGlbRequested = false;
 
 /** Merges the meshes of one pivot group (hull, turret or gun) into a single mesh when they. */
 function mergePivotGroup(meshes) {
@@ -545,6 +549,7 @@ export class ModelFactory extends TextureGenerator {
     this.playerRadarGlbPromise = options.playerRadarGlbPromise ?? (
       !headless && !isSoftwareGl ? this.loadPlayerRadarGlbModel() : Promise.resolve()
     );
+    if (!headless && !isSoftwareGl) this.loadMissileGlbModel();
     if (options.loadGlbTankModel) {
       this.loadGlbTankModel = options.loadGlbTankModel;
     }
@@ -715,6 +720,18 @@ export class ModelFactory extends TextureGenerator {
         }
       );
     });
+  }
+
+  /** Flight-model ATGMs; projectile visuals use the procedural airframes until this resolves. */
+  loadMissileGlbModel() {
+    if (missileGlbRequested) return;
+    missileGlbRequested = true;
+    getTankGltfLoader(this.renderer).load(
+      resolvePublicUrl('./models/missiles.glb'),
+      (gltf) => useMissileGlb(gltf.scene),
+      undefined,
+      (err) => console.warn('[models] missiles.glb failed to load, keeping procedural missiles', err)
+    );
   }
 
   loadPlayerRadarGlbModel() {

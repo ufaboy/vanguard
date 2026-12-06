@@ -7,7 +7,6 @@ import {
   actionLuck,
   armShot,
   indirectMissPoint,
-  missAngle,
   notifyBrainFired,
   onGunnerFired,
   rollLuck,
@@ -21,6 +20,7 @@ import {
   BULLET_POWER,
   DURABILITY,
   ENEMY_KILL_CREDITS,
+  ENEMY_MISSILE,
   ENEMY_VISIBILITY,
   FLAME_STREAM,
   HYDRA,
@@ -405,7 +405,15 @@ export class EnemyCombatController {
           ? INFERNO.PHASE2_RELOAD_MULT
           : 1;
       e.fireCooldown = e.stats.fireCooldown * reloadMult + onGunnerFired(e.gunner);
-      engine.enemyCombat.fireEnemyWeapon(e, { homing: hit && e.missileCfg.homing });
+      let useMissile = false;
+      if (e.enemyClass === EnemyClass.MISSILES && shot.kind === 'player' && (e.strikerMissileCooldown ?? 0) <= 0) {
+        useMissile = true;
+        e.strikerMissileCooldown = ENEMY_MISSILE.STRIKER_COOLDOWN;
+      }
+      engine.enemyCombat.fireEnemyWeapon(e, {
+        homing: e.missileCfg?.homing ?? true,
+        useMissile,
+      });
     }
   }
 
@@ -568,7 +576,7 @@ export class EnemyCombatController {
     return candidates[0];
   }
 
-  fireEnemyWeapon(e, { homing = false } = {}) {
+  fireEnemyWeapon(e, { homing = false, useMissile = e.enemyClass === EnemyClass.MISSILES } = {}) {
     const { engine } = this;
     notifyBrainFired(e.brain);
     e.recoil = 0.2;
@@ -582,7 +590,7 @@ export class EnemyCombatController {
     const perpX = Math.cos(e.turretAngle);
     const perpZ = -Math.sin(e.turretAngle);
 
-    if (e.enemyClass === EnemyClass.MISSILES) {
+    if (e.enemyClass === EnemyClass.MISSILES && useMissile) {
       const mounts = e.rig.missileMounts;
       const mount = mounts?.length ? mounts[e.missileSide++ % mounts.length] : null;
       const lat = mount ? mount.left : 0;
@@ -673,19 +681,19 @@ export class EnemyCombatController {
     });
     const soundHandle = sound.startMissileLoop({ x, z });
 
-    const speed = 13.0;
+    const speed = ENEMY_MISSILE.SPEED;
     engine.projectiles.push({
       x,
       z,
       vx: dirX * speed,
       vz: dirZ * speed,
       fromPlayer: false,
-      damage: 22,
-      penetration: 40,
+      damage: ENEMY_MISSILE.DAMAGE,
+      penetration: ENEMY_MISSILE.PENETRATION,
       bulletPower: BULLET_POWER.NORMAL,
       speed,
       radius: 0.22,
-      life: 3.4,
+      life: ENEMY_MISSILE.LIFE,
       isHeavy: true,
       isMissile: true,
       isHoming: homing,
@@ -755,25 +763,19 @@ export class EnemyCombatController {
     });
   }
 
-  /** Fires a fan of homing ATGMs from a boss's ROCKET_LAUNCHER pod toward the player. */
+  /** Fires an unguided fan of ATGMs from a boss's ROCKET_LAUNCHER pod toward the player. */
   fireBossMissileSalvo(
     e,
     toPlayerX,
     toPlayerZ,
-    hit,
+    _hit = true,
     count = HYDRA.MISSILE_SALVO,
     spreadRad = HYDRA.MISSILE_SPREAD_RAD
   ) {
     const { engine } = this;
     const half = (count - 1) / 2;
-    // A missed salvo fans out beside the player and does not home
-    const sign = (e.behaviorRng ?? Math.random)() < 0.5 ? -1 : 1;
-    const miss = hit
-      ? 0
-      : sign * half * spreadRad +
-        missAngle(Math.hypot(toPlayerX, toPlayerZ), TANK_HIT_RADIUS.PLAYER, sign);
-    const base = Math.atan2(toPlayerX, toPlayerZ) + miss;
-    const homing = hit && e.missileCfg?.homing;
+    const base = Math.atan2(toPlayerX, toPlayerZ);
+    const homing = false;
     for (let k = 0; k < count; k++) {
       const ang = base + (k - half) * spreadRad;
       const dx = Math.sin(ang);

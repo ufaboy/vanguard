@@ -619,6 +619,7 @@ export class EnemySpawnerController {
       hydraMissileCooldown: 3.0,
       mammothMissileCooldown: 4.5,
       infernoMissileCooldown: 3.5,
+      strikerMissileCooldown: 1.5,
       infernoDashCooldown: 5.5,
       infernoDashWindup: 0,
       infernoDashTimer: 0,

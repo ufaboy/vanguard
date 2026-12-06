@@ -20,7 +20,7 @@ import {
   stepTankDamageParticles,
   syncTankDamageMaterials,
 } from '../effects/tank-damage-fx.js';
-import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER } from './wreck-controller.js';
+import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER, canTankCrushWreck } from './wreck-controller.js';
 import { HEDGEHOG_CRUSH_SLOW_DURATION, HEDGEHOG_CRUSH_SLOW_MULT } from './enemy-combat.js';
 import { computeSubsystemModifiers } from '../../sim/subsystems.js';
 import { JAMMER_ECM, hasJammerModule } from '../../sim/jammer.js';
@@ -306,6 +306,7 @@ export class EnemyAiController {
       self: here,
       target,
       avoid,
+      blockedCells: this.getBlockedCellsFor(e),
       canCrossWater: Boolean(e.stats.canCrossWater),
       noise: 0.6,
       random: e.behaviorRng ?? Math.random,
@@ -520,9 +521,11 @@ export class EnemyAiController {
       e.aiTimer = 1.0;
       const from = { row: Math.floor(fz), col: Math.floor(fx) };
       const occupiedCells = this.getOccupiedCellsExcluding(e);
+      const blockedCells = this.getBlockedCellsFor(e);
       const opts = {
         canCrossWater: Boolean(e.stats.canCrossWater),
         occupiedCells,
+        blockedCells,
         wideClearance: Boolean(e.isBoss),
         bossCrushable: Boolean(e.isBoss),
       };
@@ -530,6 +533,9 @@ export class EnemyAiController {
         findPath(engine.grid, from, plan.goal, opts) ||
         (e.armed !== false ? findPath(engine.grid, from, plan.goal, { ...opts, allowBreach: true }) : null);
       if (!path) {
+        if (plan.id === 'follow_route' && plan.success && blockedCells?.has(plan.goal.row * GRID_SIZE + plan.goal.col)) {
+          e.campaignPatrolIndex = (e.campaignPatrolIndex || 0) + 1;
+        }
         plan.done = true;
         return;
       }
@@ -600,6 +606,7 @@ export class EnemyAiController {
     if (replanDue) e.aiTimer = engine.enemyAi.enemyReplanDelay(e);
 
     const occupiedCells = this.getOccupiedCellsExcluding(e);
+    const blockedCells = this.getBlockedCellsFor(e);
     const allyGoals = this.getAllyGoalsExcluding(e);
     const flankDir = {
       x: -Math.sin(engine.playerHullAngle),
@@ -628,6 +635,7 @@ export class EnemyAiController {
       slotDir: engine.squadFrame?.slots.get(e.id) ?? null,
       allyGoals,
       occupiedCells,
+      blockedCells,
       playerTrail: engine.playerTrail,
       mines: engine.squadFrame?.mineCells ?? [],
       minesLeft: e.minesRemaining ?? 0,
@@ -645,13 +653,22 @@ export class EnemyAiController {
       if (brain.role === 'hunter') {
         const zigzagAng = ang + Math.sin(elapsed * Math.PI * 2.5 + e.id) * HUNTER_ZIGZAG_RAD;
         const probeDist = 1.6;
-        const probeBlocked = engine.checkTankWallCollision?.(
-          e.x + Math.sin(zigzagAng) * probeDist,
-          e.z + Math.cos(zigzagAng) * probeDist,
-          0.72,
-          Boolean(e.stats?.canCrossWater),
-          false
-        );
+        const probeX = e.x + Math.sin(zigzagAng) * probeDist;
+        const probeZ = e.z + Math.cos(zigzagAng) * probeDist;
+        const avoidWrecks = !canTankCrushWreck({
+          mass: e.stats?.totalMass ?? 0,
+          hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+          isBoss: Boolean(e.isBoss),
+        });
+        const probeBlocked =
+          engine.checkTankWallCollision?.(
+            probeX,
+            probeZ,
+            0.72,
+            Boolean(e.stats?.canCrossWater),
+            false
+          ) ||
+          (avoidWrecks && engine.wreckController?.blocksCircle?.(probeX, probeZ, 0.72));
         if (canSeePlayer && !probeBlocked) {
           ang = zigzagAng;
         }
@@ -841,6 +858,11 @@ export class EnemyAiController {
     }
     candidates.push({ x: -hx, z: -hz });
 
+    const avoidWrecks = !canTankCrushWreck({
+      mass: e.stats?.totalMass ?? 0,
+      hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+      isBoss: Boolean(e.isBoss),
+    });
     const probeDist = radius + 0.5;
     for (const dir of candidates) {
       const midX = e.x + dir.x * (probeDist * 0.5);
@@ -848,6 +870,9 @@ export class EnemyAiController {
       const farX = e.x + dir.x * probeDist;
       const farZ = e.z + dir.z * probeDist;
       if (
+        (!avoidWrecks ||
+          (!engine.wreckController?.blocksCircle?.(midX, midZ, radius) &&
+            !engine.wreckController?.blocksCircle?.(farX, farZ, radius))) &&
         !engine.checkTankWallCollision(midX, midZ, radius, e.stats.canCrossWater) &&
         !engine.checkTankEnemyCollision(e, midX, midZ, radius) &&
         !engine.checkTankWallCollision(farX, farZ, radius, e.stats.canCrossWater) &&
@@ -868,6 +893,47 @@ export class EnemyAiController {
       const ag = engine.worldToGrid(ally.x, ally.z);
       list.push({ enemy: ally, ag, key: ag.row * GRID_SIZE + ag.col });
     }
+  }
+
+  rebuildFrameWreckCells() {
+    const set = (this._frameWreckCells ||= new Set());
+    set.clear();
+    const wrecks = this.engine.wreckController?.wrecks;
+    if (!wrecks?.length) return;
+    const lightTankRadius = 0.72;
+    for (let i = 0; i < wrecks.length; i++) {
+      const w = wrecks[i];
+      const minDist = lightTankRadius + w.radius + 0.05;
+      const minDistSq = minDist * minDist;
+      const base = this.engine.worldToGrid(w.x, w.z);
+      const reach = Math.ceil(minDist / TILE_SIZE);
+      for (let dr = -reach; dr <= reach; dr++) {
+        const r = base.row + dr;
+        if (r < 0 || r >= GRID_SIZE) continue;
+        for (let dc = -reach; dc <= reach; dc++) {
+          const c = base.col + dc;
+          if (c < 0 || c >= GRID_SIZE) continue;
+          const p = this.engine.gridToWorld(r, c);
+          if ((p.x - w.x) ** 2 + (p.z - w.z) ** 2 < minDistSq) {
+            set.add(r * GRID_SIZE + c);
+          }
+        }
+      }
+    }
+  }
+
+  getBlockedCellsFor(e) {
+    if (!this._frameWreckCells?.size) return null;
+    if (
+      canTankCrushWreck({
+        mass: e.stats?.totalMass ?? 0,
+        hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+        isBoss: Boolean(e.isBoss),
+      })
+    ) {
+      return null;
+    }
+    return this._frameWreckCells;
   }
 
   getOccupiedCellsExcluding(e) {
@@ -982,6 +1048,7 @@ export class EnemyAiController {
     engine.playerSpottedByEnemies = false;
     engine.updateSquadDirector?.(dt, spottedLastFrame);
     this.rebuildFrameEnemyCells();
+    this.rebuildFrameWreckCells();
 
     const enemiesSnapshot = [...engine.enemies];
     for (let i = enemiesSnapshot.length - 1; i >= 0; i--) {
@@ -1037,6 +1104,8 @@ export class EnemyAiController {
         if (e.infernoDashCooldown > 0 && !(e.infernoDashWindup > 0) && !(e.infernoDashTimer > 0)) {
           e.infernoDashCooldown -= dt;
         }
+      } else if (e.enemyClass === EnemyClass.MISSILES) {
+        if (e.strikerMissileCooldown > 0) e.strikerMissileCooldown -= dt;
       }
       if (e.stealthRevealTimer > 0) e.stealthRevealTimer -= dt;
       if (e.radioCooldown > 0) e.radioCooldown -= dt;

@@ -15,6 +15,7 @@ import {
   BULLET_POWER,
   CIVILIAN_CAR_EXPLOSION,
   DURABILITY,
+  ENEMY_MISSILE,
   FLAME_STREAM,
   INFERNO,
   MISSILE,
@@ -34,41 +35,52 @@ const MISSILE_CLIMB_DIST = 3.2;
 const MISSILE_DIVE_DIST = 4.8;
 const LANDMARK_LOOKAHEAD = 8.0;
 const LANDMARK_CLEARANCE = 1.2;
+const LANDMARK_TILES = new Set([TileType.LANDMARK]);
+const ENEMY_MISSILE_BLOCKERS = new Set([
+  TileType.BRICK,
+  TileType.CONCRETE,
+  TileType.HOUSE_1,
+  TileType.HOUSE_2,
+  TileType.LANDMARK,
+  TileType.WATER_TOWER,
+  TileType.CONTAINER,
+  TileType.RAIL_CAR,
+  TileType.LOCOMOTIVE,
+]);
 
-/** Returns true if any cell near (wx, wz) is a tall 3D landmark that the missile should skirt around. */
-function isNearLandmark(engine, wx, wz) {
+/** Returns true if any cell near (wx, wz) belongs to `tileSet`. */
+function isNearTileSet(engine, wx, wz, tileSet, clearance) {
   if (!engine.grid || !engine.worldToGrid) return false;
-  const r = LANDMARK_CLEARANCE;
-  for (const [ox, oz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+  for (const [ox, oz] of [[0, 0], [clearance, 0], [-clearance, 0], [0, clearance], [0, -clearance]]) {
     const { row, col } = engine.worldToGrid(wx + ox, wz + oz);
-    if (engine.grid[row]?.[col]?.type === TileType.LANDMARK) return true;
+    if (tileSet.has(engine.grid[row]?.[col]?.type)) return true;
   }
   return false;
 }
 
-/** True when a ray along `angle` hits a LANDMARK cell within `maxDist` world units. */
-function rayHitsLandmark(engine, x, z, angle, maxDist) {
+/** True when a ray along `angle` hits a tile in `tileSet` within `maxDist` world units. */
+function rayHitsTileSet(engine, x, z, angle, maxDist, tileSet, clearance) {
   const dx = Math.sin(angle);
   const dz = Math.cos(angle);
   for (let d = 1.0; d <= maxDist; d += 1.0) {
-    if (isNearLandmark(engine, x + dx * d, z + dz * d)) return true;
+    if (isNearTileSet(engine, x + dx * d, z + dz * d, tileSet, clearance)) return true;
   }
   return false;
 }
 
-/** Steers `desiredAngle` left or right around tall landmarks while staying as close as possible to the target bearing. */
-function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle) {
+/** Steers `desiredAngle` left or right around blocking tiles while staying as close as possible to the target bearing. */
+function avoidTileHeading(engine, x, z, curAngle, desiredAngle, tileSet, lookahead, clearance) {
   if (!engine.grid || !engine.worldToGrid) return desiredAngle;
-  if (!rayHitsLandmark(engine, x, z, desiredAngle, LANDMARK_LOOKAHEAD) &&
-      !rayHitsLandmark(engine, x, z, curAngle, LANDMARK_LOOKAHEAD * 0.6)) {
+  if (!rayHitsTileSet(engine, x, z, desiredAngle, lookahead, tileSet, clearance) &&
+      !rayHitsTileSet(engine, x, z, curAngle, lookahead * 0.6, tileSet, clearance)) {
     return desiredAngle;
   }
   const offsets = [0.3, 0.55, 0.85, 1.15, 1.45, 1.8];
   for (const off of offsets) {
     const left = desiredAngle + off;
     const right = desiredAngle - off;
-    const leftOk = !rayHitsLandmark(engine, x, z, left, LANDMARK_LOOKAHEAD);
-    const rightOk = !rayHitsLandmark(engine, x, z, right, LANDMARK_LOOKAHEAD);
+    const leftOk = !rayHitsTileSet(engine, x, z, left, lookahead, tileSet, clearance);
+    const rightOk = !rayHitsTileSet(engine, x, z, right, lookahead, tileSet, clearance);
     if (leftOk && rightOk) {
       const diffL = Math.abs(Math.atan2(Math.sin(left - curAngle), Math.cos(left - curAngle)));
       const diffR = Math.abs(Math.atan2(Math.sin(right - curAngle), Math.cos(right - curAngle)));
@@ -78,6 +90,11 @@ function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle) {
     if (rightOk) return right;
   }
   return desiredAngle;
+}
+
+/** Steers `desiredAngle` left or right around tall landmarks while staying as close as possible to the target bearing. */
+function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle) {
+  return avoidTileHeading(engine, x, z, curAngle, desiredAngle, LANDMARK_TILES, LANDMARK_LOOKAHEAD, LANDMARK_CLEARANCE);
 }
 
 /** Computes lofted cruise altitude (above 2-story buildings) and terminal climb/dive for player missiles. */
@@ -125,7 +142,7 @@ const HOMING_SEEKER_HALF_ANGLE = Math.PI * 0.55;
  * forward seeker cone; drops homing lock on overshoot so missed missiles fly
  * straight past instead of orbiting the target.
  */
-function steerHomingProjectile(engine, p, tx, tz, dt, turnGain = 2.4) {
+function steerHomingProjectile(engine, p, tx, tz, dt, turnGain = ENEMY_MISSILE.TURN_RATE, { avoidObstacles = false } = {}) {
   const curAngle = Math.atan2(p.vx, p.vz);
   const targetAngle = Math.atan2(tx - p.x, tz - p.z);
   const diff = Math.atan2(Math.sin(targetAngle - curAngle), Math.cos(targetAngle - curAngle));
@@ -133,7 +150,19 @@ function steerHomingProjectile(engine, p, tx, tz, dt, turnGain = 2.4) {
     p.isHoming = false;
     return;
   }
-  const nextAngle = engine.lerpAngle(curAngle, targetAngle, turnGain * dt);
+  const steeredAngle = avoidObstacles
+    ? avoidTileHeading(
+        engine,
+        p.x,
+        p.z,
+        curAngle,
+        targetAngle,
+        ENEMY_MISSILE_BLOCKERS,
+        ENEMY_MISSILE.OBSTACLE_LOOKAHEAD,
+        ENEMY_MISSILE.OBSTACLE_CLEARANCE
+      )
+    : targetAngle;
+  const nextAngle = engine.lerpAngle(curAngle, steeredAngle, turnGain * dt);
   p.vx = Math.sin(nextAngle) * p.speed;
   p.vz = Math.cos(nextAngle) * p.speed;
   p.mesh.rotation.y = nextAngle;
@@ -733,11 +762,19 @@ export class ProjectilesController {
         } else if (
           !p.fromPlayer &&
           p.isHoming &&
-          !engine.inForest &&
           !engine.inSmoke &&
           !engine.isPointInSmoke(p.x, p.z)
         ) {
-          steerHomingProjectile(engine, p, engine.playerX, engine.playerZ, dt);
+          const distToPlayer = Math.hypot(engine.playerX - p.x, engine.playerZ - p.z);
+          const inForest = Boolean(engine.inForest);
+          if (!inForest || distToPlayer <= ENEMY_MISSILE.FOREST_SEEK_CELLS * TILE_SIZE) {
+            const turnGain = inForest
+              ? ENEMY_MISSILE.TURN_RATE * ENEMY_MISSILE.FOREST_TURN_MULT
+              : ENEMY_MISSILE.TURN_RATE;
+            steerHomingProjectile(engine, p, engine.playerX, engine.playerZ, dt, turnGain, {
+              avoidObstacles: true,
+            });
+          }
         }
         let turn = Math.atan2(p.vx, p.vz) - headingBefore;
         turn = Math.atan2(Math.sin(turn), Math.cos(turn));

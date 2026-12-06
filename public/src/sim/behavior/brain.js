@@ -201,6 +201,7 @@ function setPath(brain, ctx, goal, allowBreach = false) {
     canCrossWater: ctx.self.canCrossWater,
     allowBreach,
     occupiedCells: ctx.occupiedCells,
+    blockedCells: ctx.blockedCells,
     wideClearance: Boolean(ctx.isBoss),
     bossCrushable: Boolean(ctx.isBoss),
   });
@@ -230,6 +231,7 @@ function planQuery(brain, ctx, query) {
     slotDir: query.slotWeight ? ctx.slotDir : null,
     preferCells: query.preferFrom === 'trail' ? ctx.playerTrail : null,
     avoid,
+    blockedCells: ctx.blockedCells,
     canCrossWater: ctx.self.canCrossWater,
     noise: POSITION_NOISE,
     random: brain.random,
@@ -592,10 +594,18 @@ export function stepBrain(brain, ctx) {
       const target = queryTarget(full, brain.query);
       if (brain.query && (brain.approach || !brain.goal)) {
         planQuery(brain, full, brain.query);
-      } else if (brain.query && !cellStillValid(ctx.grid, brain.goal, { ...brain.query, target })) {
+      } else if (brain.query && !cellStillValid(ctx.grid, brain.goal, { ...brain.query, target, blockedCells: ctx.blockedCells })) {
         planQuery(brain, full, brain.query);
       } else if (brain.goal) {
-        setPath(brain, full, brain.goal);
+        if (!setPath(brain, full, brain.goal)) {
+          if (brain.query) {
+            planQuery(brain, full, brain.query);
+          } else {
+            brain.goal = null;
+            brain.path = [];
+            brain.pathIdx = 0;
+          }
+        }
       }
     }
   }

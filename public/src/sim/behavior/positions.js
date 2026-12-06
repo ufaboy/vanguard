@@ -39,6 +39,7 @@ export function findTacticalCells(grid, q) {
     preferRadius = 1.5,
     avoid = [],
     avoidRadius = 2,
+    blockedCells = null,
     canCrossWater = false,
     noise = 0,
     random = Math.random,
@@ -57,6 +58,7 @@ export function findTacticalCells(grid, q) {
 
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
+      if (blockedCells && blockedCells.has(r * cols + c)) continue;
       if (!isPassableCell(grid, r, c, canCrossWater)) continue;
       const dRow = r - target.row;
       const dCol = c - target.col;
@@ -131,6 +133,8 @@ function isChokeCell(grid, r, c, canCrossWater = false) {
 /** Whether a previously chosen cell still satisfies the query's band and LOS rule. */
 export function cellStillValid(grid, cell, q) {
   if (!cell) return false;
+  const cols = grid[0]?.length ?? 0;
+  if (q.blockedCells && cols > 0 && q.blockedCells.has(cell.row * cols + cell.col)) return false;
   const d = Math.hypot(cell.row - q.target.row, cell.col - q.target.col);
   // Allow some slack before abandoning a position
   if (d < (q.minCells ?? 0) - 1 || d > (q.maxCells ?? 99) + 1.5) return false;

@@ -344,6 +344,19 @@ export const MISSILE = Object.freeze({
   FPV_MIN_LOOK_HEIGHT: 0.25, // Lowest altitude of the look-at point
 });
 
+export const ENEMY_MISSILE = Object.freeze({
+  DAMAGE: 30, // Enemy ATGM damage (STRIKER, MLRS turrets, bosses), matching player ATGM
+  PENETRATION: 80, // High armor penetration percentage (80%), matching player ATGM
+  SPEED: 13.0, // Flight velocity in world units per second
+  LIFE: 3.4, // Maximum flight time in seconds
+  TURN_RATE: 4.2, // Steering agility (rad/s) — tighter curve (~1.55-cell radius) so open-field dodging is hard while sharp cover ducks still hit walls
+  STRIKER_COOLDOWN: 5.0, // Seconds between STRIKER ATGM launches (fires CANNON_Mk2 in between)
+  OBSTACLE_LOOKAHEAD: 5.5, // World units ahead checked for walls/buildings to skirt around
+  OBSTACLE_CLEARANCE: 1.0, // Lateral clearance in world units when checking obstacle rays
+  FOREST_TURN_MULT: 0.45, // Turn rate multiplier when player is concealed in forest
+  FOREST_SEEK_CELLS: 8, // Max homing lock-on range in grid cells when player is in forest
+});
+
 /** Victory cinematics: the camera frames the final kill, orbits 90° around it and holds the results modal back. */
 export const VICTORY_CINEMATICS = Object.freeze({
   DURATION_SEC: 2.0, // Total cinematics time before the results modal opens

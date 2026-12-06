@@ -16,6 +16,27 @@ import {
   StreakLayer,
 } from './pools.js';
 
+/**
+ * Missile motor looks. Player: modern low-smoke motor, bright golden-white flame and a light trail.
+ * Enemy: older dirty propellant, redder flame, dense brown-grey soot trail and a heavy back-blast.
+ */
+const MISSILE_FX = {
+  player: {
+    flame: [1, 0.72, 0.3], hot: [1, 0.96, 0.82],
+    smoke: [0.88, 0.87, 0.84], smokeAlpha: 0.36, smokeSize: 0.22, smokeGrow: [0.9, 1.2], smokeLife: [1.0, 1.5],
+    hotSmoke: [1, 0.66, 0.3], soot: null,
+    launchSmoke: [0.8, 0.79, 0.76], launchAlpha: 0.45, launchLife: [1.0, 1.6], launchGrow: 0.85,
+    ring: 0xffd49a, light: 0xffc070,
+  },
+  enemy: {
+    flame: [1, 0.42, 0.12], hot: [1, 0.76, 0.42],
+    smoke: [0.36, 0.33, 0.3], smokeAlpha: 0.78, smokeSize: 0.32, smokeGrow: [1.5, 2.1], smokeLife: [2.4, 3.4],
+    hotSmoke: [0.95, 0.4, 0.14], soot: [0.24, 0.22, 0.2],
+    launchSmoke: [0.42, 0.39, 0.35], launchAlpha: 0.8, launchLife: [2.0, 3.0], launchGrow: 1.35,
+    ring: 0xffa060, light: 0xff8a3a,
+  },
+};
+
 const EMP_DOME_VS = `
   varying vec3 vNormalDir;
   varying vec3 vViewDir;
@@ -1739,10 +1760,14 @@ export class FxSystem {
     this.flash(tx, ty + 0.5, tz, 0xffc060, 2.4);
   }
 
-  /** Rocket motor plume + smoke trail; call every frame with the missile's motion. */
+  /**
+   * Rocket motor plume + smoke trail; call every frame with the missile's motion. The player's
+   * modern low-smoke motor burns clean and bright with a light trail; enemy missiles are older
+   * designs whose dirty propellant burns redder, sputters embers and leaves a dense sooty trail.
+   */
   missileExhaust(x, y, z, dx, dz, { enemy = false, smokeEvery = true, prevX = null, prevZ = null } = {}) {
-    const flame = enemy ? [0.45, 0.78, 1] : [1, 0.62, 0.22];
-    const hot = enemy ? [0.85, 0.97, 1] : [1, 0.93, 0.7];
+    const flame = enemy ? MISSILE_FX.enemy.flame : MISSILE_FX.player.flame;
+    const hot = enemy ? MISSILE_FX.enemy.hot : MISSILE_FX.player.hot;
     const bx = x - dx * 0.4;
     const bz = z - dz * 0.4;
     // Fire puffs blown back out of the nozzle.
@@ -1770,8 +1795,8 @@ export class FxSystem {
       this.segment(px, y, pz, bx, y, bz, flame, 0.22, 0.28, 0.45);
     }
 
-    // Occasional embers sputtering out of the plume.
-    if (Math.random() < 0.35 * this.q) {
+    // Occasional embers sputtering out of the plume (often, from the enemy's dirty motor).
+    if (Math.random() < (enemy ? 0.6 : 0.25) * this.q) {
       this.streak({
         x: bx, y, z: bz,
         vx: -dx * rand(2, 5) + rand(-1.5, 1.5),
@@ -1786,26 +1811,34 @@ export class FxSystem {
       });
     }
 
+    const fx = enemy ? MISSILE_FX.enemy : MISSILE_FX.player;
     if (smokeEvery) {
-      // Thick, lingering exhaust trail: a hot inner puff and a broad pale outer puff.
-      this.point('smoke', {
-        x: bx + rand(-0.05, 0.05), y: y + rand(-0.05, 0.05), z: bz + rand(-0.05, 0.05),
-        vx: rand(-0.3, 0.3),
-        vy: rand(0.15, 0.45),
-        vz: rand(-0.3, 0.3),
-        drag: 1.4,
-        gravity: -0.3,
-        life: rand(1.4, 2.1),
-        size: 0.26,
-        size1: rand(1.15, 1.6),
-        color: enemy ? [0.58, 0.64, 0.74] : [0.82, 0.8, 0.76],
-        alpha: 0.55,
-        tex: FxTex.SMOKE,
-        ramp: RAMP_SMOKE,
-        fadeIn: 0.04,
-        rotV: rand(-1.2, 1.2),
-      });
-      if (this.q >= 1 || Math.random() < 0.5) {
+      // Lingering exhaust trail: broad outer puffs (two along the step for the enemy's dense
+      // trail, filling the gap from the previous position) and a hot inner puff.
+      const puffs = enemy ? 2 : 1;
+      for (let i = 0; i < puffs; i++) {
+        const k = prevX != null && puffs > 1 ? i / puffs : 0;
+        const px = prevX != null ? bx + (prevX - dx * 0.4 - bx) * k : bx;
+        const pz = prevZ != null ? bz + (prevZ - dz * 0.4 - bz) * k : bz;
+        this.point('smoke', {
+          x: px + rand(-0.05, 0.05), y: y + rand(-0.05, 0.05), z: pz + rand(-0.05, 0.05),
+          vx: rand(-0.3, 0.3),
+          vy: rand(0.15, 0.45),
+          vz: rand(-0.3, 0.3),
+          drag: 1.4,
+          gravity: -0.3,
+          life: rand(...fx.smokeLife),
+          size: fx.smokeSize,
+          size1: rand(...fx.smokeGrow),
+          color: fx.smoke,
+          alpha: fx.smokeAlpha,
+          tex: FxTex.SMOKE,
+          ramp: RAMP_SMOKE,
+          fadeIn: 0.04,
+          rotV: rand(-1.2, 1.2),
+        });
+      }
+      if (enemy || this.q >= 1 || Math.random() < 0.5) {
         this.point('smoke', {
           x: bx, y, z: bz,
           vx: rand(-0.12, 0.12),
@@ -1814,22 +1847,41 @@ export class FxSystem {
           drag: 2,
           life: rand(0.35, 0.55),
           size: 0.2,
-          size1: 0.55,
-          color: enemy ? [0.42, 0.6, 0.9] : [0.95, 0.55, 0.22],
+          size1: enemy ? 0.7 : 0.5,
+          color: fx.hotSmoke,
           alpha: 0.5,
           tex: FxTex.SMOKE,
           ramp: RAMP_HOT_SMOKE,
           rotV: rand(-2, 2),
         });
       }
+    } else if (enemy && (this.q >= 1 || Math.random() < 0.5)) {
+      // Soot billowing between trail steps keeps the enemy trail continuous and opaque.
+      this.point('smoke', {
+        x: bx + rand(-0.04, 0.04), y: y + rand(-0.04, 0.04), z: bz + rand(-0.04, 0.04),
+        vx: rand(-0.2, 0.2),
+        vy: rand(0.1, 0.35),
+        vz: rand(-0.2, 0.2),
+        drag: 1.6,
+        gravity: -0.25,
+        life: rand(1.0, 1.6),
+        size: 0.22,
+        size1: rand(0.8, 1.15),
+        color: fx.soot,
+        alpha: 0.55,
+        tex: FxTex.SMOKE,
+        ramp: RAMP_SMOKE,
+        fadeIn: 0.05,
+        rotV: rand(-1.5, 1.5),
+      });
     }
   }
 
   /** Missile ignition: forward motor flash, rear back-blast cloud, sparks and a ground ring. */
   missileLaunch(x, y, z, dx, dz, { enemy = false, scale = 1, light = true } = {}) {
     const s = scale;
-    const flame = enemy ? [0.45, 0.78, 1] : [1, 0.62, 0.22];
-    const hot = enemy ? [0.85, 0.97, 1] : [1, 0.93, 0.7];
+    const fx = enemy ? MISSILE_FX.enemy : MISSILE_FX.player;
+    const { flame, hot } = fx;
     this.point('glow', { x, y, z, life: 0.1, size: 1.6 * s, size1: 2.1 * s, tex: FxTex.FLARE, color: hot });
     this.point('glow', { x, y, z, life: 0.22, size: 2.4 * s, tex: FxTex.GLOW, color: flame, alpha: 0.7 });
 
@@ -1851,10 +1903,11 @@ export class FxSystem {
         size: 0.5 * s,
         size1: 1.1 * s,
         tex: FxTex.FIRE,
-        ramp: enemy ? RAMP_NONE : RAMP_FIRE,
+        ramp: RAMP_FIRE,
         color: flame,
         rotV: rand(-4, 4),
       });
+      // Back-blast cloud: a light haze for the player, a dense sooty bank for the enemy.
       this.point('smoke', {
         x, y, z,
         vx: bxv * spd * 0.8,
@@ -1863,11 +1916,11 @@ export class FxSystem {
         drag: 2.6,
         gravity: -0.4,
         delay: rand(0, 0.06),
-        life: rand(1.2, 2.0),
+        life: rand(...fx.launchLife),
         size: 0.45 * s,
-        size1: rand(1.5, 2.2) * s,
-        color: [0.72, 0.7, 0.67],
-        alpha: 0.6,
+        size1: rand(1.5, 2.2) * s * fx.launchGrow,
+        color: fx.launchSmoke,
+        alpha: fx.launchAlpha,
         tex: FxTex.SMOKE,
         ramp: RAMP_SMOKE,
         fadeIn: 0.05,
@@ -1890,15 +1943,15 @@ export class FxSystem {
         color: hot,
       });
     }
-    this.shockwave(x, 0.06, z, 0.2 * s, 1.5 * s, enemy ? 0x7cc8ff : 0xffc58a, 0.3, 0.55);
-    if (light) this.flash(x, y + 0.6, z, enemy ? 0x7cc8ff : 0xffb060, 3 * s);
+    this.shockwave(x, 0.06, z, 0.2 * s, 1.5 * s, fx.ring, 0.3, 0.55);
+    if (light) this.flash(x, y + 0.6, z, fx.light, 3 * s);
   }
 
   /** Shaped-charge missile detonation: fireball, forward plasma jet, coloured rings and fragments. */
   missileImpact(x, y, z, dx, dz, { enemy = false, scale = 0.85 } = {}) {
     const s = scale;
-    const tint = enemy ? 0x4aa8ff : 0xff6a1a;
-    const jet = enemy ? [0.55, 0.85, 1] : [1, 0.85, 0.45];
+    const tint = enemy ? 0xff4418 : 0xff6a1a;
+    const jet = enemy ? [1, 0.62, 0.3] : [1, 0.85, 0.45];
     this.explosion(x, y, z, { scale: s, scorch: false, tint });
     // HEAT jet: bright spike continuing along the flight path.
     this.segment(x, y, z, x + dx * 2.2 * s, y + 0.05, z + dz * 2.2 * s, [1, 1, 1], 0.18, 0.12, 1);
@@ -1936,7 +1989,7 @@ export class FxSystem {
         color: jet,
       });
     }
-    this.shockwave(x, 0.08, z, 0.3 * s, 3.6 * s, enemy ? 0x8fd8ff : 0xffe0a0, 0.3, 1);
+    this.shockwave(x, 0.08, z, 0.3 * s, 3.6 * s, enemy ? 0xffb27a : 0xffe0a0, 0.3, 1);
   }
 
   /** One frame of flamethrower jet at a burning puff. `age01`: 0 = muzzle, 1 = end of reach. */

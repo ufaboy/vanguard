@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v4.37.0",
+    "version": "4.37.0",
+    "label": "v4.37.0",
+    "series": "4",
+    "kind": "feature",
+    "date": "2026-12-06",
+    "tag": "VISUALS &amp; AI",
+    "title": "New ATGM Models, Armoured Launcher &amp; Smarter Enemy Missiles",
+    "paragraphs": [
+      "Player and enemy anti-tank missiles have new detailed 3D models with animated motor flames. Player missiles burn clean and bright; older enemy missiles leave a thick, dark smoke trail.",
+      "The player tank's ATGM launcher is now an armoured twin-tube box on the turret roof, modelled after real infantry fighting vehicle launchers. The missile seeker heads in its tubes disappear as you fire.",
+      "Enemy missiles now steer around walls and buildings and can keep homing on a tank hiding in a forest at close range. <code>STRIKER</code> tanks fire ATGMs on a cooldown between cannon shots. Lighter enemy tanks now path around wrecks they cannot crush."
+    ]
+  },
+  {
     "id": "v4.36.13",
     "version": "4.36.13",
     "label": "v4.36.13",

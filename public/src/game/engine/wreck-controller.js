@@ -6,6 +6,11 @@ import { warmupObject } from './gpu-warmup.js';
 
 const TANK_WRECK_MODEL_URL = './models/tank_wreck.glb';
 const WRECK_CRUSH_MIN_MASS = 90;
+
+/** Returns true if a tank with the given attributes can crush wrecks on contact. */
+export function canTankCrushWreck({ mass = 0, hasDozer = false, isBoss = false } = {}) {
+  return Boolean(isBoss || hasDozer || mass >= WRECK_CRUSH_MIN_MASS);
+}
 const WRECK_BURN_SEC = 8.0;
 const WRECK_BOSS_BURN_SEC = 10.0;
 export const WRECK_SLOW_DURATION = 0.45;
@@ -207,6 +212,16 @@ export class WreckController {
     }
   }
 
+  /** Returns true if any active wreck overlaps the circle centered at `(x, z)` with `radius`. */
+  blocksCircle(x, z, radius) {
+    for (let i = 0; i < this.wrecks.length; i++) {
+      const w = this.wrecks[i];
+      const minDist = radius + w.radius;
+      if ((x - w.x) ** 2 + (z - w.z) ** 2 < minDist * minDist) return true;
+    }
+    return false;
+  }
+
   /**
    * Resolves a tank's interaction with wrecks at `(testX, testZ)`.
    * Heavy/medium tanks and `DOZER_BLADE` carriers crush wrecks on contact;
@@ -221,7 +236,7 @@ export class WreckController {
     let blocked = false;
     let crushed = false;
     let slow = false;
-    const canCrush = isBoss || hasDozer || mass >= WRECK_CRUSH_MIN_MASS;
+    const canCrush = canTankCrushWreck({ mass, hasDozer, isBoss });
 
     for (let i = this.wrecks.length - 1; i >= 0; i--) {
       const w = this.wrecks[i];

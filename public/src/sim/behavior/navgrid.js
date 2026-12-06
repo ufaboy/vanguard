@@ -180,6 +180,7 @@ export function findPath(
     maxNodes = 2000,
     allowBreach = false,
     occupiedCells = null,
+    blockedCells = null,
     wideClearance = false,
     bossCrushable = false,
   } = {}
@@ -188,6 +189,8 @@ export function findPath(
   const cols = grid[0]?.length ?? 0;
   if (!rows || !cols) return null;
   if (start.row === goal.row && start.col === goal.col) return [];
+  const goalKey = goal.row * cols + goal.col;
+  if (blockedCells && blockedCells.has(goalKey)) return null;
   const goalType = tileTypeAt(grid, goal.row, goal.col);
   const goalValid =
     isPassableTile(goalType, canCrossWater) ||
@@ -203,7 +206,6 @@ export function findPath(
   }
   const gen = searchGen;
 
-  const goalKey = goal.row * cols + goal.col;
   const startKey = start.row * cols + start.col;
   seenGen[startKey] = gen;
   gScore[startKey] = 0;
@@ -267,6 +269,7 @@ export function findPath(
         continue;
       }
       const nk = nr * cols + nc;
+      if (blockedCells && blockedCells.has(nk)) continue;
       if (closedGen[nk] === gen) continue;
       const stepCost = isPass
         ? 1
