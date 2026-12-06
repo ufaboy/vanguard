@@ -13,6 +13,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector, noise
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from zfight import separate_coplanar_faces  # noqa: E402
+
 
 def output_directory():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -50,6 +53,7 @@ SURFACE, CORE, STEEL, RUST = range(4)
 
 material = bpy.data.materials.new('Concrete_Atlas')
 material.use_nodes = True
+material.use_backface_culling = True  # closed solids: single-sided in glTF
 shader = material.node_tree.nodes.get('Principled BSDF')
 shader.inputs['Roughness'].default_value = 0.9
 
@@ -356,6 +360,7 @@ def build_state(state, variant=''):
     if variant:
         obj['variant'] = variant
     obj['collidable'] = state > 0
+    separate_coplanar_faces(obj)
     obj.data.calc_loop_triangles()
     bpy.ops.export_scene.gltf(filepath=str(OUT / f'{name.lower()}.glb'),
         export_format='GLB', use_selection=True, export_extras=True)

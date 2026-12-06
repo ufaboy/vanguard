@@ -15,6 +15,9 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from zfight import separate_coplanar_faces  # noqa: E402
+
 
 def output_directory():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -526,6 +529,7 @@ orm_img.colorspace_settings.name = 'Non-Color'
 
 mat = bpy.data.materials.new('BuildingsAtlasMat')
 mat.use_nodes = True
+mat.use_backface_culling = True  # closed solids: single-sided in glTF
 nodes = mat.node_tree.nodes
 links = mat.node_tree.links
 bsdf = nodes.get('Principled BSDF')
@@ -732,6 +736,12 @@ def add_rubble_pile(bm, uv_layer, kind, seed):
         )
 
 
+# Rubble seed offset per module part for the state-1 ruins. These were `hash(part) % 31`, which
+# Python salts per process, so every build scattered the rubble differently; the values are the
+# ones the committed buildings.glb was built with.
+PART_SEED_OFFSET = {'corner': 29, 'edge': 24, 'core': 23}
+
+
 def build_house1_module(part, state, style=0):
     """1-story building: state 5 intact (12 styles: 0..7 residential, 8..11 industrial/office),
     states 4..3 roof-style variants (0..3 pitched shingle, 4..7 industrial/office),
@@ -799,7 +809,7 @@ def build_house1_module(part, state, style=0):
         add_box(bm, uv_layer, x1 - 0.30, x1, y0 + 0.20, y1, 0.38, 1.10, 24)
     else:
         # State 1: roof & floor slab collapse — jagged wall teeth, scorched craters, tilted beams & fallen roof chunks
-        r_rng = random.Random(410 + hash(part) % 31)
+        r_rng = random.Random(410 + PART_SEED_OFFSET[part])
         add_box(bm, uv_layer, x0, x1, y0, y1, 0.20, 0.28, 34)
         add_box(bm, uv_layer, x0 + 0.08, x1 - 0.15, y0 + 0.10, y1 - 0.10, 0.26, 0.35, 29)
         add_box(bm, uv_layer, -0.45, 0.35, -0.45, 0.30, 0.28, 0.36, 33)
@@ -1110,7 +1120,7 @@ def build_house2_module(part, state, style=0):
         add_box(bm, uv_layer, x1 - 0.30, x1, y0 + 0.25, y1, 0.42, 1.15, 33)
     else:
         # Stage 6 (state 1): 1st-floor ceiling slab collapse & jagged concrete ruin with tilted slabs & rebar
-        r_rng = random.Random(520 + hash(part) % 31)
+        r_rng = random.Random(520 + PART_SEED_OFFSET[part])
         add_box(bm, uv_layer, x0, x1, y0, y1, 0.24, 0.34, 34)
         add_box(bm, uv_layer, x0 + 0.08, x1 - 0.12, y0 + 0.08, y1 - 0.12, 0.32, 0.42, 29)
         add_box(bm, uv_layer, -0.45, 0.35, -0.40, 0.35, 0.34, 0.43, 33)
@@ -1233,6 +1243,7 @@ emit('house2_hp_0', build_house2_module('core', 0, 0), {'kind': 'house2', 'part'
 bpy.ops.object.select_all(action='DESELECT')
 for obj in built_objects:
     obj.location = (0, 0, 0)
+    separate_coplanar_faces(obj)
     obj.select_set(True)
 bpy.context.view_layer.objects.active = built_objects[0]
 

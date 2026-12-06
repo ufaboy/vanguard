@@ -18,6 +18,10 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from vertex_ao import GLTF_AO_EXPORT_OPTIONS  # noqa: E402
+from zfight import separate_coplanar_faces  # noqa: E402
+
 
 def output_directory():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -222,6 +226,7 @@ orm = np.stack([np.ones_like(rough), rough, metal], axis=-1)
 orm_img = save_image('Versailles_Landmarks_ORM', orm, 'versailles_orm.png', data=True)
 
 material = bpy.data.materials.new('Versailles_Landmarks_Mat')
+material.use_backface_culling = True  # closed solids: single-sided in glTF
 material.use_nodes = True
 nodes = material.node_tree.nodes
 links = material.node_tree.links
@@ -240,6 +245,27 @@ nrm_node.image = norm_img
 nrm_map = nodes.new('ShaderNodeNormalMap')
 links.new(nrm_node.outputs['Color'], nrm_map.inputs['Color'])
 links.new(nrm_map.outputs['Normal'], shader.inputs['Normal'])
+
+# The v4.3.0 monument overhaul (commit b33dc2d3) weathered the stone with a vertex colour per
+# tile that brightens with height: linear RGB = base * (1 + k * height in metres). Tiles not
+# listed stay white.
+TILE_GRADE = {
+    'VERSAILLES_PALACE': {
+        0: ((0.4862, 0.4326, 0.3429), (0.019, 0.0186, 0.0182)),
+        1: ((0.5759, 0.5224, 0.4316), (0.0187, 0.0187, 0.0193)),
+        2: ((0.5256, 0.4696, 0.3798), (0.0161, 0.018, 0.0178)),
+        13: ((0.4139, 0.3512, 0.2506), (0.0187, 0.0188, 0.0199)),
+        14: ((0.5228, 0.4668, 0.377), (0.0179, 0.0201, 0.0199)),
+        15: ((0.4565, 0.3977, 0.2989), (0.0158, 0.0182, 0.0242)),
+    },
+    'LATONA_FOUNTAIN': {
+        3: ((0.5212, 0.4994, 0.5), (0.0, 0.0, 0.0)),
+        15: ((0.2807, 0.27, 0.2502), (0.1989, 0.178, 0.1608)),
+    },
+    'APOLLO_FOUNTAIN': {
+        15: ((0.16, 0.155, 0.145), (1.9338, 1.8298, 1.8671)),
+    },
+}
 
 
 class MeshBuilder:
@@ -333,6 +359,14 @@ class MeshBuilder:
             for k, li in enumerate(poly.loop_indices):
                 u, w = uvs[k % len(uvs)]
                 uv.data[li].uv = (tx * 0.25 + u * 0.25, ty * 0.25 + w * 0.25)
+        grade = TILE_GRADE.get(self.name)
+        if grade:
+            attr = mesh.color_attributes.new(name='Color', type='FLOAT_COLOR', domain='CORNER')
+            for poly, tid in zip(mesh.polygons, self.tiles):
+                base, k = grade.get(tid, ((1.0, 1.0, 1.0), (0.0, 0.0, 0.0)))
+                for li in poly.loop_indices:
+                    height = self.verts[mesh.loops[li].vertex_index][2]
+                    attr.data[li].color = (*(b * (1.0 + s * height) for b, s in zip(base, k)), 1.0)
         mesh.materials.append(material)
         obj = bpy.data.objects.new(self.name, mesh)
         scene.collection.objects.link(obj)
@@ -500,6 +534,7 @@ for fn in BUILDERS:
 bpy.ops.object.select_all(action='DESELECT')
 for obj in built:
     obj.location = (0, 0, 0)
+    separate_coplanar_faces(obj)
     obj.select_set(True)
 bpy.context.view_layer.objects.active = built[0]
 
@@ -511,6 +546,7 @@ bpy.ops.export_scene.gltf(
     export_format='GLB',
     use_selection=True,
     export_apply=True,
+    **{**GLTF_AO_EXPORT_OPTIONS, 'export_vertex_color_name': 'Color'},
 )
 
 # Preview render: palace in front, fountains in the garden north of it

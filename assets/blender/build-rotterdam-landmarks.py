@@ -12,6 +12,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'common'))
+from zfight import separate_coplanar_faces  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 if len(args) != 1 or not Path(args[0]).is_absolute():
@@ -43,6 +46,8 @@ def hex_color(hex_val, scale=1.0):
 def make_vc_material(name, roughness=0.45, metallic=0.45):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
+    # Single-sided: the landmarks are closed solids, so back faces never need drawing
+    mat.use_backface_culling = True
     nodes = mat.node_tree.nodes
     shader = nodes.get('Principled BSDF')
     shader.inputs['Roughness'].default_value = roughness
@@ -278,6 +283,8 @@ for name, info in specs.items():
         'height': round(bbox_z, 2),
     })
 
+for obj in built:
+    separate_coplanar_faces(obj)
 bpy.context.view_layer.objects.active = built[0]
 glb_dir = ROOT / 'public' / 'models' / 'landmarks'
 glb_dir.mkdir(parents=True, exist_ok=True)

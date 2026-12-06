@@ -13,7 +13,8 @@ The shipped result is the optimized GLB in `public/models/` (tracked in git).
 ## Layout
 
 - `blender/common/`: shared helpers (`tankkit.py`, `bake_export.py`, `missilekit.py`,
-  `surface_textures.py`, `vertex_ao.py`)
+  `surface_textures.py`, `vertex_ao.py`, `zfight.py` for the z-fighting pass the landmark and
+  terrain builds run before export, `color_remap.py` for the landmark colour grades)
 - `blender/<model>/build_<model>.py`: one folder per tank, boss, vehicle or prop pack
 - `blender/build-*.py`, `blender/tactical_*.py`: regional landmark packs, the railway bridge
   and the tactical terrain pack (`build-tactical-terrain.py` imports the `tactical_*.py` modules)
@@ -44,9 +45,22 @@ See each script's docstring for its exact command line.
 
 ## Scripts behind their committed GLB
 
-The z-fighting fix of v4.5.2 (commit `e87e9f54`) edited these exported GLBs, but not the scripts
-that build them: all twelve `public/models/landmarks/*.glb`, and `public/models/terrain/brick.glb`,
-`concrete.glb` and `buildings.glb`. A rebuild from the current script drops that fix (for example
-the Berlin rebuild merges `Brandenburg_Gate_Mat` back into the shared atlas material). For these
-packs the committed GLB is the reference: port the fix into the script before rebuilding, and
-compare the rebuild with the committed GLB (nodes, meshes, vertices, materials, textures).
+Some committed GLBs were edited after export, and their scripts do not reproduce those edits yet.
+A rebuild of one of these packs loses the edit: treat the committed GLB as the reference, port
+the change into the script first, and compare the rebuild with the committed GLB (nodes, meshes,
+vertices, triangles, materials, textures).
+
+- `public/models/landmarks/alps_landmarks.glb`, `italy_landmarks.glb`, `barcelona_landmarks.glb`
+  and `paris_landmarks.glb`: the v4.3.0 monument overhaul (commit `b33dc2d3`) remodelled
+  monuments in the GLB (Neuschwanstein, the Verona Arena, the Sagrada Familia, the cathedral and
+  Montjuic, the Eiffel Tower and the ruined Elysee), and v4.5.2 (commit `e87e9f54`) then
+  separated their z-fighting faces. Their scripts still build the earlier models, so the committed
+  GLB stays the reference: do not rebuild these packs from their scripts.
+- `public/models/terrain/buildings.glb`: v4.16.0 (commit `6509295`) replaced the intact roofs of
+  house1 styles 9 and 10 (`house1_s9_*_hp_5`, `house1_s10_*_hp_5`) with a flat deck and a roof
+  vent or HVAC box; the script still builds the sawtooth and barrel-arch roofs.
+
+The other landmark packs and `brick.glb` / `concrete.glb` rebuild to the committed structure.
+Draco welds a rebuild slightly differently (up to about 4% more vertices where faces were pushed
+apart, and a few degenerate triangles more or less), so compare the counts after running
+`optimize-models` on the rebuild.

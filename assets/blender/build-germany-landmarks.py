@@ -19,6 +19,10 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'common'))
+from color_remap import remap_corner_colors  # noqa: E402
+from zfight import separate_coplanar_faces  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 if len(args) != 1 or not Path(args[0]).is_absolute():
@@ -683,6 +687,7 @@ bpy.ops.object.delete(use_global=False)
 
 material = bpy.data.materials.new('Germany_Architecture')
 material.use_nodes = True
+material.use_backface_culling = True  # closed solids: single-sided in glTF
 nodes = material.node_tree.nodes
 shader = nodes.get('Principled BSDF')
 shader.inputs['Roughness'].default_value = 0.82
@@ -691,11 +696,36 @@ colors.layer_name = 'Color'
 material.node_tree.links.new(colors.outputs['Color'], shader.inputs['Base Color'])
 
 reichstag = build_object_from_bm('REICHSTAG_DOME', material, build_reichstag)
-frauenkirche = build_object_from_bm('FRAUENKIRCHE', material, build_frauenkirche)
+reichstag['reichstag_sandstone_darkened_v1'] = True  # glTF extras marker of the v4.3.0 colour grade
+# The Frauenkirche sandstone is a little rougher than the shared architecture material
+sandstone = material.copy()
+sandstone.name = 'FRAUENKIRCHE_Sandstone'
+sandstone.node_tree.nodes.get('Principled BSDF').inputs['Roughness'].default_value = 0.86
+frauenkirche = build_object_from_bm('FRAUENKIRCHE', sandstone, build_frauenkirche)
 zollverein = build_object_from_bm('ZOLLVEREIN_TOWER', material, build_zollverein)
+
+# Colour grade of the v4.3.0 monument overhaul, first applied to the exported GLB: script colour
+# (glTF linear RGB) -> committed colour. Regenerate it when the palette changes.
+COLOR_GRADE = {
+    'FRAUENKIRCHE': {
+        (0.3419, 0.2705, 0.1559): (0.115, 0.091, 0.058),
+        (0.5972, 0.4851, 0.2705): (0.21, 0.165, 0.09),
+        (0.7305, 0.624, 0.3916): (0.265, 0.217, 0.132),
+        (0.8469, 0.7605, 0.552): (0.323, 0.275, 0.187),
+    },
+    'REICHSTAG_DOME': {
+        (0.4233, 0.3372, 0.2159): (0.179, 0.14, 0.093),
+        (0.807, 0.7157, 0.5647): (0.307, 0.272, 0.225),
+        (0.8879, 0.8148, 0.6867): (0.336, 0.311, 0.274),
+        (0.6724, 0.5583, 0.3864): (0.254, 0.213, 0.156),
+    },
+}
+
 
 built = [reichstag, frauenkirche, zollverein]
 for obj in built:
+    remap_corner_colors(obj, COLOR_GRADE.get(obj.name))
+    separate_coplanar_faces(obj)
     obj.select_set(True)
 
 bpy.context.view_layer.objects.active = reichstag
@@ -706,6 +736,7 @@ bpy.ops.export_scene.gltf(
     export_format='GLB',
     use_selection=True,
     export_apply=True,
+    export_extras=True,
 )
 
 manifest = {

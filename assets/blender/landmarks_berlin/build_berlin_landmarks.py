@@ -21,6 +21,10 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from vertex_ao import GLTF_AO_EXPORT_OPTIONS  # noqa: E402
+from zfight import separate_coplanar_faces  # noqa: E402
+
 
 def output_directory():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -224,8 +228,46 @@ norm_img = save_image('Berlin_Landmarks_Normal', normal, 'berlin_normal.png', da
 orm = np.stack([np.ones_like(rough), rough, metal], axis=-1)
 orm_img = save_image('Berlin_Landmarks_ORM', orm, 'berlin_orm.png', data=True)
 
+
+def srgb_to_linear(c):
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def linear_to_srgb(c):
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 0.0), 1 / 2.4) - 0.055)
+
+
+# The v4.3.0 monument overhaul (commit b33dc2d3) weathered the Brandenburg Gate: its own copy
+# of the atlas with the stone tiles darkened (linear RGB multipliers per tile)
+GATE_DARKEN = {
+    SANDSTONE: (0.352, 0.319, 0.268),
+    SANDSTONE_DARK: (0.436, 0.408, 0.344),
+    FLUTED: (0.331, 0.293, 0.244),
+    RELIEF: (0.309, 0.267, 0.227),
+    TRIGLYPH: (0.382, 0.366, 0.312),
+    SANDSTONE_LIGHT: (0.326, 0.292, 0.255),
+}
+gate_color = color.copy()
+for tid, mul in GATE_DARKEN.items():
+    ty, tx = divmod(tid, 4)
+    tile = gate_color[ty * TILE:(ty + 1) * TILE, tx * TILE:(tx + 1) * TILE]
+    tile[:] = linear_to_srgb(srgb_to_linear(tile) * np.array(mul, dtype=np.float32))
+gate_atlas = save_image('Brandenburg_Gate_Atlas', gate_color, 'brandenburg_atlas.png')
+
+# The same overhaul toned the Victory Column down with a vertex colour per tile (linear RGB)
+COLUMN_TINT = {
+    SANDSTONE: (0.339, 0.339, 0.329),
+    SANDSTONE_DARK: (0.42, 0.42, 0.41),
+    FLUTED: (0.32, 0.32, 0.31),
+    GRANITE_RED: (0.38, 0.361, 0.359),
+    MOSAIC: (0.501, 0.501, 0.499),
+    PAVING: (0.42, 0.42, 0.421),
+}
+COLUMN_TINT_DEFAULT = (0.999, 0.999, 1.0)
+
 material = bpy.data.materials.new('Berlin_Landmarks_Mat')
 material.use_nodes = True
+material.use_backface_culling = True  # closed solids: single-sided in glTF
 nodes = material.node_tree.nodes
 links = material.node_tree.links
 shader = nodes.get('Principled BSDF')
@@ -243,6 +285,13 @@ nrm_node.image = norm_img
 nrm_map = nodes.new('ShaderNodeNormalMap')
 links.new(nrm_node.outputs['Color'], nrm_map.inputs['Color'])
 links.new(nrm_map.outputs['Normal'], shader.inputs['Normal'])
+
+gate_material = material.copy()
+gate_material.name = 'Brandenburg_Gate_Mat'
+gate_material['brandenburgDarkened'] = True  # glTF extras marker of the weathered atlas
+for node in gate_material.node_tree.nodes:
+    if node.type == 'TEX_IMAGE' and node.image == atlas:
+        node.image = gate_atlas
 
 
 class MeshBuilder:
@@ -323,7 +372,7 @@ class MeshBuilder:
         self.tri(sw, se, rs, tile)
         self.tri(ne, nw, rn, tile)
 
-    def finish(self):
+    def finish(self, mat=None, tile_tint=None):
         mesh = bpy.data.meshes.new(f'{self.name}_Mesh')
         mesh.from_pydata(self.verts, [], self.faces)
         mesh.update()
@@ -336,7 +385,14 @@ class MeshBuilder:
             for k, li in enumerate(poly.loop_indices):
                 u, w = uvs[k % len(uvs)]
                 uv.data[li].uv = (tx * 0.25 + u * 0.25, ty * 0.25 + w * 0.25)
-        mesh.materials.append(material)
+        if tile_tint:
+            tint, default = tile_tint
+            attr = mesh.color_attributes.new(name='Color', type='FLOAT_COLOR', domain='CORNER')
+            for poly, tid in zip(mesh.polygons, self.tiles):
+                rgb = tint.get(tid, default)
+                for li in poly.loop_indices:
+                    attr.data[li].color = (*rgb, 1.0)
+        mesh.materials.append(mat or material)
         obj = bpy.data.objects.new(self.name, mesh)
         scene.collection.objects.link(obj)
         obj.data.calc_loop_triangles()
@@ -428,7 +484,7 @@ def build_brandenburg_gate():
         # Low wall linking pavilion to the outer pylon
         b.box(side * 5.0, 0.03, 1.75, 0.6, 0.9, 0.25, SANDSTONE_DARK)
         b.box(side * 5.0, 0.03, -1.75, 0.6, 0.9, 0.25, SANDSTONE_DARK)
-    return b.finish()
+    return b.finish(mat=gate_material)
 
 
 # ---------------------------------------------------------------------------
@@ -471,7 +527,7 @@ def build_victory_column():
     b.oriented_box(0.18, yv + 1.35, 0.06, 0.05, 0.44, 0.05, 0, -0.35, GOLD)          # raised arm
     b.cylinder(0.20, yv + 1.55, 0.14, 0.11, 0.11, 0.04, 10, GOLD)                    # laurel wreath
     b.oriented_box(-0.16, yv + 1.10, 0.10, 0.03, 0.90, 0.03, 0, 0.1, GOLD)          # standard
-    return b.finish()
+    return b.finish(tile_tint=(COLUMN_TINT, COLUMN_TINT_DEFAULT))
 
 
 BUILDERS = [build_brandenburg_gate, build_victory_column]
@@ -484,6 +540,7 @@ for fn in BUILDERS:
 bpy.ops.object.select_all(action='DESELECT')
 for obj in built:
     obj.location = (0, 0, 0)
+    separate_coplanar_faces(obj)
     obj.select_set(True)
 bpy.context.view_layer.objects.active = built[0]
 
@@ -495,6 +552,8 @@ bpy.ops.export_scene.gltf(
     export_format='GLB',
     use_selection=True,
     export_apply=True,
+    export_extras=True,
+    **{**GLTF_AO_EXPORT_OPTIONS, 'export_vertex_color_name': 'Color'},
 )
 
 # Preview render

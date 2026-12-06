@@ -18,6 +18,10 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from vertex_ao import GLTF_AO_EXPORT_OPTIONS  # noqa: E402
+from zfight import separate_coplanar_faces  # noqa: E402
+
 
 def output_directory():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -223,6 +227,7 @@ orm_img = save_image('Brussels_Landmarks_ORM', orm, 'brussels_orm.png', data=Tru
 
 material = bpy.data.materials.new('Brussels_Landmarks_Mat')
 material.use_nodes = True
+material.use_backface_culling = True  # closed solids: single-sided in glTF
 nodes = material.node_tree.nodes
 links = material.node_tree.links
 shader = nodes.get('Principled BSDF')
@@ -240,6 +245,31 @@ nrm_node.image = norm_img
 nrm_map = nodes.new('ShaderNodeNormalMap')
 links.new(nrm_node.outputs['Color'], nrm_map.inputs['Color'])
 links.new(nrm_map.outputs['Normal'], shader.inputs['Normal'])
+
+# The v4.3.0 monument overhaul (commit b33dc2d3) weathered the stone with a vertex colour per
+# tile (linear RGB); tiles not listed stay white
+TILE_TINT = {
+    'CINQUANTENAIRE_ARCH': {
+        SANDSTONE_DARK: (0.579, 0.56, 0.539),
+        SANDSTONE: (0.379, 0.369, 0.35),
+        FLUTED: (0.419, 0.409, 0.391),
+        RELIEF: (0.28, 0.27, 0.26),
+        SANDSTONE_LIGHT: (0.3, 0.29, 0.269),
+    },
+    'BRUSSELS_TOWN_HALL': {
+        PAVING: (0.649, 0.639, 0.62),
+        SANDSTONE_DARK: (0.55, 0.531, 0.501),
+        SANDSTONE_LIGHT: (0.28, 0.27, 0.26),
+        SANDSTONE: (0.361, 0.34, 0.321),
+        TRIGLYPH: (0.361, 0.34, 0.321),
+    },
+    'MANNEKEN_PIS': {
+        PAVING: (0.279, 0.279, 0.29),
+        SANDSTONE_LIGHT: (0.16, 0.16, 0.165),
+        SANDSTONE: (0.239, 0.239, 0.251),
+        SANDSTONE_DARK: (0.341, 0.341, 0.349),
+    },
+}
 
 
 class MeshBuilder:
@@ -333,6 +363,13 @@ class MeshBuilder:
             for k, li in enumerate(poly.loop_indices):
                 u, w = uvs[k % len(uvs)]
                 uv.data[li].uv = (tx * 0.25 + u * 0.25, ty * 0.25 + w * 0.25)
+        tint = TILE_TINT.get(self.name)
+        if tint:
+            attr = mesh.color_attributes.new(name='Color', type='FLOAT_COLOR', domain='CORNER')
+            for poly, tid in zip(mesh.polygons, self.tiles):
+                rgb = tint.get(tid, (1.0, 1.0, 1.0))
+                for li in poly.loop_indices:
+                    attr.data[li].color = (*rgb, 1.0)
         mesh.materials.append(material)
         obj = bpy.data.objects.new(self.name, mesh)
         scene.collection.objects.link(obj)
@@ -565,6 +602,7 @@ for fn in BUILDERS:
 bpy.ops.object.select_all(action='DESELECT')
 for obj in built:
     obj.location = (0, 0, 0)
+    separate_coplanar_faces(obj)
     obj.select_set(True)
 bpy.context.view_layer.objects.active = built[0]
 
@@ -576,6 +614,7 @@ bpy.ops.export_scene.gltf(
     export_format='GLB',
     use_selection=True,
     export_apply=True,
+    **{**GLTF_AO_EXPORT_OPTIONS, 'export_vertex_color_name': 'Color'},
 )
 
 # Preview render: arch at the back, Atomium to the right, town hall and Manneken Pis in front

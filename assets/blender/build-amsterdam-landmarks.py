@@ -11,6 +11,10 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'common'))
+from color_remap import remap_corner_colors  # noqa: E402
+from zfight import separate_coplanar_faces  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 if len(args) != 1 or not Path(args[0]).is_absolute():
@@ -433,12 +437,44 @@ def make_object(name, mb, material):
     return obj, len(faces)
 
 
+# Colour grade of the v4.3.0 monument overhaul, first applied to the exported GLB: script colour
+# (glTF linear RGB) -> committed colour. Regenerate it when the palette changes.
+COLOR_GRADE = {
+    'AMSTERDAM_CANAL_HOUSES': {
+        (0.4, 0.39, 0.37): (0.18, 0.174, 0.164),
+        (0.46, 0.44, 0.41): (0.21, 0.2, 0.185),
+        (0.62, 0.6, 0.56): (0.24, 0.236, 0.226),
+        (0.37, 0.16, 0.12): (0.21, 0.085, 0.065),
+        (0.85, 0.8, 0.7): (0.36, 0.32, 0.26),
+        (0.49, 0.22, 0.14): (0.24, 0.106, 0.07),
+        (0.92, 0.91, 0.87): (0.42, 0.4, 0.359),
+        (0.34, 0.16, 0.13): (0.21, 0.095, 0.08),
+        (0.62, 0.44, 0.19): (0.3, 0.2, 0.085),
+        (0.18, 0.17, 0.18): (0.13, 0.12, 0.125),
+        (0.52, 0.24, 0.15): (0.255, 0.115, 0.075),
+        (0.45, 0.14, 0.12): (0.24, 0.075, 0.065),
+        (0.31, 0.43, 0.34): (0.145, 0.215, 0.164),
+        (0.54, 0.23, 0.16): (0.27, 0.106, 0.075),
+    },
+    'WESTERKERK': {
+        (0.54, 0.52, 0.47): (0.259, 0.245, 0.216),
+        (0.6, 0.58, 0.53): (0.299, 0.284, 0.252),
+        (0.75, 0.7, 0.61): (0.331, 0.294, 0.239),
+        (0.49, 0.22, 0.16): (0.299, 0.124, 0.089),
+        (0.85, 0.8, 0.7): (0.419, 0.375, 0.304),
+        (0.39, 0.17, 0.12): (0.23, 0.095, 0.066),
+        (0.9, 0.87, 0.8): (0.481, 0.447, 0.378),
+    },
+}
+
+
 def main():
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.object.delete(use_global=False)
 
     material = bpy.data.materials.new('Amsterdam_Masonry')
     material.use_nodes = True
+    material.use_backface_culling = True  # closed solids: single-sided in glTF
     nodes = material.node_tree.nodes
     shader = nodes.get('Principled BSDF')
     shader.inputs['Roughness'].default_value = 0.86
@@ -471,6 +507,10 @@ def main():
                 'z': [round(min(zs), 3), round(max(zs), 3)],
             },
         })
+
+    for obj in built:
+        remap_corner_colors(obj, COLOR_GRADE.get(obj.name))
+        separate_coplanar_faces(obj)
 
     # Export both models at origin (0, 0, 0)
     bpy.context.view_layer.objects.active = built[0]

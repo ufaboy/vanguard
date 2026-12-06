@@ -12,6 +12,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from zfight import separate_coplanar_faces  # noqa: E402
+
 
 def output_directory():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -40,6 +43,7 @@ scene.view_settings.view_transform = 'AgX'
 
 material = bpy.data.materials.new('Brick_Atlas')
 material.use_nodes = True
+material.use_backface_culling = True  # closed solids: single-sided in glTF
 shader = material.node_tree.nodes.get('Principled BSDF')
 shader.inputs['Roughness'].default_value = 0.88
 
@@ -292,6 +296,7 @@ def build_state(hp, variant=''):
     if variant:
         obj['variant'] = variant
     obj['collidable'] = hp > 0
+    separate_coplanar_faces(obj)
     obj.data.calc_loop_triangles()
     bpy.ops.export_scene.gltf(filepath=str(OUT / f'{name.lower()}.glb'),
         export_format='GLB', use_selection=True, export_extras=True)
