@@ -1,11 +1,13 @@
 /**
- * Object-space micro-surface grain and roughness breakup for untextured GLB props
- * (tactical props, railway bridges, defense turrets). Uses zero texture lookups or UVs
- * and shares one compiled shader program across all instances and tinted clones.
+ * Object-space micro-surface grain and roughness breakup for GLB props (tactical props,
+ * railway bridges, defense turrets, arena props, HQ bases). Uses zero texture lookups or UVs
+ * and shares one compiled shader program across all instances and tinted clones. Materials
+ * with a base-colour map already carry their own colour detail, so they get only the
+ * roughness breakup.
  */
 
 export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
-  if (!material || material.userData?.propFinishApplied || material.map || material.roughnessMap) {
+  if (!material || material.userData?.propFinishApplied || material.roughnessMap) {
     return material;
   }
   if (material.name?.startsWith('Tactical_Glow')) return material;
@@ -13,6 +15,7 @@ export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
   material.userData ||= {};
   material.userData.propFinishApplied = true;
   const s = Number.isFinite(strength) ? strength : 1.0;
+  const colorGrain = material.map ? 0 : 0.1 * s;
 
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -61,7 +64,7 @@ export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
         `
       #include <color_fragment>
       float propGrain = propNoise(vPropObjPos * 7.5) * 0.65 + propNoise(vPropObjPos * 23.0) * 0.35;
-      diffuseColor.rgb *= (1.0 + (propGrain - 0.5) * ${(0.1 * s).toFixed(3)});
+      diffuseColor.rgb *= (1.0 + (propGrain - 0.5) * ${colorGrain.toFixed(3)});
     `
       )
       .replace(
@@ -73,7 +76,7 @@ export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
       );
   };
 
-  material.customProgramCacheKey = () => `prop-micro-finish-v1-${s.toFixed(2)}`;
+  material.customProgramCacheKey = () => `prop-micro-finish-v2-${s.toFixed(2)}-${colorGrain.toFixed(3)}`;
   material.needsUpdate = true;
   return material;
 }

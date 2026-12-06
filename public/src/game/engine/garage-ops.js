@@ -12,7 +12,7 @@ import {
 } from '../constants.js';
 import { DRONE_CONFIGS } from '../vehicles/drones.js';
 import { GameStatus, TileType } from '../types.js';
-import { GarageStage } from '../render/garage-stage.js';
+import { GarageStage, preloadGarageStageModel } from '../render/garage-stage.js';
 import { sound } from '../sound.js';
 import { distributeApsRounds } from './player-controller.js';
 import {
@@ -64,7 +64,7 @@ export class GarageOps {
       e.keys = {};
       e.isMouseDown = false;
       if (!e.garageStage && e.modelFactory && e.scene) {
-        e.garageStage = new GarageStage(e.modelFactory, e.scene.environment, e.isSoftwareGl);
+        e.garageStage = new GarageStage(e.modelFactory, e.getGarageEnvironment(), e.isSoftwareGl);
       }
       e.syncAudioPauseState?.();
       e.emitHudUpdate?.();
@@ -77,6 +77,13 @@ export class GarageOps {
       e.emitHudUpdate?.();
       return true;
     }
+  }
+
+  /** Warms the garage workshop model in the background so the first garage visit opens complete. */
+  preloadStageModel() {
+    const e = this.engine;
+    if (e.garageStage || e.isDisposed || !e.modelFactory) return;
+    preloadGarageStageModel(e.modelFactory.renderer);
   }
 
   stepOpenFrame(dt, elapsed) {

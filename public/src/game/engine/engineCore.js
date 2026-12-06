@@ -72,8 +72,8 @@ const SCENE_PREWARM_TIMEOUT_MS = 12000;
 /** Graphics quality presets. Pixel ratio, shadows, IBL and particle budget apply immediately. */
 export const QUALITY_PRESETS = Object.freeze({
   low: { label: 'Low', pixelRatio: 1, shadows: false, fx: 0.45, antialias: false, physicalWater: false, envLighting: false },
-  medium: { label: 'Medium', pixelRatio: 1.5, shadows: true, fx: 0.8, antialias: true, physicalWater: false, envLighting: true },
-  high: { label: 'High', pixelRatio: 2, shadows: true, fx: 1, antialias: true, physicalWater: true, envLighting: true },
+  medium: { label: 'Medium', pixelRatio: 1.5, shadows: true, shadowMapSize: 1024, fx: 0.8, antialias: true, physicalWater: false, envLighting: true },
+  high: { label: 'High', pixelRatio: 2, shadows: true, shadowMapSize: 2048, fx: 1, antialias: true, physicalWater: true, envLighting: true },
 });
 /** Half-amplitude (radians) of the KAMIKAZE zigzag during its final charge. */
 
@@ -319,8 +319,10 @@ export class TankGameEngine {
     this.scene.fog = new THREE.FogExp2(0x0b1120, 0.012);
 
     this._envTexture = null;
+    this._sectorEnv = null;
+    this.envTint = null;
     if (initialPreset.envLighting) {
-      this.scene.environment = this._getEnvTexture();
+      this.scene.environment = this._getBattlefieldEnvTexture();
     }
 
     const aspect =
@@ -515,14 +517,55 @@ export class TankGameEngine {
     this.applyQuality();
   }
 
-  /** Lazily generates and caches the PMREM environment texture for IBL-enabled presets. */
+  /** Lazily generates and caches the neutral PMREM environment (garage interior, menus). */
   _getEnvTexture() {
-    if (!this._envTexture) {
-      const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-      this._envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmremGenerator.dispose();
-    }
+    if (!this._envTexture) this._envTexture = this._bakeRoomEnvironment(null);
     return this._envTexture;
+  }
+
+  /** Environment the garage stage is built with: neutral studio light, or none on presets without IBL. */
+  getGarageEnvironment() {
+    return QUALITY_PRESETS[this.quality]?.envLighting ? this._getEnvTexture() : null;
+  }
+
+  /**
+   * Bakes the studio room into a PMREM texture. With a tint, the room walls take a lifted, desaturated
+   * version of the sector sky so metal and paint reflect the mission's atmosphere instead of a grey
+   * room. One bake per sector load; nothing changes per frame.
+   */
+  _bakeRoomEnvironment(tintHex) {
+    const room = new RoomEnvironment();
+    if (tintHex != null) {
+      const sky = new THREE.Color(tintHex);
+      const hsl = sky.getHSL({});
+      sky.setHSL(hsl.h, Math.min(hsl.s, 0.35), 0.72);
+      const wall = new THREE.Color(0xffffff).lerp(sky, 0.55);
+      room.traverse((node) => {
+        const mat = node.material;
+        if (node.isMesh && mat?.isMeshStandardMaterial) mat.color.copy(wall);
+      });
+    }
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    const texture = pmremGenerator.fromScene(room, 0.04).texture;
+    pmremGenerator.dispose();
+    room.dispose();
+    return texture;
+  }
+
+  /** Sector-tinted environment for the battlefield; falls back to the neutral room without a tint. */
+  _getBattlefieldEnvTexture() {
+    if (this.envTint == null) return this._getEnvTexture();
+    if (this._sectorEnv?.tint !== this.envTint) {
+      this._sectorEnv?.texture.dispose();
+      this._sectorEnv = { tint: this.envTint, texture: this._bakeRoomEnvironment(this.envTint) };
+    }
+    return this._sectorEnv.texture;
+  }
+
+  /** Tints image-based lighting with the sector sky (fog) colour; called on every sector load. */
+  setEnvironmentTint(hex) {
+    this.envTint = hex;
+    if (QUALITY_PRESETS[this.quality]?.envLighting) this.scene.environment = this._getBattlefieldEnvTexture();
   }
 
   applyQuality() {
@@ -544,8 +587,18 @@ export class TankGameEngine {
       this.keyLight.castShadow = shadows;
     }
 
+    // The shadow camera spans the whole arena: 1024 px leaves ~11 texels per tile, 2048 px sharpens
+    // tank and prop shadows at the cost of one depth-only pass at higher resolution.
+    const shadowMapSize = preset.shadowMapSize || 1024;
+    const shadow = this.keyLight?.shadow;
+    if (shadow && shadow.mapSize.x !== shadowMapSize) {
+      shadow.mapSize.set(shadowMapSize, shadowMapSize);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+
     const useEnv = Boolean(preset.envLighting);
-    this.scene.environment = useEnv ? this._getEnvTexture() : null;
+    this.scene.environment = useEnv ? this._getBattlefieldEnvTexture() : null;
     if (this.hemiLight) this.hemiLight.intensity = useEnv ? 0.78 : 1.15;
     if (this.explosionLight) this.explosionLight.visible = useEnv;
 
@@ -970,6 +1023,8 @@ export class TankGameEngine {
   isSegmentInSmoke(x0, z0, x1, z1) { return this.playerController.isSegmentInSmoke(x0, z0, x1, z1); }
 
   setGarageOpen(open) { return this.garageOps.setOpen(open); }
+
+  preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
   persistComponentDamage() { this.garageOps.persistComponentDamage(); }
 
@@ -2075,6 +2130,8 @@ export class TankGameEngine {
 
     this._envTexture?.dispose();
     this._envTexture = null;
+    this._sectorEnv?.texture.dispose();
+    this._sectorEnv = null;
     this.urbanGroundTexture?.dispose();
     if (this.perimeterMesh) {
       this.perimeterMesh.traverse(node => { if (node.isInstancedMesh) node.dispose(); });

@@ -180,6 +180,7 @@ export class SectorLoaderController {
 
     engine.scene.background = new THREE.Color(sector.fogColor);
     engine.scene.fog = new THREE.FogExp2(sector.fogColor, 0.012);
+    engine.setEnvironmentTint(sector.fogColor);
     const lowQuality = engine.isSoftwareGl || engine.quality === 'low';
     engine.urbanGroundTexture?.dispose();
     engine.urbanGroundTexture = (sector.theme === 'urban' || sector.decoration)
