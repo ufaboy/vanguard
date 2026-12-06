@@ -102,6 +102,17 @@ const DYNAMIC_RESOLUTION = Object.freeze({
   NO_GAIN_RATIO: 0.95,
 });
 
+/**
+ * Hemisphere fill. With image-based lighting the studio environment carries most of the ambient
+ * light, so the hemisphere only adds a cool sky tint. Presets without IBL (Low, software GL) get a
+ * strong neutral fill instead: it brings the frame to roughly the brightness of Medium / High at the
+ * cost of one cheap light, where the PMREM lookups of IBL cost several texture fetches per pixel.
+ */
+const HEMI_FILL = Object.freeze({
+  IBL: { sky: 0x93c5fd, ground: 0x1e293b, intensity: 0.78 },
+  NO_IBL: { sky: 0xe8eef5, ground: 0x8a8274, intensity: 7.5 },
+});
+
 /** Half-amplitude (radians) of the KAMIKAZE zigzag during its final charge. */
 
 export class TankGameEngine {
@@ -676,7 +687,7 @@ export class TankGameEngine {
     if (this.keyLight) this.keyLight.castShadow = shadows;
 
     // Lite shading: decorative finishes compile without noise; the rim light goes too (one fewer
-    // directional light evaluated per pixel), the hemisphere fill makes up for it.
+    // directional light evaluated per pixel), the neutral hemisphere fill (HEMI_FILL) makes up for it.
     const lite = this.isSoftwareGl || Boolean(preset.liteShading);
     if (setLiteShading(lite)) recompile = true;
     if (this.rimLight && this.rimLight.visible === lite) {
@@ -704,7 +715,12 @@ export class TankGameEngine {
 
     const useEnv = Boolean(preset.envLighting);
     this.scene.environment = useEnv ? this._getBattlefieldEnvTexture() : null;
-    if (this.hemiLight) this.hemiLight.intensity = useEnv ? 0.78 : lite ? 1.25 : 1.15;
+    if (this.hemiLight) {
+      const fill = useEnv ? HEMI_FILL.IBL : HEMI_FILL.NO_IBL;
+      this.hemiLight.color.setHex(fill.sky);
+      this.hemiLight.groundColor.setHex(fill.ground);
+      this.hemiLight.intensity = fill.intensity;
+    }
     if (this.explosionLight) this.explosionLight.visible = useEnv;
 
     const fxScale = this.isSoftwareGl ? Math.min(0.55, preset.fx) : preset.fx;
@@ -933,7 +949,7 @@ export class TankGameEngine {
   syncApsVisuals() { this.playerController.syncApsVisuals(); }
 
   setupLighting() {
-    this.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.78);
+    this.hemiLight = new THREE.HemisphereLight(HEMI_FILL.IBL.sky, HEMI_FILL.IBL.ground, HEMI_FILL.IBL.intensity);
     this.hemiLight.position.set(0, 60, 0);
     this.scene.add(this.hemiLight);
 
