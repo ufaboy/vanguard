@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.0.2",
+    "version": "5.0.2",
+    "label": "v5.0.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-06",
+    "tag": "3D MODELS",
+    "title": "Scaled Down Czech Hedgehog 3D Model",
+    "paragraphs": [
+      "Scaled down the anti-tank Czech hedgehog (<code>HEDGEHOG</code>) in <code>props.glb</code> to ~72% of its previous size (0.93m × 0.93m × 1.04m) so it fits cleanly inside arena cells and sits visibly lower beside tank hulls."
+    ]
+  },
+  {
     "id": "v5.0.1",
     "version": "5.0.1",
     "label": "v5.0.1",

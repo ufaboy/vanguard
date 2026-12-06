@@ -295,8 +295,9 @@ def build():
 
     # 2. HEDGEHOG
     bm = bmesh.new()
-    beam_len = 1.66
-    offset = 0.065
+    beam_len = 1.20
+    offset = 0.047
+    center_y = 0.396
     tilt_rx = math.atan(1 / math.sqrt(2))
     tilt_rz = math.pi / 4
     # Three mutually perpendicular I-beams around (1,1,1) diagonal
@@ -309,17 +310,17 @@ def build():
     )
     for pos, rot in beam_specs:
         m_local = Matrix.Translation(pos) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
-        m_pivot = Matrix.Translation((0, 0.55, 0)) @ r_tilt @ m_local
+        m_pivot = Matrix.Translation((0, center_y, 0)) @ r_tilt @ m_local
         m_bl = c_mat.inverted() @ m_pivot @ c_mat
-        for sz in (-0.053, 0.053):
-            ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m_bl @ Matrix.Translation((0, -sz, 0)) @ Matrix.Diagonal((beam_len, 0.024, 0.088, 1)))
+        for sz in (-0.039, 0.039):
+            ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m_bl @ Matrix.Translation((0, -sz, 0)) @ Matrix.Diagonal((beam_len, 0.019, 0.069, 1)))
             tag_faces(bm, set(ret['verts']), 0)
-        ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m_bl @ Matrix.Diagonal((beam_len, 0.095, 0.022, 1)))
+        ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m_bl @ Matrix.Diagonal((beam_len, 0.074, 0.018, 1)))
         tag_faces(bm, set(ret['verts']), 0)
     for pos, rot in (((0, offset, -offset), (0, 0, 0)), ((-offset, 0, offset), (0, 0, math.pi / 2)), ((offset, -offset, 0), (0, math.pi / 2, 0))):
-        m_pivot = Matrix.Translation((0, 0.55, 0)) @ r_tilt @ Matrix.Translation(pos) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
+        m_pivot = Matrix.Translation((0, center_y, 0)) @ r_tilt @ Matrix.Translation(pos) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
         m_bl = c_mat.inverted() @ m_pivot @ c_mat
-        ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m_bl @ Matrix.Diagonal((0.2, 0.2, 0.016, 1)))
+        ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m_bl @ Matrix.Diagonal((0.15, 0.15, 0.013, 1)))
         tag_faces(bm, set(ret['verts']), 1)
     finalize_object(scene, 'HEDGEHOG', bm, [m_steel, m_bolt])
 
