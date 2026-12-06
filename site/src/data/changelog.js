@@ -26,7 +26,8 @@ export const CHANGELOG_ENTRIES = [
     "paragraphs": [
       "The Garage workshop (<code>garage_stage.glb</code>), both HQ bases (<code>hq_bases.glb</code>), and small arena props (<code>props.glb</code>) have been migrated to Draco- and KTX2-compressed Blender models with baked textures and ambient occlusion, removing bloated procedural fallbacks and 7 obsolete runtime canvas texture generators.",
       "The Low graphics preset is now lighter and brighter on weak GPUs without image-based lighting, and black frames when dynamic resolution changes scale have been fixed.",
-      "Touch taps now fire shots accurately at the tapped point."
+      "Touch taps now fire shots accurately at the tapped point.",
+      "The SCOUT recon tank now carries a visible 30mm autocannon with a perforated muzzle brake and a turret-side ammunition box, matching its rapid-fire <code>AUTOCANNON</code> weapon."
     ]
   },
   {

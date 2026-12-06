@@ -1,7 +1,7 @@
 """BATTLE TANK - SCOUT "Viper" recon light tank, Blender build script.
 
 Loadout (public/src/game/vehicles/tanks.js): AUTOCANNON · CH_SCOUT · F1 · E3 · A0
-  CANNON_Mk1  105mm rifled gun with canvas mantlet cover
+  AUTOCANNON  30mm rapid-fire gun: perforated muzzle brake, cooling sleeve, turret-side ammo box
   CH_SCOUT    ultra-light high-speed suspension: 4 large lightened road wheels,
               outboard coil springs, rubber-padded tracks, no return rollers
   F1          welded monocoque hull with front tow shackles
@@ -54,7 +54,7 @@ GUN_P = tk.empty('Gun_Pivot', (1.15, 0, GZ), TURRET_P)
 
 hull = Group('Hull')
 turret = Group('Turret')
-gun = Group('Gun_C1')
+gun = Group('Gun_Autocannon')
 running = {s: Group(f'RunningGear_{"L" if s > 0 else "R"}') for s in (1, -1)}
 tracks = {s: Group(f'Track_{"L" if s > 0 else "R"}') for s in (1, -1)}
 X_AX = (0, math.pi / 2, 0)
@@ -306,21 +306,31 @@ for y in (-0.4, 0.4):
     turret.cyl('dark', 0.158, 0.04, T((-1.38, y, T0 + 0.27), Y_AX), 22)
 
 # ---------------------------------------------------------------------------
-# CANNON_Mk1 105mm rifled gun (pitch group)
+# Ready-round ammunition box on the right turret side, with the feed chute to the gun
+turret.box('paint', (0.62, 0.16, 0.3), T((0.1, -1.03, T0 + 0.22)))
+turret.box('dark', (0.64, 0.17, 0.03), T((0.1, -1.03, T0 + 0.385)))
+for x in (-0.12, 0.32):
+    turret.tube('dark', [(x - 0.05, -1.115, T0 + 0.24), (x, -1.14, T0 + 0.27), (x + 0.05, -1.115, T0 + 0.24)], 0.012)
+turret.tube('dark', [(0.42, -0.98, T0 + 0.3), (0.72, -0.9, T0 + 0.34), (0.95, -0.62, T0 + 0.3)], 0.035)
+
 # ---------------------------------------------------------------------------
-gun.box('paint', (0.3, 0.72, 0.4), T((1.22, 0, GZ)))
-gun.cyl('canvas', 0.19, 0.32, T((1.52, 0, GZ), X_AX), 24, r2=0.11)
-for x in (1.42, 1.6):
-    gun.cyl('dark', 0.17 - (x - 1.42) * 0.3, 0.025, T((x, 0, GZ), X_AX), 24)
-gun.cyl('gun', 0.07, 3.5, T((3.4, 0, GZ), X_AX), 28)
-gun.cyl('gun', 0.085, 0.3, T((1.82, 0, GZ), X_AX), 28, r2=0.072)
-gun.cyl('accent', 0.074, 0.12, T((2.25, 0, GZ), X_AX), 28)
-gun.cyl('gun', 0.072, 0.08, T((3.05, 0, GZ), X_AX), 28, r2=0.11)
-gun.cyl('gun', 0.11, 0.38, T((3.28, 0, GZ), X_AX), 28)
-gun.cyl('gun', 0.11, 0.08, T((3.51, 0, GZ), X_AX), 28, r2=0.072)
-gun.cyl('gun', 0.078, 0.12, T((5.1, 0, GZ), X_AX), 28)
-gun.cyl('rubber', 0.05, 0.02, T((5.165, 0, GZ), X_AX), 20)
-gun.cyl('dark', 0.025, 0.3, T((1.45, 0.26, GZ - 0.07), X_AX), 12)
+# AUTOCANNON 30mm rapid-fire gun (pitch group): compact mantlet, armoured receiver with a
+# spent-case ejection port, cooling sleeve, long thin barrel and a perforated muzzle brake
+# ---------------------------------------------------------------------------
+gun.box('paint', (0.28, 0.6, 0.34), T((1.22, 0, GZ)))
+gun.box('paint', (0.5, 0.26, 0.22), T((1.58, 0, GZ)))
+gun.box('dark', (0.16, 0.02, 0.08), T((1.6, 0.135, GZ + 0.02)))      # ejection port
+gun.box('dark', (0.12, 0.03, 0.05), T((1.52, -0.14, GZ + 0.04)))     # feed inlet
+gun.cyl('gun', 0.065, 0.62, T((2.14, 0, GZ), X_AX), 24)               # cooling sleeve
+for x in (1.92, 2.36):
+    gun.cyl('dark', 0.072, 0.03, T((x, 0, GZ), X_AX), 24)
+gun.cyl('gun', 0.04, 2.2, T((3.55, 0, GZ), X_AX), 20)                 # 30mm barrel
+gun.cyl('accent', 0.046, 0.08, T((3.15, 0, GZ), X_AX), 20)
+gun.cyl('gun', 0.058, 0.3, T((4.76, 0, GZ), X_AX), 20)                # muzzle brake
+for x in (4.68, 4.76, 4.84):
+    gun.cyl('dark', 0.02, 0.125, T((x, 0, GZ), Y_AX), 10)             # brake ports
+gun.cyl('dark', 0.026, 0.01, T((4.912, 0, GZ), X_AX), 16)             # bore
+gun.cyl('dark', 0.025, 0.3, T((1.45, 0.26, GZ - 0.07), X_AX), 12)     # coaxial MG
 
 # ---------------------------------------------------------------------------
 # Build + stage

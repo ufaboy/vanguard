@@ -137,7 +137,7 @@ const INFERNO_GLB_MODEL = Object.freeze({
 });
 const GLB_TANK_MODELS = Object.freeze({
   [EnemyClass.STANDARD]: { url: './models/tank_standard.glb', scale: 0.26, turretY: 1.55, gunY: 1.94, muzzleX: 7.25 },
-  [EnemyClass.SCOUT]: { url: './models/tank_scout.glb', scale: 0.29, turretY: 1.36, gunY: 1.68, muzzleX: 5.18 },
+  [EnemyClass.SCOUT]: { url: './models/tank_scout.glb', scale: 0.29, turretY: 1.36, gunY: 1.68, muzzleX: 4.92 },
   [EnemyClass.HOWITZER]: { url: './models/tank_howitzer.glb', scale: 0.26, turretY: 1.55, gunY: 2.2, muzzleX: 6.91, muzzleY: 4.84 },
   [EnemyClass.ARMOR]: { url: './models/tank_armor.glb', scale: 0.29, turretY: 1.78, gunY: 2.3, muzzleX: 8.27 },
   [EnemyClass.SAPPER]: { url: './models/tank_sapper.glb', scale: 0.26, turretY: 2.32, gunY: 2.58, muzzleX: 5.12 },
