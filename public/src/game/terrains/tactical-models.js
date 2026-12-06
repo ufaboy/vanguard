@@ -181,7 +181,6 @@ export class TacticalModels {
   }
 }
 
-/** Weathered, dusty container paints (faded blue, oxide red, faded green, ochre), not saturated primaries. */
 const CONTAINER_COLORS = Object.freeze([0x45627c, 0x8a3e31, 0x4f6a52, 0xb08f4a]);
 
 function ensureTacticalMaterials(factory) {
@@ -191,19 +190,6 @@ function ensureTacticalMaterials(factory) {
     sleeper: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9, metalness: 0.05 }),
     railSteel: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.85 }),
     concretePad: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, metalness: 0.1 }),
-    containerHulls: CONTAINER_COLORS.map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.62, metalness: 0.35 })
-    ),
-    containerDamaged: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.45 }),
-    containerTrim: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.65 }),
-    locomotiveCab: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.65 }),
-    railCarBodyColors: RAIL_CAR_BODY_HEXES.map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, metalness: 0.25 })
-    ),
-    railCarBody: new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.72, metalness: 0.25 }),
-    railCarDamaged: new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.85, metalness: 0.3 }),
-    railCarRoof: new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.65, metalness: 0.45 }),
-    railCarDoor: new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.68, metalness: 0.3 }),
     darkIron: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.75 }),
     lampGlow: new THREE.MeshStandardMaterial({
       color: 0xfef08a,
@@ -212,11 +198,6 @@ function ensureTacticalMaterials(factory) {
       roughness: 0.2,
     }),
     fenceWood: new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.92, metalness: 0.02 }),
-    carBodyColors: CAR_PAINT_COLORS.map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.45 })
-    ),
-    carGlass: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.8 }),
-    tireRubber: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9, metalness: 0.08 }),
     shrubStem: new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.94, metalness: 0.02 }),
     shrubGreen: new THREE.MeshStandardMaterial({ color: 0x2f5218, roughness: 0.88, metalness: 0.02 }),
     shrubGreenLight: new THREE.MeshStandardMaterial({ color: 0x4d7c1f, roughness: 0.85, metalness: 0.02 }),
@@ -279,63 +260,23 @@ export function createRailBlock(factory, x = 0, z = 0, neighborMask = 5) {
   return markOwned(group, { geometries: false, materials: false });
 }
 
+function addPlaceholderBox(group, factory, w, h, d, color = 0x334155) {
+  const m = new THREE.Mesh(
+    factory.sharedGeometry('BoxGeometry', w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
+  );
+  m.position.y = h / 2;
+  group.add(m);
+  return m;
+}
+
 /** Steel truss railway bridge segment; local track runs north-south and joins on tile edges. */
 export function createRailBridgeBlock(factory, x = 0, z = 0, neighborMask = 5) {
   const hasNS = Boolean(neighborMask & 5) || !(neighborMask & 10);
   const alongEW = !hasNS;
   const group = new THREE.Group();
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, 'RAIL_BRIDGE_SEGMENT')) {
-    if (alongEW) group.rotation.y = Math.PI / 2;
-    group.position.set(x, 0, z);
-    group.userData.batchTile = true;
-    return markOwned(group, { geometries: false, materials: false });
-  }
-
-  factory._railBridgeMats ||= {
-    steel: new THREE.MeshStandardMaterial({ color: 0x46515b, roughness: 0.72, metalness: 0.72 }),
-    deck: new THREE.MeshStandardMaterial({ color: 0x343b40, roughness: 0.93, metalness: 0.08 }),
-    ballast: new THREE.MeshStandardMaterial({ color: 0x5a554d, roughness: 0.98, metalness: 0.02 }),
-    rail: new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.38, metalness: 0.86 }),
-    timber: new THREE.MeshStandardMaterial({ color: 0x49372b, roughness: 0.92, metalness: 0.04 }),
-  };
-  const { steel, deck, ballast, rail, timber } = factory._railBridgeMats;
-  const addBox = (w, h, d, mat, px, py, pz, yaw = 0) => {
-    const mesh = new THREE.Mesh(factory.sharedGeometry('BoxGeometry', w, h, d), mat);
-    mesh.position.set(px, py, pz);
-    mesh.rotation.y = yaw;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  };
-  const addBeam = (a, b, thickness, mat) => {
-    const start = new THREE.Vector3(...a);
-    const end = new THREE.Vector3(...b);
-    const delta = end.clone().sub(start);
-    const mesh = new THREE.Mesh(factory.sharedGeometry('BoxGeometry', thickness, delta.length(), thickness), mat);
-    mesh.position.copy(start.add(end).multiplyScalar(0.5));
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  };
-  addBox(1.96, 0.20, 2.0, deck, 0, -0.02, 0);
-  addBox(1.82, 0.08, 1.94, ballast, 0, 0.12, 0);
-  for (const xOffset of [-0.46, 0.46]) addBox(0.085, 0.055, 2.02, rail, xOffset, 0.20, 0);
-  for (let i = -2; i <= 2; i++) addBox(1.48, 0.05, 0.12, timber, 0, 0.17, i * 0.38);
-  for (const side of [-1, 1]) {
-    const xSide = side * 0.88;
-    addBox(0.10, 0.12, 2.0, steel, xSide, -0.23, 0);
-    addBox(0.10, 0.12, 2.0, steel, xSide, 1.28, 0);
-    for (let i = -1; i <= 1; i++) {
-      const zSide = i * 0.66;
-      addBox(0.09, 1.48, 0.09, steel, xSide, 0.51, zSide);
-    }
-    for (const [aZ, bZ] of [[-1, -0.33], [-0.33, 0.33], [0.33, 1]]) {
-      addBeam([xSide, -0.25, aZ], [xSide, 1.25, bZ], 0.075, steel);
-    }
-    addBox(0.12, 0.16, 0.18, steel, xSide, 0.00, -0.93);
-    addBox(0.12, 0.16, 0.18, steel, xSide, 0.00, 0.93);
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, 'RAIL_BRIDGE_SEGMENT'))) {
+    addPlaceholderBox(group, factory, 1.9, 0.25, 2.0, 0x46515b);
   }
   if (alongEW) group.rotation.y = Math.PI / 2;
   group.position.set(x, 0, z);
@@ -344,171 +285,50 @@ export function createRailBridgeBlock(factory, x = 0, z = 0, neighborMask = 5) {
   return markOwned(group, { geometries: false, materials: false });
 }
 
-function addRailCurveArc(group, factory, mats, cx = 3.0, cz = 3.0, R = 5.0, a0 = Math.PI, a1 = Math.PI * 1.5) {
-  const segs = 16;
-
-  const sleeperGeo = factory.sharedGeometry('BoxGeometry', 1.44, 0.045, 0.14);
-  for (let i = 0; i < segs; i++) {
-    const t = (i + 0.5) / segs;
-    const ang = a0 + (a1 - a0) * t;
-    const sleeper = new THREE.Mesh(sleeperGeo, mats.sleeper);
-    sleeper.position.set(cx + R * Math.cos(ang), 0.045, cz + R * Math.sin(ang));
-    sleeper.rotation.y = -ang;
-    sleeper.receiveShadow = true;
-    group.add(sleeper);
-  }
-
-  const segArcLen = (R * (Math.PI / 2)) / segs + 0.06;
-  const ballastSegGeo = factory.sharedGeometry('BoxGeometry', 1.76, 0.038, segArcLen);
-  const railSegGeo = factory.sharedGeometry('BoxGeometry', 0.13, 0.07, segArcLen);
-  for (let i = 0; i < segs; i++) {
-    const t = (i + 0.5) / segs;
-    const ang = a0 + (a1 - a0) * t;
-    const ballast = new THREE.Mesh(ballastSegGeo, mats.ballast);
-    ballast.position.set(cx + R * Math.cos(ang), 0.019, cz + R * Math.sin(ang));
-    ballast.rotation.y = -ang;
-    ballast.receiveShadow = true;
-    group.add(ballast);
-
-    for (const offset of [-0.46, 0.46]) {
-      const rr = R + offset;
-      const rail = new THREE.Mesh(railSegGeo, mats.railSteel);
-      rail.position.set(cx + rr * Math.cos(ang), 0.085, cz + rr * Math.sin(ang));
-      rail.rotation.y = -ang;
-      rail.receiveShadow = true;
-      group.add(rail);
-    }
-  }
-}
-
 /** Gentle 3x3 90-degree railway curve (`0° = S->E`, `90° = E->N`, `180° = N->W`, `270° = W->S`). */
 export function createRailCurveBlock(factory, x = 0, z = 0, rotationDeg = 0) {
-  const rotRad = (rotationDeg * Math.PI) / 180;
-  const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
-  addRailCurveArc(group, factory, mats);
-
-  group.rotation.y = rotRad;
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, 'RAIL_CURVE_3X3', { castShadow: false, receiveShadow: true }))) {
+    addPlaceholderBox(group, factory, 1.8, 0.1, 1.8, 0x57534e);
+  }
+  group.rotation.y = (rotationDeg * Math.PI) / 180;
   group.position.set(x, 0, z);
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
 }
 
-function buildRailTJunction(factory, x, z, rotationDeg, glbKey, cx, cz, a0, a1) {
-  const rotRad = (rotationDeg * Math.PI) / 180;
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    if (factory.tacticalModels.apply(group, glbKey, { castShadow: false, receiveShadow: true })) {
-      group.rotation.y = rotRad;
-      group.position.set(x, 0, z);
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
+function buildRailTJunction(factory, x, z, rotationDeg, glbKey) {
   const group = new THREE.Group();
-  const straightZ = -TILE_SIZE;
-  const spanLen = TILE_SIZE * 3;
-
-  const ballast = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', spanLen, 0.036, 1.76),
-    mats.ballast
-  );
-  ballast.position.set(0, 0.018, straightZ);
-  ballast.receiveShadow = true;
-  group.add(ballast);
-
-  const sleeperGeo = factory.sharedGeometry('BoxGeometry', 0.14, 0.044, 1.38);
-  for (let i = -7; i <= 7; i++) {
-    const sleeper = new THREE.Mesh(sleeperGeo, mats.sleeper);
-    sleeper.position.set(i * 0.38, 0.044, straightZ);
-    sleeper.receiveShadow = true;
-    group.add(sleeper);
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, glbKey, { castShadow: false, receiveShadow: true }))) {
+    addPlaceholderBox(group, factory, TILE_SIZE * 3, 0.1, TILE_SIZE, 0x57534e);
   }
-
-  const railGeo = factory.sharedGeometry('BoxGeometry', spanLen, 0.068, 0.13);
-  for (const offset of [-0.46, 0.46]) {
-    const rail = new THREE.Mesh(railGeo, mats.railSteel);
-    rail.position.set(0, 0.084, straightZ + offset);
-    rail.receiveShadow = true;
-    group.add(rail);
-  }
-
-  addRailCurveArc(group, factory, mats, cx, cz, 5.0, a0, a1);
-
-  group.rotation.y = rotRad;
+  group.rotation.y = (rotationDeg * Math.PI) / 180;
   group.position.set(x, 0, z);
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
 }
 
-/** 3x3 railway T-junction / turnout (right): straight W-E main line + gentle 90-degree S->E branch (`0°`). */
+/** 3x3 railway T-junction / turnout (right). */
 export function createRailTJunctionBlock(factory, x = 0, z = 0, rotationDeg = 0) {
-  return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_3X3', 3.0, 3.0, Math.PI, Math.PI * 1.5);
+  return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_3X3');
 }
 
-/** 3x3 railway T-junction / turnout (left / mirrored): straight W-E main line + gentle 90-degree S->W branch (`0°`). */
+/** 3x3 railway T-junction / turnout (left / mirrored). */
 export function createRailTJunctionLeftBlock(factory, x = 0, z = 0, rotationDeg = 0) {
-  return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_LEFT_3X3', -3.0, 3.0, Math.PI * 1.5, Math.PI * 2.0);
+  return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_LEFT_3X3');
 }
 
 /** Corrugated steel shipping container (8 HP), authored as a fixed two-cell object. */
 export function createContainerBlock(factory, colorIndex = 0, orientation = 'ns', spanCells = 2) {
   const isPair = spanCells >= 2;
   const paintHex = CONTAINER_COLORS[Math.abs(colorIndex) % CONTAINER_COLORS.length];
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    if (factory.tacticalModels.apply(group, 'CONTAINER', { castShadow: true, receiveShadow: true, paintHex })) {
-      if (!isPair) group.scale.z = 0.5;
-      if (orientation === 'ew') group.rotation.y = Math.PI / 2;
-      group.userData.containerPaintHex = paintHex;
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
-  const hullMat = mats.containerHulls[Math.abs(colorIndex) % mats.containerHulls.length];
-
-  const lenZ = isPair ? TILE_SIZE * 1.92 : TILE_SIZE * 0.9;
-  const widthX = TILE_SIZE * 0.72;
-  const height = 1.38;
-
-  const body = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', widthX, height, lenZ),
-    hullMat
-  );
-  body.position.y = height / 2;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  group.add(body);
-
-  // Corrugation ribs along side walls
-  const ribGeo = factory.sharedGeometry('BoxGeometry', widthX + 0.06, height - 0.12, 0.09);
-  for (let i = -2; i <= 2; i++) {
-    const rib = new THREE.Mesh(ribGeo, hullMat);
-    rib.position.set(0, height / 2, i * 0.3);
-    group.add(rib);
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, 'CONTAINER', { castShadow: true, receiveShadow: true, paintHex }))) {
+    addPlaceholderBox(group, factory, TILE_SIZE * 0.72, 1.38, isPair ? TILE_SIZE * 1.92 : TILE_SIZE * 0.9, paintHex);
   }
-
-  // Steel corner frame & door lock bars
-  const frameCapGeo = factory.sharedGeometry('BoxGeometry', widthX + 0.04, 0.1, lenZ + 0.04);
-  const topCap = new THREE.Mesh(frameCapGeo, mats.containerTrim);
-  topCap.position.y = height - 0.05;
-  group.add(topCap);
-
-  const lockGeo = factory.sharedGeometry('BoxGeometry', 0.06, height - 0.2, 0.06);
-  for (const lx of [-0.22, 0.22]) {
-    const lock = new THREE.Mesh(lockGeo, mats.railSteel);
-    lock.position.set(lx, height / 2, lenZ / 2 + 0.02);
-    group.add(lock);
-  }
-
+  if (!isPair) group.scale.z = 0.5;
   if (orientation === 'ew') group.rotation.y = Math.PI / 2;
-  group.userData.containerBody = body;
-  group.userData.containerHullMat = hullMat;
+  group.userData.containerPaintHex = paintHex;
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
 }
@@ -518,24 +338,17 @@ export function updateContainerDamage(factory, mesh, hp, maxHp = 8) {
   if (mesh.userData?.tacticalGlbKey && factory.tacticalModels?.ready) {
     const paintHex = hp <= maxHp * 0.5 ? 0x334155 : (mesh.userData.containerPaintHex ?? CONTAINER_COLORS[0]);
     factory.tacticalModels.recolor(mesh, { paintHex });
-    return;
   }
-  const body = mesh.userData?.containerBody;
-  if (!body) return;
-  const mats = ensureTacticalMaterials(factory);
-  body.material = hp <= maxHp * 0.5 ? mats.containerDamaged : (mesh.userData.containerHullMat || mats.containerHulls[0]);
 }
 
 /** Armored assault locomotive from Blender tactical GLB pack. */
 export function createArmoredLocomotiveBlock(factory, paintHex = 0x4c403c, glowHex = 0xfef08a) {
   const group = new THREE.Group();
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    if (factory.tacticalModels.apply(group, 'ARMORED_LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex, glowHex })) {
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, 'ARMORED_LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex, glowHex }))) {
+    addPlaceholderBox(group, factory, 1.44, 1.8, 3.8, paintHex);
   }
-  return createRailCarBlock(factory, 'ns', 'closed', 2, 0);
+  group.userData.batchTile = true;
+  return markOwned(group, { geometries: false, materials: false });
 }
 
 /** Burnt, blown-up wreck variant of an armored train locomotive or combat car. */
@@ -547,13 +360,11 @@ export function createArmoredTrainWreckBlock(factory, kind = 'ARMORED_TURRET_CAR
       ? 'ARMORED_ROCKET_CAR_WRECK'
       : 'ARMORED_TURRET_CAR_WRECK';
   const group = new THREE.Group();
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    if (factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true })) {
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true }))) {
+    addPlaceholderBox(group, factory, 1.4, 1.2, 3.6, 0x44403c);
   }
-  return createRailCarBlock(factory, 'ns', 'closed', 2, 0);
+  group.userData.batchTile = true;
+  return markOwned(group, { geometries: false, materials: false });
 }
 
 /** Armored combat rail car (turret or rocket/APS) with independently rotatable turret child. */
@@ -564,19 +375,18 @@ export function createArmoredRailCarBlock(factory, kind = 'ARMORED_TURRET_CAR', 
   const turretY = isRocket ? 1.13 : 1.18;
 
   const group = new THREE.Group();
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    if (factory.tacticalModels.apply(group, hullKey, { castShadow: true, receiveShadow: true, paintHex })) {
-      const turretGroup = new THREE.Group();
-      if (factory.tacticalModels.apply(turretGroup, turretKey, { castShadow: true, receiveShadow: true, paintHex })) {
-        turretGroup.position.set(0, turretY, 0);
-        group.add(turretGroup);
-        group.userData.turret = turretGroup;
-      }
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
+  if (factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, hullKey, { castShadow: true, receiveShadow: true, paintHex })) {
+    const turretGroup = new THREE.Group();
+    if (factory.tacticalModels.apply(turretGroup, turretKey, { castShadow: true, receiveShadow: true, paintHex })) {
+      turretGroup.position.set(0, turretY, 0);
+      group.add(turretGroup);
+      group.userData.turret = turretGroup;
     }
+  } else {
+    addPlaceholderBox(group, factory, 1.4, 1.2, 3.6, paintHex);
   }
-  return createRailCarBlock(factory, 'ns', isRocket ? 'open' : 'closed', 2, 0);
+  group.userData.batchTile = true;
+  return markOwned(group, { geometries: false, materials: false });
 }
 
 /** Armored freight rail car sitting on bogies (10 HP, closed boxcar or open gondola, 1 or 2 cells). */
@@ -585,81 +395,14 @@ export function createRailCarBlock(factory, orientation = 'ns', variant = 'close
   const isPair = spanCells >= 2;
   const cIdx = Math.abs(colorIndex) % RAIL_CAR_BODY_HEXES.length;
   const paintHex = RAIL_CAR_BODY_HEXES[cIdx];
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    const key = isOpen ? 'RAIL_CAR_OPEN' : 'RAIL_CAR_CLOSED';
-    if (factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true, paintHex })) {
-      if (!isPair) group.scale.z = 0.5;
-      if (orientation === 'ew') group.rotation.y = Math.PI / 2;
-      group.userData.railCarPaintHex = paintHex;
-      group.userData.railStockKind = isOpen ? 'open' : 'closed';
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
-  const lenZ = isPair ? 3.84 : 1.88;
-  const hullMat = mats.railCarBodyColors?.[cIdx] || mats.railCarBody;
-
-  // Twin bogies / chassis frame (0.00 .. 0.46m)
-  const underframe = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 1.32, 0.14, lenZ),
-    mats.darkIron
-  );
-  underframe.position.y = 0.39;
-  group.add(underframe);
-
-  const wheelGeo = factory.sharedGeometry('CylinderGeometry', 0.15, 0.15, 1.15, 10);
-  const axleOffsets = isPair ? [-1.35, -0.95, 0.95, 1.35] : [-0.62, 0.62];
-  for (const wz of axleOffsets) {
-    const axle = new THREE.Mesh(wheelGeo, mats.railSteel);
-    axle.rotation.z = Math.PI / 2;
-    axle.position.set(0, 0.16, wz);
-    group.add(axle);
+  const key = isOpen ? 'RAIL_CAR_OPEN' : 'RAIL_CAR_CLOSED';
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true, paintHex }))) {
+    addPlaceholderBox(group, factory, 1.36, 1.5, isPair ? 3.84 : 1.88, paintHex);
   }
-
-  let body;
-  if (isOpen) {
-    body = new THREE.Mesh(
-      factory.sharedGeometry('BoxGeometry', 1.36, 1.12, lenZ - 0.1),
-      hullMat
-    );
-    body.position.y = 1.02;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    group.add(body);
-  } else {
-    body = new THREE.Mesh(
-      factory.sharedGeometry('BoxGeometry', 1.36, 1.38, lenZ - 0.1),
-      hullMat
-    );
-    body.position.y = 1.15;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    group.add(body);
-
-    const door = new THREE.Mesh(
-      factory.sharedGeometry('BoxGeometry', 1.42, 1.18, isPair ? 1.12 : 0.64),
-      hullMat
-    );
-    door.position.y = 1.13;
-    group.add(door);
-
-    const roof = new THREE.Mesh(
-      factory.sharedGeometry('BoxGeometry', 1.42, 0.14, lenZ - 0.04),
-      mats.railCarRoof
-    );
-    roof.position.y = 1.91;
-    roof.castShadow = true;
-    group.add(roof);
-  }
-
+  if (!isPair) group.scale.z = 0.5;
   if (orientation === 'ew') group.rotation.y = Math.PI / 2;
-  group.userData.railCarBody = body;
-  group.userData.railCarHullMat = hullMat;
-  group.userData.railCarVariant = isOpen ? 'open' : 'closed';
+  group.userData.railCarPaintHex = paintHex;
   group.userData.railStockKind = isOpen ? 'open' : 'closed';
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
@@ -670,58 +413,18 @@ export function updateRailCarDamage(factory, mesh, hp, maxHp = 10) {
   if (mesh.userData?.tacticalGlbKey && factory.tacticalModels?.ready) {
     const paintHex = hp <= maxHp * 0.5 ? 0x44403c : (mesh.userData.railCarPaintHex ?? RAIL_CAR_BODY_HEXES[0]);
     factory.tacticalModels.recolor(mesh, { paintHex });
-    return;
   }
-  const body = mesh.userData?.railCarBody;
-  if (!body) return;
-  const mats = ensureTacticalMaterials(factory);
-  body.material = hp <= maxHp * 0.5 ? mats.railCarDamaged : (mesh.userData.railCarHullMat || mats.railCarBody);
 }
 
 /** Heavy diesel-electric railway locomotive sitting on bogies (16 HP, fixed two-cell footprint). */
 export function createLocomotiveBlock(factory, orientation = 'ns', spanCells = 2) {
   const isPair = spanCells >= 2;
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    if (factory.tacticalModels.apply(group, 'LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex: 0x2563eb, glowHex: 0xfef08a })) {
-      if (!isPair) group.scale.z = 0.5;
-      if (orientation === 'ew') group.rotation.y = Math.PI / 2;
-      group.userData.railStockKind = 'locomotive';
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
-  }
-
-  const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
-  const lenZ = isPair ? 3.88 : 1.9;
-
-  const underframe = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 1.38, 0.14, lenZ),
-    mats.darkIron
-  );
-  underframe.position.y = 0.39;
-  group.add(underframe);
-
-  const body = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 1.44, 1.32, lenZ - 0.1),
-    mats.darkIron
-  );
-  body.position.y = 1.12;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  group.add(body);
-
-  const cab = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', 1.46, 0.36, isPair ? 1.1 : 0.6),
-    mats.locomotiveCab
-  );
-  cab.position.set(0, 1.86, isPair ? -1.1 : -0.5);
-  cab.castShadow = true;
-  group.add(cab);
-
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, 'LOCOMOTIVE', { castShadow: true, receiveShadow: true, paintHex: 0x2563eb, glowHex: 0xfef08a }))) {
+    addPlaceholderBox(group, factory, 1.44, 1.8, isPair ? 3.88 : 1.9, 0x2563eb);
+  }
+  if (!isPair) group.scale.z = 0.5;
   if (orientation === 'ew') group.rotation.y = Math.PI / 2;
-  group.userData.locomotiveBody = body;
   group.userData.railStockKind = 'locomotive';
   group.userData.batchTile = true;
   return markOwned(group, { geometries: false, materials: false });
@@ -733,34 +436,16 @@ const RAIL_STOCK_WRECK_KEYS = Object.freeze({
   locomotive: 'LOCOMOTIVE_WRECK',
 });
 
-/**
- * Burnt-out hulk of a freight wagon or locomotive (`kind`: 'closed' | 'open' | 'locomotive', the
- * `railStockKind` of the intact mesh). Built north-south over two cells at the origin; callers copy
- * the intact mesh's transform onto it. Wrecks carry no paint slot, so they are never tinted.
- */
+/** Burnt-out hulk of a freight wagon or locomotive. */
 export function createRailStockWreckBlock(factory, kind = 'closed') {
   const key = RAIL_STOCK_WRECK_KEYS[kind] || RAIL_STOCK_WRECK_KEYS.closed;
-  if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-    const group = new THREE.Group();
-    // Smouldering embers: the glow slot's emissive ignores vertex colour, so tint it orange here.
-    if (factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true, glowHex: 0xf97316 })) {
-      group.userData.railStockKind = kind;
-      group.userData.batchTile = true;
-      return markOwned(group, { geometries: false, materials: false });
-    }
+  const group = new THREE.Group();
+  if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, key, { castShadow: true, receiveShadow: true, glowHex: 0xf97316 }))) {
+    addPlaceholderBox(group, factory, 1.4, 1.3, 3.7, 0x44403c);
   }
-  // Procedural fallback: the intact block, every part scorched to one dark material.
-  const group =
-    kind === 'locomotive'
-      ? createLocomotiveBlock(factory, 'ns', 2)
-      : createRailCarBlock(factory, 'ns', kind === 'open' ? 'open' : 'closed', 2, 0);
-  const charred = ensureTacticalMaterials(factory).railCarDamaged;
-  group.traverse((node) => {
-    if (node.isMesh) node.material = charred;
-  });
-  group.rotation.y = 0;
   group.userData.railStockKind = kind;
-  return group;
+  group.userData.batchTile = true;
+  return markOwned(group, { geometries: false, materials: false });
 }
 
 export function updateLocomotiveDamage(factory, mesh, hp, maxHp = 16) {
@@ -770,12 +455,7 @@ export function updateLocomotiveDamage(factory, mesh, hp, maxHp = 16) {
       mesh,
       hp <= maxHp * 0.5 ? { paintHex: 0x334155, glowHex: 0xf97316 } : { paintHex: 0x2563eb, glowHex: 0xfef08a }
     );
-    return;
   }
-  const body = mesh.userData?.locomotiveBody;
-  if (!body) return;
-  const mats = ensureTacticalMaterials(factory);
-  body.material = hp <= maxHp * 0.5 ? mats.railCarDamaged : mats.darkIron;
 }
 
 /**
@@ -828,34 +508,10 @@ export function createCrushableProp(factory, kind, theme = 'urban', seed = 0) {
     const colorIdx = (Math.imul(s + 1, 2654435761) >>> 0) % CAR_PAINT_COLORS.length;
     const paintHex = isWreck ? null : CAR_PAINT_COLORS[colorIdx];
 
-    if (factory.useBlenderTactical && factory.tacticalModels?.ready) {
-      if (factory.tacticalModels.apply(group, modelKey, { castShadow: false, receiveShadow: true, paintHex })) {
-        return group;
-      }
+    if (!(factory.useBlenderTactical && factory.tacticalModels?.ready && factory.tacticalModels.apply(group, modelKey, { castShadow: false, receiveShadow: true, paintHex }))) {
+      addPlaceholderBox(group, factory, 0.84, 0.45, 1.56, paintHex ?? 0x44403c);
     }
-
-    const bodyMat = isWreck ? mats.railCarDamaged : mats.carBodyColors[colorIdx % mats.carBodyColors.length];
-    const chassis = new THREE.Mesh(
-      factory.sharedGeometry('BoxGeometry', 0.84, 0.34, 1.56),
-      bodyMat
-    );
-    chassis.position.y = 0.25;
-    group.add(chassis);
-
-    const cabin = new THREE.Mesh(
-      factory.sharedGeometry('BoxGeometry', 0.72, 0.26, 0.82),
-      isWreck ? mats.darkIron : mats.carGlass
-    );
-    cabin.position.set(0, 0.52, -0.08);
-    group.add(cabin);
-
-    const wheelGeo = factory.sharedGeometry('CylinderGeometry', 0.14, 0.14, 0.12, 8);
-    for (const [wx, wz] of [[-0.42, -0.46], [0.42, -0.46], [-0.42, 0.46], [0.42, 0.46]]) {
-      const wheel = new THREE.Mesh(wheelGeo, mats.tireRubber);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(wx, 0.14, wz);
-      group.add(wheel);
-    }
+    return group;
   } else if (kind === 'shrub') {
     const isLavender = theme === 'lavender' || theme === 'provence';
     if (isLavender) {

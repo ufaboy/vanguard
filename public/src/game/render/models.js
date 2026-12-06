@@ -2,7 +2,6 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mergeStaticMeshes } from './static-merge.js';
 import { POWERUP, POWERUP_TYPES } from '../constants.js';
 import { disposeOwned, markMaterialOwned, markOwned } from './dispose.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
@@ -14,8 +13,9 @@ import { breachYaw, nextBreach } from '../terrains/breach-models.js';
 import { BrickModels } from '../terrains/brick-models.js';
 import { BuildingModels, buildingDamageState } from '../terrains/building-models.js';
 import { ConcreteModels, concreteDamageState } from '../terrains/concrete-models.js';
+import { HqModels } from '../terrains/hq-models.js';
+import { PropModels } from '../terrains/prop-models.js';
 import { LandmarkModels } from '../terrains/landmarks.js';
-import { applyBrickFinish } from '../terrains/brick-finish.js';
 import { applyPropMicroFinish } from './prop-finish.js';
 import { createWaterSurface } from '../terrains/water.js';
 import { createIceSurface } from '../terrains/ice.js';
@@ -25,7 +25,6 @@ import {
   ALL_URBAN_BUILDING_KINDS,
   CIVIC_INDUSTRIAL_BUILDING_KINDS,
 } from '../terrains/perimeter-buildings.js';
-import { buildEnemyStronghold } from '../terrains/enemy-stronghold.js';
 import { createSandCanvas, createSandPatchMask } from '../terrains/sand.js';
 import {
   TacticalModels,
@@ -452,36 +451,6 @@ export class ModelFactory extends TextureGenerator {
     this.renderer = renderer;
     this.maxAnisotropy = renderer?.capabilities?.getMaxAnisotropy?.() ?? 1;
     this.isSoftwareGl = isSoftwareGl;
-    if (!headless) {
-      this.brickTex = this.generated('createBrickTextures');
-      const brickSideMat = new THREE.MeshStandardMaterial({
-        map: this.brickTex.side,
-        bumpMap: isSoftwareGl ? null : this.brickTex.sideBump,
-        bumpScale: 1.6,
-        roughness: 0.86,
-        metalness: 0.02,
-      });
-      const brickTopMat = new THREE.MeshStandardMaterial({
-        map: this.brickTex.top,
-        bumpMap: isSoftwareGl ? null : this.brickTex.topBump,
-        bumpScale: 1.6,
-        roughness: 0.9,
-        metalness: 0.02,
-      });
-      applyBrickFinish(brickSideMat);
-      applyBrickFinish(brickTopMat);
-      this.brickMaterials = [brickSideMat, brickSideMat, brickTopMat, brickSideMat, brickSideMat, brickSideMat];
-      this.brickDamageMaterials = new Map([[4, this.brickMaterials]]);
-      for (let hp = 0; hp < 4; hp++) {
-        const side = applyBrickFinish(brickSideMat.clone(), hp);
-        const top = applyBrickFinish(brickTopMat.clone(), hp);
-        side.bumpScale *= hp / 4;
-        top.bumpScale *= hp / 4;
-        this.brickDamageMaterials.set(hp, [side, side, top, side, side, side]);
-      }
-    } else {
-      this.brickDamageMaterials = options.brickDamageMaterials || new Map();
-    }
     this.brickModels = options.brickModels || new BrickModels(renderer);
     this.landmarkModels = options.landmarkModels || new LandmarkModels(renderer);
     this.useBlenderBricks = options.useBlenderBricks ?? !isSoftwareGl;
@@ -504,6 +473,18 @@ export class ModelFactory extends TextureGenerator {
         ? this.loadTileModels(this.buildingModels, () => this.onBuildingModelsReady?.())
         : Promise.resolve(false)
     );
+    this.hqModels = options.hqModels || new HqModels(renderer);
+    this.hqModelsPromise = options.hqModelsPromise ?? (
+      !headless && !isSoftwareGl
+        ? this.loadTileModels(this.hqModels)
+        : Promise.resolve(false)
+    );
+    this.propModels = options.propModels || new PropModels(renderer);
+    this.propModelsPromise = options.propModelsPromise ?? (
+      !headless && !isSoftwareGl
+        ? this.loadTileModels(this.propModels)
+        : Promise.resolve(false)
+    );
     this.tacticalModels = options.tacticalModels || new TacticalModels(renderer);
     this.useBlenderTactical = options.useBlenderTactical ?? !isSoftwareGl;
     this.tacticalModelsPromise = options.tacticalModelsPromise ?? (
@@ -512,18 +493,12 @@ export class ModelFactory extends TextureGenerator {
         : Promise.resolve(false)
     );
     if (!headless) {
-      this.concreteTex = this.generated('createConcreteTextures');
       this.groundTex = this.generated('createGroundTexture');
       this.iceTex = this.generated('createIceTextures');
       this.waterTex = this.generated('createWaterTextures');
       this.shadowTex = this.generated('createShadowTexture');
-      this.tankArmorTex = this.generated('createTankArmorTexture');
-      this.trackTreadTex = this.generated('createTrackTreadTexture');
     } else {
-      this.concreteMats = options.concreteMats || null;
       this.shadowTex = null;
-      this.tankArmorTex = null;
-      this.trackTreadTex = null;
     }
     this.powerUpTexCache = new Map();
     this.glbTankParts = new Map();
@@ -666,6 +641,8 @@ export class ModelFactory extends TextureGenerator {
       this.brickModelsPromise,
       this.concreteModelsPromise,
       this.buildingModelsPromise,
+      this.hqModelsPromise,
+      this.propModelsPromise,
       this.tacticalModelsPromise,
       this.ensureEnemyModels(enemyClasses),
     ];
@@ -1082,67 +1059,14 @@ export class ModelFactory extends TextureGenerator {
     const hull = new THREE.Group();
     const turret = new THREE.Group();
     const barrelPivot = new THREE.Group();
-
-    // Procedural fallback base (reinforced octagonal concrete barbette)
-    const baseGeo = new THREE.CylinderGeometry(0.86, 0.96, 0.54, 8);
-    const baseMat = new THREE.MeshStandardMaterial({
-      map: this.concreteTex?.diffuse || null,
-      color: 0x475569,
-      roughness: 0.92,
-      metalness: 0.05,
-    });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.position.y = 0.27;
-    baseMesh.castShadow = true;
-    baseMesh.receiveShadow = true;
-    hull.add(baseMesh);
-
-    const collarGeo = new THREE.CylinderGeometry(0.74, 0.74, 0.08, 16);
-    const collarMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.45,
-      metalness: 0.85,
-    });
-    const collarMesh = new THREE.Mesh(collarGeo, collarMat);
-    collarMesh.position.y = 0.58;
-    collarMesh.castShadow = true;
-    hull.add(collarMesh);
-
-    // Procedural fallback turret dome
     turret.position.set(0, 0.62, 0);
-    const armorColor = turretType === 'HOWITZER' ? 0x0f766e : turretType === 'MLRS' ? 0x991b1b : 0x334155;
-    const turretMat = new THREE.MeshStandardMaterial({
-      color: armorColor,
-      roughness: 0.62,
-      metalness: 0.65,
-    });
-    const turretMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.38, 1.1), turretMat);
-    turretMesh.position.y = 0.19;
-    turretMesh.castShadow = true;
-    turret.add(turretMesh);
-
-    // Procedural fallback weapon mount
-    const gunMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      roughness: 0.45,
-      metalness: 0.88,
-    });
-    if (turretType === 'HOWITZER') {
-      const howitzerGun = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 1.15, 16), gunMat);
-      howitzerGun.rotation.x = Math.PI / 2 - Math.PI / 6;
-      howitzerGun.position.set(0, 0.25, 0.62);
-      barrelPivot.add(howitzerGun);
-    } else if (turretType === 'MLRS') {
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 1.15), turretMat);
-      pod.rotation.x = -Math.PI / 9;
-      pod.position.set(0, 0.26, 0.45);
-      barrelPivot.add(pod);
-    } else {
-      const cannonGun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 1.55, 16), gunMat);
-      cannonGun.rotation.x = Math.PI / 2;
-      cannonGun.position.set(0, 0.18, 0.85);
-      barrelPivot.add(cannonGun);
-    }
+    // Minimal placeholder while turret_*.glb loads
+    const placeholder = new THREE.Mesh(
+      this.sharedGeometry('BoxGeometry', 1.1, 0.5, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7, metalness: 0.4 })
+    );
+    placeholder.position.y = 0.25;
+    hull.add(placeholder);
     turret.add(barrelPivot);
 
     root.add(hull);
@@ -1371,62 +1295,13 @@ export class ModelFactory extends TextureGenerator {
       water.normal.offset.x = (water.normal.offset.x - dt * 0.03) % 1;
       water.normal.offset.y = (water.normal.offset.y + dt * 0.045) % 1;
     }
-    if (this.hqMats) {
-      const r = this.hqMats.repairTex;
-      r.rotation = (r.rotation - dt * 0.08) % (Math.PI * 2);
-    }
-    if (this.enemyBaseMats) {
-      const m = this.enemyBaseMats;
-      m.ringTex.rotation = (m.ringTex.rotation + dt * 0.5) % (Math.PI * 2);
-      m.core.emissiveIntensity = 1.4 + 0.8 * (0.5 + 0.5 * Math.sin(this.animTime * 4));
-      m.lamp.emissiveIntensity = Math.sin(this.animTime * 3) > 0.2 ? 3 : 0.4;
-      m.glow.emissiveIntensity = 1.4 + 0.25 * Math.sin(this.animTime * 1.6);
+    if (this.repairZoneTex) {
+      this.repairZoneTex.rotation = (this.repairZoneTex.rotation - dt * 0.08) % (Math.PI * 2);
     }
   }
 
   /**
-   * Lazily generates and caches a crisp holographic "LOADING..." badge texture.
-   */
-  getLoadingBadgeTexture() {
-    if (this._loadingBadgeTex) return this._loadingBadgeTex;
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-
-    ctx.fillStyle = 'rgba(11, 15, 23, 0.88)';
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(4, 4, 248, 56, 12);
-    } else {
-      ctx.rect(4, 4, 248, 56);
-    }
-    ctx.fill();
-
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 20px "Consolas", "Courier New", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('⬡ LOADING...', 128, 32);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    this._loadingBadgeTex = tex;
-    return tex;
-  }
-
-  /**
-   * Creates an ultra-lightweight, holographic proxy tank used while GLB 3D models are downloading.
-   * Visually indicates that the tank asset is actively loading via glowing cyan wireframe edges,
-   * a translucent cybernetic hull, ground calibration ring, and a floating "LOADING..." badge.
+   * Creates a minimal tank rig skeleton (with a single placeholder box while GLB 3D models download).
    */
   createLoadingTankRig({ isPlayer = false, enemyClass = null, skeletonOnly = false } = {}) {
     const root = new THREE.Group();
@@ -1461,30 +1336,11 @@ export class ModelFactory extends TextureGenerator {
     shadowMesh.position.y = 0.02;
     root.add(shadowMesh);
 
-    let addHoloBox = null;
-    let addHoloCylinder = null;
-    let badgeTex = null;
     let holoStealthMaterials = null;
     let holoFadeMaterials = null;
 
     if (!skeletonOnly) {
-      // Glowing ground calibration ring (holographic projection pad)
-      const ringGeo = new THREE.RingGeometry(0.85 * scale, 0.95 * scale, 32);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.65,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-      ringMesh.rotation.x = -Math.PI / 2;
-      ringMesh.position.y = 0.025;
-      hull.add(ringMesh);
-
-      // Holographic cyber materials
       const holoMat = new THREE.MeshStandardMaterial({
-        map: this.tankArmorTex,
         color: 0x0f2b3c,
         roughness: 0.35,
         metalness: 0.7,
@@ -1493,87 +1349,22 @@ export class ModelFactory extends TextureGenerator {
         emissive: 0x0284c7,
         emissiveIntensity: 0.35,
       });
-      const trackMat = new THREE.MeshStandardMaterial({
-        map: this.trackTreadTex,
-        color: 0x091e2f,
-        roughness: 0.45,
-        metalness: 0.6,
-        transparent: true,
-        opacity: 0.65,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.25,
-      });
-      const wireMat = new THREE.LineBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.85,
-      });
       if (!isPlayer) {
-        holoFadeMaterials = [holoMat, trackMat];
+        holoFadeMaterials = [holoMat];
         if (enemyClass === EnemyClass.STEALTH) {
-          holoStealthMaterials = [holoMat, trackMat, ringMat, wireMat];
+          holoStealthMaterials = [holoMat];
         }
       }
-
-      addHoloBox = (parent, w, h, d, x = 0, y = 0, z = 0, rx = 0, mat = holoMat) => {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(x, y, z);
-        if (rx) mesh.rotation.x = rx;
-        mesh.castShadow = true;
-        parent.add(mesh);
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wireMat);
-        mesh.add(edges);
-        return mesh;
-      };
-
-      addHoloCylinder = (parent, rt, rb, h, segs, x = 0, y = 0, z = 0, rx = 0) => {
-        const geo = new THREE.CylinderGeometry(rt, rb, h, segs);
-        const mesh = new THREE.Mesh(geo, holoMat);
-        mesh.position.set(x, y, z);
-        if (rx) mesh.rotation.x = rx;
-        mesh.castShadow = true;
-        parent.add(mesh);
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wireMat);
-        mesh.add(edges);
-        return mesh;
-      };
-
-      // Hull & tracks
-      addHoloBox(hull, 1.15 * scale, 0.36 * scale, 1.8 * scale, 0, 0.28 * scale, 0);
-      addHoloBox(hull, 1.05 * scale, 0.22 * scale, 0.6 * scale, 0, 0.2 * scale, 0.95 * scale, -0.35);
-      addHoloBox(hull, 0.32 * scale, 0.38 * scale, 2.1 * scale, -0.72 * scale, 0.22 * scale, 0, 0, trackMat);
-      addHoloBox(hull, 0.32 * scale, 0.38 * scale, 2.1 * scale, 0.72 * scale, 0.22 * scale, 0, 0, trackMat);
+      const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.2 * scale, 0.5 * scale, 1.8 * scale), holoMat);
+      placeholder.position.y = 0.3 * scale;
+      placeholder.castShadow = true;
+      hull.add(placeholder);
     }
     root.add(hull);
 
     // Turret & Gun Barrel
     turret.position.set(0, 0.46 * scale, 0);
-    if (!skeletonOnly) {
-      addHoloBox(turret, 0.8 * scale, 0.32 * scale, 1.05 * scale, 0, 0.16 * scale, 0);
-      addHoloBox(turret, 0.52 * scale, 0.24 * scale, 0.35 * scale, 0, 0.14 * scale, 0.55 * scale);
-
-      // Floating Holographic "LOADING..." Badge on turret
-      badgeTex = this.getLoadingBadgeTexture();
-      if (badgeTex) {
-        const badgeMat = new THREE.SpriteMaterial({
-          map: badgeTex,
-          transparent: true,
-          opacity: 0.9,
-          depthTest: false,
-        });
-        const badge = new THREE.Sprite(badgeMat);
-        badge.scale.set(1.4 * scale, 0.35 * scale, 1);
-        badge.position.set(0, 0.82 * scale, 0);
-        turret.add(badge);
-      }
-    }
-
     barrelPivot.position.set(0, 0.14 * scale, 0.55 * scale);
-    if (!skeletonOnly) {
-      addHoloCylinder(barrelPivot, 0.06 * scale, 0.075 * scale, 1.25 * scale, 12, 0, 0, 0.65 * scale, Math.PI / 2);
-      addHoloCylinder(barrelPivot, 0.095 * scale, 0.095 * scale, 0.18 * scale, 12, 0, 0, 1.28 * scale, Math.PI / 2);
-    }
 
     const flashMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
@@ -1628,30 +1419,9 @@ export class ModelFactory extends TextureGenerator {
         const rearTurret = new THREE.Group();
         rearTurret.position.set(0, 0.46 * scale, rearPivotZ);
         rearTurret.rotation.y = Math.PI;
-        if (!skeletonOnly) {
-          addHoloBox(rearTurret, 0.8 * scale, 0.32 * scale, 1.05 * scale, 0, 0.16 * scale, 0);
-          addHoloBox(rearTurret, 0.52 * scale, 0.24 * scale, 0.35 * scale, 0, 0.14 * scale, 0.55 * scale);
-
-          if (badgeTex) {
-            const rearBadgeMat = new THREE.SpriteMaterial({
-              map: badgeTex,
-              transparent: true,
-              opacity: 0.9,
-              depthTest: false,
-            });
-            const rearBadge = new THREE.Sprite(rearBadgeMat);
-            rearBadge.scale.set(1.4 * scale, 0.35 * scale, 1);
-            rearBadge.position.set(0, 0.82 * scale, 0);
-            rearTurret.add(rearBadge);
-          }
-        }
 
         const rearBarrelPivot = new THREE.Group();
         rearBarrelPivot.position.set(0, 0.14 * scale, 0.55 * scale);
-        if (!skeletonOnly) {
-          addHoloCylinder(rearBarrelPivot, 0.06 * scale, 0.075 * scale, 1.25 * scale, 12, 0, 0, 0.65 * scale, Math.PI / 2);
-          addHoloCylinder(rearBarrelPivot, 0.095 * scale, 0.095 * scale, 0.18 * scale, 12, 0, 0, 1.28 * scale, Math.PI / 2);
-        }
 
         const rearFlash = new THREE.Mesh(new THREE.SphereGeometry(0.22 * scale, 8, 8), flashMat);
         rearFlash.visible = false;
@@ -1878,31 +1648,14 @@ export class ModelFactory extends TextureGenerator {
 
   createLandMineMesh() {
     const group = new THREE.Group();
-    const casingMat = new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      roughness: 0.45,
-      metalness: 0.75,
-    });
-    const beaconMat = new THREE.MeshStandardMaterial({
-      color: 0xef4444,
-      emissive: 0xdc2626,
-      emissiveIntensity: 1.5,
-      roughness: 0.2,
-    });
-
-    const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.48, 0.14, 12),
-      casingMat
-    );
-    disc.position.y = 0.07;
-    group.add(disc);
-
-    const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 0.18, 10),
-      beaconMat
-    );
-    core.position.y = 0.1;
-    group.add(core);
+    if (!this.propModels?.apply(group, 'LAND_MINE')) {
+      const placeholder = new THREE.Mesh(
+        this.sharedGeometry('CylinderGeometry', 0.42, 0.48, 0.14, 10),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.75 })
+      );
+      placeholder.position.y = 0.07;
+      group.add(placeholder);
+    }
 
     const ringGeo = new THREE.RingGeometry(0.68, 0.78, 22);
     ringGeo.rotateX(-Math.PI / 2);
@@ -1916,225 +1669,96 @@ export class ModelFactory extends TextureGenerator {
     ring.position.y = 0.03;
     group.add(ring);
 
-    return markOwned(group);
+    return markOwned(group, { materials: false });
   }
 
-  getCommandBaseMaterials() {
-    if (this.hqMats) return this.hqMats;
-    const t = this.generated('createCommandBaseTextures');
-    const std = (params) => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.1, ...params });
-    this.hqMats = {
-      wall: std({ map: t.wall, roughness: 0.88 }),
-      roof: std({ color: 0x575d67, roughness: 0.9 }),
-      trim: std({ color: 0x9aa0aa, roughness: 0.85 }),
-      interior: std({ color: 0x4a4f58, emissive: 0x3a2a10, emissiveIntensity: 0.6, roughness: 0.95 }),
-      apron: std({ map: t.apron, roughness: 0.92 }),
-      bay: std({ map: t.bay, emissive: 0x2a2010, emissiveIntensity: 0.8, roughness: 0.92 }),
-      hazard: std({ map: t.hazard, roughness: 0.7 }),
-      red: std({ color: 0xb3261e, roughness: 0.6 }),
-      crane: std({ color: 0xe0a815, roughness: 0.5, metalness: 0.35 }),
-      steel: std({ color: 0x3a3f47, roughness: 0.5, metalness: 0.6 }),
-      sign: std({ map: t.sign, alphaTest: 0.5, roughness: 0.6 }),
-      lamp: std({ color: 0x6b4a10, emissive: 0xffc861, emissiveIntensity: 2.2 }),
-      fuel: std({ map: t.fuel, roughness: 0.55, metalness: 0.35 }),
-      fuelCap: std({ color: 0x4b553a, roughness: 0.55, metalness: 0.35 }),
-      crate: std({ map: t.crate, roughness: 0.9 }),
-      tank: std({ color: 0x9a9258, roughness: 0.7, metalness: 0.15 }),
-      track: std({ color: 0x2c2f33, roughness: 0.9, metalness: 0.3 }),
-      cabinet: std({ color: 0x5c626b, roughness: 0.6, metalness: 0.4 }),
-      repair: new THREE.MeshBasicMaterial({
-        map: t.repair,
+  getRepairZoneMaterial() {
+    if (this.repairZoneMat) return this.repairZoneMat;
+    if (typeof document === 'undefined') {
+      this.repairZoneMat = new THREE.MeshBasicMaterial({
         color: 0x10b981,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.25,
         side: THREE.DoubleSide,
         depthWrite: false,
-      }),
-      repairTex: t.repair,
-    };
-    return this.hqMats;
+      });
+      return this.repairZoneMat;
+    }
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([20, 12]);
+    ctx.beginPath();
+    ctx.arc(256, 256, 240, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 250);
+    grad.addColorStop(0, 'rgba(255,255,255,0.0)');
+    grad.addColorStop(0.75, 'rgba(255,255,255,0.08)');
+    grad.addColorStop(1, 'rgba(255,255,255,0.32)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+    const tex = new THREE.CanvasTexture(c);
+    tex.center.set(0.5, 0.5);
+    this.repairZoneTex = tex;
+    this.repairZoneMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    return this.repairZoneMat;
   }
 
-  /**
-   * Allied HQ: a two-bay drive-through tank workshop on a 2x1-cell apron (origin at the footprint centre,
-   * long side along X). Both bay faces are open, so the parked tank shows from either camera side.
-   */
   createCommandBaseBlock() {
     const group = new THREE.Group();
-    const m = this.getCommandBaseMaterials();
-    const add = (parent, mesh, x, y, z, shadow) => {
-      mesh.position.set(x, y, z);
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
-    };
-    const box = (w, h, d, mat, x, y, z, shadow = true, parent = group) =>
-      add(parent, new THREE.Mesh(this.sharedGeometry('BoxGeometry', w, h, d), mat), x, y, z, shadow);
-    const W = TILE_SIZE * 2 - 0.1;
-    const D = TILE_SIZE - 0.1;
-
-    // Apron slab with low kerbs, corner bollards and kerb lights.
-    box(W, 0.1, D, m.apron, 0, 0.05, 0, false);
-    for (const z of [-D / 2 + 0.06, D / 2 - 0.06]) {
-      for (const x of [-1.45, 1.45]) box(0.9, 0.13, 0.1, m.trim, x, 0.155, z);
+    if (!this.hqModels?.apply(group, 'PLAYER_HQ')) {
+      const placeholder = new THREE.Mesh(
+        this.sharedGeometry('BoxGeometry', TILE_SIZE * 2 - 0.1, 1.1, TILE_SIZE - 0.1),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+      );
+      placeholder.position.y = 0.55;
+      placeholder.castShadow = true;
+      placeholder.receiveShadow = true;
+      group.add(placeholder);
     }
-    for (const x of [-W / 2 + 0.06, W / 2 - 0.06]) {
-      box(0.1, 0.128, D - 0.24, m.trim, x, 0.146, 0);
-      for (const z of [-0.45, 0.45]) box(0.02, 0.04, 0.16, m.lamp, x + Math.sign(x) * 0.05, 0.16, z, false);
-      for (const z of [-D / 2 + 0.1, D / 2 - 0.1]) box(0.16, 0.266, 0.16, m.trim, x - Math.sign(x) * 0.05, 0.207, z);
-    }
-
-    // Garage shell: three full-depth piers, roof deck, and headers with a red band over both open faces.
-    const HX = -0.15;
-    const HW = 2.5;
-    const HD = 1.5;
-    const pierW = 0.2;
-    const wallH = 1.15;
-    const doorH = 0.76;
-    const headerH = wallH - doorH;
-    for (const x of [HX - HW / 2, HX, HX + HW / 2]) {
-      // End piers rise above the roof deck like the buttresses of the concept; the centre pier stops just under the roof surface.
-      const pierH = wallH + (x === HX ? 0.11 : 0.3);
-      box(pierW, pierH + 0.01, HD + 0.08, m.wall, x, 0.095 + pierH / 2, 0);
-      if (x !== HX) box(pierW + 0.04, 0.04, HD + 0.12, m.trim, x, 0.12 + pierH, 0, false);
-      for (const z of [-1, 1]) box(pierW + 0.01, 0.42, 0.02, m.hazard, x, 0.33, z * (HD / 2 + 0.05), false);
-    }
-    box(HW, 0.12, HD + 0.04, m.roof, HX, 0.1 + wallH + 0.06, 0);
-    for (const i of [-3, -2, -1, 1, 2, 3]) {
-      box(0.02, 0.02, HD - 0.1, m.trim, HX + (i * HW) / 8, 0.1 + wallH + 0.13, 0, false);
-    }
-    for (const z of [-1, 1]) {
-      const fz = z * (HD / 2 - 0.05);
-      const headerY = 0.1 + doorH + headerH / 2;
-      box(HW - 0.02, headerH, 0.12, m.wall, HX, headerY, fz);
-      box(HW + 0.01, 0.07, 0.13, m.red, HX, headerY + 0.02, fz);
-      for (const bx of [HX - HW / 4, HX + HW / 4]) box(0.22, 0.03, 0.05, m.lamp, bx, 0.1 + doorH - 0.02, fz - z * 0.06, false);
-      const sign = add(group, new THREE.Mesh(this.sharedGeometry('PlaneGeometry', 0.92, 0.345), m.sign), HX, headerY, z * (HD / 2 + 0.065), false);
-      if (z < 0) sign.rotation.y = Math.PI;
-    }
-
-    // Bays: dark floor plates, ceiling lights and a yellow gantry crane with a hook in each bay.
-    for (const bx of [HX - HW / 4, HX + HW / 4]) {
-      box(HW / 2 - pierW, 0.014, HD - 0.04, m.bay, bx, 0.108, 0, false);
-      box(HW / 2 - pierW, 0.02, HD, m.interior, bx, 0.1 + wallH - 0.015, 0, false);
-      box(HW / 2 - pierW, 0.08, 0.1, m.crane, bx, 0.1 + doorH - 0.08, 0);
-      box(0.12, 0.08, 0.11, m.crane, bx + 0.12, 0.1 + doorH - 0.15, 0);
-      box(0.015, 0.12, 0.015, m.steel, bx + 0.12, 0.1 + doorH - 0.25, 0, false);
-      box(0.06, 0.05, 0.03, m.crane, bx + 0.12, 0.1 + doorH - 0.33, 0, false);
-      for (const z of [-0.3, 0.3]) box(0.16, 0.025, 0.06, m.lamp, bx, 0.1 + wallH - 0.03, z, false);
-    }
-
-    // Parked tank on service ramps in the west bay.
-    const tank = new THREE.Group();
-    for (const z of [-0.26, 0.26]) box(0.9, 0.04, 0.12, m.steel, 0, 0.02, z, true, tank);
-    for (const x of [-0.26, 0.26]) box(0.14, 0.15, 0.82, m.track, x, 0.13, 0, true, tank);
-    box(0.42, 0.14, 0.86, m.tank, 0, 0.21, 0, true, tank);
-    box(0.67, 0.03, 0.78, m.tank, 0, 0.215, 0, true, tank);
-    box(0.36, 0.13, 0.38, m.tank, 0, 0.345, 0.05, true, tank);
-    box(0.12, 0.05, 0.14, m.tank, 0.08, 0.43, 0.08, true, tank);
-    const barrel = add(tank, new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 0.03, 0.035, 0.42, 8), m.tank), 0, 0.35, -0.33, true);
-    barrel.rotation.x = Math.PI / 2;
-    tank.position.set(HX - HW / 4, 0.11, 0.06);
-    tank.scale.setScalar(0.95);
-    group.add(tank);
-
-    // East bay: tool chest and parts cabinet.
-    const toolX = HX + HW / 2 - pierW / 2 - 0.15;
-    box(0.26, 0.21, 0.14, m.red, toolX, 0.195, -0.3);
-    box(0.27, 0.02, 0.15, m.steel, toolX, 0.31, -0.3, false);
-    box(0.16, 0.37, 0.2, m.cabinet, toolX + 0.03, 0.275, 0.32);
-
-    // Fuel depot at the east end: tank on saddles inside a yellow guard rail.
-    const fuelX = W / 2 - 0.36;
-    const fuelTank = add(group, new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 0.2, 0.2, 0.86, 16), m.fuel), fuelX, 0.36, 0, true);
-    fuelTank.rotation.set(Math.PI / 2, Math.PI / 2, 0);
-    for (const z of [-1, 1]) {
-      const cap = add(group, new THREE.Mesh(this.sharedGeometry('SphereGeometry', 0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), m.fuelCap), fuelX, 0.36, z * 0.43, false);
-      cap.scale.set(1, 0.35, 1);
-      cap.rotation.x = z * Math.PI / 2;
-    }
-    for (const z of [-0.25, 0.25]) box(0.32, 0.15, 0.08, m.steel, fuelX, 0.165, z);
-    box(0.08, 0.06, 0.08, m.fuelCap, fuelX, 0.58, -0.32);
-    const railY = 0.32;
-    for (const x of [fuelX - 0.29, fuelX + 0.29]) {
-      box(0.03, 0.03, 1.13, m.crane, x, railY, 0, false);
-      for (const z of [-0.51, 0, 0.51]) box(0.018, railY - 0.074, 0.018, m.crane, x, 0.074 + (railY - 0.074) / 2, z, false);
-    }
-    for (const z of [-0.545, 0.545]) box(0.56, 0.018, 0.018, m.crane, fuelX, railY, z, false);
-
-    // Ammunition crates at the west end.
-    const crateX = -W / 2 + 0.3;
-    box(0.36, 0.318, 0.42, m.crate, crateX, 0.241, 0.26);
-    box(0.26, 0.218, 0.26, m.crate, crateX + 0.02, 0.191, -0.3).rotation.y = 0.25;
-    box(0.22, 0.16, 0.24, m.crate, crateX - 0.01, 0.48, 0.24).rotation.y = -0.15;
-
-    // ~90 static garage parts -> one draw per material (the repair disc below stays separate)
-    mergeStaticMeshes(group);
 
     const repairGeo = new THREE.CircleGeometry(7.0, 64);
     repairGeo.rotateX(-Math.PI / 2);
-    const repairZone = new THREE.Mesh(repairGeo, m.repair);
+    const repairZone = new THREE.Mesh(repairGeo, this.getRepairZoneMaterial());
     repairZone.position.y = 0.03;
     repairZone.renderOrder = 1;
-    // Only the repair disc geometry is per-instance; garage parts use the shared geometry cache.
     group.add(markOwned(repairZone, { materials: false }));
     return group;
   }
 
-  getEnemyBaseMaterials() {
-    if (this.enemyBaseMats) return this.enemyBaseMats;
-    const t = this.generated('createEnemyBaseTextures');
-    const tiled = (texture, repeatX) => {
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.repeat.set(repeatX, 1);
-      texture.needsUpdate = true;
-      return texture;
-    };
-    const standard = (params) => new THREE.MeshStandardMaterial(params);
-    this.enemyBaseMats = {
-      stone: standard({ map: tiled(t.stone, 4), roughness: 0.88, metalness: 0.05 }),
-      metal: standard({ color: 0x2b313a, roughness: 0.55, metalness: 0.55 }),
-      wall: standard({ map: t.wall, roughness: 0.5, metalness: 0.6 }),
-      glow: standard({ color: 0x991b1b, emissive: 0xff1010, emissiveIntensity: 1.5, roughness: 0.4 }),
-      hazard: standard({ map: tiled(t.hazard, 8), roughness: 0.7, metalness: 0.1 }),
-      barrier: standard({ map: t.barrier, roughness: 0.7, metalness: 0.05 }),
-      banner: standard({
-        map: t.banner,
-        emissive: 0xffffff,
-        emissiveMap: t.banner,
-        emissiveIntensity: 0.35,
-        alphaTest: 0.5,
-        side: THREE.DoubleSide,
-        roughness: 0.8,
-      }),
-      rail: standard({ color: 0xeab308, roughness: 0.5, metalness: 0.3 }),
-      dome: standard({ color: 0x7f1d1d, emissive: 0xff1a1a, emissiveIntensity: 1.1, roughness: 0.2, flatShading: true }),
-      dish: standard({ color: 0xcbd5e1, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }),
-      lamp: standard({ color: 0x330000, emissive: 0xff2020, emissiveIntensity: 2.5 }),
-      pad: standard({ map: t.pad, emissive: 0xffffff, emissiveMap: t.padGlow, emissiveIntensity: 0.9, roughness: 0.9, metalness: 0.05 }),
-      core: standard({
-        color: 0xef4444,
-        emissive: 0xdc2626,
-        emissiveIntensity: 1.8,
-        roughness: 0.15,
-        flatShading: true,
-      }),
-      ring: new THREE.MeshBasicMaterial({
-        map: t.ring,
-        color: 0xff4d4d,
-        transparent: true,
-        opacity: 0.45,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-      ringTex: t.ring,
-    };
-    return this.enemyBaseMats;
-  }
-
   createEnemyBaseBlock() {
-    const group = buildEnemyStronghold(this.getEnemyBaseMaterials(), () => this.animTime || 0);
+    const group = new THREE.Group();
+    if (!this.hqModels?.apply(group, 'ENEMY_HQ')) {
+      const placeholder = new THREE.Mesh(
+        this.sharedGeometry('BoxGeometry', TILE_SIZE * 2 - 0.1, 2.2, TILE_SIZE * 2 - 0.1),
+        new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.85 })
+      );
+      placeholder.position.y = 1.1;
+      placeholder.castShadow = true;
+      placeholder.receiveShadow = true;
+      group.add(placeholder);
+    }
+    const crystalGroup = new THREE.Group();
+    if (this.hqModels?.apply(crystalGroup, 'ENEMY_HQ_CRYSTAL', { castShadow: false, receiveShadow: false })) {
+      const crystalY = 2.75;
+      crystalGroup.position.y = crystalY;
+      crystalGroup.onBeforeRender = () => {
+        const t = this.animTime || 0;
+        crystalGroup.rotation.y = -t * 1.1;
+        crystalGroup.position.y = crystalY + Math.sin(t * 2.2) * 0.04;
+      };
+      group.add(crystalGroup);
+    }
     return markOwned(group, { materials: false });
   }
 
@@ -2163,403 +1787,24 @@ export class ModelFactory extends TextureGenerator {
     return { group, subMeshes };
   }
 
-  /** Builds and caches shared textures, materials, and faceted rock/slab geometries for rubble tiles. */
-  ensureRubbleAssets() {
-    if (this.rubbleMats && this.rubbleGeos) return;
-
-    let seed = 7331;
-    const rand = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-
-    // 1. Irregular crushed-mortar & gravel ground decal (transparent edges, no puddle look)
-    const decalCanvas = document.createElement('canvas');
-    decalCanvas.width = 256;
-    decalCanvas.height = 256;
-    const dCtx = decalCanvas.getContext('2d');
-    dCtx.clearRect(0, 0, 256, 256);
-
-    // Jagged polygonal dust/gravel patches instead of smooth radial circles
-    for (let p = 0; p < 14; p++) {
-      const ang = (p / 14) * Math.PI * 2 + (rand() - 0.5) * 0.4;
-      const dist = p < 4 ? rand() * 22 : 22 + rand() * 48;
-      const px = 128 + Math.cos(ang) * dist;
-      const py = 128 + Math.sin(ang) * dist;
-      const rad = p < 4 ? 38 + rand() * 22 : 18 + rand() * 26;
-      const sides = 6 + Math.floor(rand() * 4);
-      dCtx.fillStyle =
-        p % 3 === 0
-          ? 'rgba(118, 110, 99, 0.56)'
-          : p % 3 === 1
-            ? 'rgba(92, 86, 78, 0.52)'
-            : 'rgba(66, 61, 56, 0.48)';
-      dCtx.beginPath();
-      for (let s = 0; s < sides; s++) {
-        const sa = (s / sides) * Math.PI * 2;
-        const sr = rad * (0.65 + rand() * 0.5);
-        const vx = px + Math.cos(sa) * sr;
-        const vy = py + Math.sin(sa) * sr;
-        if (s === 0) dCtx.moveTo(vx, vy);
-        else dCtx.lineTo(vx, vy);
-      }
-      dCtx.closePath();
-      dCtx.fill();
-    }
-
-    // Dark shadow pockets beneath the main debris pile
-    for (let i = 0; i < 8; i++) {
-      const ang = rand() * Math.PI * 2;
-      const dist = rand() * 44;
-      const px = 128 + Math.cos(ang) * dist;
-      const py = 128 + Math.sin(ang) * dist;
-      const rad = 14 + rand() * 22;
-      const grad = dCtx.createRadialGradient(px, py, 2, px, py, rad);
-      grad.addColorStop(0, 'rgba(20, 18, 16, 0.72)');
-      grad.addColorStop(1, 'rgba(20, 18, 16, 0)');
-      dCtx.fillStyle = grad;
-      dCtx.beginPath();
-      dCtx.arc(px, py, rad, 0, Math.PI * 2);
-      dCtx.fill();
-    }
-
-    // Crisp gravel grit, crushed brick chips, and soot flecks
-    for (let i = 0; i < 280; i++) {
-      const ang = rand() * Math.PI * 2;
-      const dist = Math.pow(rand(), 0.72) * 108;
-      const gx = 128 + Math.cos(ang) * dist;
-      const gy = 128 + Math.sin(ang) * dist;
-      const sz = 1.2 + rand() * 3.4;
-      const tone = rand();
-      dCtx.fillStyle =
-        tone < 0.22
-          ? 'rgba(138, 72, 54, 0.82)'
-          : tone < 0.55
-            ? 'rgba(148, 140, 128, 0.78)'
-            : tone < 0.82
-              ? 'rgba(84, 79, 73, 0.82)'
-              : 'rgba(32, 29, 26, 0.85)';
-      dCtx.save();
-      dCtx.translate(gx, gy);
-      dCtx.rotate(rand() * Math.PI);
-      dCtx.fillRect(-sz * 0.5, -sz * 0.35, sz, sz * 0.7);
-      dCtx.restore();
-    }
-
-    const decalTex = this.configureColorTexture(new THREE.CanvasTexture(decalCanvas));
-
-    // 2. Weathered fractured concrete/stone albedo + matching bump map
-    const stoneCanvas = document.createElement('canvas');
-    stoneCanvas.width = 256;
-    stoneCanvas.height = 256;
-    const sCtx = stoneCanvas.getContext('2d');
-
-    const bumpCanvas = document.createElement('canvas');
-    bumpCanvas.width = 256;
-    bumpCanvas.height = 256;
-    const bCtx = bumpCanvas.getContext('2d');
-
-    sCtx.fillStyle = '#847e75';
-    sCtx.fillRect(0, 0, 256, 256);
-    bCtx.fillStyle = '#808080';
-    bCtx.fillRect(0, 0, 256, 256);
-
-    for (let i = 0; i < 90; i++) {
-      const x = rand() * 256;
-      const y = rand() * 256;
-      const r = 8 + rand() * 24;
-      const light = rand() > 0.45;
-      sCtx.fillStyle = light ? 'rgba(162, 154, 142, 0.28)' : 'rgba(72, 68, 62, 0.32)';
-      bCtx.fillStyle = light ? 'rgba(210, 210, 210, 0.25)' : 'rgba(55, 55, 55, 0.28)';
-      sCtx.beginPath();
-      bCtx.beginPath();
-      for (let v = 0; v < 5; v++) {
-        const va = (v / 5) * Math.PI * 2;
-        const vr = r * (0.6 + rand() * 0.5);
-        const vx = x + Math.cos(va) * vr;
-        const vy = y + Math.sin(va) * vr;
-        if (v === 0) {
-          sCtx.moveTo(vx, vy);
-          bCtx.moveTo(vx, vy);
-        } else {
-          sCtx.lineTo(vx, vy);
-          bCtx.lineTo(vx, vy);
-        }
-      }
-      sCtx.closePath();
-      bCtx.closePath();
-      sCtx.fill();
-      bCtx.fill();
-    }
-
-    // Aggregate speckles (basalt & quartz)
-    for (let i = 0; i < 420; i++) {
-      const x = rand() * 256;
-      const y = rand() * 256;
-      const sz = 1 + rand() * 2.2;
-      const bright = rand() > 0.55;
-      sCtx.fillStyle = bright ? 'rgba(195, 188, 176, 0.45)' : 'rgba(44, 41, 38, 0.5)';
-      sCtx.fillRect(x, y, sz, sz);
-      bCtx.fillStyle = bright ? 'rgba(230, 230, 230, 0.4)' : 'rgba(35, 35, 35, 0.45)';
-      bCtx.fillRect(x, y, sz, sz);
-    }
-
-    // Hairline fracture cracks
-    for (let i = 0; i < 18; i++) {
-      let cx = rand() * 256;
-      let cy = rand() * 256;
-      let ang = rand() * Math.PI * 2;
-      sCtx.strokeStyle = 'rgba(34, 31, 28, 0.65)';
-      bCtx.strokeStyle = 'rgba(20, 20, 20, 0.8)';
-      sCtx.lineWidth = 1.1 + rand() * 1.2;
-      bCtx.lineWidth = sCtx.lineWidth + 0.5;
-      sCtx.beginPath();
-      bCtx.beginPath();
-      sCtx.moveTo(cx, cy);
-      bCtx.moveTo(cx, cy);
-      for (let seg = 0; seg < 4; seg++) {
-        ang += (rand() - 0.5) * 0.9;
-        cx += Math.cos(ang) * (10 + rand() * 16);
-        cy += Math.sin(ang) * (10 + rand() * 16);
-        sCtx.lineTo(cx, cy);
-        bCtx.lineTo(cx, cy);
-      }
-      sCtx.stroke();
-      bCtx.stroke();
-    }
-
-    const stoneTex = this.configureColorTexture(new THREE.CanvasTexture(stoneCanvas));
-    stoneTex.wrapS = THREE.RepeatWrapping;
-    stoneTex.wrapT = THREE.RepeatWrapping;
-    const stoneBumpTex = new THREE.CanvasTexture(bumpCanvas);
-    stoneBumpTex.wrapS = THREE.RepeatWrapping;
-    stoneBumpTex.wrapT = THREE.RepeatWrapping;
-    stoneBumpTex.anisotropy = this.maxAnisotropy;
-    stoneBumpTex.needsUpdate = true;
-
-    // 3. Broken terracotta brick & mortar texture
-    const brickCanvas = document.createElement('canvas');
-    brickCanvas.width = 128;
-    brickCanvas.height = 128;
-    const brCtx = brickCanvas.getContext('2d');
-    brCtx.fillStyle = '#8b4a38';
-    brCtx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 55; i++) {
-      brCtx.fillStyle =
-        i % 3 === 0
-          ? 'rgba(176, 166, 152, 0.42)'
-          : i % 3 === 1
-            ? 'rgba(104, 48, 35, 0.52)'
-            : 'rgba(158, 92, 68, 0.44)';
-      brCtx.fillRect(rand() * 128, rand() * 128, 6 + rand() * 18, 4 + rand() * 12);
-    }
-    const brickTex = this.configureColorTexture(new THREE.CanvasTexture(brickCanvas));
-    brickTex.wrapS = THREE.RepeatWrapping;
-    brickTex.wrapT = THREE.RepeatWrapping;
-
-    const makeBatchMat = (key, opts) => {
-      const mat = new THREE.MeshStandardMaterial(opts);
-      mat.userData.batchKey = key;
-      return mat;
-    };
-
-    this.rubbleMats = {
-      decal: makeBatchMat('rubble-decal', {
-        map: decalTex,
-        transparent: true,
-        depthWrite: false,
-        roughness: 0.98,
-        metalness: 0.02,
-        polygonOffset: true,
-        polygonOffsetUnits: -1,
-      }),
-      stoneLight: makeBatchMat('rubble-stone-light', {
-        color: 0xffffff,
-        map: stoneTex,
-        bumpMap: stoneBumpTex,
-        bumpScale: 0.055,
-        roughness: 0.9,
-        metalness: 0.04,
-      }),
-      stoneDark: makeBatchMat('rubble-stone-dark', {
-        color: 0x7a756e,
-        map: stoneTex,
-        bumpMap: stoneBumpTex,
-        bumpScale: 0.06,
-        roughness: 0.94,
-        metalness: 0.05,
-      }),
-      brick: makeBatchMat('rubble-brick', {
-        color: 0xffffff,
-        map: brickTex,
-        bumpMap: stoneBumpTex,
-        bumpScale: 0.04,
-        roughness: 0.92,
-        metalness: 0.03,
-      }),
-      rebar: makeBatchMat('rubble-rebar', {
-        color: 0x4a3b34,
-        roughness: 0.65,
-        metalness: 0.72,
-      }),
-    };
-
-    // Sculpted flat-shaded fractured rock & broken slab geometries (cached for TileBatcher)
-    const makeRockGeo = (key, radius, detail, geoSeed, sx = 1, sy = 0.7, sz = 1) => {
-      let gSeed = geoSeed;
-      const gRand = () => {
-        gSeed = (Math.imul(gSeed, 1664525) + 1013904223) >>> 0;
-        return gSeed / 4294967296;
-      };
-      const base = new THREE.IcosahedronGeometry(radius, detail);
-      const pos = base.attributes.position;
-      const vertOffsets = new Map();
-      for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i);
-        const vy = pos.getY(i);
-        const vz = pos.getZ(i);
-        const vKey = `${Math.round(vx * 1000)},${Math.round(vy * 1000)},${Math.round(vz * 1000)}`;
-        let factor = vertOffsets.get(vKey);
-        if (factor === undefined) {
-          factor = 0.72 + gRand() * 0.56;
-          vertOffsets.set(vKey, factor);
-        }
-        const yFactor = vy < 0 ? factor * 0.55 : factor;
-        pos.setXYZ(i, vx * factor * sx, vy * yFactor * sy, vz * factor * sz);
-      }
-      const faceted = base.index ? base.toNonIndexed() : base;
-      if (faceted !== base) base.dispose();
-      faceted.computeVertexNormals();
-      faceted.userData.batchGeometryKey = key;
-      return faceted;
-    };
-
-    const makeSlabGeo = (key, w, h, d, geoSeed) => {
-      let gSeed = geoSeed;
-      const gRand = () => {
-        gSeed = (Math.imul(gSeed, 1664525) + 1013904223) >>> 0;
-        return gSeed / 4294967296;
-      };
-      const base = new THREE.BoxGeometry(w, h, d, 3, 1, 3);
-      const pos = base.attributes.position;
-      const vertOffsets = new Map();
-      for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i);
-        const vy = pos.getY(i);
-        const vz = pos.getZ(i);
-        const vKey = `${Math.round(vx * 1000)},${Math.round(vy * 1000)},${Math.round(vz * 1000)}`;
-        let off = vertOffsets.get(vKey);
-        if (!off) {
-          off = [(gRand() - 0.5) * 0.14, (gRand() - 0.5) * 0.03, (gRand() - 0.5) * 0.14];
-          vertOffsets.set(vKey, off);
-        }
-        pos.setXYZ(i, vx + off[0], vy + off[1], vz + off[2]);
-      }
-      const faceted = base.index ? base.toNonIndexed() : base;
-      if (faceted !== base) base.dispose();
-      faceted.computeVertexNormals();
-      faceted.userData.batchGeometryKey = key;
-      return faceted;
-    };
-
-    const decalGeo = new THREE.PlaneGeometry(TILE_SIZE * 1.15, TILE_SIZE * 1.15);
-    decalGeo.userData.batchGeometryKey = 'rubble-decal-plane';
-
-    const rebarGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.44, 5);
-    rebarGeo.userData.batchGeometryKey = 'rubble-rebar';
-
-    this.rubbleGeos = {
-      decal: decalGeo,
-      rockA: makeRockGeo('rubble-rock-a', 0.24, 1, 101, 1.15, 0.72, 0.95),
-      rockB: makeRockGeo('rubble-rock-b', 0.2, 0, 202, 1.25, 0.65, 0.85),
-      rockC: makeRockGeo('rubble-rock-c', 0.14, 0, 303, 1.1, 0.62, 1.05),
-      slabA: makeSlabGeo('rubble-slab-a', 0.78, 0.11, 0.58, 404),
-      slabB: makeSlabGeo('rubble-slab-b', 0.56, 0.09, 0.44, 505),
-      rebar: rebarGeo,
-    };
-  }
-
   /** Creates persistent concrete, masonry, and rock rubble for a destroyed building or rubble cell. */
   createRubbleBlock(kind = 'house1') {
-    this.ensureRubbleAssets();
-    const { decal, stoneLight, stoneDark, brick, rebar } = this.rubbleMats;
-    const { decal: decalGeo, rockA, rockB, rockC, slabA, slabB, rebar: rebarGeo } = this.rubbleGeos;
-
     const group = new THREE.Group();
     group.userData.batchTile = true;
-
-    // Ground crushed-mortar & gravel scatter decal
-    const decalMesh = new THREE.Mesh(decalGeo, decal);
-    decalMesh.rotation.x = -Math.PI / 2;
-    decalMesh.position.y = 0.008;
-    decalMesh.receiveShadow = true;
-    group.add(decalMesh);
-
-    const isHeavy = kind === 'house2';
-
-    // Tilted broken concrete slabs forming the core of the collapse
-    const slabs = [
-      { geo: slabA, mat: stoneLight, x: -0.14, y: 0.17, z: 0.08, rx: 0.34, ry: 0.42, rz: -0.28 },
-      { geo: slabB, mat: isHeavy ? stoneDark : brick, x: 0.26, y: 0.15, z: -0.16, rx: -0.4, ry: -0.65, rz: 0.24 },
-    ];
-    if (isHeavy) {
-      slabs.push({ geo: slabB, mat: stoneLight, x: -0.22, y: 0.24, z: -0.22, rx: 0.48, ry: 1.15, rz: 0.3 });
-    }
-    for (const s of slabs) {
-      const m = new THREE.Mesh(s.geo, s.mat);
-      m.position.set(s.x, s.y, s.z);
-      m.rotation.set(s.rx, s.ry, s.rz);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      group.add(m);
-    }
-
-    // Angular fractured rock, concrete, and masonry boulders
-    const rocks = [
-      { geo: rockA, mat: stoneLight, x: 0.04, y: 0.2, z: -0.02, rx: 0.3, ry: 0.8, rz: 0.2, s: 1.3 },
-      { geo: rockA, mat: stoneDark, x: -0.34, y: 0.14, z: 0.28, rx: 0.8, ry: 1.9, rz: 0.4, s: 1.1 },
-      { geo: rockB, mat: isHeavy ? stoneLight : brick, x: 0.38, y: 0.13, z: 0.24, rx: 0.5, ry: 2.4, rz: 0.9, s: 1.15 },
-      { geo: rockB, mat: stoneDark, x: 0.18, y: 0.22, z: 0.14, rx: 1.2, ry: 0.4, rz: 0.6, s: 1.05 },
-      { geo: rockB, mat: brick, x: -0.12, y: 0.08, z: -0.38, rx: 0.4, ry: 1.1, rz: 1.3, s: 1.0 },
-      { geo: rockB, mat: stoneLight, x: 0.46, y: 0.07, z: -0.34, rx: 0.9, ry: 2.8, rz: 0.2, s: 0.85 },
-      { geo: rockC, mat: stoneDark, x: -0.58, y: 0.05, z: -0.12, rx: 0.2, ry: 0.7, rz: 0.5, s: 1.1 },
-      { geo: rockC, mat: brick, x: 0.58, y: 0.05, z: 0.05, rx: 1.1, ry: 1.5, rz: 0.3, s: 1.0 },
-      { geo: rockC, mat: stoneLight, x: -0.25, y: 0.05, z: 0.58, rx: 0.6, ry: 2.1, rz: 0.8, s: 1.15 },
-      { geo: rockC, mat: stoneDark, x: 0.24, y: 0.04, z: 0.54, rx: 0.3, ry: 0.9, rz: 1.2, s: 0.9 },
-      { geo: rockC, mat: brick, x: -0.48, y: 0.04, z: -0.48, rx: 0.9, ry: 1.8, rz: 0.4, s: 0.95 },
-      { geo: rockC, mat: stoneLight, x: 0.1, y: 0.04, z: -0.62, rx: 0.5, ry: 2.6, rz: 0.7, s: 1.05 },
-      { geo: rockC, mat: stoneDark, x: -0.66, y: 0.04, z: 0.32, rx: 1.4, ry: 0.3, rz: 0.9, s: 0.85 },
-      { geo: rockC, mat: stoneLight, x: 0.64, y: 0.04, z: 0.46, rx: 0.7, ry: 1.4, rz: 0.2, s: 0.8 },
-    ];
-    for (const r of rocks) {
-      const m = new THREE.Mesh(r.geo, r.mat);
-      m.position.set(r.x, r.y, r.z);
-      m.rotation.set(r.rx, r.ry, r.rz);
-      m.scale.setScalar(r.s);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      group.add(m);
-    }
-
-    // Protruding bent steel rebar rods from broken concrete
-    const rebars = [
-      { x: -0.02, y: 0.19, z: 0.14, rx: 0.85, ry: 0.4, rz: 0.65 },
-      { x: 0.24, y: 0.16, z: -0.08, rx: -0.95, ry: 1.2, rz: -0.45 },
-    ];
-    if (isHeavy) {
-      rebars.push(
-        { x: -0.24, y: 0.22, z: -0.18, rx: 0.75, ry: -0.8, rz: -0.7 },
-        { x: 0.08, y: 0.21, z: -0.02, rx: -0.65, ry: 0.3, rz: 0.85 }
+    const key =
+      kind === 'house2'
+        ? 'RUBBLE_HOUSE2'
+        : kind === 'industrial'
+          ? 'RUBBLE_INDUSTRIAL'
+          : 'RUBBLE_HOUSE1';
+    if (!this.propModels?.apply(group, key)) {
+      const fallback = new THREE.Mesh(
+        this.sharedGeometry('BoxGeometry', 1.4, 0.25, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.9 })
       );
+      fallback.position.y = 0.125;
+      group.add(fallback);
     }
-    for (const rb of rebars) {
-      const m = new THREE.Mesh(rebarGeo, rebar);
-      m.position.set(rb.x, rb.y, rb.z);
-      m.rotation.set(rb.rx, rb.ry, rb.rz);
-      m.castShadow = true;
-      group.add(m);
-    }
-
     return markOwned(group, { geometries: false, materials: false });
   }
 
@@ -2593,29 +1838,15 @@ export class ModelFactory extends TextureGenerator {
     group.userData.brickHp = 4;
     group.userData.batchTile = true;
     if (this.useBlenderBricks && this.brickModels.apply(group, 4)) return { group };
-    const subMeshes = [];
-    const mat = this.brickMaterials;
-
-    const half = TILE_SIZE / 2;
-    const offsets = [
-      [-half / 2, -half / 2],
-      [half / 2, -half / 2],
-      [-half / 2, half / 2],
-      [half / 2, half / 2],
-    ];
-
-    for (const [ox, oz] of offsets) {
-      const geo = this.sharedGeometry('BoxGeometry', half - 0.04, 1.35, half - 0.04);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(ox, 0.675, oz);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      subMeshes.push(mesh);
-    }
-
-    group.userData.batchTile = true;
-    return { group, subMeshes };
+    const placeholder = new THREE.Mesh(
+      this.sharedGeometry('BoxGeometry', TILE_SIZE - 0.1, 1.35, TILE_SIZE - 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x993e28, roughness: 0.88 })
+    );
+    placeholder.position.y = 0.675;
+    placeholder.castShadow = true;
+    placeholder.receiveShadow = true;
+    group.add(placeholder);
+    return { group, subMeshes: [placeholder] };
   }
 
   /** `hit`: offset `{ dx, dz }` of the damaging hit from the tile centre; it shapes the breach. */
@@ -2630,55 +1861,28 @@ export class ModelFactory extends TextureGenerator {
     if (this.useBlenderBricks && this.brickModels.states.size) {
       this.brickModels.apply(group, hp, data.breach?.variant);
     } else {
-      group.children.forEach((mesh, index) => {
-        mesh.visible = index < state;
-        mesh.material = this.brickDamageMaterials.get(state);
-      });
+      group.visible = state > 0;
       group.userData.batchRevision = (group.userData.batchRevision || 0) + 1;
     }
   }
 
   createBoxesBlock() {
-    this.boxMats ||= [0x5c3e24, 0x6e4b2c, 0x3b2615, 0x241d17].map(color => {
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.94 });
-      mat.userData.batchKey = `boxes-${color}`;
-      return mat;
-    });
     const group = new THREE.Group();
     group.userData.batchTile = true;
     // Four freestanding crates; the front pair breaks before the rear pair.
     for (let i = 0; i < 4; i++) {
       const crate = new THREE.Group();
-      const height = i < 2 ? 0.9 : 1.25;
       crate.position.set(i % 2 ? 0.49 : -0.49, 0, i < 2 ? 0.49 : -0.49);
       crate.scale.setScalar(0.95);
-      const add = (w, h, d, x, y, z, mat) => {
-        const mesh = new THREE.Mesh(this.sharedGeometry('BoxGeometry', w, h, d), this.boxMats[mat]);
-        mesh.position.set(x, y, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        crate.add(mesh);
-        return mesh;
-      };
-      add(0.87, height, 0.87, 0, height / 2, 0, 2);
-      for (let n = 0; n < 5; n++) {
-        const offset = (n - 2) * 0.172;
-        for (const sign of [-1, 1]) {
-          add(0.166, height - 0.04, 0.025, offset, height / 2, sign * 0.445, (i + n) % 2);
-          add(0.025, height - 0.04, 0.166, sign * 0.445, height / 2, offset, (i + n + 1) % 2);
-        }
-        add(0.166, 0.03, 0.88, offset, height + 0.008, 0, n % 2);
-      }
-      for (const sign of [-1, 1]) {
-        for (const y of [0.11, height - 0.11]) {
-          add(0.91, 0.12, 0.055, 0, y, sign * 0.47, 1);
-          add(0.055, 0.108, 0.91, sign * 0.47, y, 0, 1);
-        }
-        const brace = add(0.09, Math.hypot(0.65, height - 0.24), 0.055, 0, height / 2, sign * 0.475, 1);
-        brace.rotation.z = Math.atan2(0.65, height - 0.24) * sign;
-        for (const x of [-0.35, 0.35]) {
-          for (const y of [0.11, height - 0.11]) add(0.035, 0.035, 0.012, x, y, sign * 0.505, 3);
-        }
+      const key = i < 2 ? 'CRATE_LOW' : 'CRATE_TALL';
+      if (!this.propModels?.apply(crate, key)) {
+        const h = i < 2 ? 0.9 : 1.25;
+        const m = new THREE.Mesh(
+          this.sharedGeometry('BoxGeometry', 0.87, h, 0.87),
+          new THREE.MeshStandardMaterial({ color: 0x6e4b2c, roughness: 0.94 })
+        );
+        m.position.y = h / 2;
+        crate.add(m);
       }
       group.add(crate);
     }
@@ -2690,151 +1894,21 @@ export class ModelFactory extends TextureGenerator {
     group.children.forEach((crate, index) => { crate.visible = hp > 1 || (hp > 0 && index >= 2); });
   }
 
-  getConcreteMaterials() {
-    if (this.concreteMats) return this.concreteMats;
-    const tex = this.concreteTex;
-    const bump = (map) => (this.isSoftwareGl ? null : map);
-    const side = new THREE.MeshStandardMaterial({
-      map: tex.side,
-      bumpMap: bump(tex.sideBump),
-      bumpScale: 1.4,
-      color: 0x8c96a3,
-      roughness: 0.9,
-      metalness: 0.04,
-    });
-    const top = new THREE.MeshStandardMaterial({
-      map: tex.top,
-      bumpMap: bump(tex.topBump),
-      bumpScale: 1.2,
-      roughness: 0.86,
-      metalness: 0.04,
-    });
-    top.color = side.color;
-    const cap = new THREE.MeshStandardMaterial({
-      map: tex.top,
-      bumpMap: bump(tex.topBump),
-      bumpScale: 1.2,
-      color: 0x7e8895,
-      roughness: 0.82,
-      metalness: 0.06,
-    });
-    const rebar = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.82 });
-    const rustRebar = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65, metalness: 0.58 });
-    const fracture = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.08 });
-    side.userData.batchKey = 'concrete-side';
-    top.userData.batchKey = 'concrete-top';
-    cap.userData.batchKey = 'concrete-cap';
-    rebar.userData.batchKey = 'concrete-rebar';
-    rustRebar.userData.batchKey = 'concrete-rebar-rust';
-    fracture.userData.batchKey = 'concrete-fracture';
-    this.concreteMats = { side, top, cap, rebar, rustRebar, fracture };
-    return this.concreteMats;
-  }
-
   createConcreteBlock() {
     const group = new THREE.Group();
     if (this.useBlenderConcrete && this.concreteModels.apply(group, 4)) {
       Object.assign(group.userData, { batchTile: true, isConcreteBlock: true });
       return group;
     }
-    const mats = this.getConcreteMaterials();
-    const concreteSideMat = mats.side;
-    const concreteTopMat = mats.top;
-    const concreteMat = concreteSideMat;
-    const capMat = mats.cap;
-    const rebarMat = mats.rebar;
-    const rustRebarMat = mats.rustRebar;
-    const fractureMat = mats.fracture;
-
-    const base = new THREE.Mesh(
+    const placeholder = new THREE.Mesh(
       this.sharedGeometry('BoxGeometry', TILE_SIZE - 0.06, 1.48, TILE_SIZE - 0.06),
-      [concreteSideMat, concreteSideMat, concreteTopMat, concreteSideMat, concreteSideMat, concreteSideMat]
+      new THREE.MeshStandardMaterial({ color: 0x8c96a3, roughness: 0.9 })
     );
-    base.name = 'concrete-slab';
-    base.position.y = 0.74;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    group.add(base);
-
-    const topPlate = new THREE.Mesh(
-      this.sharedGeometry('BoxGeometry', TILE_SIZE - 0.28, 0.14, TILE_SIZE - 0.28),
-      capMat
-    );
-    topPlate.position.y = 1.52;
-    topPlate.castShadow = true;
-    group.add(topPlate);
-
-    const cornerOffset = (TILE_SIZE - 0.08) / 2;
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const pilaster = new THREE.Mesh(
-          this.sharedGeometry('BoxGeometry', 0.16, 1.45, 0.16),
-          rebarMat
-        );
-        pilaster.position.set(sx * cornerOffset, 0.735, sz * cornerOffset);
-        group.add(pilaster);
-      }
-    }
-
-    const crackGroup = new THREE.Group();
-    crackGroup.visible = false;
-    const crack1 = new THREE.Mesh(
-      this.sharedGeometry('BoxGeometry', TILE_SIZE - 0.02, 0.09, 0.34),
-      fractureMat
-    );
-    crack1.position.set(0, 0.95, 0);
-    crack1.rotation.y = 0.42;
-    crackGroup.add(crack1);
-
-    const crack2 = new THREE.Mesh(
-      this.sharedGeometry('BoxGeometry', 0.32, 0.68, TILE_SIZE - 0.02),
-      fractureMat
-    );
-    crack2.position.set(0.18, 0.88, 0);
-    crack2.rotation.z = -0.28;
-    crackGroup.add(crack2);
-    group.add(crackGroup);
-
-    const rebarGroup = new THREE.Group();
-    rebarGroup.name = 'concrete-rebar';
-    rebarGroup.visible = false;
-    for (const offset of [-0.52, 0, 0.52]) {
-      const rodX = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.036, 0.036, TILE_SIZE + 0.04, 6),
-        rustRebarMat
-      );
-      rodX.rotation.z = Math.PI / 2;
-      rodX.position.set(0, 1.36, offset);
-      rebarGroup.add(rodX);
-
-      const rodZ = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.036, 0.036, TILE_SIZE + 0.04, 6),
-        rebarMat
-      );
-      rodZ.rotation.x = Math.PI / 2;
-      rodZ.position.set(offset, 1.32, 0);
-      rebarGroup.add(rodZ);
-
-      const rodV = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.035, 0.035, 1.60, 6),
-        rustRebarMat
-      );
-      rodV.position.set(offset + 0.06, 0.82, offset * -0.7);
-      rodV.rotation.z = offset * 0.12;
-      rebarGroup.add(rodV);
-    }
-    group.add(rebarGroup);
-
-    group.userData = {
-      batchTile: true,
-      isConcreteBlock: true,
-      slabMesh: base,
-      capMesh: topPlate,
-      crackGroup,
-      rebarGroup,
-      concreteMat,
-    };
-
+    placeholder.position.y = 0.74;
+    placeholder.castShadow = true;
+    placeholder.receiveShadow = true;
+    group.add(placeholder);
+    Object.assign(group.userData, { batchTile: true, isConcreteBlock: true });
     return group;
   }
 
@@ -2849,16 +1923,9 @@ export class ModelFactory extends TextureGenerator {
     if (state >= 4) data.breach = null;
     else if (hit) data.breach = nextBreach(data.breach, hit.dx, hit.dz, state);
     if (data.breach) blockGroup.rotation.y = breachYaw(data.breach);
-    // Intact concrete is 0x8c96a3 (140, 150, 163); each hit darkens down from that baseline.
     const shade = Math.round(104 + ratio * 36);
 
     if (this.useBlenderConcrete && this.concreteModels.states.size) {
-      if (data.slabMesh) {
-        // A procedural block upgrading in place: release its per-block slab materials.
-        disposeOwned(blockGroup);
-        data.slabMesh = data.capMesh = data.crackGroup = data.rebarGroup = data.concreteMat = null;
-      }
-      // The block darkens with every hit; model states only change a few times.
       if (ratio < 1) {
         blockGroup.userData.instanceColor ||= new THREE.Color();
         blockGroup.userData.instanceColor.setRGB(shade / 255, (shade + 10) / 255, (shade + 23) / 255, THREE.SRGBColorSpace);
@@ -2866,47 +1933,7 @@ export class ModelFactory extends TextureGenerator {
         blockGroup.userData.instanceColor = null;
       }
       this.concreteModels.apply(blockGroup, state, data.breach?.variant);
-      return;
     }
-
-    const { slabMesh, capMesh, crackGroup, rebarGroup, concreteMat } = data;
-
-    if (crackGroup) {
-      crackGroup.visible = ratio < 0.95;
-    }
-    if (capMesh) {
-      capMesh.visible = ratio > 0.65;
-    }
-    if (rebarGroup) {
-      rebarGroup.visible = ratio <= 0.65;
-    }
-    if (slabMesh) {
-      const heightScale = 0.58 + ratio * 0.42;
-      slabMesh.scale.y = heightScale;
-      slabMesh.position.y = 0.74 * heightScale;
-    }
-    if (concreteMat) {
-      this.ownConcreteSlabMaterials(blockGroup)
-        .color.setRGB(shade / 255, (shade + 10) / 255, (shade + 23) / 255, THREE.SRGBColorSpace);
-    }
-  }
-
-  /** Gives a block its own slab materials before its tint changes (they start shared). */
-  ownConcreteSlabMaterials(blockGroup) {
-    const data = blockGroup.userData;
-    if (data.ownSlabMaterials) return data.concreteMat;
-    const shared = this.getConcreteMaterials();
-    const side = markMaterialOwned(shared.side.clone());
-    const top = markMaterialOwned(shared.top.clone());
-    top.color = side.color;
-    if (Array.isArray(data.slabMesh?.material)) {
-      data.slabMesh.material = data.slabMesh.material.map((mat) =>
-        mat === shared.side ? side : mat === shared.top ? top : mat
-      );
-    }
-    data.concreteMat = side;
-    data.ownSlabMaterials = true;
-    return side;
   }
 
   /** Geometry shared by every tile built with the same parameters (map tiles are thousands of. */
@@ -3070,11 +2097,6 @@ export class ModelFactory extends TextureGenerator {
     }
 
     disposeBag(this.craterMats);
-    disposeBag(this.rubbleMats);
-    disposeBag(this.hqMats);
-    disposeBag(this.enemyBaseMats);
-    disposeBag(this.forestMats);
-    disposeBag(this.concreteMats);
     disposeBag(this.roadMats);
     disposeBag(this.grassPatchMats);
     disposeBag(this.stonePatchMats);
@@ -3084,10 +2106,6 @@ export class ModelFactory extends TextureGenerator {
     disposeBag(this.oilFireBedMat);
     disposeBag(this.oilFlameSheetMat);
     disposeBag(this.oilBoilRingMat);
-    disposeBag(this.hedgehogMat);
-    disposeBag(this.hedgehogBoltMat);
-    disposeBag(this.barrelMats);
-    disposeBag(this.waterTowerMats);
     disposeBag(this.themePropMats);
     disposeBag(this._railBridgeMats);
     disposeBag(this._tacticalMats);
@@ -3097,106 +2115,43 @@ export class ModelFactory extends TextureGenerator {
     disposeBag(this.powerUpSpriteMatCache);
     disposeBag(this.powerUpTexCache);
     disposeBag(this.contractBadgeTexCache);
-    disposeBag(this.towContainerPaint);
-    this.towContainerPaint = null;
-    disposeTex(this._loadingBadgeTex);
-    this._loadingBadgeTex = null;
+    disposeMat(this.repairZoneMat);
+    this.repairZoneMat = null;
+    disposeTex(this.repairZoneTex);
+    this.repairZoneTex = null;
     disposeTex(this.powerUpBeamTex);
     this.powerUpBeamTex = null;
 
+    this.hqModels?.dispose?.();
+    this.propModels?.dispose?.();
     this.tacticalModels?.dispose?.();
-    disposeBag(this.brickTex);
-    disposeBag(this.concreteTex);
     disposeBag(this.groundTex);
     disposeBag(this.iceTex);
     disposeBag(this.waterTex);
     disposeBag(this.shadowTex);
-    disposeBag(this.tankArmorTex);
-    disposeBag(this.trackTreadTex);
-  }
-
-  getForestMaterials() {
-    if (this.forestMats) return this.forestMats;
-    const tex = this.generated('createForestTextures');
-    const bump = (map) => (this.isSoftwareGl ? null : map);
-    this.forestMats = {
-      trunk: new THREE.MeshStandardMaterial({
-        map: tex.bark,
-        bumpMap: bump(tex.barkBump || tex.bark),
-        bumpScale: tex.barkBump ? 0.04 : 2,
-        roughness: 0.95,
-        metalness: 0,
-      }),
-      foliage1: new THREE.MeshStandardMaterial({
-        map: tex.foliage,
-        bumpMap: bump(tex.foliage),
-        bumpScale: 2.5,
-        color: 0xdfeedd,
-        roughness: 0.8,
-        metalness: 0,
-      }),
-      foliage2: new THREE.MeshStandardMaterial({
-        map: tex.foliage,
-        bumpMap: bump(tex.foliage),
-        bumpScale: 2.5,
-        color: 0xffffff,
-        roughness: 0.75,
-        metalness: 0,
-      }),
-      floor: new THREE.MeshStandardMaterial({
-        map: tex.floor,
-        roughness: 1,
-        metalness: 0,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetUnits: -1,
-      }),
-    };
-    return this.forestMats;
   }
 
   createForestBlock() {
     const group = new THREE.Group();
-    const mats = this.getForestMaterials();
-    const trunkMat = mats.trunk;
-    const foliageMat1 = mats.foliage1;
-    const foliageMat2 = mats.foliage2;
-
     const positions = [
-      [-0.45, -0.42, 1.0],
-      [0.48, -0.35, 0.88],
-      [0.0, 0.45, 1.08],
+      [-0.45, -0.42, 1.0, 'FOREST_TREE_A'],
+      [0.48, -0.35, 0.88, 'FOREST_TREE_B'],
+      [0.0, 0.45, 1.08, 'FOREST_TREE_A'],
     ];
 
-    for (const [px, pz, s] of positions) {
+    for (const [px, pz, s, key] of positions) {
       const tree = new THREE.Group();
       tree.position.set(px, 0, pz);
       tree.rotation.y = Math.random() * Math.PI * 2;
-
-      const trunk = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.11 * s, 0.15 * s, 0.6 * s, 7),
-        trunkMat
-      );
-      trunk.position.y = 0.3 * s;
-      tree.add(trunk);
-
-      const cone1 = new THREE.Mesh(
-        this.sharedGeometry('ConeGeometry', 0.58 * s, 0.95 * s, 7),
-        foliageMat1
-      );
-      cone1.position.y = 0.88 * s;
-      cone1.castShadow = true;
-      tree.add(cone1);
-
-      const cone2 = new THREE.Mesh(
-        this.sharedGeometry('ConeGeometry', 0.44 * s, 0.8 * s, 7),
-        foliageMat2
-      );
-      cone2.position.y = 1.35 * s;
-      cone2.castShadow = true;
-      tree.add(cone2);
-
+      tree.scale.setScalar(s);
+      if (!this.propModels?.apply(tree, key)) {
+        const m = new THREE.Mesh(
+          this.sharedGeometry('ConeGeometry', 0.55, 1.5, 7),
+          new THREE.MeshStandardMaterial({ color: 0x2f6b3b, roughness: 0.85 })
+        );
+        m.position.y = 0.75;
+        tree.add(m);
+      }
       group.add(tree);
     }
 
@@ -4094,164 +3049,28 @@ export class ModelFactory extends TextureGenerator {
 
   createHedgehogBlock() {
     const group = new THREE.Group();
-    if (!this.hedgehogMat) {
-      this.hedgehogMat = new THREE.MeshStandardMaterial({
-        color: 0x4b5563,
-        roughness: 0.56,
-        metalness: 0.82,
-      });
-      this.hedgehogBoltMat = new THREE.MeshStandardMaterial({
-        color: 0x1e293b,
-        roughness: 0.42,
-        metalness: 0.88,
-      });
+    if (!this.propModels?.apply(group, 'HEDGEHOG')) {
+      const m = new THREE.Mesh(
+        this.sharedGeometry('BoxGeometry', 1.2, 1.1, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.56, metalness: 0.82 })
+      );
+      m.position.y = 0.55;
+      group.add(m);
     }
-
-    // Three mutually orthogonal I-beams interlocked in a 3-way lap joint,
-    // tilted so (1, 1, 1) points straight up (+Y): 3 legs rest flat on y = 0
-    // and 3 spikes point upward at ~35.26 deg above horizontal.
-    const beamLen = 1.66;
-    const halfLen = beamLen * 0.5;
-    const beamHalfW = 0.065;
-    const offset = 0.062;
-    const centerY = (halfLen + 2 * beamHalfW) / Math.sqrt(3) - 0.015;
-
-    const flangeGeo = this.sharedGeometry('BoxGeometry', 0.13, beamLen, 0.024);
-    const webGeo = this.sharedGeometry('BoxGeometry', 0.024, beamLen, 0.082);
-    const gussetGeo = this.sharedGeometry('BoxGeometry', 0.022, 0.22, 0.22);
-    const boltGeo = this.sharedGeometry('CylinderGeometry', 0.016, 0.016, 0.29, 6);
-
-    const pivot = new THREE.Group();
-    pivot.position.set(0, centerY, 0);
-    const qTilt = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(1, 1, 1).normalize(),
-      new THREE.Vector3(0, 1, 0),
-    );
-    const qSpin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 6);
-    pivot.quaternion.multiplyQuaternions(qSpin, qTilt);
-
-    const addIBeam = (px, py, pz, rx, ry, rz) => {
-      const beam = new THREE.Group();
-      beam.position.set(px, py, pz);
-      beam.rotation.set(rx, ry, rz);
-
-      for (const s of [-1, 1]) {
-        const flange = new THREE.Mesh(flangeGeo, this.hedgehogMat);
-        flange.position.set(0, 0, s * 0.053);
-        flange.castShadow = true;
-        flange.receiveShadow = true;
-        beam.add(flange);
-      }
-
-      const web = new THREE.Mesh(webGeo, this.hedgehogMat);
-      web.castShadow = true;
-      web.receiveShadow = true;
-      beam.add(web);
-
-      pivot.add(beam);
-    };
-
-    // Cyclic-symmetric 3-way lap joint around (1, 1, 1)
-    addIBeam(offset, 0, -offset, 0, 0, 0);
-    addIBeam(-offset, offset, 0, Math.PI / 2, 0, Math.PI / 2);
-    addIBeam(0, -offset, offset, -Math.PI / 2, -Math.PI / 2, 0);
-
-    // Bolted gusset plates at the 3 beam-pair contact planes
-    const addGusset = (px, py, pz, rx, ry, rz) => {
-      const g = new THREE.Group();
-      g.position.set(px, py, pz);
-      g.rotation.set(rx, ry, rz);
-
-      const plate = new THREE.Mesh(gussetGeo, this.hedgehogBoltMat);
-      plate.castShadow = true;
-      plate.receiveShadow = true;
-      g.add(plate);
-
-      for (const by of [-0.072, 0.072]) {
-        const bolt = new THREE.Mesh(boltGeo, this.hedgehogBoltMat);
-        bolt.position.set(0, by, -by);
-        bolt.rotation.z = Math.PI / 2;
-        g.add(bolt);
-      }
-
-      pivot.add(g);
-    };
-
-    addGusset(0, offset, -offset, 0, 0, 0);
-    addGusset(-offset, 0, offset, 0, 0, Math.PI / 2);
-    addGusset(offset, -offset, 0, 0, Math.PI / 2, 0);
-
-    group.add(pivot);
     group.userData.batchTile = true;
     return markOwned(group, { materials: false });
   }
+
   createBarrelBlock() {
     const group = new THREE.Group();
-    if (!this.barrelMats) {
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0xdc2626,
-        roughness: 0.45,
-        metalness: 0.55,
-      });
-      const hazardStripeMat = new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        emissive: 0xb45309,
-        emissiveIntensity: 0.4,
-        roughness: 0.35,
-        metalness: 0.4,
-      });
-      const rimMat = new THREE.MeshStandardMaterial({
-        color: 0x1e293b,
-        roughness: 0.5,
-        metalness: 0.8,
-      });
-      this.barrelMats = { bodyMat, hazardStripeMat, rimMat };
+    if (!this.propModels?.apply(group, 'BARREL', { paintHex: 0xdc2626 })) {
+      const m = new THREE.Mesh(
+        this.sharedGeometry('CylinderGeometry', 0.35, 0.35, 0.7, 10),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.55 })
+      );
+      m.position.y = 0.35;
+      group.add(m);
     }
-
-    const { bodyMat, hazardStripeMat, rimMat } = this.barrelMats;
-
-    const drumGeo = this.sharedGeometry('CylinderGeometry', 0.28, 0.28, 0.67, 14);
-    const stripeGeo = this.sharedGeometry('CylinderGeometry', 0.286, 0.286, 0.18, 14);
-    const rimGeo = this.sharedGeometry('CylinderGeometry', 0.295, 0.295, 0.04, 14);
-    const capGeo = this.sharedGeometry('CylinderGeometry', 0.045, 0.045, 0.03, 8);
-
-    const drums = [
-      { x: -0.30, z: -0.26, rot: 0.2 },
-      { x: 0.32, z: -0.20, rot: -0.4 },
-      { x: -0.03, z: 0.33, rot: 0.9 },
-    ];
-
-    for (const d of drums) {
-      const drumGroup = new THREE.Group();
-      drumGroup.position.set(d.x, 0, d.z);
-      drumGroup.rotation.y = d.rot;
-
-      const drum = new THREE.Mesh(drumGeo, bodyMat);
-      drum.position.y = 0.345;
-      drum.castShadow = true;
-      drum.receiveShadow = true;
-      drumGroup.add(drum);
-
-      const stripe = new THREE.Mesh(stripeGeo, hazardStripeMat);
-      stripe.position.y = 0.34;
-      stripe.castShadow = true;
-      drumGroup.add(stripe);
-
-      const topRim = new THREE.Mesh(rimGeo, rimMat);
-      topRim.position.y = 0.67;
-      drumGroup.add(topRim);
-
-      const botRim = new THREE.Mesh(rimGeo, rimMat);
-      botRim.position.y = 0.02;
-      drumGroup.add(botRim);
-
-      const bung = new THREE.Mesh(capGeo, rimMat);
-      bung.position.set(0.12, 0.69, 0.08);
-      drumGroup.add(bung);
-
-      group.add(drumGroup);
-    }
-
     group.userData.batchTile = true;
     return markOwned(group, { materials: false });
   }
@@ -5197,7 +4016,6 @@ export class ModelFactory extends TextureGenerator {
       this.loadPowerUpsGlbModel();
     }
     if (typeof document === 'undefined') return;
-    this.ensureRubbleAssets();
     this.ensureSandPatchMats();
     this.ensureSwampPatchMats();
     this.ensureCraterAssets();
@@ -5261,71 +4079,17 @@ export class ModelFactory extends TextureGenerator {
 
   /** Destructible steel pressurized water tower structure. */
   createWaterTowerBlock() {
-    if (!this.waterTowerMats) {
-      this.waterTowerMats = {
-        pad: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.15 }),
-        steel: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.48, metalness: 0.7 }),
-        tank: new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38, metalness: 0.45 }),
-        band: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.5 }),
-        roof: new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.42, metalness: 0.55 }),
-      };
-    }
-    const { pad, steel, tank, band, roof } = this.waterTowerMats;
     const group = new THREE.Group();
-
-    const basePad = new THREE.Mesh(this.sharedGeometry('BoxGeometry', 1.55, 0.12, 1.55), pad);
-    basePad.position.y = 0.06;
-    basePad.receiveShadow = true;
-    basePad.castShadow = true;
-    group.add(basePad);
-
-    const legGeo = this.sharedGeometry('CylinderGeometry', 0.065, 0.08, 1.15, 8);
-    for (const [lx, lz] of [
-      [-0.45, -0.45],
-      [0.45, -0.45],
-      [-0.45, 0.45],
-      [0.45, 0.45],
-    ]) {
-      const leg = new THREE.Mesh(legGeo, steel);
-      leg.position.set(lx, 0.68, lz);
-      leg.castShadow = true;
-      group.add(leg);
+    if (!this.propModels?.apply(group, 'WATER_TOWER')) {
+      const m = new THREE.Mesh(
+        this.sharedGeometry('CylinderGeometry', 0.64, 0.64, 2.4, 12),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.55, metalness: 0.5 })
+      );
+      m.position.y = 1.2;
+      group.add(m);
     }
-
-    const pipe = new THREE.Mesh(
-      this.sharedGeometry('CylinderGeometry', 0.14, 0.14, 1.15, 10),
-      steel
-    );
-    pipe.position.y = 0.68;
-    pipe.castShadow = true;
-    group.add(pipe);
-
-    const drum = new THREE.Mesh(
-      this.sharedGeometry('CylinderGeometry', 0.64, 0.64, 0.95, 16),
-      tank
-    );
-    drum.position.y = 1.68;
-    drum.castShadow = true;
-    drum.receiveShadow = true;
-    group.add(drum);
-
-    const stripe = new THREE.Mesh(
-      this.sharedGeometry('CylinderGeometry', 0.655, 0.655, 0.16, 16),
-      band
-    );
-    stripe.position.y = 1.68;
-    group.add(stripe);
-
-    const cap = new THREE.Mesh(
-      this.sharedGeometry('ConeGeometry', 0.68, 0.42, 16),
-      roof
-    );
-    cap.position.y = 2.36;
-    cap.castShadow = true;
-    group.add(cap);
-
     group.userData.batchTile = true;
-    return markOwned(group, { geometries: false, materials: false });
+    return markOwned(group, { materials: false });
   }
 
   createRailBlock(x = 0, z = 0, neighborMask = 5) {
@@ -5391,40 +4155,6 @@ export class ModelFactory extends TextureGenerator {
 
   createCrushableProp(kind, theme = 'urban', seed = 0) {
     return buildCrushableProp(this, kind, theme, seed);
-  }
-
-  getPowerUpMaterials(type) {
-    this.powerUpMatCache = this.powerUpMatCache || new Map();
-    if (this.powerUpMatCache.has(type)) return this.powerUpMatCache.get(type);
-    const spec = POWERUP_TYPES[type];
-    const color = spec ? spec.colorHex : 0xf59e0b;
-    const mats = {
-      color,
-      accent: new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.7,
-        roughness: 0.25,
-        metalness: 0.6,
-      }),
-      bright: new THREE.MeshStandardMaterial({
-        color: 0xf8fafc,
-        emissive: color,
-        emissiveIntensity: 0.3,
-        roughness: 0.2,
-        metalness: 0.8,
-      }),
-      dark: new THREE.MeshStandardMaterial({ color: 0x243041, roughness: 0.35, metalness: 0.8 }),
-      gold: new THREE.MeshStandardMaterial({
-        color: 0xfbbf24,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.6,
-        roughness: 0.2,
-        metalness: 0.85,
-      }),
-    };
-    this.powerUpMatCache.set(type, mats);
-    return mats;
   }
 
   loadPowerUpsGlbModel() {
@@ -5600,18 +4330,14 @@ export class ModelFactory extends TextureGenerator {
       return rig;
     }
 
-    // Minimal procedural fallback while air_drop.glb loads (or in software GL mode)
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x3b4d36, roughness: 0.7, metalness: 0.25 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 1.5), crateMat);
+    // Minimal placeholder while air_drop.glb loads (or in software GL mode)
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 1.15, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x3b4d36, roughness: 0.7, metalness: 0.25 })
+    );
     body.position.y = 0.65;
     body.castShadow = true;
     crateGroup.add(body);
-
-    const canopyGeo = new THREE.SphereGeometry(2.1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8, side: THREE.DoubleSide });
-    const canopy = new THREE.Mesh(canopyGeo, canopyMat);
-    canopy.position.y = 3.6;
-    chuteGroup.add(canopy);
 
     markOwned(root);
     if (!this.isSoftwareGl) {
@@ -5633,97 +4359,16 @@ export class ModelFactory extends TextureGenerator {
       return group;
     }
 
-    // Grounded procedural fallback (used while powerups.glb loads or in software GL mode)
-    const mats = this.getPowerUpMaterials(type);
-    const accentMat = mats.accent;
-    const brightMat = mats.bright;
-    const darkMetalMat = mats.dark;
-    const goldMat = mats.gold;
-    const addPart = (mesh) => {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      return mesh;
-    };
+    const color = POWERUP_TYPES[type]?.colorHex ?? 0xf59e0b;
+    const core = new THREE.Mesh(
+      new THREE.BoxGeometry(0.8, 0.5, 0.8),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.35, metalness: 0.5 })
+    );
+    core.position.y = 0.3;
+    core.castShadow = true;
+    group.add(core);
 
-    switch (type) {
-      case POWERUP.REPAIR: {
-        const chest = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.56, 0.82), darkMetalMat));
-        chest.position.y = 0.36;
-        const crossV = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.42), brightMat));
-        crossV.position.set(0, 0.65, 0.05);
-        const crossH = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.14), brightMat));
-        crossH.position.set(0, 0.65, 0.05);
-        const led = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 10), accentMat));
-        led.position.set(0.38, 0.67, 0.25);
-        break;
-      }
-
-      case POWERUP.EMP: {
-        const base = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 0.28, 8), darkMetalMat));
-        base.position.y = 0.19;
-        const coil = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 12), accentMat));
-        coil.position.y = 0.6;
-        const cap = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.1, 10), darkMetalMat));
-        cap.position.y = 0.92;
-        break;
-      }
-
-      case POWERUP.BASE_RESTORE: {
-        const box = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.94), darkMetalMat));
-        box.position.y = 0.36;
-        const stripe = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.98), accentMat));
-        stripe.position.y = 0.36;
-        const beacon = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 10), accentMat));
-        beacon.position.set(-0.28, 0.72, 0.22);
-        const dish = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.08, 0.12, 12), brightMat));
-        dish.position.set(0.24, 0.88, -0.14);
-        dish.rotation.x = 0.45;
-        break;
-      }
-
-      case POWERUP.APS: {
-        const plate = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.28, 1.08), darkMetalMat));
-        plate.position.y = 0.19;
-        for (const [ox, oz] of [[-0.24, 0.24], [0.24, 0.24], [-0.24, -0.24], [0.24, -0.24]]) {
-          const tube = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 10), goldMat));
-          tube.position.set(ox, 0.48, oz);
-        }
-        break;
-      }
-
-      case POWERUP.AMMO: {
-        const crate = addPart(new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.38, 1.0), darkMetalMat));
-        crate.position.y = 0.24;
-        for (const ox of [-0.3, 0, 0.3]) {
-          for (const oz of [-0.18, 0.18]) {
-            const shell = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.48, 10), goldMat));
-            shell.position.set(ox, 0.56, oz);
-          }
-        }
-        break;
-      }
-
-      case POWERUP.MISSILE: {
-        const stand = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.96), darkMetalMat));
-        stand.position.y = 0.17;
-        const tube = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12), darkMetalMat));
-        tube.position.set(0, 0.45, -0.04);
-        tube.rotation.x = Math.PI / 2 - 0.3;
-        const warhead = addPart(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 12), accentMat));
-        warhead.position.set(0, 0.62, 0.52);
-        warhead.rotation.x = Math.PI / 2 - 0.3;
-        break;
-      }
-
-      default: {
-        const core = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.8), accentMat));
-        core.position.y = 0.3;
-        break;
-      }
-    }
-
-    markOwned(group, { materials: false });
+    markOwned(group);
     if (!this.isSoftwareGl) {
       this.pendingPowerUpRigs ||= [];
       this.pendingPowerUpRigs.push({ group, type });
@@ -5950,29 +4595,11 @@ export class ModelFactory extends TextureGenerator {
     return markOwned(group, { materials: false });
   }
 
-  /** Shared paint materials of the tow container, one per intel state (runtime tint, one model). */
-  getTowContainerPaint(intel) {
-    this.towContainerPaint ||= new Map();
-    if (!this.towContainerPaint.has(intel)) {
-      const hex = intel === 'real' ? 0xf59e0b : intel === 'decoy' ? 0xdc2626 : 0x94a3b8;
-      this.towContainerPaint.set(
-        intel,
-        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.45 })
-      );
-    }
-    return this.towContainerPaint.get(intel);
-  }
-
   /**
-   * Contract cargo: a short corrugated shipping container on a tow skid with a front tow eye.
-   * One model; `userData.setIntel(intel, ringOpacity)` swaps the shared paint material and
-   * the badge (unknown "?", real "★", decoy "✕").
+   * Contract cargo: TOW_CONTAINER from props.glb with runtime Prop_Painted tinting, ground ring, and floating badge.
    */
   createTowContainerMesh(code = 'A') {
     const group = new THREE.Group();
-    const steelMat = markMaterialOwned(
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.8 })
-    );
     const ringMat = markMaterialOwned(
       new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
     );
@@ -5981,27 +4608,16 @@ export class ModelFactory extends TextureGenerator {
     ring.position.y = 0.04;
     group.add(ring);
 
-    // Length runs along local +Z so the container trails the tank in its heading.
-    const skid = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 1.62), steelMat);
-    skid.position.y = 0.06;
-    group.add(skid);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.78, 1.5), this.getTowContainerPaint('unknown'));
-    body.position.y = 0.51;
-    body.castShadow = true;
-    group.add(body);
-    for (const zOff of [-0.45, -0.15, 0.15, 0.45]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.7, 0.05), steelMat);
-      rib.position.set(0, 0.51, zOff);
-      group.add(rib);
+    const bodyGroup = new THREE.Group();
+    if (!this.propModels?.apply(bodyGroup, 'TOW_CONTAINER', { paintHex: 0x94a3b8 })) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.78, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.45 })
+      );
+      m.position.y = 0.51;
+      bodyGroup.add(m);
     }
-    for (const zSide of [-0.76, 0.76]) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.82, 0.06), steelMat);
-      frame.position.set(0, 0.51, zSide);
-      group.add(frame);
-    }
-    const towEye = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 6, 12), steelMat);
-    towEye.position.set(0, 0.24, 0.84);
-    group.add(towEye);
+    group.add(bodyGroup);
 
     const spriteMat = markMaterialOwned(
       new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false })
@@ -6014,22 +4630,21 @@ export class ModelFactory extends TextureGenerator {
 
     let current = null;
     const badges = {
-      unknown: ['?', `CARGO ${code}`, '#94a3b8'],
-      real: ['★', `CARGO ${code}`, '#f59e0b'],
-      decoy: ['✕', 'DECOY', '#ef4444'],
+      unknown: ['?', `CARGO ${code}`, '#94a3b8', 0x94a3b8],
+      real: ['★', `CARGO ${code}`, '#f59e0b', 0xf59e0b],
+      decoy: ['✕', 'DECOY', '#ef4444', 0xdc2626],
     };
     group.userData.setIntel = (intel, ringOpacity = 0.85) => {
       ringMat.opacity = ringOpacity;
       if (intel === current) return;
       current = intel;
-      const [glyph, caption, hex] = badges[intel] || badges.unknown;
-      body.material = this.getTowContainerPaint(intel);
+      const [glyph, caption, hex, paintHex] = badges[intel] || badges.unknown;
+      this.propModels?.recolor(bodyGroup, { paintHex });
       ringMat.color.set(hex);
       spriteMat.map = this.getContractBadgeTexture(glyph, caption, hex);
       spriteMat.needsUpdate = true;
     };
     group.userData.setIntel('unknown');
-    // The paint materials are shared through getTowContainerPaint and freed with the factory.
     return markOwned(group, { materials: false });
   }
 
@@ -6062,11 +4677,7 @@ export class ModelFactory extends TextureGenerator {
     return markOwned(sprite, { geometries: false });
   }
 
-  /**
-   * Moored river barge for the contract delivery: a steel hull with a deck, hold coamings and
-   * a stern wheelhouse, laid along `barge.rotDeg` from its centre cell. Static, merged to a
-   * draw per material.
-   */
+  /** Moored river barge for contract delivery (CARGO_BARGE from props.glb). */
   createCargoBargeMesh(barge, gridToWorld) {
     const group = new THREE.Group();
     const center = gridToWorld(barge.row, barge.col);
@@ -6078,50 +4689,20 @@ export class ModelFactory extends TextureGenerator {
       center.z + (barge.offsetZ ?? 0) * TILE_SIZE
     );
     group.rotation.y = THREE.MathUtils.degToRad(barge.rotDeg ?? 0);
-    const hullMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.65, metalness: 0.5 }));
-    const stripeMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55, metalness: 0.35 }));
-    const deckMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9, metalness: 0.15 }));
-    const hatchMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.6, metalness: 0.45 }));
-    const cabinMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.2 }));
-    const glassMat = markMaterialOwned(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 }));
-    const add = (geo, mat, x, y, z) => {
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-    };
-    // Every layer below keeps its top and bottom faces at distinct heights (no coplanar faces, no z-fighting).
-    const hullTop = 0.42;
-    add(new THREE.BoxGeometry(width, 0.7, length), hullMat, 0, hullTop - 0.35, 0);
-    // Red boot stripe just above the waterline, slightly proud of the hull sides.
-    add(new THREE.BoxGeometry(width + 0.06, 0.14, length + 0.06), stripeMat, 0, 0.02, 0);
-    // Deck plate sits inside the gunwale, its top clearly above the hull top.
-    const deckTop = hullTop + 0.05;
-    add(new THREE.BoxGeometry(width - 0.34, 0.1, length - 0.34), deckMat, 0, deckTop - 0.05, 0);
-    // Gunwale rails along the four edges.
-    const rail = 0.15;
-    const railH = 0.22;
-    const railY = hullTop + railH / 2 - 0.02;
-    add(new THREE.BoxGeometry(rail, railH, length), hullMat, -(width - rail) / 2, railY, 0);
-    add(new THREE.BoxGeometry(rail, railH, length), hullMat, (width - rail) / 2, railY, 0);
-    add(new THREE.BoxGeometry(width - rail * 2, railH, rail), hullMat, 0, railY, -(length - rail) / 2);
-    add(new THREE.BoxGeometry(width - rail * 2, railH, rail), hullMat, 0, railY, (length - rail) / 2);
-    // Two cargo hatch covers with a red ridge.
-    for (const z of [-0.24, 0.08]) {
-      add(new THREE.BoxGeometry(width * 0.66, 0.26, length * 0.26), hatchMat, 0, deckTop + 0.12, z * length);
-      add(new THREE.BoxGeometry(0.12, 0.08, length * 0.27), stripeMat, 0, deckTop + 0.27, z * length);
+
+    const modelGroup = new THREE.Group();
+    if (this.propModels?.apply(modelGroup, 'CARGO_BARGE')) {
+      modelGroup.scale.set(width / 3.6, 1, length / 12);
+    } else {
+      const fallback = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 0.7, length),
+        new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.65, metalness: 0.5 })
+      );
+      fallback.position.y = 0.1;
+      modelGroup.add(fallback);
     }
-    // Stern wheelhouse: cabin, dark window band, overhanging roof and a mast.
-    const cabinZ = length * 0.38;
-    add(new THREE.BoxGeometry(width * 0.56, 0.8, 1.1), cabinMat, 0, deckTop + 0.39, cabinZ);
-    add(new THREE.BoxGeometry(width * 0.58, 0.2, 1.12), glassMat, 0, deckTop + 0.62, cabinZ);
-    add(new THREE.BoxGeometry(width * 0.64, 0.07, 1.28), hatchMat, 0, deckTop + 0.83, cabinZ);
-    add(new THREE.BoxGeometry(0.08, 0.7, 0.08), hullMat, 0, deckTop + 1.2, cabinZ + 0.2);
-    // Bollards at the bow.
-    for (const x of [-0.3, 0.3]) add(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 8), hullMat, x * width, deckTop + 0.1, -length * 0.44);
-    mergeStaticMeshes(group, { disposeSources: true });
-    return markOwned(group);
+    group.add(modelGroup);
+    return markOwned(group, { materials: false });
   }
 
   /**

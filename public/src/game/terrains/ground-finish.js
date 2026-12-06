@@ -8,6 +8,8 @@
  * Injects world-space micro-grain, tonal weathering, and roughness variation
  * into a Three.js `MeshStandardMaterial` used for the arena ground plane.
  */
+import { isLiteShading, liteShadingKey } from '../render/lite-shading.js';
+
 export function applyGroundSurfaceFinish(material, splatOptions = null) {
   if (!material || material.userData?.groundFinishApplied) return material;
   material.userData ||= {};
@@ -25,6 +27,8 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
   material.userData.groundFinishUniforms = uniforms;
 
   material.onBeforeCompile = (shader) => {
+    // Lite shading (Low preset): noise octaves become their mean, splat blending stays.
+    const lite = isLiteShading();
     shader.uniforms.uDetailStrength = uniforms.uDetailStrength;
     shader.uniforms.uSplatEnabled = uniforms.uSplatEnabled;
     shader.uniforms.uSplatAtlas = uniforms.uSplatAtlas;
@@ -97,10 +101,10 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
       float gsSplatSum = 0.0;
       if (uSplatEnabled > 0.5) {
         vec2 baseUv = vGroundWorld.xz / uArenaSpan + 0.5;
-        vec2 warp = vec2(
+        vec2 warp = ${lite ? 'vec2(0.0)' : `vec2(
           gsNoise(vGroundWorld.xz * 1.35) - 0.5,
           gsNoise(vGroundWorld.xz * 1.35 + 17.3) - 0.5
-        ) * (0.42 / uGridSize) * step(0.5, uDetailStrength);
+        ) * (0.42 / uGridSize) * step(0.5, uDetailStrength)`};
         vec2 splatUv = clamp(baseUv + warp, 0.001, 0.999);
         vec4 sA = texture2D(uSplatA, splatUv);
         vec4 sB = texture2D(uSplatB, splatUv);
@@ -164,9 +168,13 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
         diffuseColor.rgb = splatCol;
       }
 
+${lite ? `
+      float gsFine = 0.5;
+      float gsBroad = 0.5;
+      float gsMicro = 0.5;` : `
       float gsFine = gsNoise(vGroundWorld.xz * 7.5) * 0.55 + gsNoise(vGroundWorld.xz * 19.0) * 0.45;
       float gsBroad = gsNoise(vGroundWorld.xz * 0.85) * 0.6 + gsNoise(vGroundWorld.xz * 2.4 + 7.3) * 0.4;
-      float gsMicro = gsHash(floor(vGroundWorld.xz * 28.0));
+      float gsMicro = gsHash(floor(vGroundWorld.xz * 28.0));`}
       float gsTone = (gsFine - 0.5) * 0.11 + (gsBroad - 0.5) * 0.08 + (gsMicro - 0.5) * 0.04;
       diffuseColor.rgb *= (1.0 + gsTone * uDetailStrength);
     `
@@ -194,7 +202,7 @@ export function applyGroundSurfaceFinish(material, splatOptions = null) {
       );
   };
 
-  material.customProgramCacheKey = () => 'ground-surface-finish-v5';
+  material.customProgramCacheKey = () => `ground-surface-finish-v5-${liteShadingKey()}`;
   material.needsUpdate = true;
   return material;
 }

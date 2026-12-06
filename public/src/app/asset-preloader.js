@@ -36,6 +36,9 @@ const TERRAIN_MODEL_ASSETS = Object.freeze([
   './models/terrain/brick.glb',
   './models/terrain/concrete.glb',
   './models/terrain/buildings.glb',
+  './models/terrain/hq_bases.glb',
+  './models/terrain/props.glb',
+  './models/terrain/tactical.glb',
 ]);
 
 const PRIORITY_AUDIO_ASSETS = Object.freeze([

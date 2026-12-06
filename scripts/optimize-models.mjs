@@ -413,6 +413,8 @@ async function optimizeWorldGlb(filePath) {
   const encodeTextures = !NO_KTX2 && hasUncompressedTextures;
   const cap = WORLD_TEXTURE_CAP[path.basename(filePath)];
   const capped = cap ? await capTextures(doc, cap) : 0;
+  // NORMAL_CODEC=uastc: sharper relief, about 2x larger normal maps even with RDO + Zstd
+  const uastcNormals = NORMAL_CODEC === 'uastc';
 
   await doc.transform(
     dedup(),
@@ -430,17 +432,33 @@ async function optimizeWorldGlb(filePath) {
             enableDebug: false,
             imageDecoder,
           }),
-          ktx2({
-            slots: /^normalTexture$/,
-            isUASTC: false,
-            isNormalMap: true,
-            isPerceptual: false,
-            isSetKTX2SRGBTransferFunc: false,
-            qualityLevel: 255,
-            generateMipmap: true,
-            enableDebug: false,
-            imageDecoder,
-          }),
+          ktx2(
+            uastcNormals
+              ? {
+                  slots: /^normalTexture$/,
+                  isUASTC: true,
+                  // RDO + Zstd keep the size close to ETC1S; three's KTX2Loader decodes Zstd
+                  enableRDO: true,
+                  rdoQualityLevel: 1.5,
+                  needSupercompression: true,
+                  isNormalMap: true,
+                  isPerceptual: false,
+                  generateMipmap: true,
+                  enableDebug: false,
+                  imageDecoder,
+                }
+              : {
+                  slots: /^normalTexture$/,
+                  isUASTC: false,
+                  isNormalMap: true,
+                  isPerceptual: false,
+                  isSetKTX2SRGBTransferFunc: false,
+                  qualityLevel: 255,
+                  generateMipmap: true,
+                  enableDebug: false,
+                  imageDecoder,
+                }
+          ),
           ktx2({
             slots: /^(metallicRoughnessTexture|occlusionTexture)$/,
             isUASTC: false,
@@ -497,7 +515,11 @@ function collectWorldGlbs() {
     // Air support models, defense turrets, the player Radar R1-R5 attachment and the field
     // power-ups (exported straight from their build scripts, never through the tank pipeline)
     if (
-      (f.startsWith('air_') || f.startsWith('turret_') || f === 'player_radar.glb' || f === 'powerups.glb') &&
+      (f.startsWith('air_') ||
+        f.startsWith('turret_') ||
+        f === 'player_radar.glb' ||
+        f === 'powerups.glb' ||
+        f === 'garage_stage.glb') &&
       f.endsWith('.glb')
     ) {
       targets.push(path.join(OUT_DIR, f));
