@@ -408,7 +408,7 @@ export class CodexStage {
       e.codexTankRig = { root: crate, isCrate: true };
     } else if (item.category === 'DECORATIONS') {
       const group = new THREE.Group();
-      if (item.tacticalModelKey && e.modelFactory.useBlenderTactical && e.modelFactory.tacticalModels?.ready) {
+      if (item.tacticalModelKey && e.modelFactory.tacticalModels?.ready) {
         e.modelFactory.tacticalModels.apply(group, item.tacticalModelKey, {
           castShadow: false,
           receiveShadow: true,

@@ -23,6 +23,8 @@ export class HqModels {
         if (!node.isMesh || !node.geometry) return;
         const geo = node.geometry.clone();
         geo.applyMatrix4(node.matrixWorld);
+        // Every placed copy reuses this template: markOwned must never hand it to one tile
+        geo.userData.shared = true;
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         for (const m of mats) {
           if (m) {

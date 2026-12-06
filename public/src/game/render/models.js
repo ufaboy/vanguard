@@ -474,21 +474,22 @@ export class ModelFactory extends TextureGenerator {
         : Promise.resolve(false)
     );
     this.hqModels = options.hqModels || new HqModels(renderer);
+    // HQ bases, arena props and rail stock exist only as GLBs: they load on every renderer,
+    // software GL included (Draco and KTX2 decode on the CPU).
     this.hqModelsPromise = options.hqModelsPromise ?? (
-      !headless && !isSoftwareGl
+      !headless
         ? this.loadTileModels(this.hqModels)
         : Promise.resolve(false)
     );
     this.propModels = options.propModels || new PropModels(renderer);
     this.propModelsPromise = options.propModelsPromise ?? (
-      !headless && !isSoftwareGl
+      !headless
         ? this.loadTileModels(this.propModels)
         : Promise.resolve(false)
     );
     this.tacticalModels = options.tacticalModels || new TacticalModels(renderer);
-    this.useBlenderTactical = options.useBlenderTactical ?? !isSoftwareGl;
     this.tacticalModelsPromise = options.tacticalModelsPromise ?? (
-      !headless && this.useBlenderTactical
+      !headless
         ? this.loadTileModels(this.tacticalModels)
         : Promise.resolve(false)
     );
@@ -634,18 +635,17 @@ export class ModelFactory extends TextureGenerator {
 
   /** Resolves once the player GLB, brick and concrete models, requested enemy GLBs, and optional sector landmarks settle. */
   waitForModels(enemyClasses = [], options = {}) {
-    if (this.isSoftwareGl) return Promise.resolve();
-    const tasks = [
+    // HQ bases, arena props and rail stock exist only as GLBs, so every renderer waits for them.
+    const tasks = [this.hqModelsPromise, this.propModelsPromise, this.tacticalModelsPromise];
+    if (this.isSoftwareGl) return Promise.all(tasks);
+    tasks.push(
       this.playerGlbPromise,
       this.playerRadarGlbPromise,
       this.brickModelsPromise,
       this.concreteModelsPromise,
       this.buildingModelsPromise,
-      this.hqModelsPromise,
-      this.propModelsPromise,
-      this.tacticalModelsPromise,
       this.ensureEnemyModels(enemyClasses),
-    ];
+    );
     // `options.landmarks`: the sector's landmark kinds (only their GLB packs load), or true for every pack.
     const landmarkKinds = Array.isArray(options.landmarks) ? options.landmarks : options.landmarks ? undefined : [];
     if (landmarkKinds?.length !== 0 && this.landmarkModels?.ensureLoaded) {
@@ -1648,14 +1648,7 @@ export class ModelFactory extends TextureGenerator {
 
   createLandMineMesh() {
     const group = new THREE.Group();
-    if (!this.propModels?.apply(group, 'LAND_MINE')) {
-      const placeholder = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.42, 0.48, 0.14, 10),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.75 })
-      );
-      placeholder.position.y = 0.07;
-      group.add(placeholder);
-    }
+    this.propModels?.apply(group, 'LAND_MINE');
 
     const ringGeo = new THREE.RingGeometry(0.68, 0.78, 22);
     ringGeo.rotateX(-Math.PI / 2);
@@ -1716,16 +1709,7 @@ export class ModelFactory extends TextureGenerator {
 
   createCommandBaseBlock() {
     const group = new THREE.Group();
-    if (!this.hqModels?.apply(group, 'PLAYER_HQ')) {
-      const placeholder = new THREE.Mesh(
-        this.sharedGeometry('BoxGeometry', TILE_SIZE * 2 - 0.1, 1.1, TILE_SIZE - 0.1),
-        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
-      );
-      placeholder.position.y = 0.55;
-      placeholder.castShadow = true;
-      placeholder.receiveShadow = true;
-      group.add(placeholder);
-    }
+    this.hqModels?.apply(group, 'PLAYER_HQ');
 
     const repairGeo = new THREE.CircleGeometry(7.0, 64);
     repairGeo.rotateX(-Math.PI / 2);
@@ -1738,16 +1722,7 @@ export class ModelFactory extends TextureGenerator {
 
   createEnemyBaseBlock() {
     const group = new THREE.Group();
-    if (!this.hqModels?.apply(group, 'ENEMY_HQ')) {
-      const placeholder = new THREE.Mesh(
-        this.sharedGeometry('BoxGeometry', TILE_SIZE * 2 - 0.1, 2.2, TILE_SIZE * 2 - 0.1),
-        new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.85 })
-      );
-      placeholder.position.y = 1.1;
-      placeholder.castShadow = true;
-      placeholder.receiveShadow = true;
-      group.add(placeholder);
-    }
+    this.hqModels?.apply(group, 'ENEMY_HQ');
     const crystalGroup = new THREE.Group();
     if (this.hqModels?.apply(crystalGroup, 'ENEMY_HQ_CRYSTAL', { castShadow: false, receiveShadow: false })) {
       const crystalY = 2.75;
@@ -1797,14 +1772,7 @@ export class ModelFactory extends TextureGenerator {
         : kind === 'industrial'
           ? 'RUBBLE_INDUSTRIAL'
           : 'RUBBLE_HOUSE1';
-    if (!this.propModels?.apply(group, key)) {
-      const fallback = new THREE.Mesh(
-        this.sharedGeometry('BoxGeometry', 1.4, 0.25, 1.4),
-        new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.9 })
-      );
-      fallback.position.y = 0.125;
-      group.add(fallback);
-    }
+    this.propModels?.apply(group, key);
     return markOwned(group, { geometries: false, materials: false });
   }
 
@@ -1875,15 +1843,7 @@ export class ModelFactory extends TextureGenerator {
       crate.position.set(i % 2 ? 0.49 : -0.49, 0, i < 2 ? 0.49 : -0.49);
       crate.scale.setScalar(0.95);
       const key = i < 2 ? 'CRATE_LOW' : 'CRATE_TALL';
-      if (!this.propModels?.apply(crate, key)) {
-        const h = i < 2 ? 0.9 : 1.25;
-        const m = new THREE.Mesh(
-          this.sharedGeometry('BoxGeometry', 0.87, h, 0.87),
-          new THREE.MeshStandardMaterial({ color: 0x6e4b2c, roughness: 0.94 })
-        );
-        m.position.y = h / 2;
-        crate.add(m);
-      }
+      this.propModels?.apply(crate, key);
       group.add(crate);
     }
     return group;
@@ -1943,6 +1903,7 @@ export class ModelFactory extends TextureGenerator {
     let geometry = this.geometryCache.get(key);
     if (!geometry) {
       geometry = new THREE[kind](...args);
+      geometry.userData.shared = true;
       this.geometryCache.set(key, geometry);
     }
     return geometry;
@@ -2144,14 +2105,7 @@ export class ModelFactory extends TextureGenerator {
       tree.position.set(px, 0, pz);
       tree.rotation.y = Math.random() * Math.PI * 2;
       tree.scale.setScalar(s);
-      if (!this.propModels?.apply(tree, key)) {
-        const m = new THREE.Mesh(
-          this.sharedGeometry('ConeGeometry', 0.55, 1.5, 7),
-          new THREE.MeshStandardMaterial({ color: 0x2f6b3b, roughness: 0.85 })
-        );
-        m.position.y = 0.75;
-        tree.add(m);
-      }
+      this.propModels?.apply(tree, key);
       group.add(tree);
     }
 
@@ -3049,28 +3003,14 @@ export class ModelFactory extends TextureGenerator {
 
   createHedgehogBlock() {
     const group = new THREE.Group();
-    if (!this.propModels?.apply(group, 'HEDGEHOG')) {
-      const m = new THREE.Mesh(
-        this.sharedGeometry('BoxGeometry', 1.2, 1.1, 1.2),
-        new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.56, metalness: 0.82 })
-      );
-      m.position.y = 0.55;
-      group.add(m);
-    }
+    this.propModels?.apply(group, 'HEDGEHOG');
     group.userData.batchTile = true;
     return markOwned(group, { materials: false });
   }
 
   createBarrelBlock() {
     const group = new THREE.Group();
-    if (!this.propModels?.apply(group, 'BARREL', { paintHex: 0xdc2626 })) {
-      const m = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.35, 0.35, 0.7, 10),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.55 })
-      );
-      m.position.y = 0.35;
-      group.add(m);
-    }
+    this.propModels?.apply(group, 'BARREL', { paintHex: 0xdc2626 });
     group.userData.batchTile = true;
     return markOwned(group, { materials: false });
   }
@@ -4080,14 +4020,7 @@ export class ModelFactory extends TextureGenerator {
   /** Destructible steel pressurized water tower structure. */
   createWaterTowerBlock() {
     const group = new THREE.Group();
-    if (!this.propModels?.apply(group, 'WATER_TOWER')) {
-      const m = new THREE.Mesh(
-        this.sharedGeometry('CylinderGeometry', 0.64, 0.64, 2.4, 12),
-        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.55, metalness: 0.5 })
-      );
-      m.position.y = 1.2;
-      group.add(m);
-    }
+    this.propModels?.apply(group, 'WATER_TOWER');
     group.userData.batchTile = true;
     return markOwned(group, { materials: false });
   }
@@ -4609,14 +4542,7 @@ export class ModelFactory extends TextureGenerator {
     group.add(ring);
 
     const bodyGroup = new THREE.Group();
-    if (!this.propModels?.apply(bodyGroup, 'TOW_CONTAINER', { paintHex: 0x94a3b8 })) {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 0.78, 1.5),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.45 })
-      );
-      m.position.y = 0.51;
-      bodyGroup.add(m);
-    }
+    this.propModels?.apply(bodyGroup, 'TOW_CONTAINER', { paintHex: 0x94a3b8 });
     group.add(bodyGroup);
 
     const spriteMat = markMaterialOwned(
@@ -4691,16 +4617,8 @@ export class ModelFactory extends TextureGenerator {
     group.rotation.y = THREE.MathUtils.degToRad(barge.rotDeg ?? 0);
 
     const modelGroup = new THREE.Group();
-    if (this.propModels?.apply(modelGroup, 'CARGO_BARGE')) {
-      modelGroup.scale.set(width / 3.6, 1, length / 12);
-    } else {
-      const fallback = new THREE.Mesh(
-        new THREE.BoxGeometry(width, 0.7, length),
-        new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.65, metalness: 0.5 })
-      );
-      fallback.position.y = 0.1;
-      modelGroup.add(fallback);
-    }
+    this.propModels?.apply(modelGroup, 'CARGO_BARGE');
+    modelGroup.scale.set(width / 3.6, 1, length / 12);
     group.add(modelGroup);
     return markOwned(group, { materials: false });
   }
