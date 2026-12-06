@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.0.1",
+    "version": "5.0.1",
+    "label": "v5.0.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-06",
+    "tag": "COMBAT",
+    "title": "Realistic Player ATGM Seeker Lock Loss at Close Range",
+    "paragraphs": [
+      "Player ATGM missiles now enforce a forward seeker cone and post-acquisition turn limit, dropping lock on overshoot or close-range misses instead of endlessly orbiting enemy tanks.",
+      "After losing guidance lock, the missile smoothly descends to impact altitude and flies ballistically into whatever lies ahead."
+    ]
+  },
+  {
     "id": "v5.0.0",
     "version": "5.0.0",
     "label": "v5.0.0",

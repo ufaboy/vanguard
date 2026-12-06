@@ -100,17 +100,22 @@ function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle) {
 /** Computes lofted cruise altitude (above 2-story buildings) and terminal climb/dive for player missiles. */
 function updatePlayerMissileAltitude(p, targetX, targetZ, hasTarget, dt, targetY = MISSILE_IMPACT_Y) {
   const prevY = p.flightY ?? 1.35;
-  const climbT = Math.min(1, (p.traveled || 0) / MISSILE_CLIMB_DIST);
-  const climbSmooth = climbT * climbT * (3 - 2 * climbT);
-  const cruiseAlt = targetY > MISSILE_CRUISE_Y ? targetY : MISSILE_CRUISE_Y;
-  let desiredY = 1.35 + (cruiseAlt - 1.35) * climbSmooth;
+  let desiredY;
+  if (p.guidanceLost) {
+    desiredY = MISSILE_IMPACT_Y;
+  } else {
+    const climbT = Math.min(1, (p.traveled || 0) / MISSILE_CLIMB_DIST);
+    const climbSmooth = climbT * climbT * (3 - 2 * climbT);
+    const cruiseAlt = targetY > MISSILE_CRUISE_Y ? targetY : MISSILE_CRUISE_Y;
+    desiredY = 1.35 + (cruiseAlt - 1.35) * climbSmooth;
 
-  if (hasTarget && climbT >= 0.35) {
-    const dist = Math.hypot(targetX - p.x, targetZ - p.z);
-    if (dist < MISSILE_DIVE_DIST) {
-      const diveT = Math.max(0, Math.min(1, (MISSILE_DIVE_DIST - dist) / (MISSILE_DIVE_DIST - 0.65)));
-      const diveSmooth = diveT * diveT;
-      desiredY = desiredY + (targetY - desiredY) * diveSmooth;
+    if (hasTarget && climbT >= 0.35) {
+      const dist = Math.hypot(targetX - p.x, targetZ - p.z);
+      if (dist < MISSILE_DIVE_DIST) {
+        const diveT = Math.max(0, Math.min(1, (MISSILE_DIVE_DIST - dist) / (MISSILE_DIVE_DIST - 0.65)));
+        const diveSmooth = diveT * diveT;
+        desiredY = desiredY + (targetY - desiredY) * diveSmooth;
+      }
     }
   }
 
@@ -136,6 +141,8 @@ function wallEntryPoint(engine, cell, p) {
 }
 
 const HOMING_SEEKER_HALF_ANGLE = Math.PI * 0.55;
+const PLAYER_ATGM_CLOSE_SEEKER_DIST = 5.5;
+const PLAYER_ATGM_MAX_POST_ACQUIRE_TURN = Math.PI * 1.15;
 
 /**
  * Steers a homing missile toward `(tx, tz)` while the target remains within its
@@ -627,6 +634,7 @@ export class ProjectilesController {
         if (p.fromPlayer && !p.trainFaction) {
           if (
             !p.jammedTarget &&
+            !p.guidanceLost &&
             isPointWithinJammerRadius(
               p.x,
               p.z,
@@ -668,6 +676,9 @@ export class ProjectilesController {
               engine.spawnSparks?.(p.x, fy, p.z, 0xfbbf24, 2);
               engine.fx?.damageSmoke?.(p.x, fy, p.z);
             }
+          } else if (p.guidanceLost) {
+            hasMissileTarget = false;
+            detonateAtFallback = false;
           } else if (engine.hardMode) {
             const guidance = resolveHardModeMissileGuidance(p, {
               enemies: engine.enemies,
@@ -738,19 +749,41 @@ export class ProjectilesController {
           p._detonateAtFallbackPoint = detonateAtFallback;
           p._fallbackTargetX = missileTargetX;
           p._fallbackTargetZ = missileTargetZ;
-          if (!p.jammedTarget) {
+          if (!p.jammedTarget && !p.guidanceLost && hasMissileTarget) {
             const curAngle = Math.atan2(p.vx, p.vz);
             const rawAngle = Math.atan2(missileTargetX - p.x, missileTargetZ - p.z);
-            const targetAngle = avoidLandmarkHeading(engine, p.x, p.z, curAngle, rawAngle);
-            const turnRate = targetAngle !== rawAngle ? MISSILE.TURN_RATE * 1.35 : MISSILE.TURN_RATE;
-            const nextAngle = engine.lerpAngle(
-              curAngle,
-              targetAngle,
-              turnRate * dt
-            );
-            p.vx = Math.sin(nextAngle) * p.speed;
-            p.vz = Math.cos(nextAngle) * p.speed;
-            p.mesh.rotation.y = nextAngle;
+            const rawDiff = Math.atan2(Math.sin(rawAngle - curAngle), Math.cos(rawAngle - curAngle));
+            const absRawDiff = Math.abs(rawDiff);
+            const distToTarget = Math.hypot(missileTargetX - p.x, missileTargetZ - p.z);
+            if (absRawDiff <= HOMING_SEEKER_HALF_ANGLE) {
+              p._seekerAcquired = true;
+            }
+            const lostByOvershoot =
+              absRawDiff > HOMING_SEEKER_HALF_ANGLE &&
+              (p._seekerAcquired || distToTarget <= PLAYER_ATGM_CLOSE_SEEKER_DIST);
+            if (lostByOvershoot || (p._postAcquireTurnRad || 0) >= PLAYER_ATGM_MAX_POST_ACQUIRE_TURN) {
+              p.guidanceLost = true;
+              p.targetHelicopter = null;
+              p.targetEnemy = null;
+              p.targetBase = false;
+              p._detonateAtFallbackPoint = false;
+              hasMissileTarget = false;
+            } else {
+              const targetAngle = avoidLandmarkHeading(engine, p.x, p.z, curAngle, rawAngle);
+              const turnRate = targetAngle !== rawAngle ? MISSILE.TURN_RATE * 1.35 : MISSILE.TURN_RATE;
+              const nextAngle = engine.lerpAngle(
+                curAngle,
+                targetAngle,
+                turnRate * dt
+              );
+              if (p._seekerAcquired) {
+                const stepTurn = Math.atan2(Math.sin(nextAngle - curAngle), Math.cos(nextAngle - curAngle));
+                p._postAcquireTurnRad = (p._postAcquireTurnRad || 0) + Math.abs(stepTurn);
+              }
+              p.vx = Math.sin(nextAngle) * p.speed;
+              p.vz = Math.cos(nextAngle) * p.speed;
+              p.mesh.rotation.y = nextAngle;
+            }
           }
         } else if (
           p.trainFaction === 'ally' &&
@@ -991,8 +1024,9 @@ export class ProjectilesController {
         !p.trainFaction &&
         p.isMissile &&
         (flightY > 2.2 ||
-          (p.traveled || 0) < MISSILE_CLIMB_DIST ||
-          (!p.jammedTarget && Boolean(p.targetHelicopter || p.targetEnemy || p.targetBase)));
+          (!p.guidanceLost &&
+            ((p.traveled || 0) < MISSILE_CLIMB_DIST ||
+              (!p.jammedTarget && Boolean(p.targetHelicopter || p.targetEnemy || p.targetBase)))));
       if (cell?.type === TileType.BOXES && !playerMissileAloft) {
         if (p.isMissile) engine.detonateMissile(p);
         engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer);
