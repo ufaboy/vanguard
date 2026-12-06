@@ -1,5 +1,6 @@
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { applyGroundSurfaceFinish } from '../terrains/ground-finish.js';
+import { setLiteShading } from '../render/lite-shading.js';
 import { createGroundSplatAtlas, GroundSplatMap } from '../terrains/ground-splat.js';
 import { normalizeComponentDamage, effectiveUpgradeTiers } from '../../sim/component-damage.js';
 import { createBattleMedalTracker } from '../../sim/medals.js';
@@ -69,12 +70,38 @@ import { t } from '../../i18n/index.js';
 /** Upper bound for the loading-screen shader warmup; past it the mission starts anyway. */
 const SCENE_PREWARM_TIMEOUT_MS = 12000;
 
-/** Graphics quality presets. Pixel ratio, shadows, IBL and particle budget apply immediately. */
+/**
+ * Graphics quality presets. Pixel ratio, shadows, IBL, lite shading and particle budget apply
+ * immediately. Low is the tablet / weak-GPU preset: besides dropping shadows and IBL it compiles
+ * the decorative surface finishes without their noise (`liteShading`), drops the rim light and
+ * lowers the 3D render resolution while frames run late (`dynamicResolution`).
+ */
 export const QUALITY_PRESETS = Object.freeze({
-  low: { label: 'Low', pixelRatio: 1, shadows: false, fx: 0.45, antialias: false, physicalWater: false, envLighting: false },
+  low: {
+    label: 'Low', pixelRatio: 1, shadows: false, fx: 0.45, antialias: false, physicalWater: false, envLighting: false,
+    liteShading: true, dynamicResolution: true,
+  },
   medium: { label: 'Medium', pixelRatio: 1.5, shadows: true, shadowMapSize: 1024, fx: 0.8, antialias: true, physicalWater: false, envLighting: true },
   high: { label: 'High', pixelRatio: 2, shadows: true, shadowMapSize: 2048, fx: 1, antialias: true, physicalWater: true, envLighting: true },
 });
+/**
+ * Dynamic resolution (presets with `dynamicResolution`): every WINDOW_SEC the average frame time is
+ * compared with the frame-rate target. Late frames lower the 3D render scale by STEP_DOWN (down to
+ * MIN_SCALE); after GOOD_WINDOWS on-time windows it rises by STEP_UP. If a step down does not speed
+ * frames up, the bottleneck is not the GPU fill rate and the scale is restored and left alone.
+ * The HUD is DOM and stays sharp.
+ */
+const DYNAMIC_RESOLUTION = Object.freeze({
+  WINDOW_SEC: 1.5,
+  MIN_SCALE: 0.6,
+  STEP_DOWN: 0.1,
+  STEP_UP: 0.05,
+  GOOD_WINDOWS: 3,
+  LATE_FACTOR: 1.2,
+  ON_TIME_FACTOR: 1.08,
+  NO_GAIN_RATIO: 0.95,
+});
+
 /** Half-amplitude (radians) of the KAMIKAZE zigzag during its final charge. */
 
 export class TankGameEngine {
@@ -438,6 +465,10 @@ export class TankGameEngine {
   startSector(sectorIdx) {
     this.fpsSampleFrames = 0;
     this.fpsSampleSec = 0;
+    // A new map may load the GPU differently: re-measure, but start from the scale that fit last time.
+    const keptScale = this.resolutionScale ?? 1;
+    this.resetDynamicResolution();
+    this.resolutionScale = keptScale;
     this.profileSave.startSector(sectorIdx);
   }
 
@@ -568,23 +599,97 @@ export class TankGameEngine {
     if (QUALITY_PRESETS[this.quality]?.envLighting) this.scene.environment = this._getBattlefieldEnvTexture();
   }
 
+  /** Applies the preset pixel ratio times the dynamic resolution scale. */
+  applyPixelRatio() {
+    const preset = QUALITY_PRESETS[this.quality];
+    const base = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
+    const scale = preset.dynamicResolution && !this.isSoftwareGl ? this.resolutionScale : 1;
+    const pixelRatio = base * scale;
+    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
+  }
+
+  /** Starts dynamic resolution over at full scale (new preset or new mission). */
+  resetDynamicResolution() {
+    this.resolutionScale = 1;
+    this.dynamicResolution = { sec: 0, frames: 0, good: 0, lastMs: 0, lastStep: null, prevScale: 1, ceiling: 1, frozen: false };
+  }
+
+  /** Feeds one presented frame into dynamic resolution (see DYNAMIC_RESOLUTION). */
+  updateDynamicResolution(rawDelta) {
+    if (this.isSoftwareGl || !QUALITY_PRESETS[this.quality]?.dynamicResolution) return;
+    const dr = this.dynamicResolution;
+    if (!dr || dr.frozen || !(rawDelta > 0) || rawDelta > 0.25) return;
+    dr.sec += rawDelta;
+    dr.frames += 1;
+    if (dr.sec < DYNAMIC_RESOLUTION.WINDOW_SEC) return;
+    const frameMs = (dr.sec / dr.frames) * 1000;
+    dr.sec = 0;
+    dr.frames = 0;
+    const targetMs = 1000 / (this.fpsCap > 0 ? Math.min(this.fpsCap, 60) : 60);
+    const scale = this.resolutionScale;
+    let next = scale;
+    if (frameMs > targetMs * DYNAMIC_RESOLUTION.LATE_FACTOR) {
+      dr.good = 0;
+      if (dr.lastStep === 'down' && frameMs > dr.lastMs * DYNAMIC_RESOLUTION.NO_GAIN_RATIO) {
+        // Fewer pixels did not help: the frame is CPU- or vertex-bound. Keep the sharper image.
+        next = dr.prevScale;
+        dr.frozen = true;
+      } else if (dr.lastStep === 'up') {
+        // The last step up made frames late again: settle one step below it for this mission.
+        next = dr.prevScale;
+        dr.ceiling = dr.prevScale;
+        dr.lastStep = null;
+      } else if (scale > DYNAMIC_RESOLUTION.MIN_SCALE) {
+        next = Math.max(DYNAMIC_RESOLUTION.MIN_SCALE, scale - DYNAMIC_RESOLUTION.STEP_DOWN);
+        dr.lastStep = 'down';
+      }
+    } else if (frameMs < targetMs * DYNAMIC_RESOLUTION.ON_TIME_FACTOR && scale < dr.ceiling) {
+      dr.good += 1;
+      dr.lastStep = null;
+      if (dr.good >= DYNAMIC_RESOLUTION.GOOD_WINDOWS) {
+        dr.good = 0;
+        next = Math.min(dr.ceiling, scale + DYNAMIC_RESOLUTION.STEP_UP);
+        dr.lastStep = 'up';
+      }
+    } else {
+      dr.lastStep = null;
+    }
+    dr.lastMs = frameMs;
+    if (next !== scale) {
+      dr.prevScale = scale;
+      this.resolutionScale = Math.round(next * 100) / 100;
+      this.applyPixelRatio();
+    }
+  }
+
   applyQuality() {
     const preset = QUALITY_PRESETS[this.quality];
-    const pixelRatio = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
-    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
+    this.resetDynamicResolution();
+    this.applyPixelRatio();
 
+    let recompile = false;
     const shadows = !this.isSoftwareGl && preset.shadows;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
-      this.keyLight.castShadow = shadows;
+      recompile = true;
+    }
+    if (this.keyLight) this.keyLight.castShadow = shadows;
+
+    // Lite shading: decorative finishes compile without noise; the rim light goes too (one fewer
+    // directional light evaluated per pixel), the hemisphere fill makes up for it.
+    const lite = this.isSoftwareGl || Boolean(preset.liteShading);
+    if (setLiteShading(lite)) recompile = true;
+    if (this.rimLight && this.rimLight.visible === lite) {
+      this.rimLight.visible = !lite;
+      recompile = true;
+    }
+    if (recompile) {
       this.scene.traverse((node) => {
         if (!node.material) return;
         (Array.isArray(node.material) ? node.material : [node.material]).forEach((m) => {
           m.needsUpdate = true;
         });
       });
-    } else if (this.keyLight) {
-      this.keyLight.castShadow = shadows;
     }
 
     // The shadow camera spans the whole arena: 1024 px leaves ~11 texels per tile, 2048 px sharpens
@@ -599,7 +704,7 @@ export class TankGameEngine {
 
     const useEnv = Boolean(preset.envLighting);
     this.scene.environment = useEnv ? this._getBattlefieldEnvTexture() : null;
-    if (this.hemiLight) this.hemiLight.intensity = useEnv ? 0.78 : 1.15;
+    if (this.hemiLight) this.hemiLight.intensity = useEnv ? 0.78 : lite ? 1.25 : 1.15;
     if (this.explosionLight) this.explosionLight.visible = useEnv;
 
     const fxScale = this.isSoftwareGl ? Math.min(0.55, preset.fx) : preset.fx;
@@ -848,9 +953,9 @@ export class TankGameEngine {
     this.keyLight.shadow.normalBias = 0.02;
     this.scene.add(this.keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
-    rimLight.position.set(-38, 30, -34);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+    this.rimLight.position.set(-38, 30, -34);
+    this.scene.add(this.rimLight);
 
     this.explosionLight = new THREE.PointLight(0xf97316, 0, 20, 2);
     this.explosionLight.position.set(0, 2.5, 0);
@@ -1446,6 +1551,7 @@ export class TankGameEngine {
           t0 = perf ? performance.now() : 0;
           this.renderer.render(this.scene, this.getActiveCamera());
           if (perf) perf.recordPhase('render', performance.now() - t0);
+          if (this.status === GameStatus.PLAYING) this.updateDynamicResolution(rawDelta);
 
           // Skip long gaps (hidden tab, debugger) so they don't drag the average down.
           if (this.status === GameStatus.PLAYING && rawDelta > 0 && rawDelta < 1) {

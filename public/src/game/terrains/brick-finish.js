@@ -1,7 +1,11 @@
+import { isLiteShading, liteShadingKey } from '../render/lite-shading.js';
+
 /** Spatial clay and weathering variation shared by both brick render paths. */
 export function applyBrickFinish(material, hp = 4) {
   const damage = (4 - Math.max(0, Math.min(4, Math.ceil(hp)))) / 4;
   material.onBeforeCompile = shader => {
+    // Lite shading (Low preset): clay and weather noise become their mean.
+    const lite = isLiteShading();
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `
       #include <common>
       varying vec3 vBrickWorld;
@@ -35,8 +39,8 @@ export function applyBrickFinish(material, hp = 4) {
       // Warm fired clay and muted aged clay. No pale deposits: they read as white blotches.
       // Keep surviving masonry stable between hits. The atlas identifies broken faces.
       vec3 finishPosition = vBrickWorld;
-      float kiln = brickNoise(finishPosition * vec3(1.8, 5.0, 1.8));
-      float weather = brickNoise(finishPosition * vec3(0.65, 1.1, 0.65) + 17.0);
+      float kiln = ${lite ? '0.5' : 'brickNoise(finishPosition * vec3(1.8, 5.0, 1.8))'};
+      float weather = ${lite ? '0.5' : 'brickNoise(finishPosition * vec3(0.65, 1.1, 0.65) + 17.0)'};
       vec3 clayTint = mix(vec3(0.74, 0.68, 0.64), vec3(1.10, 1.03, 0.94), kiln);
       diffuseColor.rgb *= clayTint;
       float damp = (1.0 - smoothstep(0.04, 0.65, vBrickWorld.y)) * (0.06 + weather * 0.13);
@@ -49,7 +53,7 @@ export function applyBrickFinish(material, hp = 4) {
       }
     `);
   };
-  material.customProgramCacheKey = () => `brick-finish-v4-${damage}`;
+  material.customProgramCacheKey = () => `brick-finish-v4-${damage}-${liteShadingKey()}`;
   material.roughness = Math.min(1, material.roughness + damage * 0.12);
   material.needsUpdate = true;
   return material;

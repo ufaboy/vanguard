@@ -6,6 +6,8 @@
  * roughness breakup.
  */
 
+import { isLiteShading, liteShadingKey } from './lite-shading.js';
+
 export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
   if (!material || material.userData?.propFinishApplied || material.roughnessMap) {
     return material;
@@ -18,6 +20,8 @@ export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
   const colorGrain = material.map ? 0 : 0.1 * s;
 
   material.onBeforeCompile = (shader) => {
+    // Lite shading (Low preset): the grain averages out to the plain material, so skip it.
+    if (isLiteShading()) return;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -76,7 +80,7 @@ export function applyPropMicroFinish(material, { strength = 1.0 } = {}) {
       );
   };
 
-  material.customProgramCacheKey = () => `prop-micro-finish-v2-${s.toFixed(2)}-${colorGrain.toFixed(3)}`;
+  material.customProgramCacheKey = () => `prop-micro-finish-v2-${s.toFixed(2)}-${colorGrain.toFixed(3)}-${liteShadingKey()}`;
   material.needsUpdate = true;
   return material;
 }
