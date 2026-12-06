@@ -90,6 +90,10 @@ export const QUALITY_PRESETS = Object.freeze({
  * MIN_SCALE); after GOOD_WINDOWS on-time windows it rises by STEP_UP. If a step down does not speed
  * frames up, the bottleneck is not the GPU fill rate and the scale is restored and left alone.
  * The HUD is DOM and stays sharp.
+ *
+ * Resizing the canvas clears it, so a new scale is applied at the start of the next frame, right
+ * before it is drawn (resizing after the draw presents a black frame). The window after a change
+ * is discarded: it contains the buffer reallocation, not the steady frame time.
  */
 const DYNAMIC_RESOLUTION = Object.freeze({
   WINDOW_SEC: 1.5,
@@ -624,7 +628,8 @@ export class TankGameEngine {
   /** Starts dynamic resolution over at full scale (new preset or new mission). */
   resetDynamicResolution() {
     this.resolutionScale = 1;
-    this.dynamicResolution = { sec: 0, frames: 0, good: 0, lastMs: 0, lastStep: null, prevScale: 1, ceiling: 1, frozen: false };
+    this.dynamicResolution = { sec: 0, frames: 0, good: 0, lastMs: 0, lastStep: null, prevScale: 1, ceiling: 1, frozen: false, settle: false };
+    this.pixelRatioDirty = false;
   }
 
   /** Feeds one presented frame into dynamic resolution (see DYNAMIC_RESOLUTION). */
@@ -638,6 +643,10 @@ export class TankGameEngine {
     const frameMs = (dr.sec / dr.frames) * 1000;
     dr.sec = 0;
     dr.frames = 0;
+    if (dr.settle) {
+      dr.settle = false;
+      return;
+    }
     const targetMs = 1000 / (this.fpsCap > 0 ? Math.min(this.fpsCap, 60) : 60);
     const scale = this.resolutionScale;
     let next = scale;
@@ -670,8 +679,9 @@ export class TankGameEngine {
     dr.lastMs = frameMs;
     if (next !== scale) {
       dr.prevScale = scale;
+      dr.settle = true;
       this.resolutionScale = Math.round(next * 100) / 100;
-      this.applyPixelRatio();
+      this.pixelRatioDirty = true;
     }
   }
 
@@ -1567,6 +1577,11 @@ export class TankGameEngine {
           if (perf) perf.recordPhase('tileBatcher', performance.now() - t0);
 
           t0 = perf ? performance.now() : 0;
+          if (this.pixelRatioDirty) {
+            // Resize right before drawing: the resize clears the canvas (see DYNAMIC_RESOLUTION).
+            this.pixelRatioDirty = false;
+            this.applyPixelRatio();
+          }
           this.renderer.render(this.scene, this.getActiveCamera());
           if (perf) perf.recordPhase('render', performance.now() - t0);
           if (this.status === GameStatus.PLAYING) this.updateDynamicResolution(rawDelta);
