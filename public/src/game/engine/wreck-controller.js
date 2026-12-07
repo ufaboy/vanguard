@@ -162,7 +162,7 @@ export class WreckController {
 
     const cellPos = engine.worldToGrid?.(x, z);
     const cell = cellPos ? engine.grid?.[cellPos.row]?.[cellPos.col] : null;
-    if (cell?.type === TileType.WATER) return null;
+    if (cell?.type === TileType.DEEP_WATER) return null;
 
     const variant = getWreckVariant(enemyClass, isBoss);
     const resolvedScale = scale ?? getWreckScale(enemyClass, isBoss);

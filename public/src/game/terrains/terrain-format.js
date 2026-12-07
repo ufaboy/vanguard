@@ -9,7 +9,7 @@ import { TileType } from './surfaces.js';
 const SURFACE_NAME_TO_TILE = Object.freeze({
   ground: TileType.GROUND,
   road: TileType.ROAD,
-  water: TileType.WATER,
+  deep_water: TileType.DEEP_WATER,
   ice: TileType.ICE,
   sand: TileType.SAND,
   stone: TileType.STONE,

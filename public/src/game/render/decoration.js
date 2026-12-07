@@ -24,8 +24,8 @@ const DECORATION_LANDMARKS = Object.freeze([
   'label',
   'helipad',
   'hazard_zone',
-  'chevron',
   'drain_grate',
+  'shallow_water',
 ]);
 const has = (catalog, key) => Object.hasOwn(catalog, key);
 const fail = message => { throw new Error(`Invalid decoration: ${message}`); };

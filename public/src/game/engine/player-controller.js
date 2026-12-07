@@ -571,7 +571,7 @@ export class PlayerController {
       rammerX: engine.playerX,
       rammerZ: engine.playerZ,
     });
-    engine.onWater = currentCell?.type === TileType.WATER;
+    engine.onWater = currentCell?.type === TileType.DEEP_WATER;
     engine.onIce = !canHover && !allTerrain && currentCell?.type === TileType.ICE;
     engine.onSand = !canHover && !allTerrain && (currentCell?.type === TileType.SAND || currentCell?.type === TileType.ASH);
     // Traction of the cell's surface and object layers (SURFACE_CONFIGS), e.g. a crater on a road.

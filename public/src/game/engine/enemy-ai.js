@@ -1302,7 +1302,7 @@ export class EnemyAiController {
         const eAllTerrain = Boolean(e.stats.canHover || e.stats.allTerrain);
         const tileMove = cellMovement(eCell, { allTerrain: eAllTerrain, isBoss: e.isBoss, isEnemy: true });
         const terrainSpeedMult =
-          eCell?.type === TileType.WATER && !e.stats.canHover
+          eCell?.type === TileType.DEEP_WATER && !e.stats.canHover
             ? e.stats.waterSpeedMultiplier || 0.6
             : tileMove?.speedMultiplier ?? 1.0;
         const chargeSpeedMult = e.brainCharging ? 1.25 : 1.0;

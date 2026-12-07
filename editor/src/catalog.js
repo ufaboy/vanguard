@@ -20,7 +20,7 @@ export const SURFACES = sortPalette([
   { tile: TileType.SAND, char: 'S', name: 'Sand', color: '#eab308' },
   { tile: TileType.ASH, char: 'a', name: 'Scorched Ash', color: '#3f3a36' },
   { tile: TileType.SNOW, char: '*', name: 'Snow', color: '#e2e8f0' },
-  { tile: TileType.WATER, char: 'W', name: 'Water', color: '#0284c7' },
+  { tile: TileType.DEEP_WATER, char: 'W', name: 'Deep Water', color: '#0284c7' },
   { tile: TileType.ICE, char: 'I', name: 'Ice', color: '#bae6fd' },
   { tile: TileType.MUD, char: 'm', name: 'Mud', color: '#713f12' },
   { tile: TileType.GRASS, char: 'V', name: 'Grassland', color: '#16a34a' },
@@ -90,8 +90,8 @@ export const DECORATIONS = sortPalette([
   { kind: 'loading', group: 'decal', name: 'Loading Zone', color: '#f59e0b' },
   { kind: 'helipad', group: 'decal', name: 'Helipad (2×2)', sub: '2×2 landing pad decal', color: '#38bdf8' },
   { kind: 'hazard_zone', group: 'decal', name: 'Hazard Zone', color: '#eab308' },
-  { kind: 'chevron', group: 'decal', name: 'Chevron', color: '#fb923c' },
   { kind: 'drain_grate', group: 'decal', name: 'Drain Grate', color: '#64748b' },
+  { kind: 'shallow_water', group: 'decal', name: 'Shallow Water', sub: 'Translucent puddle overlay', color: '#38bdf8' },
   { kind: 'label', group: 'decal', name: 'District Label', color: '#a855f7' },
 ]);
 
@@ -103,7 +103,7 @@ export const SURFACE_CHAR_TO_TILE = {
   R: TileType.ROAD,
   P: TileType.PAVERS,
   g: TileType.GRAVEL,
-  W: TileType.WATER,
+  W: TileType.DEEP_WATER,
   I: TileType.ICE,
   '*': TileType.SNOW,
   S: TileType.SAND,

@@ -158,7 +158,7 @@ export class GarageOps {
     e.playerHp = Math.min(hp, e.playerHp);
     if (couldCrossWater && !e.playerStats.canCrossWater) {
       const { row, col } = e.worldToGrid(e.playerX, e.playerZ);
-      e.componentWaterEgress = e.grid[row]?.[col]?.type === TileType.WATER;
+      e.componentWaterEgress = e.grid[row]?.[col]?.type === TileType.DEEP_WATER;
     }
     e.persistComponentDamage();
     e.setStatusBanner(t('{track} DAMAGED: TIER {from} -> {to}. GARAGE REPAIR ${cost}', { track: trackLabel(track), from: e.upgrades[track], to: e.effectiveUpgrades[track], cost: componentRepairCost(e.upgrades[track]) }), 4);

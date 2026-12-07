@@ -372,13 +372,12 @@ export class ExplosionsController {
 
         const tileDmg = Math.max(2, Math.round(computeThermobaricDamage(damage, dist, radius)));
 
-        if (cell.type === TileType.WATER) {
+        if (cell.type === TileType.DEEP_WATER) {
           engine.terrainDestruction?.convertCellToSwamp?.(cell, { allowWater: true });
           swampedWater = true;
           rebuildWater = true;
         } else if (cell.type === TileType.ICE) {
-          engine.terrainDestruction?.convertCellToWater?.(cell);
-          rebuildWater = true;
+          engine.terrainDestruction?.meltIceCell?.(cell);
           rebuildIce = true;
         } else if (cell.type === TileType.BOXES || cell.type === TileType.WATER_TOWER || cell.type === TileType.BRICK) {
           engine.damageTileCell(cell, tileDmg, pos.x, pos.z, fromPlayer);

@@ -277,7 +277,7 @@ function drawSectorMinimap(canvas, sector) {
       const obj = grid?.[r]?.[c] ?? TileType.EMPTY;
       let color = null;
 
-      if (surf === TileType.WATER) color = '#1d4ed8';
+      if (surf === TileType.DEEP_WATER) color = '#1d4ed8';
       else if (surf === TileType.ICE) color = '#38bdf8';
       else if (surf === TileType.SNOW) color = '#cbd5e1';
       else if (surf === TileType.ROAD) color = '#293548';

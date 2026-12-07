@@ -431,25 +431,6 @@ function drawLandmark(ctx, landmark, unit, accent) {
     ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
     ctx.fillRect(-span * 0.44, -span * 0.44, span * 0.88, span * 0.88);
-  } else if (landmark.kind === 'chevron') {
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const dy of [0, -span * 0.14]) {
-      ctx.strokeStyle = 'rgba(15, 20, 24, 0.35)';
-      ctx.lineWidth = Math.max(2.6, unit * 0.08);
-      ctx.beginPath();
-      ctx.moveTo(-span * 0.24, span * 0.18 + dy + 1);
-      ctx.lineTo(0, -span * 0.18 + dy + 1);
-      ctx.lineTo(span * 0.24, span * 0.18 + dy + 1);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
-      ctx.lineWidth = Math.max(2.0, unit * 0.065);
-      ctx.beginPath();
-      ctx.moveTo(-span * 0.24, span * 0.18 + dy);
-      ctx.lineTo(0, -span * 0.18 + dy);
-      ctx.lineTo(span * 0.24, span * 0.18 + dy);
-      ctx.stroke();
-    }
   } else if (landmark.kind === 'drain_grate') {
     ctx.fillStyle = '#131a22';
     ctx.fillRect(-span * 0.24, -span * 0.16, span * 0.48, span * 0.32);

@@ -2063,6 +2063,7 @@ export class ModelFactory extends TextureGenerator {
     disposeBag(this.stonePatchMats);
     disposeBag(this.sandPatchMats);
     disposeBag(this.swampPatchMats);
+    disposeBag(this.shallowWaterPatchMats);
     disposeBag(this.oilPatchMats);
     disposeBag(this.oilFireBedMat);
     disposeBag(this.oilFlameSheetMat);
@@ -3436,8 +3437,90 @@ export class ModelFactory extends TextureGenerator {
   /** Seamless wet mud & flooded puddle patch at world (x, z). */
   createSwampBlock(x = 0, z = 0) {
     this.ensureSwampPatchMats();
+    this.ensureShallowWaterPatchMats();
     // Keep strictly above road curb (0.013) and stripe (0.015) so adjacent swamp bleed never z-fights.
     return this.createSeamlessSurfacePatch(x, z, this.swampPatchMats, 0.017);
+  }
+
+  /** Pre-builds shared translucent shallow-water puddle textures and materials. */
+  ensureShallowWaterPatchMats() {
+    if (this.shallowWaterPatchMats) return;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1d627e';
+    ctx.fillRect(0, 0, 256, 256);
+
+    let seed = 2049;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 40; i++) {
+      const px = rand() * 256;
+      const py = rand() * 256;
+      const r = 16 + rand() * 32;
+      const inner = i % 2 === 0 ? 'rgba(14, 58, 78, 0.45)' : 'rgba(56, 148, 178, 0.32)';
+      for (const ox of [-256, 0, 256]) {
+        for (const oy of [-256, 0, 256]) {
+          const cx = px + ox;
+          const cy = py + oy;
+          if (cx + r < 0 || cx - r > 256 || cy + r < 0 || cy - r > 256) continue;
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          g.addColorStop(0, inner);
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+      }
+    }
+    for (let i = 0; i < 20; i++) {
+      const px = rand() * 256;
+      const py = rand() * 256;
+      const rx = 14 + rand() * 28;
+      const ry = 10 + rand() * 20;
+      const rot = rand() * Math.PI;
+      const bound = Math.max(rx, ry);
+      for (const ox of [-256, 0, 256]) {
+        for (const oy of [-256, 0, 256]) {
+          const cx = px + ox;
+          const cy = py + oy;
+          if (cx + bound < 0 || cx - bound > 256 || cy + bound < 0 || cy - bound > 256) continue;
+          ctx.strokeStyle = 'rgba(175, 232, 250, 0.36)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(cx - 2, cy - 2, rx * 0.72, ry * 0.65, rot, 0.2, Math.PI * 1.1);
+          ctx.stroke();
+        }
+      }
+    }
+
+    const shallowTex = this.configureColorTexture(new THREE.CanvasTexture(c));
+    shallowTex.wrapS = THREE.RepeatWrapping;
+    shallowTex.wrapT = THREE.RepeatWrapping;
+
+    this.shallowWaterPatchMats = Array.from({ length: SAND_PATCH_VARIANTS }, (_, variant) => {
+      const mask = new THREE.CanvasTexture(createSandPatchMask(128, variant, SAND_PATCH_CELL_FRACTION));
+      mask.channel = 1;
+      return applyWorldSurfaceUv(new THREE.MeshStandardMaterial({
+        map: shallowTex,
+        alphaMap: mask,
+        transparent: true,
+        opacity: 0.54,
+        depthWrite: false,
+        roughness: 0.14,
+        metalness: 0.25,
+        polygonOffset: true,
+        polygonOffsetUnits: -1,
+      }));
+    });
+  }
+
+  /** Semi-transparent shallow-water puddle overlay at world (x, z), preserving underlying roads & markings. */
+  createShallowWaterOverlay(x = 0, z = 0) {
+    this.ensureShallowWaterPatchMats();
+    return this.createSeamlessSurfacePatch(x, z, this.shallowWaterPatchMats, 0.017);
   }
 
   /** Seamless glossy crude oil slick patch at world (x, z) with a 3D burning inferno rig. */
@@ -3958,6 +4041,7 @@ export class ModelFactory extends TextureGenerator {
     if (typeof document === 'undefined') return;
     this.ensureSandPatchMats();
     this.ensureSwampPatchMats();
+    this.ensureShallowWaterPatchMats();
     this.ensureCraterAssets();
   }
 
