@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.1.1",
+    "version": "5.1.1",
+    "label": "v5.1.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-07",
+    "tag": "3D MODELS",
+    "title": "A4 Front Glacis Plate Graphite Finish",
+    "paragraphs": [
+      "Removed the polished metallic <code>trim</code> cap on the player tank's <code>A4_Hull</code> front glacis plate in <code>tank_player.glb</code> so it renders in dark-grey graphite (<code>era</code>) matching the A4 turret cheeks and side skirts instead of appearing black."
+    ]
+  },
+  {
     "id": "v5.1.0",
     "version": "5.1.0",
     "label": "v5.1.0",

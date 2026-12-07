@@ -522,7 +522,6 @@ done(g, TURRET_P, 'A')
 g = Group('A4_Hull')   # Chobham composite glacis + composite skirts + rear slat screens
 p = G0.lerp(G1, 0.5) + GNRM * 0.11
 g.box('era', (1.0, 3.4, 0.2), tk.frame(p, GDIR, GNRM))
-g.box('trim', (1.02, 3.42, 0.02), tk.frame(p + GNRM * 0.1, GDIR, GNRM))
 for s in (1, -1):
     g.box('era', (5.2, 0.12, 0.5), T((0.3, s * 1.93, 0.98)))
     for i in range(8):
