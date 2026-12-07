@@ -21,6 +21,12 @@
  */
 
 import { EnemyClass } from '../game/vehicles/tanks.js';
+import {
+  DEFAULT_DIFFICULTY,
+  resolveMaxConcurrent,
+  scaleRegularEnemyList,
+  scaleSpawnInterval,
+} from '../game/difficulty.js';
 import { N_, t } from '../i18n/index.js';
 import { HQ_TREE_MAX_LEVEL, createDefaultHqTree } from './hq-tree.js';
 
@@ -382,9 +388,10 @@ export function canLaunchSurvivalHelicopterRaid(state, { bossAlive = false } = {
 }
 
 /** Builds the deterministic wave specification for a 1-based Survival wave number. */
-export function buildSurvivalWaveSpec(waveNumber = 1) {
+export function buildSurvivalWaveSpec(waveNumber = 1, difficulty = DEFAULT_DIFFICULTY) {
   const wave = Math.max(1, Math.floor(waveNumber));
   const bossInfo = survivalBossFor(wave);
+  const baseSpawnInterval = Math.max(1.05, Number((2.25 - wave * 0.065).toFixed(2)));
   const base = {
     wave,
     attackEdge: getSurvivalWaveEdge(wave),
@@ -392,9 +399,9 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
     bossClass: null,
     bossName: null,
     bossTitle: null,
-    maxConcurrentEnemies: SURVIVAL_CONFIG.MAX_FIELD_ENEMIES,
+    maxConcurrentEnemies: resolveMaxConcurrent(SURVIVAL_CONFIG.MAX_FIELD_ENEMIES, difficulty, { isSurvival: true }),
     maxAttackers: Number.POSITIVE_INFINITY,
-    spawnIntervalSec: Math.max(1.05, Number((2.25 - wave * 0.065).toFixed(2))),
+    spawnIntervalSec: scaleSpawnInterval(baseSpawnInterval, difficulty),
     waveRewardCredits:
       SURVIVAL_CONFIG.WAVE_BASE_REWARD +
       wave * SURVIVAL_CONFIG.WAVE_STEP_REWARD +
@@ -403,10 +410,11 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
 
   if (bossInfo) {
     const { boss, tier } = bossInfo;
-    const roster = [...boss.escortBase];
+    const rawRoster = [...boss.escortBase];
     for (let i = 0; i < tier * SURVIVAL_CONFIG.OVERTIME_ESCORT_STEP; i++) {
-      roster.push(ESCALATION_POOL[(wave + i * 3) % ESCALATION_POOL.length]);
+      rawRoster.push(ESCALATION_POOL[(wave + i * 3) % ESCALATION_POOL.length]);
     }
+    const roster = scaleRegularEnemyList(rawRoster, difficulty);
     return {
       ...base,
       title: boss.title,
@@ -420,14 +428,16 @@ export function buildSurvivalWaveSpec(waveNumber = 1) {
 
   const preset = WAVE_PRESETS[wave];
   if (preset) {
-    return { ...base, title: preset.title, roster: [...preset.roster], totalHostiles: preset.roster.length };
+    const roster = scaleRegularEnemyList(preset.roster, difficulty);
+    return { ...base, title: preset.title, roster, totalHostiles: roster.length };
   }
 
   const count = escalationWaveSize(wave);
-  const roster = [];
+  const rawRoster = [];
   for (let i = 0; i < count; i++) {
-    roster.push(ESCALATION_POOL[(wave * 5 + i * 7) % ESCALATION_POOL.length]);
+    rawRoster.push(ESCALATION_POOL[(wave * 5 + i * 7) % ESCALATION_POOL.length]);
   }
+  const roster = scaleRegularEnemyList(rawRoster, difficulty);
   return { ...base, title: N_('COMBINED ARMS ESCALATION'), roster, totalHostiles: roster.length };
 }
 

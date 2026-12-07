@@ -124,11 +124,10 @@ export function settleMission({
   }
 
   let creditsGained = 0;
-  let hardModeBonus = 0;
+  const hardModeBonus = 0;
   if (outcome === 'victory' && missionRun.completionReward) {
     const baseCredits = missionRun.completionReward.credits || 400;
-    hardModeBonus = missionRun.hardMode ? Math.round(baseCredits * HARD_MODE_VICTORY_CREDIT_BONUS_PCT) : 0;
-    creditsGained += baseCredits + hardModeBonus;
+    creditsGained += baseCredits;
   }
 
   playerSave.credits = (playerSave.credits || 0) + creditsGained;
@@ -140,6 +139,7 @@ export function settleMission({
   const summary = {
     outcome,
     creditsGained,
+    difficulty: missionRun.difficulty || 'normal',
     hardMode: Boolean(missionRun.hardMode),
     hardModeBonus,
     bossReward: missionRun.bossReward || null,

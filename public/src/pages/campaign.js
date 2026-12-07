@@ -1,6 +1,7 @@
 import { battlefieldUrl, pageUrl } from '../app/routes.js';
 import { t } from '../i18n/index.js';
 import { attachSettingsModal } from '../app/shell.js';
+import { mountDifficultySelectors } from '../ui/difficulty-selector.js';
 import { renderChallengeBannerIfPresent } from '../ui/challenge-banner.js';
 import { loadPlayerSave } from '../app/state.js';
 import { CAMPAIGN_CHAPTERS, CAMPAIGN_MISSIONS, isCampaignMissionUnlocked } from '../game/campaign.js';
@@ -538,6 +539,7 @@ if (initialMission) {
 
 if (root) {
   attachSettingsModal(root);
+  mountDifficultySelectors(root);
   renderChallengeBannerIfPresent({
     container: root.querySelector('main') || root,
     pageHint: 'campaign',

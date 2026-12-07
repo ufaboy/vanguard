@@ -14,6 +14,14 @@ import {
   BRIDGE_DECK_SURFACE_Y,
 } from '../constants.js';
 import { createEncounterState, remainingEncounterEnemies } from '../encounters.js';
+import {
+  isHardModeDifficulty,
+  normalizeDifficulty,
+  resolveMaxConcurrent,
+  scaleEncounterGroups,
+  scaleRegularEnemyList,
+  scaleSpawnInterval,
+} from '../difficulty.js';
 import { DEFAULT_CAMERA_AZIMUTH } from './input-camera.js';
 import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout, isContractMap } from '../levels.js';
 import { sound } from '../sound.js';
@@ -902,6 +910,10 @@ export class SectorLoaderController {
     engine.preBattleUpgrades = { ...engine.upgrades };
     engine.preBattleHqTree = { ...engine.getHqTree() };
 
+    const difficulty = normalizeDifficulty(engine.difficulty, engine.hardMode);
+    engine.activeMissionDifficulty = difficulty;
+    engine.hardMode = isHardModeDifficulty(difficulty);
+
     const authoredMission = {
       id: sector.mapId,
       code: sector.code,
@@ -914,6 +926,7 @@ export class SectorLoaderController {
       missionId: authoredMission.id,
       isContract: isCargoContract,
       isSurvival: isSurvivalSector,
+      difficulty,
       hardMode: Boolean(engine.hardMode),
       contractId: sector.contractId || (isCargoContract ? sector.mapId : null),
       status: 'in_progress',
@@ -968,7 +981,7 @@ export class SectorLoaderController {
     engine.modelFactory.ensureEnemyModels(sectorEnemyClasses);
 
     engine.enemySpawnQueue = Array.isArray(sector.enemyPool)
-      ? [...sector.enemyPool]
+      ? scaleRegularEnemyList(sector.enemyPool, difficulty)
       : [];
     engine.enemiesRemainingToSpawn = engine.enemySpawnQueue.length;
     engine.initialEnemyCount = engine.enemiesRemainingToSpawn;
@@ -984,9 +997,10 @@ export class SectorLoaderController {
     engine.bossSpawned = false;
     engine.bossSequenceStarted = false;
     engine.bossStageIndex = 0;
-    engine.spawnTimer = sector.spawnIntervalSec ?? 2.6;
-
-    const maxConcurrent = sector.maxConcurrentEnemies ?? 8;
+    const maxConcurrent = resolveMaxConcurrent(sector.maxConcurrentEnemies ?? 8, difficulty);
+    engine.effectiveMaxConcurrentEnemies = maxConcurrent;
+    engine.effectiveSpawnIntervalSec = scaleSpawnInterval(sector.spawnIntervalSec ?? 2.6, difficulty);
+    engine.spawnTimer = engine.effectiveSpawnIntervalSec;
 
     engine.encounterState = null;
     engine.contractState = null;
@@ -1015,6 +1029,7 @@ export class SectorLoaderController {
         layout,
         gates,
         gridToWorld: (r, c) => this.gridToWorld(r, c),
+        difficulty,
       });
       engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(engine.contractState.deliveryPad);
       engine.mapGroup.add(engine.contractPadMesh);
@@ -1043,7 +1058,8 @@ export class SectorLoaderController {
         engine.contractState.scheduler.totalBudget - engine.contractState.scheduler.totalSpawned;
       engine.enemySpawnQueue = [];
     } else if (sector.encounters?.length) {
-      const opening = sector.encounters[0];
+      const scaledEncounters = scaleEncounterGroups(sector.encounters, difficulty);
+      const opening = scaledEncounters[0];
       const count = Math.min(sector.initialSpawnCount, opening.enemies.length, maxConcurrent);
       for (let i = 0; i < count; i++) {
         const cell = opening.initialCells[i];
@@ -1053,7 +1069,7 @@ export class SectorLoaderController {
         engine.createEnemyAt(enemyClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
         engine.enemies.at(-1).campaignPatrolRoute = opening.patrolRoute;
       }
-      engine.encounterState = createEncounterState(sector.encounters, count, sector.nextWave);
+      engine.encounterState = createEncounterState(scaledEncounters, count, sector.nextWave);
       engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
       engine.initialEnemyCount = engine.enemiesRemainingToSpawn + count;
       engine.enemySpawnQueue = [];

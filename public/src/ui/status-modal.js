@@ -1,4 +1,5 @@
 import { POWERUP_TYPES } from '../game/constants.js';
+import { getDifficultyConfig } from '../game/difficulty.js';
 import { SECTORS, isContractMap } from '../game/levels.js';
 import { GameStatus } from '../game/types.js';
 import { buildBattleSharePayload, buildSocialShareLinks, getPartCatalogEntry } from '../sim/index.js';
@@ -166,12 +167,17 @@ function renderBattleShareBar(state, hud, currentSector, accuracy) {
 
 function renderPausedModal(state, hud, currentSector) {
   const isSurvival = hud.gameMode === 'survival' || currentSector.gameMode === 'survival';
+  const diffCfg = getDifficultyConfig(hud.difficulty || state.difficulty, Boolean(state.hardMode));
   return `
     <div style="width:fit-content;max-width:92vw;" class="bg-[#0B0F17] border border-slate-700/80 rounded p-7 shadow-2xl text-center">
       <div class="text-xs font-mono uppercase tracking-[0.2em] text-amber-400 mb-1">
         ${t('OPERATION SUSPENDED')}
       </div>
-      <h2 class="text-2xl font-bold uppercase tracking-wider mb-6">${t('TACTICAL PAUSE')}</h2>
+      <h2 class="text-2xl font-bold uppercase tracking-wider mb-2">${t('TACTICAL PAUSE')}</h2>
+      <div class="pause-difficulty-badge" data-difficulty="${diffCfg.id}">
+        <span class="pause-difficulty-label">${t('Difficulty')}</span>
+        <strong class="pause-difficulty-value">${t(diffCfg.label).toUpperCase()}</strong>
+      </div>
       <div class="flex flex-col gap-3">
         <button
           data-action="toggle-pause"
@@ -289,7 +295,7 @@ function renderVictoryModal(state, hud, currentSector, accuracy) {
             <span class="text-lg font-bold text-emerald-400 tabular-nums">+$ ${s?.completionBonus ?? 0}</span>
           </div>
           <div>
-            <span class="battle-stat-label">${t('TOTAL CREDITS')}${s?.hardModeBonus > 0 ? ` · ${t('HARD MODE +{pct}%', { pct: 25 })}` : ''}</span>
+            <span class="battle-stat-label">${t('TOTAL CREDITS')}</span>
             <span class="text-lg font-bold text-emerald-300 tabular-nums">+$ ${s?.totalObjectiveCredits ?? 0}</span>
           </div>
         </div>
@@ -337,7 +343,7 @@ function renderVictoryModal(state, hud, currentSector, accuracy) {
 
       <div class="grid grid-cols-3 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
         <div>
-          <span class="battle-stat-label">${t('CREDITS')}${s?.hardModeBonus > 0 ? ` · ${t('HARD MODE +{pct}%', { pct: 25 })}` : ''}</span>
+          <span class="battle-stat-label">${t('CREDITS')}</span>
           <span class="text-lg font-bold text-emerald-400 tabular-nums">+$ ${s?.creditsGained ?? 400}</span>
         </div>
         <div>

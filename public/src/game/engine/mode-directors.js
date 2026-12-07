@@ -77,7 +77,7 @@ export class SurvivalDirector {
 
     const entry = { state, wave, ready: false };
     this.wavePreload = entry;
-    const classes = survivalWaveEnemyClasses(buildSurvivalWaveSpec(wave));
+    const classes = survivalWaveEnemyClasses(buildSurvivalWaveSpec(wave, e.activeMissionDifficulty));
     const nextRaidSec = state.nextHelicopterRaidSec ?? Infinity;
     if (nextRaidSec - state.elapsedSec <= SURVIVAL_CONFIG.WAVE_INTERVAL_SEC * 2) {
       e.helicopterController?.preloadGlbModel?.();
@@ -152,7 +152,7 @@ export class SurvivalDirector {
       );
     }
 
-    const spec = buildSurvivalWaveSpec(waveNumber);
+    const spec = buildSurvivalWaveSpec(waveNumber, e.activeMissionDifficulty);
     e.survivalState.wave = spec.wave;
     e.survivalState.phase = 'combat';
     e.survivalState.currentWaveCleared = false;
@@ -160,7 +160,7 @@ export class SurvivalDirector {
     e.survivalState.waveDuration = SURVIVAL_CONFIG.WAVE_INTERVAL_SEC;
     e.survivalState.intermissionTimer = 0;
     e.survivalState.waveSpec = spec;
-    e.survivalState.nextWaveSpec = buildSurvivalWaveSpec(spec.wave + 1);
+    e.survivalState.nextWaveSpec = buildSurvivalWaveSpec(spec.wave + 1, e.activeMissionDifficulty);
     this.pendingWave = null;
     // Normally loaded during the intermission; this only catches waves started without one.
     this.preloadWave(spec.wave);

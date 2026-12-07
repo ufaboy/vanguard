@@ -1,5 +1,10 @@
 import { sound } from '../game/sound.js';
 import { SaveRepository } from '../sim/garage.js';
+import {
+  DEFAULT_DIFFICULTY,
+  isHardModeDifficulty,
+  normalizeDifficulty,
+} from '../game/difficulty.js';
 import { N_ } from '../i18n/index.js';
 
 const VALID_QUALITY_PRESETS = Object.freeze(['low', 'medium', 'high']);
@@ -61,6 +66,7 @@ export function loadPreferences() {
     cameraPreset: 'ISOMETRIC',
     cameraZoom: null,
     missileFpvEnabled: false,
+    difficulty: DEFAULT_DIFFICULTY,
     hardMode: false,
     graphicsQuality: isMobileOrTabletDevice() ? 'low' : 'high',
     fpsCap: 60,
@@ -74,7 +80,9 @@ export function loadPreferences() {
       prefs.cameraZoom = raw.cameraZoom;
     }
     if (typeof raw.missileFpvEnabled === 'boolean') prefs.missileFpvEnabled = raw.missileFpvEnabled;
-    if (typeof raw.hardMode === 'boolean') prefs.hardMode = raw.hardMode;
+    const legacyHardMode = typeof raw.hardMode === 'boolean' ? raw.hardMode : false;
+    prefs.difficulty = normalizeDifficulty(raw.difficulty, legacyHardMode);
+    prefs.hardMode = isHardModeDifficulty(prefs.difficulty);
     if (VALID_QUALITY_PRESETS.includes(raw.graphicsQuality)) prefs.graphicsQuality = raw.graphicsQuality;
     if (FPS_CAP_OPTIONS.includes(raw.fpsCap)) prefs.fpsCap = raw.fpsCap;
     if (TOUCH_CONTROLS_MODES.includes(raw.touchControlsMode)) prefs.touchControlsMode = raw.touchControlsMode;
@@ -86,6 +94,7 @@ export function loadPreferences() {
 }
 
 export function savePreferences(prefs) {
+  const difficulty = normalizeDifficulty(prefs?.difficulty, Boolean(prefs?.hardMode));
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
       soundEnabled: Boolean(prefs.soundEnabled),
@@ -94,7 +103,8 @@ export function savePreferences(prefs) {
         ? Math.max(14, Math.min(46, prefs.cameraZoom))
         : null,
       missileFpvEnabled: Boolean(prefs.missileFpvEnabled),
-      hardMode: Boolean(prefs.hardMode),
+      difficulty,
+      hardMode: isHardModeDifficulty(difficulty),
       graphicsQuality: prefs.graphicsQuality,
       fpsCap: prefs.fpsCap,
       touchControlsMode: TOUCH_CONTROLS_MODES.includes(prefs.touchControlsMode) ? prefs.touchControlsMode : 'auto',
@@ -115,9 +125,11 @@ const PROGRESS_STORAGE_KEYS = Object.freeze([
   'battle_tank_tank_config',
   'battle_tank_survival_tank_config',
   'battle_tank_contract_tank_config',
+  SETTINGS_KEY,
+  'battle_tank_locale',
 ]);
 
-/** Clears all campaign, survival, contract, upgrade, and medal progress while preserving user preferences. */
+/** Clears all campaign, survival, contract, upgrade, medal progress, and user settings. */
 export function resetAllProgress() {
   try {
     if (typeof localStorage === 'undefined') return;

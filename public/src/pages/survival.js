@@ -1,5 +1,6 @@
 import { SURVIVAL_MAP_ID, battlefieldUrl } from '../app/routes.js';
 import { attachSettingsModal } from '../app/shell.js';
+import { mountDifficultySelectors } from '../ui/difficulty-selector.js';
 import { loadPlayerSave } from '../app/state.js';
 import { buildSurvivalWaveSpec, createDefaultSurvivalRecords } from '../sim/survival.js';
 import { renderChallengeBannerIfPresent } from '../ui/challenge-banner.js';
@@ -25,6 +26,7 @@ const rec = {
 
 if (root) {
   attachSettingsModal(root);
+  mountDifficultySelectors(root);
   renderChallengeBannerIfPresent({
     container: root.querySelector('main') || root,
     pageHint: 'survival',
