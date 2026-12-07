@@ -208,7 +208,7 @@ function renderOffscreenTerrain(grid) {
       }
 
       // Object / terrain feature layer
-      if (type === TileType.WATER) {
+      if (type === TileType.DEEP_WATER) {
         ctx.fillStyle = '#16282d';
         ctx.fillRect(x, y, s, s);
       } else if (type === TileType.ICE) {

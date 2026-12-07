@@ -11,7 +11,7 @@ import { TileType, SURFACE_TYPES, SURFACE_CONFIGS } from './surfaces.js';
 const SURFACE_TILE_SET = new Set([
   TileType.GROUND,
   TileType.ROAD,
-  TileType.WATER,
+  TileType.DEEP_WATER,
   TileType.ICE,
   TileType.SAND,
   TileType.STONE,
@@ -101,7 +101,7 @@ const BARREL_SURFACES = new Set([
 ]);
 
 const BRIDGE_SURFACES = new Set([
-  TileType.WATER,
+  TileType.DEEP_WATER,
   TileType.ICE,
   TileType.STONE,
   TileType.SWAMP,
@@ -182,7 +182,7 @@ const TILE_TYPE_TO_CONFIG = Object.freeze({
   [TileType.BRICK]: SURFACE_CONFIGS[SURFACE_TYPES.BRICK],
   [TileType.CONCRETE]: SURFACE_CONFIGS[SURFACE_TYPES.CONCRETE],
   [TileType.FOREST]: SURFACE_CONFIGS[SURFACE_TYPES.FOREST],
-  [TileType.WATER]: SURFACE_CONFIGS[SURFACE_TYPES.WATER],
+  [TileType.DEEP_WATER]: SURFACE_CONFIGS[SURFACE_TYPES.DEEP_WATER],
   [TileType.ICE]: SURFACE_CONFIGS[SURFACE_TYPES.ICE],
   [TileType.BASE]: SURFACE_CONFIGS[SURFACE_TYPES.BASE],
   [TileType.ENEMY_BASE]: SURFACE_CONFIGS[SURFACE_TYPES.ENEMY_BASE],
@@ -228,7 +228,7 @@ export function isTilePassable(tileType, canCrossWater = false) {
   const cfg = tileConfig(tileType);
   if (!cfg) return false;
   if (cfg.passableByTracks) return true;
-  return canCrossWater && (tileType === TileType.WATER || tileType === TileType.TRENCH);
+  return canCrossWater && (tileType === TileType.DEEP_WATER || tileType === TileType.TRENCH);
 }
 
 /**

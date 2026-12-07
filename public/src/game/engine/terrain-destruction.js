@@ -31,7 +31,28 @@ const SAND_PROOF_OBJECTS = new Set([
   TileType.WATER_TOWER,
 ]);
 
-/** Surfaces a water-tower flood turns into SWAMP. Ice and water keep their sector-wide meshes. */
+/** Decoration path surfaces that represent hard paving rather than porous soil. */
+const HARD_DECORATION_SURFACES = new Set(['asphalt', 'pavers', 'concrete', 'gravel']);
+
+/** Porous/soft surfaces that turn into MUD when flooded by a water tower. */
+const POROUS_FLOOD_SURFACES = new Set([
+  TileType.EMPTY,
+  TileType.SAND,
+  TileType.GRASS,
+  TileType.ASH,
+  TileType.GRAVEL,
+  TileType.OIL_SLICK,
+]);
+
+/** Hard surfaces that hold a SHALLOW_WATER overlay without altering cell.surface. */
+const HARD_FLOOD_SURFACES = new Set([
+  TileType.ROAD,
+  TileType.STONE,
+  TileType.PAVERS,
+  TileType.RAIL,
+]);
+
+/** Surfaces a thermobaric blast on DEEP_WATER can turn into SWAMP. */
 const FLOODABLE_SURFACES = new Set([
   TileType.EMPTY,
   TileType.SAND,
@@ -41,6 +62,38 @@ const FLOODABLE_SURFACES = new Set([
   TileType.STONE,
   TileType.OIL_SLICK,
 ]);
+
+function pointToSegmentDistCells(pr, pc, ar, ac, br, bc) {
+  const dr = br - ar;
+  const dc = bc - ac;
+  const lenSq = dr * dr + dc * dc;
+  if (lenSq <= 1e-6) return Math.hypot(pr - ar, pc - ac);
+  const t = Math.max(0, Math.min(1, ((pr - ar) * dr + (pc - ac) * dc) / lenSq));
+  return Math.hypot(pr - (ar + t * dr), pc - (ac + t * dc));
+}
+
+/** True when (row, col) lies under a hard decoration path or landmark baked into urban-ground. */
+function isHardDecorationCell(sector, row, col) {
+  const deco = sector?.decoration;
+  if (!deco) return false;
+  for (const road of deco.paths || []) {
+    if (!HARD_DECORATION_SURFACES.has(road.surface)) continue;
+    const halfW = (road.width || 1) * 0.5 + 0.35;
+    const pts = road.points || [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ar, ac] = pts[i];
+      const [br, bc] = pts[i + 1];
+      if (pointToSegmentDistCells(row, col, ar, ac, br, bc) <= halfW) return true;
+    }
+  }
+  for (const lm of deco.landmarks || []) {
+    if (lm.kind === 'shallow_water') continue;
+    const r = (lm.size || 1) * 0.5 + 0.35;
+    const colRadius = lm.kind === 'label' ? Math.max(r, (lm.text?.length || 0) * 0.14 + 0.35) : r;
+    if (Math.abs(row - lm.row) <= r && Math.abs(col - lm.col) <= colRadius) return true;
+  }
+  return false;
+}
 
 /** Applies the pure HQ restoration state transition onto `state.grid` cells. */
 function applyBaseRestoration(state, layout, { mesh = null, onDestroyCell = null } = {}) {
@@ -105,6 +158,11 @@ export class TerrainDestructionController {
       engine.mapGroup?.remove(cell.surfaceMesh);
       cell.surfaceMesh = null;
     }
+    if (cell.shallowWaterMesh) {
+      engine.mapGroup?.remove(cell.shallowWaterMesh);
+      cell.shallowWaterMesh = null;
+    }
+    cell.shallowWater = false;
     if (
       cell.type === TileType.BRICK ||
       cell.type === TileType.CONCRETE ||
@@ -730,13 +788,18 @@ export class TerrainDestructionController {
     const { engine } = this;
     if (!cell) return;
     syncCellType(cell);
-    if (!FLOODABLE_SURFACES.has(cell.surface) && !(allowWater && cell.surface === TileType.WATER)) {
+    if (!FLOODABLE_SURFACES.has(cell.surface) && !(allowWater && cell.surface === TileType.DEEP_WATER)) {
       return;
     }
     if (cell.object != null && cell.object !== TileType.CRATER) {
       return;
     }
     this.extinguishOilCell(cell);
+    if (cell.shallowWaterMesh) {
+      engine.mapGroup?.remove(cell.shallowWaterMesh);
+      cell.shallowWaterMesh = null;
+    }
+    cell.shallowWater = false;
     if (cell.object === TileType.CRATER && cell.mesh) {
       engine.mapGroup?.remove(cell.mesh);
       cell.mesh = null;
@@ -755,8 +818,76 @@ export class TerrainDestructionController {
     engine.setGroundSplatCell?.(cell.row, cell.col, TileType.SWAMP);
   }
 
-  /** Converts a melted ICE cell into WATER. */
-  convertCellToWater(cell) {
+  /** Applies a visual SHALLOW_WATER overlay on top of a cell without overwriting its surface. */
+  applyShallowWaterOverlay(cell) {
+    const { engine } = this;
+    if (!cell) return;
+    if (cell.type === TileType.OIL_SLICK && cell.isBurning) {
+      this.extinguishOilCell(cell);
+    }
+    if (cell.type === TileType.FOREST && cell.isBurning) {
+      cell.isBurning = false;
+      if (engine.burningForests?.length) {
+        const fIdx = engine.burningForests.findIndex((bf) => bf.cell === cell);
+        if (fIdx >= 0) engine.burningForests.splice(fIdx, 1);
+      }
+    }
+    if (cell.shallowWater) return;
+    cell.shallowWater = true;
+    if (engine.modelFactory?.createShallowWaterOverlay && engine.mapGroup) {
+      const pos = engine.gridToWorld(cell.row, cell.col);
+      const mesh = engine.modelFactory.createShallowWaterOverlay(pos.x, pos.z);
+      engine.mapGroup.add(mesh);
+      cell.shallowWaterMesh = mesh;
+    }
+  }
+
+  /** Converts porous ground into MUD surface when flooded by a water tower. */
+  convertCellToMud(cell) {
+    const { engine } = this;
+    if (!cell) return;
+    this.extinguishOilCell(cell);
+    if (cell.shallowWaterMesh) {
+      engine.mapGroup?.remove(cell.shallowWaterMesh);
+      cell.shallowWaterMesh = null;
+    }
+    cell.shallowWater = false;
+    if (cell.object === TileType.CRATER && cell.mesh) {
+      engine.mapGroup?.remove(cell.mesh);
+      cell.mesh = null;
+      cell.object = null;
+    }
+    if (cell.surfaceMesh) {
+      engine.mapGroup?.remove(cell.surfaceMesh);
+      cell.surfaceMesh = null;
+    } else if (cell.mesh) {
+      engine.mapGroup?.remove(cell.mesh);
+      cell.mesh = null;
+    }
+    cell.surface = TileType.MUD;
+    syncCellType(cell);
+    cell.hp = 0;
+    engine.setGroundSplatCell?.(cell.row, cell.col, TileType.MUD);
+  }
+
+  /** Routes a water-tower spill to SHALLOW_WATER overlay (hard surfaces/roads) or MUD (porous soil). */
+  floodCellFromWaterTower(cell) {
+    const { engine } = this;
+    if (!cell) return;
+    syncCellType(cell);
+    if (cell.object != null && cell.object !== TileType.CRATER) return;
+    if (
+      HARD_FLOOD_SURFACES.has(cell.surface) ||
+      (cell.surface === TileType.EMPTY && isHardDecorationCell(SECTORS[engine.currentSectorIndex], cell.row, cell.col))
+    ) {
+      this.applyShallowWaterOverlay(cell);
+    } else if (POROUS_FLOOD_SURFACES.has(cell.surface)) {
+      this.convertCellToMud(cell);
+    }
+  }
+
+  /** Melts an ICE cell into GROUND covered by a SHALLOW_WATER overlay. */
+  meltIceCell(cell) {
     const { engine } = this;
     if (!cell) return;
     if (cell.surfaceMesh) {
@@ -766,10 +897,11 @@ export class TerrainDestructionController {
       engine.mapGroup?.remove(cell.mesh);
       cell.mesh = null;
     }
-    cell.surface = TileType.WATER;
+    cell.surface = TileType.GROUND;
     syncCellType(cell);
     cell.hp = 0;
     engine.setGroundSplatCell?.(cell.row, cell.col, TileType.EMPTY);
+    this.applyShallowWaterOverlay(cell);
   }
 
   /** Rebuilds the continuous water / ice surface meshes after thermobaric phase changes. */
@@ -778,13 +910,13 @@ export class TerrainDestructionController {
     if (!engine.mapGroup || !engine.modelFactory) return;
     if (rebuildWater) {
       const waterGrid = engine.grid.map((row) =>
-        row.map((cell) => (cell.type === TileType.BRIDGE ? TileType.WATER : cell.type))
+        row.map((cell) => (cell.type === TileType.BRIDGE ? TileType.DEEP_WATER : cell.type))
       );
       if (engine.waterSurfaceMesh) {
         engine.mapGroup.remove(engine.waterSurfaceMesh);
         disposeOwned(engine.waterSurfaceMesh);
       }
-      engine.waterSurfaceMesh = engine.modelFactory.createWaterBlock(waterGrid, TileType.WATER);
+      engine.waterSurfaceMesh = engine.modelFactory.createWaterBlock(waterGrid, TileType.DEEP_WATER);
       engine.mapGroup.add(engine.waterSurfaceMesh);
     }
     if (rebuildIce) {
@@ -1006,7 +1138,7 @@ export class TerrainDestructionController {
     engine.fx?.shockwave?.(x, 0.15, z, 0.4, 5.4, 0x0ea5e9, 0.45);
     engine.fx?.sparks?.(x, 0.9, z, 0x38bdf8, 34, { speed: 3.2, up: 2.2 });
 
-    this.convertCellToSwamp(cell);
+    this.floodCellFromWaterTower(cell);
 
     for (let dr = -2; dr <= 2; dr++) {
       for (let dc = -2; dc <= 2; dc++) {
@@ -1028,7 +1160,7 @@ export class TerrainDestructionController {
         }
 
         if (distCells <= 1.5) {
-          this.convertCellToSwamp(neighbor);
+          this.floodCellFromWaterTower(neighbor);
         }
       }
     }
@@ -1043,7 +1175,7 @@ export class TerrainDestructionController {
     const { engine } = this;
     if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return false;
     const cell = engine.grid?.[row]?.[col];
-    if (!cell || cell.object != null || cell.surface === TileType.WATER || cell.type === TileType.WATER) {
+    if (!cell || cell.object != null || cell.surface === TileType.DEEP_WATER || cell.type === TileType.DEEP_WATER) {
       return false;
     }
     if (cell.defenseTurret?.alive) return false;

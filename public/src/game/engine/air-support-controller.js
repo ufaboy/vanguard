@@ -1475,7 +1475,7 @@ export class AirSupportController {
 
   isWaterCell(cell) {
     if (!cell || cell.type === TileType.BRIDGE) return false;
-    return cell.type === TileType.WATER || cell.surface === TileType.WATER;
+    return cell.type === TileType.DEEP_WATER || cell.surface === TileType.DEEP_WATER;
   }
 
   isWaterAtPoint(x, z) {

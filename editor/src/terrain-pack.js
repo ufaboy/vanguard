@@ -8,7 +8,7 @@ import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../.
 
 const TILE_TO_SURFACE_NAME = new Map([
   [TileType.ROAD, 'road'],
-  [TileType.WATER, 'water'],
+  [TileType.DEEP_WATER, 'deep_water'],
   [TileType.ICE, 'ice'],
   [TileType.SAND, 'sand'],
   [TileType.STONE, 'stone'],

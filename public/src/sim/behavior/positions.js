@@ -76,8 +76,8 @@ export function findTacticalCells(grid, q) {
       }
       const type = tileTypeAt(grid, r, c);
       if (forestBonus && type === NAV_TILE.FOREST) score += forestBonus;
-      if (waterBonus && (type === NAV_TILE.WATER || waterNeighbours(grid, r, c) > 0)) {
-        score += type === NAV_TILE.WATER ? waterBonus : waterBonus * 0.5;
+      if (waterBonus && (type === NAV_TILE.DEEP_WATER || waterNeighbours(grid, r, c) > 0)) {
+        score += type === NAV_TILE.DEEP_WATER ? waterBonus : waterBonus * 0.5;
       }
       if (chokeWeight && isChokeCell(grid, r, c, canCrossWater)) score += chokeWeight;
       if (preferCells && preferWeight) {
@@ -112,7 +112,7 @@ export function findTacticalCells(grid, q) {
 function waterNeighbours(grid, r, c) {
   let n = 0;
   for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    if (tileTypeAt(grid, r + dr, c + dc) === NAV_TILE.WATER) n++;
+    if (tileTypeAt(grid, r + dr, c + dc) === NAV_TILE.DEEP_WATER) n++;
   }
   return n;
 }

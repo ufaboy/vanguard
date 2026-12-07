@@ -8,7 +8,7 @@ import { TileType } from '/src/game/types.js';
 import { disposeOwned } from '/src/game/render/dispose.js';
 
 const frozen = new URLSearchParams(location.search).get('surface') === 'ice';
-const surfaceType = frozen ? TileType.ICE : TileType.WATER;
+const surfaceType = frozen ? TileType.ICE : TileType.DEEP_WATER;
 const surfaceName = frozen ? 'ContinuousIce' : 'ContinuousWater';
 const countKey = frozen ? 'iceCells' : 'waterCells';
 const createSurface = frozen ? createIceSurface : createWaterSurface;

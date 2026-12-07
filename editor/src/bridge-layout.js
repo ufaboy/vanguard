@@ -1,6 +1,6 @@
 /**
  * Computes merged rectangular bridge footprints and orientations ('ns' | 'ew')
- * from objectGrid (TileType.BRIDGE) and surfaceGrid (TileType.WATER / TileType.ROAD).
+ * from objectGrid (TileType.BRIDGE) and surfaceGrid (TileType.DEEP_WATER / TileType.ROAD).
  * Pure JS (no Three.js dependency) so it runs identically in the editor and Node scripts.
  */
 
@@ -57,12 +57,12 @@ export function computeBridgeLayout(objectGrid, surfaceGrid = null) {
       let gapEW = 0;
       for (let dr = 0; dr < height; dr++) {
         gapEW +=
-          isSurface(r + dr, c - 1, TileType.WATER) +
+          isSurface(r + dr, c - 1, TileType.DEEP_WATER) +
           isSurface(r + dr, c - 1, TileType.ICE) +
           isSurface(r + dr, c - 1, TileType.SWAMP) +
           isSurface(r + dr, c - 1, TileType.TRENCH) +
           isSurface(r + dr, c - 1, TileType.MUD) +
-          isSurface(r + dr, c + width, TileType.WATER) +
+          isSurface(r + dr, c + width, TileType.DEEP_WATER) +
           isSurface(r + dr, c + width, TileType.ICE) +
           isSurface(r + dr, c + width, TileType.SWAMP) +
           isSurface(r + dr, c + width, TileType.TRENCH) +
@@ -71,12 +71,12 @@ export function computeBridgeLayout(objectGrid, surfaceGrid = null) {
       let gapNS = 0;
       for (let dc = 0; dc < width; dc++) {
         gapNS +=
-          isSurface(r - 1, c + dc, TileType.WATER) +
+          isSurface(r - 1, c + dc, TileType.DEEP_WATER) +
           isSurface(r - 1, c + dc, TileType.ICE) +
           isSurface(r - 1, c + dc, TileType.SWAMP) +
           isSurface(r - 1, c + dc, TileType.TRENCH) +
           isSurface(r - 1, c + dc, TileType.MUD) +
-          isSurface(r + height, c + dc, TileType.WATER) +
+          isSurface(r + height, c + dc, TileType.DEEP_WATER) +
           isSurface(r + height, c + dc, TileType.ICE) +
           isSurface(r + height, c + dc, TileType.SWAMP) +
           isSurface(r + height, c + dc, TileType.TRENCH) +

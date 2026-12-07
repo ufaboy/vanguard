@@ -14,7 +14,7 @@ export const NAV_TILE = Object.freeze({
   BRICK: 1,
   CONCRETE: 2,
   FOREST: 3,
-  WATER: 4,
+  DEEP_WATER: 4,
   ICE: 5,
   BASE: 7,
   ENEMY_BASE: 8,

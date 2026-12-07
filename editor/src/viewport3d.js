@@ -586,7 +586,7 @@ export class Viewport3D {
       };
       const { roadMask, doubleLaneMask, cornerType } = computeRoadCellMasks(isRoad, r, c, size);
       sMesh = this.modelFactory.createRoadBlock(x, z, roadMask, doubleLaneMask, cornerType);
-    } else if (surface === TileType.WATER) {
+    } else if (surface === TileType.DEEP_WATER) {
       sMesh = new THREE.Mesh(this.waterGeo, this.waterMat);
       sMesh.position.set(x, 0.01, z);
     } else if (surface === TileType.ICE) {
@@ -985,6 +985,8 @@ export class Viewport3D {
           (isGravelLink(lm.row + 1, lm.col) ? 4 : 0) |
           (isGravelLink(lm.row, lm.col - 1) ? 8 : 0);
         this.decoGroup.add(this.modelFactory.createGravelRoadOverlay(pos.x, pos.z, mask));
+      } else if (lm.kind === 'shallow_water' && this.modelFactory.createShallowWaterOverlay) {
+        this.decoGroup.add(this.modelFactory.createShallowWaterOverlay(pos.x, pos.z));
       }
     }
   }

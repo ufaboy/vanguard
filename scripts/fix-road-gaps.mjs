@@ -29,7 +29,7 @@ const MAP_DIRS = [
 
 const SKIP_SURFACES = new Set([
   TileType.ROAD,
-  TileType.WATER,
+  TileType.DEEP_WATER,
   TileType.RAIL,
   TileType.OIL_SLICK,
 ]);

@@ -247,7 +247,7 @@ class MapEditorApp {
           }
           if (
             oOld === TileType.BRIDGE || oNew === TileType.BRIDGE ||
-            sOld === TileType.WATER || sNew === TileType.WATER
+            sOld === TileType.DEEP_WATER || sNew === TileType.DEEP_WATER
           ) {
             touchedBridge = true;
           }
@@ -525,6 +525,9 @@ class MapEditorApp {
       if (this.selectedDecoration === 'crosswalk' && surf !== TileType.ROAD) {
         return false;
       }
+      if (this.selectedDecoration === 'shallow_water' && (surf === TileType.DEEP_WATER || surf === TileType.ICE)) {
+        return false;
+      }
       if (!this.state.decoration) {
         this.state.decoration = {
           version: 1,
@@ -712,7 +715,7 @@ class MapEditorApp {
         if (
           mode === 'eraser' ||
           (this.activeTab === 'objects' && this.selectedObject === TileType.BRIDGE) ||
-          (this.activeTab === 'surfaces' && this.selectedSurface === TileType.WATER)
+          (this.activeTab === 'surfaces' && this.selectedSurface === TileType.DEEP_WATER)
         ) {
           this.viewport.rebuildBridges();
         }

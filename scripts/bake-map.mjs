@@ -180,7 +180,7 @@ function runLayerCompatPass(objectGrid, surfaceGrid, railBridges = []) {
       if (canPlaceOnSurface(obj, surf)) continue;
       surfaceGrid[r][c] =
         obj === TileType.BRIDGE
-          ? TileType.WATER
+          ? TileType.DEEP_WATER
           : obj === TileType.RAIL_CAR || obj === TileType.LOCOMOTIVE
           ? TileType.RAIL
           : TileType.EMPTY;

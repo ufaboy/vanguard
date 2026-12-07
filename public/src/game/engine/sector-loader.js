@@ -415,7 +415,7 @@ export class SectorLoaderController {
           if (rotDeg) forest.rotation.y = rotRad;
           engine.mapGroup.add(forest);
           mesh = forest;
-        } else if (type === TileType.WATER) {
+        } else if (type === TileType.DEEP_WATER) {
           // Water is rendered as one continuous sector surface below.
           mesh = null;
         } else if (type === TileType.ICE) {
@@ -740,6 +740,14 @@ export class SectorLoaderController {
             (isGravelLink(lm.row + 1, lm.col) ? 4 : 0) |
             (isGravelLink(lm.row, lm.col - 1) ? 8 : 0);
           engine.mapGroup.add(engine.modelFactory.createGravelRoadOverlay(pos.x, pos.z, mask));
+        } else if (lm.kind === 'shallow_water' && engine.modelFactory.createShallowWaterOverlay) {
+          const cell = engine.grid[lm.row]?.[lm.col];
+          if (cell && !cell.shallowWater) {
+            const mesh = engine.modelFactory.createShallowWaterOverlay(pos.x, pos.z);
+            engine.mapGroup.add(mesh);
+            cell.shallowWater = true;
+            cell.shallowWaterMesh = mesh;
+          }
         }
       }
     }
@@ -752,7 +760,7 @@ export class SectorLoaderController {
       for (let idx = 0; idx < sector.props.length; idx++) {
         const p = sector.props[idx];
         const cell = engine.grid[p.row]?.[p.col];
-        if (!cell || cell.object != null || cell.surface === TileType.WATER) continue;
+        if (!cell || cell.object != null || cell.surface === TileType.DEEP_WATER) continue;
         const propPos = this.gridToWorld(p.row, p.col);
         const seed = p.row * 31 + p.col * 17 + idx;
         const propMesh = engine.modelFactory.createCrushableProp(p.kind, propTheme, seed);
@@ -776,7 +784,7 @@ export class SectorLoaderController {
 
     engine.waterSurfaceMesh = engine.modelFactory.createWaterBlock(
       engine.grid.map((row) => row.map((cell) => cell.surface)),
-      TileType.WATER
+      TileType.DEEP_WATER
     );
     engine.mapGroup.add(engine.waterSurfaceMesh);
     for (const { row, col } of sector.railBridges || []) {

@@ -119,6 +119,6 @@
     "water_tower": [[22,21]],
     "house1": [[7,28,2,3,4],[15,25,3,2,6],[17,15,2,2,10],[31,11,2,3,9],[33,32,2,3,1]],
     "house2": [[8,7,1,3,9],[9,7,2,1,9],[9,9,2,1,9],[10,8,1,1,9],[25,25,1,3,0],[26,25,2,1,0],[26,27,2,1,0],[27,26,1,1,0]],
-    "decal": [["label",12,20,3,"CONSORTIUM PASS FORT"],["label",34,12,3,"VALLEY CUSTOMS"],["label",14,34,3,"EAST GLACIER"],["loading",24,26,2],["chevron",21,19,1.2],["hazard_zone",22,22,1.3],["gravel_road",34,9],["gravel_road",34,8],["gravel_road",34,7],["gravel_road",34,6],["gravel_road",34,5],["gravel_road",34,4],["gravel_road",34,3],["gravel_road",33,3],["gravel_road",33,2],["gravel_road",33,1],["gravel_road",32,1],["gravel_road",32,0]]
+    "decal": [["label",12,20,3,"CONSORTIUM PASS FORT"],["label",34,12,3,"VALLEY CUSTOMS"],["label",14,34,3,"EAST GLACIER"],["loading",24,26,2],["hazard_zone",22,22,1.3],["gravel_road",34,9],["gravel_road",34,8],["gravel_road",34,7],["gravel_road",34,6],["gravel_road",34,5],["gravel_road",34,4],["gravel_road",34,3],["gravel_road",33,3],["gravel_road",33,2],["gravel_road",33,1],["gravel_road",32,1],["gravel_road",32,0]]
   }
 }
