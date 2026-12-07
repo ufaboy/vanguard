@@ -25,6 +25,84 @@ import { Viewport3D } from './viewport3d.js';
 
 const $ = (id) => document.getElementById(id);
 
+const matchStructureFootprint = (item, row, col) => {
+  const spec = WORLD_OBJECT_SPECS[item.kind];
+  if (!spec) return item.row === row && item.col === col;
+  const rotated = ((Math.round((Number(item.rotation) || 0) / 90) % 2) + 2) % 2 === 1;
+  const effCols = rotated ? spec.rows : spec.cols;
+  const effRows = rotated ? spec.cols : spec.rows;
+  return row >= item.row && row < item.row + effRows && col >= item.col && col < item.col + effCols;
+};
+
+const matchDecalCell = (item, row, col) =>
+  (item.row === row && item.col === col) ||
+  (Math.abs(item.row - row) <= 0.51 && Math.abs(item.col - col) <= 0.51);
+
+/**
+ * Declarative registry of positioned editor entities in strict pick/move priority order:
+ * object entities first, then ground decorations.
+ */
+const ENTITY_LAYERS = [
+  {
+    kind: 'landmark',
+    category: 'object',
+    getList: (s) => s.landmarks3d,
+    rotatable: true,
+    rebuild: (vp) => vp.rebuildLandmarks(),
+    label: (item) => `Landmark: ${item.kind}`,
+  },
+  {
+    kind: 'structure',
+    category: 'object',
+    getList: (s) => s.structures,
+    rotatable: true,
+    matchCell: matchStructureFootprint,
+    rebuild: (vp) => vp.rebuildLandmarks(),
+    label: (item) => `Object: ${item.kind}`,
+  },
+  {
+    kind: 'prop',
+    category: 'object',
+    getList: (s) => s.props,
+    rotatable: true,
+    rebuild: (vp) => vp.rebuildMarkers(),
+    label: (item) => `Prop: ${item.kind}`,
+  },
+  {
+    kind: 'mine',
+    category: 'object',
+    getList: (s) => s.mines,
+    rotatable: false,
+    rebuild: (vp) => vp.rebuildMarkers(),
+    label: () => 'Land Mine',
+  },
+  {
+    kind: 'mineSign',
+    category: 'object',
+    getList: (s) => s.mineSigns,
+    rotatable: true,
+    rebuild: (vp) => vp.rebuildMarkers(),
+    label: () => 'Mine Warning Sign',
+  },
+  {
+    kind: 'powerup',
+    category: 'object',
+    getList: (s) => s.powerups,
+    rotatable: false,
+    rebuild: (vp) => vp.rebuildMarkers(),
+    label: (item) => `Crate: ${item.type}`,
+  },
+  {
+    kind: 'decal',
+    category: 'decoration',
+    getList: (s) => s.decoration?.landmarks,
+    rotatable: true,
+    matchCell: matchDecalCell,
+    rebuild: (vp) => vp.rebuildDecorations(),
+    label: (item) => `Decal: ${item.kind}`,
+  },
+];
+
 class MapEditorApp {
   constructor() {
     this.history = new HistoryStack(50);
@@ -315,29 +393,10 @@ class MapEditorApp {
       if (this.activeTab === 'decorations') {
         return this._clearDecorationsAt(r, c);
       }
-      if (this.activeTab === 'landmarks') {
-        const list = this.state.landmarks3d;
-        const idx = list.findIndex((l) => l.row === r && l.col === c);
-        if (idx < 0) return false;
-        list.splice(idx, 1);
-        return true;
-      }
-      const props = this.state.props || [];
-      const pIdx = props.findIndex((p) => p.row === r && p.col === c);
-      if (pIdx >= 0) {
-        props.splice(pIdx, 1);
-        this._erasedProp = true;
-        return true;
-      }
-      const sIdx = this._structureIndexAt(r, c);
-      if (sIdx >= 0) {
-        this.state.structures.splice(sIdx, 1);
-        this.viewport.rebuildLandmarks();
-        return true;
-      }
-      const mine = this._mineMarkerAt(r, c);
-      if (mine) {
-        mine.list.splice(mine.idx, 1);
+      const hit = this._findEntityAt(r, c, { category: 'object' });
+      if (hit) {
+        hit.list.splice(hit.idx, 1);
+        hit.layer.rebuild(this.viewport);
         this._erasedProp = true;
         return true;
       }
@@ -891,15 +950,18 @@ class MapEditorApp {
     );
   }
 
-  /** Mine or mine warning sign on a cell (point markers saved in the map's mine groups). */
-  _mineMarkerAt(row, col) {
-    const groups = [
-      ['mine', 'Land Mine', this.state.mines],
-      ['mineSign', 'Mine Warning Sign', this.state.mineSigns],
-    ];
-    for (const [kind, label, list] of groups) {
-      const idx = (list || []).findIndex((m) => m.row === row && m.col === col);
-      if (idx >= 0) return { kind, label, list, idx, item: list[idx] };
+  /** Finds the highest-priority entity at `(row, col)` across `ENTITY_LAYERS`. */
+  _findEntityAt(row, col, { category = null } = {}) {
+    for (const layer of ENTITY_LAYERS) {
+      if (category && layer.category !== category) continue;
+      const list = layer.getList(this.state);
+      if (!Array.isArray(list) || list.length === 0) continue;
+      const match = layer.matchCell || ((item, r, c) => item.row === r && item.col === c);
+      const idx = list.findIndex((item) => match(item, row, col));
+      if (idx >= 0) {
+        const item = list[idx];
+        return { layer, list, idx, item, rowOffset: row - item.row, colOffset: col - item.col };
+      }
     }
     return null;
   }
@@ -911,47 +973,22 @@ class MapEditorApp {
     }
     const { row, col } = cell;
 
-    // 1. Landmark (anchor cell)
-    const lm = this.state.landmarks3d.find((l) => l.row === row && l.col === col);
-    if (lm) {
+    // Priority 1: Object entities (landmarks, structures, props, mines, crates)
+    const objEntity = this._findEntityAt(row, col, { category: 'object' });
+    if (objEntity) {
+      const { layer, item, rowOffset, colOffset } = objEntity;
       this.moveDrag = {
-        kind: 'landmark',
-        item: lm,
-        fromRow: row,
-        fromCol: col,
-        originRotation: lm.rotation || 0,
+        kind: 'entity',
+        layer,
+        item,
+        fromRow: item.row,
+        fromCol: item.col,
+        rowOffset,
+        colOffset,
+        originRotation: item.rotation || 0,
         snapshot: this._snapshot(),
       };
-      this._toast(`Moving landmark ${lm.kind}`);
-      return;
-    }
-
-    // 2. Crushable prop
-    const pr = (this.state.props || []).find((p) => p.row === row && p.col === col);
-    if (pr) {
-      this.moveDrag = {
-        kind: 'prop',
-        item: pr,
-        fromRow: row,
-        fromCol: col,
-        originRotation: pr.rotation || 0,
-        snapshot: this._snapshot(),
-      };
-      this._toast(`Moving prop ${pr.kind}`);
-      return;
-    }
-
-    // 2.2 Mine / mine warning sign
-    const mine = this._mineMarkerAt(row, col);
-    if (mine) {
-      this.moveDrag = {
-        kind: mine.kind,
-        item: mine.item,
-        fromRow: row,
-        fromCol: col,
-        snapshot: this._snapshot(),
-      };
-      this._toast(`Moving ${mine.label}`);
+      this._toast(`Moving ${layer.label(item)}`);
       return;
     }
 
@@ -1025,23 +1062,36 @@ class MapEditorApp {
       return;
     }
 
-    // 6. Ground layer: decorations together with surface
-    const decos = (this.state.decoration?.landmarks || []).filter((d) => d.row === row && d.col === col);
-    const surf = this.state.surfaceGrid[row][col];
-    const hasSurf = surf !== TileType.EMPTY;
-    if (decos.length > 0 || hasSurf) {
-      const parts = [];
-      if (decos.length > 0) parts.push(decos.length === 1 ? decos[0].kind : `${decos.length} decorations`);
-      if (hasSurf) parts.push(SURFACE_BY_TILE.get(surf)?.name || 'surface');
+    // Priority 2: Decorations (decals)
+    const decoEntity = this._findEntityAt(row, col, { category: 'decoration' });
+    if (decoEntity) {
+      const { layer, item, rowOffset, colOffset } = decoEntity;
       this.moveDrag = {
-        kind: 'ground',
-        decorations: decos.map((item) => ({ item, originRow: item.row, originCol: item.col })),
-        surface: hasSurf ? surf : null,
+        kind: 'entity',
+        layer,
+        item,
+        fromRow: item.row,
+        fromCol: item.col,
+        rowOffset,
+        colOffset,
+        originRotation: item.rotation || 0,
+        snapshot: this._snapshot(),
+      };
+      this._toast(`Moving ${layer.label(item)}`);
+      return;
+    }
+
+    // Priority 3: Surface tile
+    const surf = this.state.surfaceGrid[row][col];
+    if (surf !== TileType.EMPTY) {
+      this.moveDrag = {
+        kind: 'surface',
+        surface: surf,
         fromRow: row,
         fromCol: col,
         snapshot: this._snapshot(),
       };
-      this._toast(`Moving ${parts.join(' + ')}`);
+      this._toast(`Moving ${SURFACE_BY_TILE.get(surf)?.name || 'surface'}`);
       return;
     }
 
@@ -1064,28 +1114,19 @@ class MapEditorApp {
       }
     }
 
-    let landmarks = [];
-    let decorations = [];
-    let powerups = [];
-    const inBoxEntries = (list) =>
-      (list || [])
-        .filter((m) => inBox(m.row, m.col))
-        .map((item) => ({ item, originRow: item.row, originCol: item.col }));
-    const mines = [...inBoxEntries(this.state.mines), ...inBoxEntries(this.state.mineSigns)];
+    let entities = [];
     let playerSpawn = null;
     let baseCell = null;
     const surfaces = [];
 
     if (objects.length === 0) {
-      landmarks = this.state.landmarks3d
-        .filter((l) => inBox(l.row, l.col))
-        .map((item) => ({ item, originRow: item.row, originCol: item.col }));
-      decorations = (this.state.decoration?.landmarks || [])
-        .filter((d) => inBox(d.row, d.col))
-        .map((item) => ({ item, originRow: item.row, originCol: item.col }));
-      powerups = this.state.powerups
-        .filter((p) => inBox(p.row, p.col))
-        .map((item) => ({ item, originRow: item.row, originCol: item.col }));
+      for (const layer of ENTITY_LAYERS) {
+        for (const item of layer.getList(this.state) || []) {
+          if (inBox(item.row, item.col)) {
+            entities.push({ layer, item, originRow: item.row, originCol: item.col });
+          }
+        }
+      }
       playerSpawn = inBox(this.state.playerSpawnCell.row, this.state.playerSpawnCell.col)
         ? { originRow: this.state.playerSpawnCell.row, originCol: this.state.playerSpawnCell.col }
         : null;
@@ -1104,10 +1145,7 @@ class MapEditorApp {
     }
 
     const total =
-      landmarks.length +
-      decorations.length +
-      powerups.length +
-      mines.length +
+      entities.length +
       (playerSpawn ? 1 : 0) +
       (baseCell ? 1 : 0) +
       objects.length +
@@ -1121,10 +1159,7 @@ class MapEditorApp {
       kind: 'region',
       fromRow: r0,
       fromCol: c0,
-      landmarks,
-      decorations,
-      powerups,
-      mines,
+      entities,
       playerSpawn,
       baseCell,
       objects,
@@ -1137,22 +1172,14 @@ class MapEditorApp {
   _applyRegionOffsets(drag, dRow, dCol) {
     const size = this.state.size;
     const clamp = (v, max) => Math.max(0, Math.min(max, v));
-    for (const entry of drag.landmarks) {
+    const rebuilds = new Set();
+    for (const entry of drag.entities) {
       entry.item.row = clamp(entry.originRow + dRow, size - 1);
       entry.item.col = clamp(entry.originCol + dCol, size - 1);
+      rebuilds.add(entry.layer.rebuild);
     }
-    if (drag.landmarks.length) this.viewport.rebuildLandmarks();
+    for (const rebuild of rebuilds) rebuild(this.viewport);
 
-    for (const entry of drag.decorations) {
-      entry.item.row = clamp(entry.originRow + dRow, size - 1);
-      entry.item.col = clamp(entry.originCol + dCol, size - 1);
-    }
-    if (drag.decorations.length) this.viewport.rebuildDecorations();
-
-    for (const entry of [...drag.powerups, ...drag.mines]) {
-      entry.item.row = clamp(entry.originRow + dRow, size - 1);
-      entry.item.col = clamp(entry.originCol + dCol, size - 1);
-    }
     if (drag.playerSpawn) {
       this.state.playerSpawnCell = {
         row: clamp(drag.playerSpawn.originRow + dRow, size - 1),
@@ -1165,7 +1192,7 @@ class MapEditorApp {
         col: clamp(drag.baseCell.originCol + dCol, size - 2),
       };
     }
-    if (drag.powerups.length || drag.mines.length || drag.playerSpawn || drag.baseCell) {
+    if (drag.playerSpawn || drag.baseCell) {
       this.viewport.rebuildMarkers();
     }
   }
@@ -1477,27 +1504,18 @@ class MapEditorApp {
   _moveCarriedTo(cell) {
     const drag = this.moveDrag;
     if (!drag || !cell) return;
-    if (drag.kind === 'landmark') {
-      drag.item.row = cell.row;
-      drag.item.col = cell.col;
-      this.viewport.rebuildLandmarks();
-      this.viewport.updateMovePreviewCell(cell.row, cell.col);
-    } else if (drag.kind === 'prop' || drag.kind === 'mine' || drag.kind === 'mineSign') {
-      drag.item.row = cell.row;
-      drag.item.col = cell.col;
-      this.viewport.rebuildMarkers();
-      this.viewport.updateMovePreviewCell(cell.row, cell.col);
+    if (drag.kind === 'entity') {
+      const size = this.state.size;
+      drag.item.row = Math.max(0, Math.min(size - 1, cell.row - (drag.rowOffset || 0)));
+      drag.item.col = Math.max(0, Math.min(size - 1, cell.col - (drag.colOffset || 0)));
+      drag.layer.rebuild(this.viewport);
+      this.viewport.updateMovePreviewCell(Math.floor(drag.item.row), Math.floor(drag.item.col));
     } else if (this._isRailPieceKind(drag.kind)) {
       const size = this.state.size;
       drag.item.row = Math.max(0, Math.min(size - 3, cell.row - drag.rowOffset));
       drag.item.col = Math.max(0, Math.min(size - 3, cell.col - drag.colOffset));
       this.viewport.rebuildRailCurves();
       this.viewport.updateMovePreviewCell(drag.item.row, drag.item.col);
-    } else if (drag.kind === 'powerup') {
-      drag.item.row = cell.row;
-      drag.item.col = cell.col;
-      this.viewport.rebuildMarkers();
-      this.viewport.updateMovePreviewCell(cell.row, cell.col);
     } else if (drag.kind === 'playerSpawn') {
       this.state.playerSpawnCell = { row: cell.row, col: cell.col };
       this.viewport.rebuildMarkers();
@@ -1506,17 +1524,8 @@ class MapEditorApp {
       this.state.baseCell = { row: cell.row, col: Math.min(cell.col, this.state.size - 2) };
       this.viewport.rebuildMarkers();
       this.viewport.updateMovePreviewCell(this.state.baseCell.row, this.state.baseCell.col);
-    } else if (drag.kind === 'object') {
+    } else if (drag.kind === 'object' || drag.kind === 'surface') {
       this.viewport.updateMovePreviewCell(cell.row, cell.col, drag.rotation || 0);
-    } else if (drag.kind === 'ground') {
-      if (drag.decorations.length > 0) {
-        for (const entry of drag.decorations) {
-          entry.item.row = cell.row;
-          entry.item.col = cell.col;
-        }
-        this.viewport.rebuildDecorations();
-      }
-      this.viewport.updateMovePreviewCell(cell.row, cell.col);
     } else if (drag.kind === 'region') {
       this._applyRegionOffsets(drag, cell.row - drag.fromRow, cell.col - drag.fromCol);
       this.viewport.updateMovePreviewCell(cell.row, cell.col);
@@ -1586,7 +1595,7 @@ class MapEditorApp {
         }
       }
       if (drag.surfaces.length > 0 && drag.objects.length === 0) this.viewport.rebuildBridges();
-      if (drag.landmarks.length || drag.decorations.length || drag.powerups.length || drag.playerSpawn || drag.baseCell) {
+      if (drag.entities.length || drag.playerSpawn || drag.baseCell) {
         this._syncLists();
       }
       this._commitSnapshot(drag.snapshot);
@@ -1611,7 +1620,7 @@ class MapEditorApp {
           return occ != null && !(drag.value === TileType.LOCOMOTIVE && occ === TileType.RAIL_BRIDGE);
         });
         if (blocked) {
-          this._applyRestoredState(JSON.parse(drag.snapshot));
+          this._applyRestoredState(drag.snapshot);
           this._toast('Cannot move fixed object out of bounds or onto occupied cell');
           return;
         }
@@ -1686,24 +1695,14 @@ class MapEditorApp {
       return;
     }
 
-    if (drag.kind === 'ground' && cell) {
-      if (drag.decorations.length > 0) {
-        for (const entry of drag.decorations) {
-          entry.item.row = cell.row;
-          entry.item.col = cell.col;
-        }
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-      }
-      if (drag.surface !== null) {
-        this.state.surfaceGrid[drag.fromRow][drag.fromCol] = TileType.EMPTY;
-        this.state.surfaceGrid[cell.row][cell.col] = drag.surface;
-        this.viewport.updateCell(drag.fromRow, drag.fromCol, false);
-        this.viewport.refreshRoadNeighbors(drag.fromRow, drag.fromCol);
-        this.viewport.updateCell(cell.row, cell.col, false);
-        this.viewport.refreshRoadNeighbors(cell.row, cell.col);
-        this.viewport.rebuildBridges();
-      }
+    if (drag.kind === 'surface' && cell) {
+      this.state.surfaceGrid[drag.fromRow][drag.fromCol] = TileType.EMPTY;
+      this.state.surfaceGrid[cell.row][cell.col] = drag.surface;
+      this.viewport.updateCell(drag.fromRow, drag.fromCol, false);
+      this.viewport.refreshRoadNeighbors(drag.fromRow, drag.fromCol);
+      this.viewport.updateCell(cell.row, cell.col, false);
+      this.viewport.refreshRoadNeighbors(cell.row, cell.col);
+      this.viewport.rebuildBridges();
     } else {
       this._syncLists();
     }
@@ -1717,7 +1716,7 @@ class MapEditorApp {
     this.moveDrag = null;
     this.viewport.clearMovePreview();
     if (snap) {
-      this._applyRestoredState(JSON.parse(snap));
+      this._applyRestoredState(snap);
     }
     this._toast('Move cancelled');
   }
@@ -1947,24 +1946,11 @@ class MapEditorApp {
   _selectElementAt(cell) {
     if (!cell) return;
     const { row, col } = cell;
-    const lm = this.state.landmarks3d.find((l) => l.row === row && l.col === col);
-    if (lm) {
-      this.pickedItem = { kind: 'landmark', row, col, item: lm };
-      this.viewport.setSelectionHighlight(row, col, 1, 1, 0x06b6d4);
-      this._renderSelectedPanel();
-      return;
-    }
-    const pr = (this.state.props || []).find((p) => p.row === row && p.col === col);
-    if (pr) {
-      this.pickedItem = { kind: 'prop', row, col, item: pr };
-      this.viewport.setSelectionHighlight(row, col, 1, 1, 0x06b6d4);
-      this._renderSelectedPanel();
-      return;
-    }
-    const mine = this._mineMarkerAt(row, col);
-    if (mine) {
-      this.pickedItem = { kind: mine.kind, row, col, item: mine.item };
-      this.viewport.setSelectionHighlight(row, col, 1, 1, 0x06b6d4);
+    const objEntity = this._findEntityAt(row, col, { category: 'object' });
+    if (objEntity) {
+      const { layer, item } = objEntity;
+      this.pickedItem = { kind: 'entity', layer, row: Math.floor(item.row), col: Math.floor(item.col), item };
+      this.viewport.setSelectionHighlight(Math.floor(item.row), Math.floor(item.col), 1, 1, 0x06b6d4);
       this._renderSelectedPanel();
       return;
     }
@@ -1972,13 +1958,6 @@ class MapEditorApp {
     if (railPiece) {
       this.pickedItem = { kind: railPiece.kind, row: railPiece.item.row, col: railPiece.item.col, item: railPiece.item };
       this.viewport.setSelectionHighlight(railPiece.item.row, railPiece.item.col, 3, 3, 0x06b6d4);
-      this._renderSelectedPanel();
-      return;
-    }
-    const pw = this.state.powerups.find((p) => p.row === row && p.col === col);
-    if (pw) {
-      this.pickedItem = { kind: 'powerup', row, col, item: pw };
-      this.viewport.setSelectionHighlight(row, col, 1, 1, 0x06b6d4);
       this._renderSelectedPanel();
       return;
     }
@@ -1996,10 +1975,11 @@ class MapEditorApp {
       this._renderSelectedPanel();
       return;
     }
-    const deco = (this.state.decoration?.landmarks || []).find((d) => d.row === row && d.col === col);
-    if (deco) {
-      this.pickedItem = { kind: 'decal', row, col, item: deco };
-      this.viewport.setSelectionHighlight(row, col, 1, 1, 0x06b6d4);
+    const decoEntity = this._findEntityAt(row, col, { category: 'decoration' });
+    if (decoEntity) {
+      const { layer, item } = decoEntity;
+      this.pickedItem = { kind: 'entity', layer, row: Math.floor(item.row), col: Math.floor(item.col), item };
+      this.viewport.setSelectionHighlight(Math.floor(item.row), Math.floor(item.col), 1, 1, 0x06b6d4);
       this._renderSelectedPanel();
       return;
     }
@@ -2012,15 +1992,11 @@ class MapEditorApp {
     if (!p) return;
     const step = (cur) => (((((cur || 0) + delta) % 360) + 360) % 360);
     const prev = this._snapshot();
-    if (p.kind === 'landmark') {
-      p.item.rotation = step(p.item.rotation);
-      this.viewport.rebuildLandmarks();
-      this._syncLists();
-    } else if (p.kind === 'prop' || p.kind === 'mineSign') {
+    if (p.kind === 'entity' && p.layer.rotatable) {
       const next = step(p.item.rotation);
       if (next) p.item.rotation = next;
       else delete p.item.rotation;
-      this.viewport.rebuildMarkers();
+      p.layer.rebuild(this.viewport);
       this._syncLists();
     } else if (this._isRailPieceKind(p.kind)) {
       this._syncRailPieceSurface(p.kind, p.item, false);
@@ -2038,12 +2014,6 @@ class MapEditorApp {
         if (this.state.objectRotations?.[p.row]) this.state.objectRotations[p.row][p.col] = next;
         this.viewport.updateCell(p.row, p.col, false);
       }
-    } else if (p.kind === 'decal') {
-      const next = step(p.item.rotation);
-      if (next) p.item.rotation = next;
-      else delete p.item.rotation;
-      this.viewport.rebuildDecorations();
-      this._syncLists();
     } else {
       return;
     }
@@ -2055,19 +2025,11 @@ class MapEditorApp {
     const p = this.pickedItem;
     if (!p) return;
     const prev = this._snapshot();
-    if (p.kind === 'landmark') {
-      const idx = this.state.landmarks3d.indexOf(p.item);
-      if (idx >= 0) this.state.landmarks3d.splice(idx, 1);
-      this.viewport.rebuildLandmarks();
-    } else if (p.kind === 'prop') {
-      const idx = (this.state.props || []).indexOf(p.item);
-      if (idx >= 0) this.state.props.splice(idx, 1);
-      this.viewport.rebuildMarkers();
-    } else if (p.kind === 'mine' || p.kind === 'mineSign') {
-      const list = this.state[p.kind === 'mine' ? 'mines' : 'mineSigns'] || [];
+    if (p.kind === 'entity') {
+      const list = p.layer.getList(this.state) || [];
       const idx = list.indexOf(p.item);
       if (idx >= 0) list.splice(idx, 1);
-      this.viewport.rebuildMarkers();
+      p.layer.rebuild(this.viewport);
     } else if (this._isRailPieceKind(p.kind)) {
       const { key } = this._railPieceSpec(p.kind);
       const idx = (this.state[key] || []).indexOf(p.item);
@@ -2075,17 +2037,8 @@ class MapEditorApp {
       this._syncRailPieceSurface(p.kind, p.item, false);
       this.viewport.rebuildRailCurves();
       this.viewport.refreshRailRegion(p.item.row, p.item.col);
-    } else if (p.kind === 'powerup') {
-      const idx = this.state.powerups.indexOf(p.item);
-      if (idx >= 0) this.state.powerups.splice(idx, 1);
-      this.viewport.rebuildMarkers();
     } else if (p.kind === 'object') {
       this._clearObjectCell(p.row, p.col, true);
-    } else if (p.kind === 'decal') {
-      const list = this.state.decoration?.landmarks || [];
-      const idx = list.indexOf(p.item);
-      if (idx >= 0) list.splice(idx, 1);
-      this.viewport.rebuildDecorations();
     }
     this._syncLists();
     this._commitSnapshot(prev);
@@ -2106,18 +2059,13 @@ class MapEditorApp {
     controlsEl.innerHTML = '';
 
     let title = '';
-    if (p.kind === 'landmark') title = `Landmark: ${p.item.kind} (${p.row}, ${p.col})`;
-    else if (p.kind === 'prop') title = `Prop: ${p.item.kind} (${p.row}, ${p.col})`;
+    if (p.kind === 'entity') title = `${p.layer.label(p.item)} (${p.row}, ${p.col})`;
     else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
-    else if (p.kind === 'powerup') title = `Crate: ${p.item.type} (${p.row}, ${p.col})`;
-    else if (p.kind === 'mine') title = `Land Mine (${p.row}, ${p.col})`;
-    else if (p.kind === 'mineSign') title = `Mine Warning Sign (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
-    else if (p.kind === 'decal') title = `Decal: ${p.item.kind} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
 
     // Rotation control
-    if (['landmark', 'prop', 'mineSign', 'object', 'decal'].includes(p.kind) || this._isRailPieceKind(p.kind)) {
+    if ((p.kind === 'entity' && p.layer.rotatable) || p.kind === 'object' || this._isRailPieceKind(p.kind)) {
       const curRot = p.kind === 'object' ? (this.state.objectRotations?.[p.row]?.[p.col] || 0) : (p.item.rotation || 0);
       const rowEl = document.createElement('div');
       rowEl.className = 'sel-row';
@@ -2177,7 +2125,7 @@ class MapEditorApp {
     }
 
     // Prop kind selector
-    if (p.kind === 'prop') {
+    if (p.kind === 'entity' && p.layer.kind === 'prop') {
       const rowEl = document.createElement('div');
       rowEl.className = 'sel-row';
       rowEl.innerHTML = `<span>Kind</span>`;
@@ -2202,7 +2150,7 @@ class MapEditorApp {
     }
 
     // Powerup type selector
-    if (p.kind === 'powerup') {
+    if (p.kind === 'entity' && p.layer.kind === 'powerup') {
       const rowEl = document.createElement('div');
       rowEl.className = 'sel-row';
       rowEl.innerHTML = `<span>Crate Type</span>`;
@@ -2227,7 +2175,7 @@ class MapEditorApp {
     }
 
     // Decal size & label text
-    if (p.kind === 'decal') {
+    if (p.kind === 'entity' && p.layer.kind === 'decal') {
       const sizeRow = document.createElement('div');
       sizeRow.className = 'sel-row';
       sizeRow.innerHTML = `<span>Size</span>`;
@@ -2310,25 +2258,15 @@ class MapEditorApp {
     if (this.state.baseCell.row === cell.row && this.state.baseCell.col === cell.col) {
       extras.push('Allied HQ');
     }
-    const pw = this.state.powerups.find((p) => p.row === cell.row && p.col === cell.col);
-    if (pw) extras.push(`Crate: ${pw.type}`);
-    const pr = (this.state.props || []).find((p) => p.row === cell.row && p.col === cell.col);
-    if (pr) extras.push(`Prop: ${pr.kind}`);
-    const mine = this._mineMarkerAt(cell.row, cell.col);
-    if (mine) extras.push(mine.label);
-    const lm = this.state.landmarks3d.find((l) => l.row === cell.row && l.col === cell.col);
-    if (lm) extras.push(`Landmark: ${lm.kind}`);
+    const hitEntity = this._findEntityAt(cell.row, cell.col);
+    if (hitEntity) extras.push(hitEntity.layer.label(hitEntity.item));
     const railPiece = this._findRailPieceAt(cell.row, cell.col);
     if (railPiece) extras.push(`${this._railPieceSpec(railPiece.kind).label} (3×3)`);
-    const deco = (this.state.decoration?.landmarks || []).find((d) => d.row === cell.row && d.col === cell.col);
 
     let rotText = '—';
-    if (lm) rotText = `${lm.rotation || 0}°`;
-    else if (pr) rotText = `${pr.rotation || 0}°`;
-    else if (mine?.kind === 'mineSign') rotText = `${mine.item.rotation || 0}°`;
+    if (hitEntity?.layer.rotatable) rotText = `${hitEntity.item.rotation || 0}°`;
     else if (o !== null) rotText = `${this.state.objectRotations?.[cell.row]?.[cell.col] || 0}°`;
     else if (railPiece) rotText = `${railPiece.item.rotation || 0}°`;
-    else if (deco) rotText = `${deco.rotation || 0}°`;
     $('info-rotation').textContent = rotText;
 
     const cellDeco = this._getCellDecorations(cell.row, cell.col);
@@ -2756,20 +2694,11 @@ class MapEditorApp {
       }
       if (e.code === 'Space') {
         e.preventDefault();
-        if (this.moveDrag?.kind === 'landmark') {
+        if (this.moveDrag?.kind === 'entity' && this.moveDrag.layer.rotatable) {
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
-          this.viewport.rebuildLandmarks();
+          this.moveDrag.layer.rebuild(this.viewport);
           this._syncLists();
-          this._toast(`Rotated ${this.moveDrag.item.kind} to ${this.moveDrag.item.rotation}°`);
-        } else if (this.moveDrag?.kind === 'prop') {
-          this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
-          this.viewport.rebuildMarkers();
-          this._syncLists();
-          this._toast(`Rotated prop ${this.moveDrag.item.kind} to ${this.moveDrag.item.rotation}°`);
-        } else if (this.moveDrag?.kind === 'mineSign') {
-          this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
-          this.viewport.rebuildMarkers();
-          this._toast(`Rotated mine sign to ${this.moveDrag.item.rotation}°`);
+          this._toast(`Rotated ${this.moveDrag.layer.label(this.moveDrag.item)} to ${this.moveDrag.item.rotation}°`);
         } else if (this._isRailPieceKind(this.moveDrag?.kind)) {
           const { label } = this._railPieceSpec(this.moveDrag.kind);
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;

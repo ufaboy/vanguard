@@ -105,6 +105,7 @@
     "rail_t_junction": [[21,4,90]],
     "rail_t_junction_left": [[25,4,90]],
     "fixed_object": [["container",28,16,"ns",2],["container",28,14,"ns",0],["container",28,12,"ns",2],["container",28,10,"ns",1],["container",31,11,"ew",3],["container",31,16,"ew",0],["container",21,15,"ew",0],["container",21,13,"ew",2]],
+    "structure": [["windmill",10,10],["windmill",24,36]],
     "rotations": [[14,13,3,1,90],[27,6,2,2,90]],
     "decal": [["label",8,6,1,"LAVENDER FIELDS"],["label",19,19,1,"HILL VILLAGE"],["label",17,32,1,"DRY RIVERBED"]],
     "prop": [["shrub",14,8],["shrub",15,8],["shrub",14,30],["shrub",15,30],["shrub",16,30],["fence",21,18],["fence",21,21]]

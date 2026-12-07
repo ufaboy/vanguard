@@ -124,6 +124,7 @@
     "rail_curve": [[8,32,180]],
     "fixed_object": [["locomotive",10,6,"ew"],["container",16,9,"ns",0]],
     "landmark": [["ZOLLVEREIN_TOWER",4,14]],
+    "structure": [["smokestack",4,12],["smokestack",4,18]],
     "decal": [["label",16,19,1,"BLAST FURNACE"],["label",12,8,1,"COAL YARD"],["label",13,32,1,"BARGE SLIP"],["loading",25,19,2],["hazard_zone",13,5,2],["hazard_zone",6,26,2]],
     "prop": [["fence",18,19],["barricade",25,19]]
   }
