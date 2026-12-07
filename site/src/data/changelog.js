@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.4.0",
+    "version": "5.4.0",
+    "label": "v5.4.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-07",
+    "tag": "LOCALIZATION",
+    "title": "Japanese and Korean Localization",
+    "paragraphs": [
+      "Added full Japanese (<code>ja</code>) and Korean (<code>ko</code>) support across the battlefield interface (HUD, Garage, medals, settings, banners, and mission briefings) and all 15 localized static pages under <code>/ja/</code> and <code>/ko/</code>, with <code>hreflang</code> links, <code>og:locale</code> tags, and sitemap entries.",
+      "Japanese and Korean text now wraps by CJK line-breaking rules, and the obsolete <code>/walkthrough</code> redirects were removed."
+    ]
+  },
+  {
     "id": "v5.3.0",
     "version": "5.3.0",
     "label": "v5.3.0",

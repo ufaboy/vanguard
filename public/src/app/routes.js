@@ -24,7 +24,7 @@ const PAGE_PATHS = Object.freeze({
 });
 
 /** Translated page directories (`/es/campaign`) and the pages that exist only at the site root. */
-const LOCALE_DIR = /^\/(es|pt-br|de|fr)(\/|$)/;
+const LOCALE_DIR = /^\/(es|pt-br|de|fr|ja|ko)(\/|$)/;
 const ROOT_ONLY_PAGES = new Set(['battlefield', 'changelog']);
 
 /** Contract ids that legacy URLs (`#/contract/<id>`) may name; they open the battlefield directly. */

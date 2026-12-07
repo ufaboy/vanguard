@@ -12,8 +12,8 @@
  */
 
 const DEFAULT_LOCALE = 'en';
-export const SUPPORTED_LOCALES = Object.freeze(['en', 'es', 'pt-BR', 'de', 'fr']);
-export const LOCALE_NAMES = Object.freeze({ en: 'English', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' });
+export const SUPPORTED_LOCALES = Object.freeze(['en', 'es', 'pt-BR', 'de', 'fr', 'ja', 'ko']);
+export const LOCALE_NAMES = Object.freeze({ en: 'English', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français', ja: '日本語', ko: '한국어' });
 
 const LOCALE_STORAGE_KEY = 'battle_tank_locale';
 const LOADERS = {
@@ -21,8 +21,10 @@ const LOADERS = {
   'pt-BR': () => import('./locales/pt-BR.js'),
   de: () => import('./locales/de.js'),
   fr: () => import('./locales/fr.js'),
+  ja: () => import('./locales/ja.js'),
+  ko: () => import('./locales/ko.js'),
 };
-const NUMBER_LOCALE_TAGS = { en: 'en-US', es: 'es-ES', 'pt-BR': 'pt-BR', de: 'de-DE', fr: 'fr-FR' };
+const NUMBER_LOCALE_TAGS = { en: 'en-US', es: 'es-ES', 'pt-BR': 'pt-BR', de: 'de-DE', fr: 'fr-FR', ja: 'ja-JP', ko: 'ko-KR' };
 
 let currentLocale = DEFAULT_LOCALE;
 let messages = null;

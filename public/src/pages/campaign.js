@@ -456,7 +456,7 @@ function syncCampaignPage(completedMissions, selectedId, expandedRegions) {
         classifiedSub.textContent = t('Pass Sector {n} to unlock recon imagery', { n: selected.number - 1 });
       }
     } else {
-      const imgPrefix = /^\/(es|pt-br|de|fr)(\/|$)/i.test(location.pathname) ? '../' : './';
+      const imgPrefix = /^\/(es|pt-br|de|fr|ja|ko)(\/|$)/i.test(location.pathname) ? '../' : './';
       const numStr = String(selected.number).padStart(2, '0');
       const targetSrc = `${imgPrefix}images/campaign/mission-${numStr}.webp`;
       const reconSectorTag = reconSquare.querySelector('[data-recon-sector]');

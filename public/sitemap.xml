@@ -11,6 +11,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
   </url>
   <url>
@@ -23,6 +25,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
   </url>
   <url>
@@ -35,6 +39,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
   </url>
   <url>
@@ -47,6 +53,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
   </url>
   <url>
@@ -59,6 +67,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/" />
   </url>
   <url>
@@ -71,6 +109,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
   </url>
   <url>
@@ -83,6 +123,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
   </url>
   <url>
@@ -95,6 +137,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
   </url>
   <url>
@@ -107,6 +151,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
   </url>
   <url>
@@ -119,6 +165,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/campaign</loc>
+    <lastmod>2026-11-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/campaign" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/campaign" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/campaign</loc>
+    <lastmod>2026-11-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/campaign" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/campaign" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign" />
   </url>
   <url>
@@ -131,6 +207,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
   </url>
   <url>
@@ -143,6 +221,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
   </url>
   <url>
@@ -155,6 +235,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
   </url>
   <url>
@@ -167,6 +249,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
   </url>
   <url>
@@ -179,6 +263,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/survival</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/survival" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/survival" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/survival</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/survival" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/survival" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/survival" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/survival" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/survival" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/survival" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/survival" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/survival" />
   </url>
   <url>
@@ -191,6 +305,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
   </url>
   <url>
@@ -203,6 +319,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
   </url>
   <url>
@@ -215,6 +333,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
   </url>
   <url>
@@ -227,6 +347,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
   </url>
   <url>
@@ -239,6 +361,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/contracts</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/contracts" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/contracts" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/contracts</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/contracts" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/contracts" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contracts" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contracts" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contracts" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contracts" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contracts" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contracts" />
   </url>
   <url>
@@ -251,6 +403,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
   </url>
   <url>
@@ -263,6 +417,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
   </url>
   <url>
@@ -275,6 +431,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
   </url>
   <url>
@@ -287,6 +445,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
   </url>
   <url>
@@ -299,6 +459,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/how-to-play</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/how-to-play</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/how-to-play" />
   </url>
   <url>
@@ -311,6 +501,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
   </url>
   <url>
@@ -323,6 +515,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
   </url>
   <url>
@@ -335,6 +529,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
   </url>
   <url>
@@ -347,6 +543,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
   </url>
   <url>
@@ -359,6 +557,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/campaign/walkthrough</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/campaign/walkthrough</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/campaign/walkthrough" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/campaign/walkthrough" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/campaign/walkthrough" />
   </url>
   <url>
@@ -371,6 +599,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
   </url>
   <url>
@@ -383,6 +613,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
   </url>
   <url>
@@ -395,6 +627,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
   </url>
   <url>
@@ -407,6 +641,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
   </url>
   <url>
@@ -419,6 +655,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/enemies</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/enemies" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/enemies" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/enemies</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/enemies" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/enemies" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/enemies" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/enemies" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/enemies" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/enemies" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/enemies" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/enemies" />
   </url>
   <url>
@@ -431,6 +697,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
   </url>
   <url>
@@ -443,6 +711,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
   </url>
   <url>
@@ -455,6 +725,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
   </url>
   <url>
@@ -467,6 +739,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
   </url>
   <url>
@@ -479,6 +753,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/arsenal</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/arsenal" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/arsenal" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/arsenal</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/arsenal" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/arsenal" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/arsenal" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/arsenal" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/arsenal" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/arsenal" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/arsenal" />
   </url>
   <url>
@@ -491,6 +795,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
   </url>
   <url>
@@ -503,6 +809,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
   </url>
   <url>
@@ -515,6 +823,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
   </url>
   <url>
@@ -527,6 +837,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
   </url>
   <url>
@@ -539,6 +851,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/destructible-terrain</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/destructible-terrain</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/destructible-terrain" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/destructible-terrain" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/destructible-terrain" />
   </url>
   <url>
@@ -551,6 +893,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
   </url>
   <url>
@@ -563,6 +907,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
   </url>
   <url>
@@ -575,6 +921,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
   </url>
   <url>
@@ -587,6 +935,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
   </url>
   <url>
@@ -599,6 +949,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/games-like-battle-city</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/games-like-battle-city</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/games-like-battle-city" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/games-like-battle-city" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/games-like-battle-city" />
   </url>
   <url>
@@ -611,6 +991,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
   </url>
   <url>
@@ -623,6 +1005,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
   </url>
   <url>
@@ -635,6 +1019,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
   </url>
   <url>
@@ -647,6 +1033,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
   </url>
   <url>
@@ -659,6 +1047,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/tech</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/tech" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/tech" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/tech</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/tech" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/tech" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/tech" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/tech" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/tech" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/tech" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/tech" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/tech" />
   </url>
   <url>
@@ -671,6 +1089,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
   </url>
   <url>
@@ -683,6 +1103,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
   </url>
   <url>
@@ -695,6 +1117,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
   </url>
   <url>
@@ -707,6 +1131,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
   </url>
   <url>
@@ -719,6 +1145,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/about</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/about" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/about" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/about</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/about" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/about" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/about" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/about" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/about" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/about" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/about" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/about" />
   </url>
   <url>
@@ -731,6 +1187,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
   </url>
   <url>
@@ -743,6 +1201,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
   </url>
   <url>
@@ -755,6 +1215,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
   </url>
   <url>
@@ -767,6 +1229,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
   </url>
   <url>
@@ -779,6 +1243,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/privacy-policy</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/privacy-policy</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/privacy-policy" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/privacy-policy" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/privacy-policy" />
   </url>
   <url>
@@ -791,6 +1285,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
   </url>
   <url>
@@ -803,6 +1299,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
   </url>
   <url>
@@ -815,6 +1313,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
   </url>
   <url>
@@ -827,6 +1327,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
   </url>
   <url>
@@ -839,6 +1341,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/terms</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.2</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/terms" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/terms" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/terms</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.2</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/terms" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/terms" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/terms" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/terms" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/terms" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/terms" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/terms" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/terms" />
   </url>
   <url>
@@ -851,6 +1383,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
   </url>
   <url>
@@ -863,6 +1397,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
   </url>
   <url>
@@ -875,6 +1411,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
   </url>
   <url>
@@ -887,6 +1425,8 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
   </url>
   <url>
@@ -899,6 +1439,36 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
     <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ja/contact</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/contact" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/contact" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
+  </url>
+  <url>
+    <loc>https://battletank.online/ko/contact</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://battletank.online/contact" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://battletank.online/es/contact" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://battletank.online/pt-br/contact" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://battletank.online/de/contact" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://battletank.online/fr/contact" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://battletank.online/ja/contact" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://battletank.online/ko/contact" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://battletank.online/contact" />
   </url>
   <url>
