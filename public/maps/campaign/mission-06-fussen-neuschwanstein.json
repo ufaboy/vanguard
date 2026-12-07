@@ -61,17 +61,6 @@
       ]
     }
   },
-  "decoration": {
-    "version": 1,
-    "seed": 6062026,
-    "theme": "forest",
-    "paths": [
-      {"id":"castle-switchback","points":[[35,19],[27,19]],"width":2,"surface":"gravel","marking":"none"},
-      {"id":"castle-courtyard-road","points":[[23,19],[13,20]],"width":2,"surface":"gravel","marking":"none"},
-      {"id":"gorge-bridge-approach","points":[[29,31],[17,31],[7,31]],"width":2,"surface":"gravel","marking":"none"}
-    ],
-    "exclusions": [{"id":"hq-clear","bounds":[37,18,39,21]},{"id":"core-clear","bounds":[4,20,6,22]}]
-  },
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 7,

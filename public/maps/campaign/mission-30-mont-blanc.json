@@ -55,7 +55,6 @@
       ]
     }
   },
-  "decoration": {"version":1,"seed":30202601,"theme":"alpine","paths":[],"exclusions":[{"id":"radar-gate-clear","bounds":[6,18,8,22]}]},
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 8,

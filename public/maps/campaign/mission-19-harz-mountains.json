@@ -61,22 +61,6 @@
       }
     ]
   },
-  "decoration": {
-    "version": 1,
-    "seed": 19052026,
-    "theme": "forest",
-    "paths": [
-      {
-        "id": "brockenbahn-main-line",
-        "points": [[0,19],[8,19],[14,20],[19,20],[25,22],[31,27],[36,33],[39,36]],
-        "width": 2,
-        "surface": "gravel",
-        "marking": "edges"
-      },
-      {"id":"brockenbahn-station-siding","points":[[15,20],[18,22],[21,23]],"width":1.6,"surface":"gravel","marking":"edges"}
-    ],
-    "exclusions": [{"id":"hq-apron-clear","bounds":[37,17,39,22]}]
-  },
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 8,

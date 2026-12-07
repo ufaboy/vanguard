@@ -54,13 +54,6 @@
       ]
     }
   },
-  "decoration": {
-    "version": 1,
-    "seed": 29052026,
-    "theme": "industrial",
-    "paths": [{"id":"corridor-rail-siding","points":[[2,26],[29,26]],"width":2,"surface":"gravel","marking":"edges"}],
-    "exclusions": [{"id":"hq-clear-lane","bounds":[37,17,39,22]}]
-  },
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 8,

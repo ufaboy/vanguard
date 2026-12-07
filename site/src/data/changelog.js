@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.1.2",
+    "version": "5.1.2",
+    "label": "v5.1.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-07",
+    "tag": "MAPS",
+    "title": "Clean Legacy Decorations and Pre-Placed Rubble From All Maps",
+    "paragraphs": [
+      "Removed legacy procedural <code>decoration</code> blocks (old <code>paths</code> such as <code>asphalt</code> and <code>exclusions</code>) from 43 map files so only editor-authored decals remain.",
+      "Cleared pre-placed <code>RUBBLE</code> surface tiles from 37 maps so rubble appears only dynamically during combat or when explicitly placed in the editor."
+    ]
+  },
+  {
     "id": "v5.1.1",
     "version": "5.1.1",
     "label": "v5.1.1",

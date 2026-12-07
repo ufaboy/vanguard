@@ -55,7 +55,6 @@
       }
     ]
   },
-  "decoration": {"version":1,"seed":14052026,"theme":"forest","paths":[],"exclusions":[{"id":"hq-apron-clear","bounds":[37,17,39,22]}]},
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 8,

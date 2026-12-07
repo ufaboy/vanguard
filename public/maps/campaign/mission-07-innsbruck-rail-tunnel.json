@@ -54,17 +54,6 @@
       ]
     }
   },
-  "decoration": {
-    "version": 1,
-    "seed": 7072026,
-    "theme": "alpine",
-    "paths": [
-      {"id":"west-tunnel-track","points":[[0,14],[10,14],[16,16],[20,19]],"width":2,"surface":"gravel","marking":"edges"},
-      {"id":"east-tunnel-track","points":[[0,25],[10,25],[16,24],[20,20]],"width":2,"surface":"gravel","marking":"edges"},
-      {"id":"yard-siding-spur","points":[[10,25],[14,25],[18,28]],"width":1.6,"surface":"gravel","marking":"edges"}
-    ],
-    "exclusions": [{"id":"depot-gate-clear","bounds":[8,18,10,22]}]
-  },
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 8,

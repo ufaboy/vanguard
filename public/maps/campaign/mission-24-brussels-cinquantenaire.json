@@ -61,16 +61,6 @@
       }
     ]
   },
-  "decoration": {
-    "version": 1,
-    "seed": 41042026,
-    "theme": "urban",
-    "paths": [
-      {"id":"park-axis","points":[[20,19],[25,19]],"width":1,"surface":"gravel","marking":"none"},
-      {"id":"park-cross","points":[[21,14],[21,25]],"width":1,"surface":"gravel","marking":"none"},
-      {"id":"esplanade","points":[[8,13],[8,25]],"width":1,"surface":"gravel","marking":"none"}
-    ]
-  },
   "enemies": {
     "initialSpawnCount": 4,
     "maxConcurrent": 4,
