@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.2.0",
+    "version": "5.2.0",
+    "label": "v5.2.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-07",
+    "tag": "TERRAIN & EDITOR",
+    "title": "Deep/Shallow Water Split, Rail T-Junctions & Map Decorations",
+    "paragraphs": [
+      "Split water into impassable <code>DEEP_WATER</code> across all 37 maps and a translucent <code>SHALLOW_WATER</code> puddle overlay so ruptured water towers and melted ice no longer erase underlying roads, markings, or district labels. Porous ground turns into <code>MUD</code> while paved surfaces and decorative roads receive shallow water.",
+      "Updated the map decoration catalog (added <code>shallow_water</code>, removed <code>chevron</code>, <code>manhole</code>, and <code>drain_grate</code>), decorated Mission 1, and updated mission maps 20 and 22–26.",
+      "Fixed 3×3 <code>Rail T-Junction</code> rendering in the editor and battlefield by composing curved and straight GLB segments, and matched straight railroad steel color and 1.76m ballast width to the GLB track pieces."
+    ]
+  },
+  {
     "id": "v5.1.3",
     "version": "5.1.3",
     "label": "v5.1.3",

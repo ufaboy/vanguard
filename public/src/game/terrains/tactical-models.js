@@ -230,16 +230,17 @@ export function createRailBlock(factory, x = 0, z = 0, neighborMask = 5) {
   const mats = ensureTacticalMaterials(factory);
   const group = new THREE.Group();
   const S = TILE_SIZE;
-
-  const ballast = new THREE.Mesh(
-    factory.sharedGeometry('BoxGeometry', S, 0.035, S),
-    mats.ballast
-  );
-  ballast.position.y = 0.018;
-  ballast.receiveShadow = true;
-  group.add(ballast);
+  const BALLAST_W = 1.76;
 
   const addAxisTrack = (alongX) => {
+    const ballast = new THREE.Mesh(
+      factory.sharedGeometry('BoxGeometry', alongX ? S : BALLAST_W, 0.035, alongX ? BALLAST_W : S),
+      mats.ballast
+    );
+    ballast.position.y = 0.018;
+    ballast.receiveShadow = true;
+    group.add(ballast);
+
     const sleeperGeo = factory.sharedGeometry('BoxGeometry', alongX ? 0.14 : 1.38, 0.045, alongX ? 1.38 : 0.14);
     for (let i = -2; i <= 2; i++) {
       const sleeper = new THREE.Mesh(sleeperGeo, mats.sleeper);
