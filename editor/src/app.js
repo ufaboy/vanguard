@@ -1,5 +1,6 @@
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 import { TileType } from '/public/src/game/terrains/surfaces.js';
+import { WORLD_OBJECT_SPECS } from '/public/src/game/terrains/world-objects.js';
 import { canPlaceOnSurface } from '/public/src/game/terrains/layers.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
 import { validateRailroadLayout } from '/public/src/game/terrains/rail-rules.js';
@@ -105,62 +106,11 @@ class MapEditorApp {
   }
 
   _snapshot() {
-    return JSON.stringify({
-      surfaceGrid: this.state.surfaceGrid,
-      objectGrid: this.state.objectGrid,
-      tacticalStyles: (this.state.tacticalStyles || []).map((row) => Array.from(row)),
-      objectRotations: (this.state.objectRotations || []).map((row) => Array.from(row)),
-      baseCell: this.state.baseCell,
-      playerSpawnCell: this.state.playerSpawnCell,
-      powerups: this.state.powerups,
-      props: this.state.props || [],
-      mines: this.state.mines || [],
-      mineSigns: this.state.mineSigns || [],
-      railBridges: this.state.railBridges || [],
-      fixedObjects: this.state.fixedObjects || [],
-      railCurves: this.state.railCurves || [],
-      railTJunctions: this.state.railTJunctions || [],
-      railTJunctionsLeft: this.state.railTJunctionsLeft || [],
-      landmarks3d: this.state.landmarks3d,
-      trains: this.state.trains || [],
-      decoration: this.state.decoration,
-      environment: this.state.environment,
-      meta: this.state.meta,
-    });
+    const { raw: _raw, ...editable } = this.state;
+    return structuredClone(editable);
   }
 
-  _applyRestoredState(data) {
-    const size = this.state.size;
-    if (!Array.isArray(data.surfaceGrid) || data.surfaceGrid.length !== size) {
-      this.state.surfaceGrid = data.surfaceGrid;
-      this.state.objectGrid = data.objectGrid;
-      if (Array.isArray(data.tacticalStyles)) {
-        this.state.tacticalStyles = data.tacticalStyles.map((row) => Int8Array.from(row));
-      }
-      if (Array.isArray(data.objectRotations)) {
-        this.state.objectRotations = data.objectRotations.map((row) => Int16Array.from(row));
-      }
-      this.state.baseCell = data.baseCell;
-      this.state.playerSpawnCell = data.playerSpawnCell;
-      this.state.powerups = data.powerups;
-      this.state.props = data.props || [];
-      this.state.mines = data.mines || [];
-      this.state.mineSigns = data.mineSigns || [];
-      this.state.railBridges = data.railBridges || [];
-      this.state.fixedObjects = data.fixedObjects || [];
-      this.state.railCurves = data.railCurves || [];
-      this.state.railTJunctions = data.railTJunctions || [];
-      this.state.railTJunctionsLeft = data.railTJunctionsLeft || [];
-      this.state.landmarks3d = data.landmarks3d;
-      this.state.trains = data.trains || [];
-      this.state.decoration = data.decoration ?? null;
-      this.state.environment = data.environment;
-      this.state.meta = data.meta;
-      this.viewport.setState(this.state);
-      this._syncInspector();
-      return;
-    }
-
+  _applyRestoredState(snapshot) {
     const prevSurf = this.state.surfaceGrid;
     const prevObj = this.state.objectGrid;
     const prevRot = this.state.objectRotations;
@@ -168,68 +118,38 @@ class MapEditorApp {
     const prevEnvStr = JSON.stringify(this.state.environment);
     const prevTheme = this.state.environment?.theme;
     const prevDecoStr = JSON.stringify(this.state.decoration ?? null);
-    const prevLandmarksStr = JSON.stringify(this.state.landmarks3d || []);
     const prevRailCurves = this.state.railCurves || [];
-    const prevRailCurvesStr = JSON.stringify(prevRailCurves);
     const prevRailTJunctions = this.state.railTJunctions || [];
-    const prevRailTJunctionsStr = JSON.stringify(prevRailTJunctions);
     const prevRailTJunctionsLeft = this.state.railTJunctionsLeft || [];
-    const prevRailTJunctionsLeftStr = JSON.stringify(prevRailTJunctionsLeft);
-    const prevRailBridgesStr = JSON.stringify(this.state.railBridges || []);
-    const prevMarkersStr = JSON.stringify({
-      baseCell: this.state.baseCell,
-      playerSpawnCell: this.state.playerSpawnCell,
-      powerups: this.state.powerups,
-      props: this.state.props || [],
-      mines: this.state.mines || [],
-      mineSigns: this.state.mineSigns || [],
+    const prevRailBridges = this.state.railBridges || [];
+    const prevRailPiecesStr = JSON.stringify({
+      railCurves: prevRailCurves,
+      railTJunctions: prevRailTJunctions,
+      railTJunctionsLeft: prevRailTJunctionsLeft,
     });
+    const prevRailBridgesStr = JSON.stringify(prevRailBridges);
 
-    this.state.surfaceGrid = data.surfaceGrid;
-    this.state.objectGrid = data.objectGrid;
-    if (Array.isArray(data.tacticalStyles)) {
-      this.state.tacticalStyles = data.tacticalStyles.map((row) => Int8Array.from(row));
+    const raw = this.state.raw;
+    const restored = structuredClone(snapshot);
+    for (const key of Object.keys(this.state)) {
+      if (key !== 'raw' && !(key in restored)) delete this.state[key];
     }
-    if (Array.isArray(data.objectRotations)) {
-      this.state.objectRotations = data.objectRotations.map((row) => Int16Array.from(row));
-    }
-    this.state.baseCell = data.baseCell;
-    this.state.playerSpawnCell = data.playerSpawnCell;
-    this.state.powerups = data.powerups;
-    this.state.props = data.props || [];
-    this.state.mines = data.mines || [];
-    this.state.mineSigns = data.mineSigns || [];
-    this.state.railBridges = data.railBridges || [];
-    this.state.fixedObjects = data.fixedObjects || [];
-    this.state.railCurves = data.railCurves || [];
-    this.state.railTJunctions = data.railTJunctions || [];
-    this.state.railTJunctionsLeft = data.railTJunctionsLeft || [];
-    this.state.landmarks3d = data.landmarks3d;
-    this.state.trains = data.trains || [];
-    this.state.decoration = data.decoration ?? null;
-    this.state.environment = data.environment;
-    this.state.meta = data.meta;
+    Object.assign(this.state, restored, { raw });
 
-    const railCurvesChanged =
-      prevRailCurvesStr !== JSON.stringify(this.state.railCurves) ||
-      prevRailTJunctionsStr !== JSON.stringify(this.state.railTJunctions) ||
-      prevRailTJunctionsLeftStr !== JSON.stringify(this.state.railTJunctionsLeft);
-    if (railCurvesChanged) {
-      this.viewport.rebuildRailCurves();
-    }
-    const railBridgesChanged = prevRailBridgesStr !== JSON.stringify(this.state.railBridges);
-    if (railBridgesChanged) {
-      this.viewport.rebuildRailBridges();
+    const size = this.state.size;
+    if (!Array.isArray(prevSurf) || prevSurf.length !== size) {
+      this.viewport.setState(this.state);
+      this._syncInspector();
+      return;
     }
 
     const changedCells = [];
     let touchedBuilding = false;
-    let touchedBridge = false;
     let touchedRoadOrRail = false;
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
-        const sOld = prevSurf?.[r]?.[c];
+        const sOld = prevSurf[r]?.[c];
         const sNew = this.state.surfaceGrid[r][c];
         const oOld = prevObj?.[r]?.[c];
         const oNew = this.state.objectGrid[r][c];
@@ -244,12 +164,6 @@ class MapEditorApp {
             oNew === TileType.HOUSE_1 || oNew === TileType.HOUSE_2
           ) {
             touchedBuilding = true;
-          }
-          if (
-            oOld === TileType.BRIDGE || oNew === TileType.BRIDGE ||
-            sOld === TileType.DEEP_WATER || sNew === TileType.DEEP_WATER
-          ) {
-            touchedBridge = true;
           }
           if (
             sOld === TileType.ROAD || sNew === TileType.ROAD ||
@@ -268,45 +182,35 @@ class MapEditorApp {
       this.viewport.refreshRailVehicleNeighbors(r, c);
       if (touchedRoadOrRail) this.viewport.refreshRoadNeighbors(r, c);
     }
-    if (railBridgesChanged) {
-      const prevRailBridges = JSON.parse(prevRailBridgesStr || '[]');
+
+    if (prevRailBridgesStr !== JSON.stringify(this.state.railBridges || [])) {
       for (const b of [...prevRailBridges, ...(this.state.railBridges || [])]) {
         if (b?.row != null && b?.col != null) {
           this.viewport.updateCell(b.row, b.col, false);
         }
       }
     }
-    if (railCurvesChanged) {
+
+    const nextRailPiecesStr = JSON.stringify({
+      railCurves: this.state.railCurves || [],
+      railTJunctions: this.state.railTJunctions || [],
+      railTJunctionsLeft: this.state.railTJunctionsLeft || [],
+    });
+    if (prevRailPiecesStr !== nextRailPiecesStr) {
       for (const rc of prevRailCurves) this.viewport.refreshRailRegion(rc.row, rc.col);
-      for (const rc of this.state.railCurves) this.viewport.refreshRailRegion(rc.row, rc.col);
+      for (const rc of this.state.railCurves || []) this.viewport.refreshRailRegion(rc.row, rc.col);
       for (const rt of prevRailTJunctions) this.viewport.refreshRailRegion(rt.row, rt.col);
-      for (const rt of this.state.railTJunctions) this.viewport.refreshRailRegion(rt.row, rt.col);
+      for (const rt of this.state.railTJunctions || []) this.viewport.refreshRailRegion(rt.row, rt.col);
       for (const rt of prevRailTJunctionsLeft) this.viewport.refreshRailRegion(rt.row, rt.col);
-      for (const rt of this.state.railTJunctionsLeft) this.viewport.refreshRailRegion(rt.row, rt.col);
+      for (const rt of this.state.railTJunctionsLeft || []) this.viewport.refreshRailRegion(rt.row, rt.col);
     }
+
     if (touchedBuilding || prevTheme !== this.state.environment?.theme) {
       this.viewport.syncBuildings();
     }
-    if (touchedBridge) {
-      this.viewport.rebuildBridges();
-    }
-    if (changedCells.length > 0) {
-      this.viewport.rebuildTurrets();
-    }
-    if (prevLandmarksStr !== JSON.stringify(this.state.landmarks3d || [])) {
-      this.viewport.rebuildLandmarks();
-    }
-    const nextMarkersStr = JSON.stringify({
-      baseCell: this.state.baseCell,
-      playerSpawnCell: this.state.playerSpawnCell,
-      powerups: this.state.powerups,
-      props: this.state.props || [],
-      mines: this.state.mines || [],
-      mineSigns: this.state.mineSigns || [],
-    });
-    if (prevMarkersStr !== nextMarkersStr) {
-      this.viewport.rebuildMarkers();
-    }
+
+    this.viewport.rebuildOverlays();
+
     const envChanged = prevEnvStr !== JSON.stringify(this.state.environment);
     if (envChanged) {
       this.viewport.applyEnvironment(false);
@@ -318,8 +222,8 @@ class MapEditorApp {
     this._syncInspector();
   }
 
-  _restoreSnapshot(jsonStr) {
-    this._applyRestoredState(JSON.parse(jsonStr));
+  _restoreSnapshot(snapshot) {
+    this._applyRestoredState(snapshot);
     this._setDirty(true);
     this._updateUndoRedoButtons();
   }
@@ -425,6 +329,12 @@ class MapEditorApp {
         this._erasedProp = true;
         return true;
       }
+      const sIdx = this._structureIndexAt(r, c);
+      if (sIdx >= 0) {
+        this.state.structures.splice(sIdx, 1);
+        this.viewport.rebuildLandmarks();
+        return true;
+      }
       const mine = this._mineMarkerAt(r, c);
       if (mine) {
         mine.list.splice(mine.idx, 1);
@@ -482,9 +392,15 @@ class MapEditorApp {
           mine.list.splice(mine.idx, 1);
           removedProp = true;
         }
+        let removedStructure = false;
+        for (let sIdx = this._structureIndexAt(r, c); sIdx >= 0; sIdx = this._structureIndexAt(r, c)) {
+          this.state.structures.splice(sIdx, 1);
+          removedStructure = true;
+        }
+        if (removedStructure) this.viewport.rebuildLandmarks();
         if (removedProp) this._erasedProp = true;
         const removedObj = prevObj != null ? this._clearObjectCell(r, c, updateNeighbors) : false;
-        return removedProp || removedObj;
+        return removedProp || removedStructure || removedObj;
       }
       if (prevObj === this.selectedObject && curRot === this.placementRotation) {
         return false;
@@ -540,11 +456,10 @@ class MapEditorApp {
         this.state.decoration.landmarks = [];
       }
       const list = this.state.decoration.landmarks;
-      const placeR =
-        this.selectedDecoration === 'helipad' ? Math.min(r, size - 2) + 0.5 : r;
-      const placeC =
-        this.selectedDecoration === 'helipad' ? Math.min(c, size - 2) + 0.5 : c;
-      const decoSize = this.selectedDecoration === 'helipad' ? 2 : 1;
+      const isCentered2x2 = this.selectedDecoration === 'helipad' || this.selectedDecoration === 'roundabout';
+      const placeR = isCentered2x2 ? Math.min(r, size - 2) + 0.5 : r;
+      const placeC = isCentered2x2 ? Math.min(c, size - 2) + 0.5 : c;
+      const decoSize = isCentered2x2 ? 2 : 1;
       const existing = list.find(
         (d) => Math.abs(d.row - placeR) < 0.01 && Math.abs(d.col - placeC) < 0.01
       );
@@ -597,6 +512,30 @@ class MapEditorApp {
       mode === 'brush' &&
       this.activeTab === 'objects' &&
       typeof this.selectedObject === 'string' &&
+      this.selectedObject.startsWith('structure:')
+    ) {
+      const kind = this.selectedObject.slice('structure:'.length);
+      this.state.structures ||= [];
+      const existingIdx = this.state.structures.findIndex(
+        (s) => s.row === centerCell.row && s.col === centerCell.col
+      );
+      if (existingIdx >= 0) {
+        this.state.structures.splice(existingIdx, 1);
+      } else {
+        this.state.structures.push({
+          kind,
+          row: centerCell.row,
+          col: centerCell.col,
+          ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
+        });
+      }
+      this.viewport.rebuildLandmarks();
+      return true;
+    }
+    if (
+      mode === 'brush' &&
+      this.activeTab === 'objects' &&
+      typeof this.selectedObject === 'string' &&
       this.selectedObject.startsWith('prop:')
     ) {
       const kind = this.selectedObject.slice('prop:'.length);
@@ -641,7 +580,7 @@ class MapEditorApp {
     if (
       mode === 'brush' &&
       this.activeTab === 'decorations' &&
-      this.selectedDecoration === 'helipad'
+      (this.selectedDecoration === 'helipad' || this.selectedDecoration === 'roundabout')
     ) {
       if (this._applyCell(centerCell.row, centerCell.col, mode, false)) {
         this.viewport.rebuildDecorations();
@@ -928,13 +867,27 @@ class MapEditorApp {
     }
   }
 
+  /** Index in `this.state.structures` whose footprint covers `(row, col)`, or `-1`. */
+  _structureIndexAt(row, col) {
+    const list = this.state.structures || [];
+    return list.findIndex((s) => {
+      const spec = WORLD_OBJECT_SPECS[s.kind];
+      if (!spec) return s.row === row && s.col === col;
+      const rotated = ((Math.round((Number(s.rotation) || 0) / 90) % 2) + 2) % 2 === 1;
+      const effCols = rotated ? spec.rows : spec.cols;
+      const effRows = rotated ? spec.cols : spec.rows;
+      return row >= s.row && row < s.row + effRows && col >= s.col && col < s.col + effCols;
+    });
+  }
+
   /** Palette entries stored as point markers instead of object-grid tiles. */
   _isMarkerObject(tile) {
     return (
       tile === 'baseCell' ||
       tile === 'mine' ||
       tile === 'mine_sign' ||
-      (typeof tile === 'string' && tile.startsWith('prop:'))
+      (typeof tile === 'string' && tile.startsWith('prop:')) ||
+      (typeof tile === 'string' && tile.startsWith('structure:'))
     );
   }
 

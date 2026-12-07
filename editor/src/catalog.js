@@ -1,6 +1,7 @@
 /** Editor palette catalog and char/TileType mappings matching public/src/game/levels.js. */
 import { TileType } from '/public/src/game/terrains/surfaces.js';
 import { PLACEABLE_LANDMARKS } from '/public/src/game/terrains/landmarks.js';
+import { WORLD_OBJECT_SPECS } from '/public/src/game/terrains/world-objects.js';
 
 export const GRID_SIZE = 40;
 export const TILE_SIZE = 2.0;
@@ -63,6 +64,13 @@ export const OBJECTS = sortPalette([
   { tile: 'prop:barricade', char: 'PB', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
   { tile: 'mine', char: 'MN', name: 'Land Mine', sub: 'Hidden mine, click again to remove', color: '#dc2626' },
   { tile: 'mine_sign', char: 'MS', name: 'Mine Warning Sign', sub: 'Rotatable sign, click again to remove', color: '#facc15' },
+  ...Object.entries(WORLD_OBJECT_SPECS).map(([kind, spec]) => ({
+    tile: `structure:${kind}`,
+    char: 'ST',
+    name: `Object: ${spec.label}`,
+    sub: `Reusable 3D World Object (${spec.cols}×${spec.rows}, Space to rotate)`,
+    color: '#f97316',
+  })),
 ]);
 
 export const PROPS = [
@@ -90,6 +98,8 @@ export const DECORATIONS = sortPalette([
   { kind: 'helipad', group: 'decal', name: 'Helipad (2×2)', sub: '2×2 landing pad decal', color: '#38bdf8' },
   { kind: 'hazard_zone', group: 'decal', name: 'Hazard Zone', color: '#eab308' },
   { kind: 'shallow_water', group: 'decal', name: 'Shallow Water', sub: 'Translucent puddle overlay', color: '#38bdf8' },
+  { kind: 'tram_track', group: 'decal', name: 'Tram Track', sub: 'Embedded street tram rails', color: '#94a3b8' },
+  { kind: 'roundabout', group: 'decal', name: 'Roundabout (2×2)', sub: '2×2 European traffic circle', color: '#22c55e' },
   { kind: 'label', group: 'decal', name: 'District Label', color: '#a855f7' },
 ]);
 

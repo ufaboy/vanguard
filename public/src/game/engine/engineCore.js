@@ -1685,6 +1685,8 @@ export class TankGameEngine {
         this.updateEnemies(dt, elapsed);
         this.defenseTurretsCtrl.update(dt, elapsed);
         this.trainController.update(dt, elapsed);
+        this.modelFactory?.worldObjectModels?.update?.(elapsed);
+        this._ambientBirds?.update?.(elapsed);
         if (perf) perf.recordUpdatePhase('enemies', performance.now() - t);
 
         t = perf ? performance.now() : 0;
@@ -2194,6 +2196,8 @@ export class TankGameEngine {
     this.isDisposed = true;
     this._helicopterController?.clear?.();
     this._wreckController?.dispose?.();
+    this._ambientBirds?.dispose?.();
+    this._ambientBirds = null;
     this.saveRepo?.flushPendingSave?.();
     this.perfMonitor?.dispose();
     // Off-scene objects kept alive only so their shader programs stay compiled.
@@ -2210,6 +2214,7 @@ export class TankGameEngine {
     this.modelFactory.concreteModels?.dispose?.();
     this.modelFactory.buildingModels?.dispose?.();
     this.modelFactory.landmarkModels?.dispose?.();
+    this.modelFactory.worldObjectModels?.dispose?.();
     this.modelFactory?.dispose?.();
     this.tileBatcher?.reset?.();
     this.enemySpawner.clearPendingTimeouts();

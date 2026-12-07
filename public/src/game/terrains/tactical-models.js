@@ -518,6 +518,39 @@ export function createCrushableProp(factory, kind, theme = 'urban', seed = 0) {
     );
     head.position.set(0.28, 1.57, 0);
     group.add(head);
+
+    if (!factory._lampPoolMat) {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(254, 240, 170, 0.34)');
+      grad.addColorStop(0.5, 'rgba(253, 224, 120, 0.12)');
+      grad.addColorStop(1, 'rgba(253, 224, 120, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      factory._lampPoolMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        polygonOffset: true,
+        polygonOffsetUnits: -2,
+      });
+    }
+    const pool = new THREE.Mesh(
+      factory.sharedGeometry('PlaneGeometry', 1.75, 1.75),
+      factory._lampPoolMat
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0.28, 0.02, 0);
+    pool.castShadow = false;
+    pool.receiveShadow = false;
+    pool.renderOrder = 3;
+    group.add(pool);
   } else if (kind === 'fence') {
     const postGeo = factory.sharedGeometry('BoxGeometry', 0.09, 0.55, 0.09);
     for (const px of [-0.72, 0, 0.72]) {

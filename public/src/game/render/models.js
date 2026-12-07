@@ -16,6 +16,7 @@ import { ConcreteModels, concreteDamageState } from '../terrains/concrete-models
 import { HqModels } from '../terrains/hq-models.js';
 import { PropModels } from '../terrains/prop-models.js';
 import { LandmarkModels } from '../terrains/landmarks.js';
+import { WorldObjectModels } from '../terrains/world-objects.js';
 import { applyPropMicroFinish } from './prop-finish.js';
 import { createWaterSurface } from '../terrains/water.js';
 import { createIceSurface } from '../terrains/ice.js';
@@ -453,6 +454,7 @@ export class ModelFactory extends TextureGenerator {
     this.isSoftwareGl = isSoftwareGl;
     this.brickModels = options.brickModels || new BrickModels(renderer);
     this.landmarkModels = options.landmarkModels || new LandmarkModels(renderer);
+    this.worldObjectModels = options.worldObjectModels || new WorldObjectModels(renderer);
     this.useBlenderBricks = options.useBlenderBricks ?? !isSoftwareGl;
     this.brickModelsPromise = options.brickModelsPromise ?? (
       !headless && this.useBlenderBricks
@@ -650,6 +652,9 @@ export class ModelFactory extends TextureGenerator {
     const landmarkKinds = Array.isArray(options.landmarks) ? options.landmarks : options.landmarks ? undefined : [];
     if (landmarkKinds?.length !== 0 && this.landmarkModels?.ensureLoaded) {
       tasks.push(this.landmarkModels.ensureLoaded(landmarkKinds));
+    }
+    if (options.structures && this.worldObjectModels?.ensureLoaded) {
+      tasks.push(this.worldObjectModels.ensureLoaded());
     }
     return Promise.all(tasks);
   }
@@ -2572,6 +2577,111 @@ export class ModelFactory extends TextureGenerator {
       this.overlayPlaneGeo ||= new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
     }
     const mesh = new THREE.Mesh(this.overlayPlaneGeo, this.helipadOverlayMat);
+    mesh.scale.set(sizeCells, sizeCells, 1);
+    mesh.rotation.x = -Math.PI / 2;
+    if (rotationDeg) mesh.rotation.z = (rotationDeg * Math.PI) / 180;
+    mesh.position.set(x, 0.015, z);
+    mesh.renderOrder = 2;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Flat twin-rail urban tram track overlay for ROAD/PAVERS cells at world (x, z). */
+  createTramTrackOverlay(x = 0, z = 0, rotationDeg = 0) {
+    if (!this.tramTrackOverlayMat) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      // Subtle recessed cobblestone/grout strip between rails
+      ctx.fillStyle = 'rgba(46, 52, 58, 0.36)';
+      ctx.fillRect(36, 0, 56, 128);
+      // Faint tie seams
+      ctx.fillStyle = 'rgba(26, 30, 34, 0.25)';
+      for (let y = 6; y < 128; y += 16) {
+        ctx.fillRect(38, y, 52, 3);
+      }
+      // Twin steel tram rails (embedded flush in street)
+      for (const rx of [42, 82]) {
+        ctx.fillStyle = 'rgba(20, 24, 28, 0.72)';
+        ctx.fillRect(rx - 2, 0, 8, 128);
+        ctx.fillStyle = 'rgba(182, 194, 206, 0.9)';
+        ctx.fillRect(rx, 0, 4, 128);
+      }
+      const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      this.tramTrackOverlayMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.55,
+        metalness: 0.45,
+        polygonOffset: true,
+        polygonOffsetUnits: -2,
+      });
+      this.overlayPlaneGeo ||= new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+    }
+    const mesh = new THREE.Mesh(this.overlayPlaneGeo, this.tramTrackOverlayMat);
+    mesh.rotation.x = -Math.PI / 2;
+    if (rotationDeg) mesh.rotation.z = (rotationDeg * Math.PI) / 180;
+    mesh.position.set(x, 0.015, z);
+    mesh.renderOrder = 2;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Flat 2x2 European traffic roundabout overlay at world (x, z). */
+  createRoundaboutOverlay(x = 0, z = 0, sizeCells = 2, rotationDeg = 0) {
+    if (!this.roundaboutOverlayMat) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+      const cx = 128;
+      const cy = 128;
+
+      // Outer circular lane markings
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Stone curb ring
+      ctx.fillStyle = 'rgba(156, 163, 175, 0.92)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(55, 65, 81, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Inner manicured grass / cobblestone medallion
+      ctx.fillStyle = 'rgba(72, 112, 68, 0.92)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(180, 174, 156, 0.85)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = this.configureColorTexture(new THREE.CanvasTexture(c));
+      this.roundaboutOverlayMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.86,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetUnits: -2,
+      });
+      this.overlayPlaneGeo ||= new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+    }
+    const mesh = new THREE.Mesh(this.overlayPlaneGeo, this.roundaboutOverlayMat);
     mesh.scale.set(sizeCells, sizeCells, 1);
     mesh.rotation.x = -Math.PI / 2;
     if (rotationDeg) mesh.rotation.z = (rotationDeg * Math.PI) / 180;

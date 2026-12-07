@@ -161,6 +161,7 @@ export function unpackTerrain(terrain, size = 40) {
   const railTJunctions = [];
   const railTJunctionsLeft = [];
   const landmarks3d = [];
+  const structures = [];
   const powerups = [];
   const mines = [];
   const mineSigns = [];
@@ -169,7 +170,7 @@ export function unpackTerrain(terrain, size = 40) {
   const pendingRotations = [];
 
   if (!terrain || typeof terrain !== 'object' || Array.isArray(terrain)) {
-    return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, powerups, mines, mineSigns, decals, props };
+    return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props };
   }
 
   for (const [type, tuples] of Object.entries(terrain)) {
@@ -353,6 +354,16 @@ export function unpackTerrain(terrain, size = 40) {
           ...(rot ? { rotation: rot } : {}),
         });
       }
+    } else if (type === 'structure') {
+      for (const tup of tuples) {
+        const rot = Number(tup[3]) || 0;
+        structures.push({
+          kind: String(tup[0] || '').toLowerCase(),
+          row: Number(tup[1]),
+          col: Number(tup[2]),
+          ...(rot ? { rotation: rot } : {}),
+        });
+      }
     } else if (type === 'rail_curve' || type === 'rail_t_junction' || type === 'rail_t_junction_left') {
       const list =
         type === 'rail_curve'
@@ -490,7 +501,7 @@ export function unpackTerrain(terrain, size = 40) {
     }
   }
 
-  return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, powerups, mines, mineSigns, decals, props };
+  return { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props };
 }
 
 /**

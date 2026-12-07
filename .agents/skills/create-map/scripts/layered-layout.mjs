@@ -7,6 +7,7 @@
 import { TileType, SURFACE_CONFIGS } from '../../../../public/src/game/terrains/surfaces.js';
 import { isTilePassable } from '../../../../public/src/game/terrains/layers.js';
 import { landmarkBlockedCells } from '../../../../public/src/game/terrains/landmarks.js';
+import { worldObjectBlockedCells } from '../../../../public/src/game/terrains/world-objects.js';
 import { unpackTerrain } from '../../../../public/src/game/terrains/terrain-format.js';
 import { packTerrain } from '../../../../editor/src/terrain-pack.js';
 import { computeBridgeLayout } from '../../../../editor/src/bridge-layout.js';
@@ -94,7 +95,7 @@ export function mapGrids(map) {
     grids = parseDraft(map, size);
   } else if (hasTerrain(map)) {
     const u = unpackTerrain(map.terrain, size);
-    grids = { surfaceGrid: u.surfaceGrid, objectGrid: u.objectGrid.map((row) => [...row]), hqCells: null, landmarks3d: u.landmarks3d };
+    grids = { surfaceGrid: u.surfaceGrid, objectGrid: u.objectGrid.map((row) => [...row]), hqCells: null, landmarks3d: u.landmarks3d, structures: u.structures || [] };
   } else {
     throw new Error(`${map.mapId || 'map'}: needs a terrain object (shipped map) or surfaceLayout/objectLayout (draft)`);
   }
@@ -102,7 +103,10 @@ export function mapGrids(map) {
   for (const col of [base.col, base.col + 1]) {
     if (base.row >= 0 && base.row < size && col >= 0 && col < size) grids.objectGrid[base.row][col] = TileType.BASE;
   }
-  const landmarkCells = new Set(grids.landmarks3d.flatMap((entry) => landmarkBlockedCells(entry).map(({ row, col }) => `${row},${col}`)));
+  const landmarkCells = new Set([
+    ...grids.landmarks3d.flatMap((entry) => landmarkBlockedCells(entry).map(({ row, col }) => `${row},${col}`)),
+    ...(grids.structures || []).flatMap((entry) => worldObjectBlockedCells(entry).map(({ row, col }) => `${row},${col}`)),
+  ]);
   return { size, ...grids, landmarkCells };
 }
 

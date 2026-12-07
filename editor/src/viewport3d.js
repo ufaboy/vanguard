@@ -4,6 +4,7 @@ import { TileType } from '/public/src/game/terrains/surfaces.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
 import { ModelFactory, computeRoadCellMasks } from '/public/src/game/render/models.js';
 import { landmarkFootprintCenter } from '/public/src/game/terrains/landmarks.js';
+import { worldObjectFootprintCenter } from '/public/src/game/terrains/world-objects.js';
 import { computeBuildingLayout } from './building-layout.js';
 import { computeBridgeLayout } from './bridge-layout.js';
 import { BUILDING_MAX_HP } from '/public/src/game/terrains/building-models.js';
@@ -397,12 +398,19 @@ export class Viewport3D {
         this.updateCell(r, c, false);
       }
     }
+    this.rebuildOverlays();
+    this.rebuildDecorations();
+  }
+
+  /** Rebuilds all non-grid 3D overlay groups (rails, landmarks, structures, markers, bridges, turrets). */
+  rebuildOverlays() {
+    if (!this.state) return;
+    this.rebuildRailCurves();
     this.rebuildLandmarks();
     this.rebuildMarkers();
     this.rebuildBridges();
     this.rebuildRailBridges();
     this.rebuildTurrets();
-    this.rebuildDecorations();
   }
 
   rebuildBridges() {
@@ -905,6 +913,30 @@ export class Viewport3D {
         // Ignore unknown landmark kinds
       }
     }
+    if (this.modelFactory.worldObjectModels) {
+      this.modelFactory.worldObjectModels.clearLiveGroups?.();
+      const structures = this.state.structures || [];
+      if (structures.length > 0) {
+        this.modelFactory.worldObjectModels.ensureLoaded?.();
+      }
+      for (const entry of structures) {
+        try {
+          const pos = worldObjectFootprintCenter(
+            entry.kind,
+            entry.row,
+            entry.col,
+            (rr, cc) => gridToWorld(rr, cc, this.state.size),
+            entry.rotation || 0
+          );
+          const mesh = this.modelFactory.worldObjectModels.create(entry.kind);
+          mesh.position.set(pos.x, 0, pos.z);
+          if (entry.rotation) mesh.rotation.y = (entry.rotation * Math.PI) / 180;
+          this.landmarkGroup.add(mesh);
+        } catch {
+          // Ignore unknown world object kinds
+        }
+      }
+    }
   }
 
   rebuildDecorations() {
@@ -977,6 +1009,12 @@ export class Viewport3D {
       } else if (lm.kind === 'helipad' && this.modelFactory.createHelipadOverlay) {
         this.decoGroup.add(
           this.modelFactory.createHelipadOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
+        );
+      } else if (lm.kind === 'tram_track' && this.modelFactory.createTramTrackOverlay) {
+        this.decoGroup.add(this.modelFactory.createTramTrackOverlay(pos.x, pos.z, lm.rotation || 0));
+      } else if (lm.kind === 'roundabout' && this.modelFactory.createRoundaboutOverlay) {
+        this.decoGroup.add(
+          this.modelFactory.createRoundaboutOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
         );
       } else if (lm.kind === 'gravel_road' && this.modelFactory.createGravelRoadOverlay) {
         const mask =

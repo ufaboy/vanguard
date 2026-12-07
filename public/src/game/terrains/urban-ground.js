@@ -409,6 +409,29 @@ function drawLandmark(ctx, landmark, unit, accent) {
     ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
     ctx.fillRect(-span * 0.44, -span * 0.44, span * 0.88, span * 0.88);
+  } else if (landmark.kind === 'tram_track') {
+    ctx.fillStyle = 'rgba(46, 52, 58, 0.32)';
+    ctx.fillRect(-unit * 0.22, -unit * 0.5, unit * 0.44, unit);
+    ctx.fillStyle = 'rgba(182, 194, 206, 0.85)';
+    ctx.fillRect(-unit * 0.16, -unit * 0.5, Math.max(1.5, unit * 0.045), unit);
+    ctx.fillRect(unit * 0.12, -unit * 0.5, Math.max(1.5, unit * 0.045), unit);
+  } else if (landmark.kind === 'roundabout') {
+    const r = span * 0.44;
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+    ctx.lineWidth = Math.max(1.5, unit * 0.05);
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(156, 163, 175, 0.85)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(72, 112, 68, 0.85)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }

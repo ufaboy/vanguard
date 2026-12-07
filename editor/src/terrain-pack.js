@@ -100,6 +100,7 @@ export function packTerrain({
   tacticalStyles = null,
   objectRotations = null,
   landmarks3d = [],
+  structures = [],
   powerups = [],
   mines = [],
   mineSigns = [],
@@ -254,6 +255,13 @@ export function packTerrain({
       terrain,
       'landmark',
       lm.rotation ? [lm.kind, lm.row, lm.col, lm.rotation] : [lm.kind, lm.row, lm.col]
+    );
+  }
+  for (const st of structures) {
+    pushGroup(
+      terrain,
+      'structure',
+      st.rotation ? [st.kind, st.row, st.col, st.rotation] : [st.kind, st.row, st.col]
     );
   }
   for (const pw of powerups) {

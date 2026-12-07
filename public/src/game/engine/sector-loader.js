@@ -28,8 +28,10 @@ import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
 import { landmarkFootprintCenter } from '../terrains/landmarks.js';
+import { worldObjectFootprintCenter } from '../terrains/world-objects.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
 import { computeRoadCellMasks } from '../render/models.js';
+import { createAmbientBirds } from '../render/ambient-birds.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { updateMountainPerimeterQuality } from '../terrains/mountains.js';
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
@@ -263,6 +265,12 @@ export class SectorLoaderController {
       engine.modelFactory.landmarkModels?.ensureLoaded?.(sectorLandmarkKinds(sector));
     } else {
       engine.modelFactory.landmarkModels?.unload?.();
+    }
+    if (sector.structures?.length) {
+      engine.modelFactory.worldObjectModels?.clearLiveGroups?.();
+      engine.modelFactory.worldObjectModels?.ensureLoaded?.();
+    } else {
+      engine.modelFactory.worldObjectModels?.unload?.();
     }
     engine.empTimer = 0;
     engine.activeMapRules = sector.rules || resolveMapRules(sector);
@@ -650,6 +658,22 @@ export class SectorLoaderController {
       }
     }
 
+    if (sector.structures?.length && engine.modelFactory.worldObjectModels) {
+      for (const entry of sector.structures) {
+        const pos = worldObjectFootprintCenter(
+          entry.kind,
+          entry.row,
+          entry.col,
+          (rr, cc) => this.gridToWorld(rr, cc),
+          entry.rotation || 0
+        );
+        const mesh = engine.modelFactory.worldObjectModels.create(entry.kind);
+        mesh.position.set(pos.x, 0, pos.z);
+        if (entry.rotation) mesh.rotation.y = (entry.rotation * Math.PI) / 180;
+        engine.mapGroup.add(mesh);
+      }
+    }
+
     if (sector.railCurves?.length && engine.modelFactory.createRailCurveBlock) {
       for (const rc of sector.railCurves) {
         const center = this.gridToWorld(rc.row + 1, rc.col + 1);
@@ -741,6 +765,12 @@ export class SectorLoaderController {
           engine.mapGroup.add(
             engine.modelFactory.createHelipadOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
           );
+        } else if (lm.kind === 'tram_track' && engine.modelFactory.createTramTrackOverlay) {
+          engine.mapGroup.add(engine.modelFactory.createTramTrackOverlay(pos.x, pos.z, lm.rotation || 0));
+        } else if (lm.kind === 'roundabout' && engine.modelFactory.createRoundaboutOverlay) {
+          engine.mapGroup.add(
+            engine.modelFactory.createRoundaboutOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
+          );
         } else if (lm.kind === 'gravel_road' && engine.modelFactory.createGravelRoadOverlay) {
           const mask =
             (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
@@ -795,6 +825,16 @@ export class SectorLoaderController {
       TileType.DEEP_WATER
     );
     engine.mapGroup.add(engine.waterSurfaceMesh);
+    engine._ambientBirds?.dispose?.();
+    engine._ambientBirds = null;
+    if (!engine.isSoftwareGl) {
+      const birdTheme = sector.decoration?.theme || sector.theme || 'urban';
+      const birds = createAmbientBirds(birdTheme);
+      if (birds) {
+        engine.mapGroup.add(birds.mesh);
+        engine._ambientBirds = birds;
+      }
+    }
     for (const { row, col } of sector.railBridges || []) {
       const { x, z } = this.gridToWorld(row, col);
       const isRail = (rr, cc) =>

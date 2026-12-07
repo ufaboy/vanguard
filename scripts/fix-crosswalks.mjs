@@ -194,6 +194,7 @@ async function processMapFile(filePath, checkOnly) {
       tacticalStyles: unpacked.tacticalStyles,
       objectRotations: unpacked.objectRotations,
       landmarks3d: unpacked.landmarks3d,
+      structures: unpacked.structures,
       powerups: unpacked.powerups,
       mines: unpacked.mines,
       mineSigns: unpacked.mineSigns,
