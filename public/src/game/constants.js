@@ -13,6 +13,8 @@ import {
   BULLET_POWER,
   WEAPON,
   UPGRADE,
+  UPGRADE_TIERS,
+  getUpgradeTierMeta,
   CANNONS,
   CHASSIS,
   FRAMES,
@@ -37,6 +39,8 @@ export {
   BULLET_POWER,
   WEAPON,
   UPGRADE,
+  UPGRADE_TIERS,
+  getUpgradeTierMeta,
   CANNONS,
   CHASSIS,
   FRAMES,
@@ -160,8 +164,7 @@ export const ENEMY_VISIBILITY = Object.freeze({
   MEMORY_DURATION_SEC: 6.0, // Duration in seconds enemies remember last confirmed player position
   ALERT_PURSUIT_DURATION_SEC: 8.5, // Time enemies stay in active alert pursuit before resuming patrol
   ALERT_ARRIVAL_RADIUS: 4.0, // Distance to destination at which an alerted enemy considers alert reached
-  HQ_RECON_RADIUS_CELLS: 15, // Recon perimeter radius around living player HQ in grid cells
-  PLAYER_PROXIMITY_RADIUS_CELLS: 5, // Full visibility radius around the player tank in grid cells
+  HQ_RECON_RADIUS_CELLS: 5, // Default recon perimeter radius around living player HQ in grid cells
 });
 
 const ARMOR_ASPECTS = Object.freeze(['front', 'left', 'right', 'rear']);

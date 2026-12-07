@@ -458,7 +458,9 @@ export function renderNorthUpSensorMinimap(hud) {
   const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const flickerTick = Math.floor(nowMs / 110);
 
-  const contacts = hud.sensorContacts || [];
+  const contacts = (hud.sensorContacts || []).filter(
+    (c) => Math.hypot(c.x - playerX, c.z - playerZ) <= RADAR_RANGE
+  );
   const contactNodes = syncPool(mm.contacts, 'g', contacts.length);
   contacts.forEach((c, i) => {
     const node = contactNodes[i];

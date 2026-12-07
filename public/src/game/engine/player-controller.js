@@ -9,6 +9,7 @@ import {
   DURABILITY,
   MISSILE,
   PLAYER_UPGRADES,
+  RADAR_RANGE_CELLS,
   REPAIR_KIT,
   SMOKE,
   TANK_HIT_RADIUS,
@@ -139,13 +140,6 @@ export class PlayerController {
       radar,
       optionalEquipment: optEquip,
     }, PLAYER_TANK_CONFIG.base);
-    const sightBonusCells = engine.getHqBonuses?.().sightBonusCells || 0;
-    if (sightBonusCells > 0) {
-      engine.playerStats = {
-        ...engine.playerStats,
-        sightRadius: (engine.playerStats.sightRadius || 0) + sightBonusCells * TILE_SIZE,
-      };
-    }
 
     engine.playerMaxHp = engine.playerStats.maxHP;
     if (preserveRatio) {
@@ -481,10 +475,13 @@ export class PlayerController {
     }
     engine.inSmoke = engine.isPointInSmoke(engine.playerX, engine.playerZ);
 
+    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const radarRangeWorld = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) * TILE_SIZE;
     const sp = (engine._sensorParams ||= {
       player: { x: 0, z: 0, turret: null },
       obstacles: [],
       fadeDuration: 5.0,
+      isDetected: null,
     });
     sp.contactMap = engine.sensorContacts;
     sp.player.x = engine.playerX;
@@ -493,6 +490,16 @@ export class PlayerController {
     sp.enemies = engine.enemies;
     sp.smokeClouds = engine.smokeClouds;
     sp.dt = dt;
+    sp.isDetected = (e, dist) => {
+      if (engine.hardMode) {
+        return Boolean(engine.isEnemyVisibleToPlayer?.(e));
+      }
+      return (
+        dist <= radarRangeWorld ||
+        Boolean(engine.isPointRevealedByPlayerBase?.(e.x, e.z)) ||
+        Boolean(engine.isPointRevealedByReconDrone?.(e.x, e.z))
+      );
+    };
     updatePlayerSensorContacts(sp);
   }
 

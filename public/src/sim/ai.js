@@ -119,6 +119,7 @@ export function updatePlayerSensorContacts({
   smokeClouds = [],
   dt = 0.016,
   fadeDuration = 5.0,
+  isDetected = null,
 }) {
   if (!contactMap || !player) return;
 
@@ -131,8 +132,9 @@ export function updatePlayerSensorContacts({
     const dist = Math.hypot(e.x - player.x, e.z - player.z);
 
     const opticallyVisible =
-      dist <= visionRange &&
-      hasOpticalLineOfSight(player, e, obstacles, smokeClouds);
+      typeof isDetected === 'function'
+        ? Boolean(isDetected(e, dist))
+        : dist <= visionRange && hasOpticalLineOfSight(player, e, obstacles, smokeClouds);
 
     if (opticallyVisible) {
       const prev = contactMap.get(e.id);

@@ -70,6 +70,17 @@ export function setupDelegatedEvents(
     savePreferences,
   }
 ) {
+  root.addEventListener('pointerover', (e) => {
+    const node = e.target.closest?.('.garage-system[data-track]');
+    if (!node) return;
+    const nextTrack = node.dataset.track;
+    if (nextTrack && nextTrack !== state.garageTrack && GARAGE_TRACKS.some((item) => item.key === nextTrack)) {
+      state.garageTrack = nextTrack;
+      state.garageFeedback = '';
+      renderUI(true);
+    }
+  });
+
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;

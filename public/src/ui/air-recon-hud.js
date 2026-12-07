@@ -3,7 +3,7 @@ import { N_, formatNumber, t } from '../i18n/index.js';
 import { getAirStrikeRequiredRank, isAirStrikeVariantUnlocked } from '../sim/medals.js';
 import { setHtml } from './dom-helpers.js';
 
-const STRIKE_SILHOUETTES = Object.freeze({
+export const STRIKE_SILHOUETTES = Object.freeze({
   STRIKE_BOMBS: `
     <svg viewBox="0 0 120 72" class="air-recon-svg" aria-hidden="true">
       <!-- Twin-engine tactical bomber -->
