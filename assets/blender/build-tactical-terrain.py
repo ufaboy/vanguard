@@ -49,6 +49,19 @@ def hex_color(hex_val, scale=1.0):
     )
 
 
+def hex_srgb(hex_val, scale=1.0):
+    """Return sRGB 0..1 RGBA for bmesh BYTE_COLOR layers (glTF exporter converts sRGB -> linear once)."""
+    r = ((hex_val >> 16) & 0xFF) / 255.0
+    g = ((hex_val >> 8) & 0xFF) / 255.0
+    b = (hex_val & 0xFF) / 255.0
+    return (
+        min(1.0, max(0.0, r * scale)),
+        min(1.0, max(0.0, g * scale)),
+        min(1.0, max(0.0, b * scale)),
+        1.0,
+    )
+
+
 def make_vc_material(name, roughness=0.45, metallic=0.45, emissive_strength=0.0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -69,9 +82,10 @@ def make_vc_material(name, roughness=0.45, metallic=0.45, emissive_strength=0.0)
 class TacticalBuilder:
     """Clean, watertight, vertex-colored bmesh builder for 2x2m tactical tiles."""
 
-    def __init__(self, name, materials):
+    def __init__(self, name, materials, srgb_colors=False):
         self.name = name
         self.materials = materials
+        self.srgb_colors = srgb_colors
         self.bm = bmesh.new()
         self.color_layer = self.bm.loops.layers.color.new('Color')
         self.part_idx = 0
@@ -83,7 +97,8 @@ class TacticalBuilder:
         return 0.96 + ((self.part_idx * 37) % 9) / 100.0
 
     def _tag_faces(self, faces, color_hex, mat_index=0, jitter=True):
-        col = hex_color(color_hex, self._next_scale(jitter))
+        color_fn = hex_srgb if self.srgb_colors else hex_color
+        col = color_fn(color_hex, self._next_scale(jitter))
         for f in faces:
             f.material_index = mat_index
             for loop in f.loops:
@@ -146,11 +161,11 @@ def add_rail_axis(b, along_x=False):
     for i in range(-2, 3):
         pos = i * 0.39
         if along_x:
-            b.box(0.15, 1.44, 0.045, x=pos, y=0.0, z=0.032, color=0x4A2511, mat_index=2)
+            b.box(0.15, 1.44, 0.045, x=pos, y=0.0, z=0.032, color=0x451A03, mat_index=2, jitter=False)
             for off in (-0.46, 0.46):
                 b.box(0.16, 0.16, 0.018, x=pos, y=off, z=0.075, color=0x334155, mat_index=0, jitter=False)
         else:
-            b.box(1.44, 0.15, 0.045, x=0.0, y=pos, z=0.032, color=0x4A2511, mat_index=2)
+            b.box(1.44, 0.15, 0.045, x=0.0, y=pos, z=0.032, color=0x451A03, mat_index=2, jitter=False)
             for off in (-0.46, 0.46):
                 b.box(0.16, 0.16, 0.018, x=off, y=pos, z=0.075, color=0x334155, mat_index=0, jitter=False)
     # Twin I-beam steel rails (foot + web + head)
@@ -158,15 +173,15 @@ def add_rail_axis(b, along_x=False):
         if along_x:
             b.box(S, 0.10, 0.02, x=0.0, y=off, z=0.088, color=0x64748B, mat_index=0, jitter=False)
             b.box(S, 0.045, 0.045, x=0.0, y=off, z=0.105, color=0x475569, mat_index=0, jitter=False)
-            b.box(S, 0.08, 0.028, x=0.0, y=off, z=0.145, color=0xCBD5E1, mat_index=0, jitter=False)
+            b.box(S, 0.08, 0.028, x=0.0, y=off, z=0.145, color=0x94A3B8, mat_index=0, jitter=False)
         else:
             b.box(0.10, S, 0.02, x=off, y=0.0, z=0.088, color=0x64748B, mat_index=0, jitter=False)
             b.box(0.045, S, 0.045, x=off, y=0.0, z=0.105, color=0x475569, mat_index=0, jitter=False)
-            b.box(0.08, S, 0.028, x=off, y=0.0, z=0.145, color=0xCBD5E1, mat_index=0, jitter=False)
+            b.box(0.08, S, 0.028, x=off, y=0.0, z=0.145, color=0x94A3B8, mat_index=0, jitter=False)
 
 
 def build_rail_straight(materials):
-    b = TacticalBuilder('RAIL_STRAIGHT', materials)
+    b = TacticalBuilder('RAIL_STRAIGHT', materials, srgb_colors=True)
     b.box(1.76, 2.0, 0.038, x=0.0, y=0.0, z=0.0, color=0x57534E, mat_index=2, jitter=False)
     add_rail_axis(b, along_x=False)
     return b.finish()
@@ -175,7 +190,8 @@ def build_rail_straight(materials):
 def add_arc_ribbon(b, cx, cy, r_in, r_out, z0, z1, a0, a1, segs, color, mat_index=0):
     if a0 > a1:
         a0, a1 = a1, a0
-    col = hex_color(color, 1.0)
+    color_fn = hex_srgb if b.srgb_colors else hex_color
+    col = color_fn(color, 1.0)
     col_layer = b.color_layer
     rings = []
     for i in range(segs + 1):
@@ -206,7 +222,7 @@ def add_arc_ribbon(b, cx, cy, r_in, r_out, z0, z1, a0, a1, segs, color, mat_inde
 
 
 def build_rail_curve_3x3(materials):
-    b = TacticalBuilder('RAIL_CURVE_3X3', materials)
+    b = TacticalBuilder('RAIL_CURVE_3X3', materials, srgb_colors=True)
     R = 5.0
     cx, cy = 3.0, -3.0
     a0, a1 = math.pi * 0.5, math.pi
@@ -221,7 +237,7 @@ def build_rail_curve_3x3(materials):
         ca, sa = math.cos(ang), math.sin(ang)
         sx = cx + R * ca
         sy = cy + R * sa
-        b.box(1.44, 0.15, 0.045, x=sx, y=sy, z=0.032, color=0x4A2511, mat_index=2, rz=ang)
+        b.box(1.44, 0.15, 0.045, x=sx, y=sy, z=0.032, color=0x451A03, mat_index=2, jitter=False, rz=ang)
         for off in (-0.46, 0.46):
             px = cx + (R + off) * ca
             py = cy + (R + off) * sa
@@ -231,12 +247,12 @@ def build_rail_curve_3x3(materials):
         rr = R + off
         add_arc_ribbon(b, cx, cy, rr - 0.05, rr + 0.05, 0.088, 0.108, a0, a1, segs, 0x64748B, mat_index=0)
         add_arc_ribbon(b, cx, cy, rr - 0.0225, rr + 0.0225, 0.105, 0.150, a0, a1, segs, 0x475569, mat_index=0)
-        add_arc_ribbon(b, cx, cy, rr - 0.04, rr + 0.04, 0.145, 0.173, a0, a1, segs, 0xCBD5E1, mat_index=0)
+        add_arc_ribbon(b, cx, cy, rr - 0.04, rr + 0.04, 0.145, 0.173, a0, a1, segs, 0x94A3B8, mat_index=0)
     return b.finish()
 
 
 def build_rail_junction(materials):
-    b = TacticalBuilder('RAIL_JUNCTION', materials)
+    b = TacticalBuilder('RAIL_JUNCTION', materials, srgb_colors=True)
     b.box(2.0, 2.0, 0.036, x=0.0, y=0.0, z=0.0, color=0x57534E, mat_index=2, jitter=False)
     add_rail_axis(b, along_x=False)
     add_rail_axis(b, along_x=True)

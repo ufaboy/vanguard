@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.1.3",
+    "version": "5.1.3",
+    "label": "v5.1.3",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-07",
+    "tag": "3D MODELS",
+    "title": "Match Curved Rail Track Colors to Straight Railroad",
+    "paragraphs": [
+      "Fixed double sRGB-to-linear vertex color conversion on <code>RAIL_CURVE_3X3</code> (and sibling rail models) in <code>tactical.glb</code> so curved track ballast (<code>0x57534E</code>), sleepers (<code>0x451A03</code>), and rail heads (<code>0x94A3B8</code>) match the straight procedural railroad."
+    ]
+  },
+  {
     "id": "v5.1.2",
     "version": "5.1.2",
     "label": "v5.1.2",
