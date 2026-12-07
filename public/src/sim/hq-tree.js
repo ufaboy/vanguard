@@ -99,29 +99,16 @@ export const HQ_TREE_NODES = Object.freeze([
 
   // --- Branch 3: HQ & Recon Passives ---
   Object.freeze({
-    id: 'RADAR_RANGE',
+    id: 'HQ_RADAR',
     branch: 'hq_passives',
     strikeVariantId: null,
-    name: N_('Tactical Radar'),
-    summary: N_('Expands enemy detection radius on the tactical radar.'),
-    costs: Object.freeze([0, 1600, 3600]),
+    name: N_('HQ Radar'),
+    summary: N_('Expands the Command Base radar radius, revealing enemies on the map and minimap through cover.'),
+    costs: Object.freeze([0, 300, 1500]),
     levels: Object.freeze([
-      Object.freeze({ radarBonusCells: 0, label: N_('+0 cells (radar base)') }),
-      Object.freeze({ radarBonusCells: 4, label: N_('+4 cells radar range') }),
-      Object.freeze({ radarBonusCells: 8, label: N_('+8 cells radar range') }),
-    ]),
-  }),
-  Object.freeze({
-    id: 'RECON_OPTICS',
-    branch: 'hq_passives',
-    strikeVariantId: null,
-    name: N_('Recon Optics'),
-    summary: N_('Improves tank sight range and recon drone scan radius and orbit time.'),
-    costs: Object.freeze([0, 1600, 3600]),
-    levels: Object.freeze([
-      Object.freeze({ sightBonusCells: 0, reconRadiusBonusCells: 0, reconDurationBonusSec: 0, label: N_('Base optics') }),
-      Object.freeze({ sightBonusCells: 2, reconRadiusBonusCells: 1.5, reconDurationBonusSec: 3, label: N_('+2c sight · +3s drone') }),
-      Object.freeze({ sightBonusCells: 4, reconRadiusBonusCells: 3.0, reconDurationBonusSec: 6, label: N_('+4c sight · +6s drone') }),
+      Object.freeze({ hqRadarCells: 5, label: N_('5c HQ radar radius') }),
+      Object.freeze({ hqRadarCells: 10, label: N_('10c HQ radar radius') }),
+      Object.freeze({ hqRadarCells: 15, label: N_('15c HQ radar radius') }),
     ]),
   }),
   Object.freeze({
@@ -235,8 +222,7 @@ export function getHqBonuses(hqTree) {
   const ac130 = levelData('STRIKE_AC130');
   const airdrop = levelData('AIRDROP');
   const repair = levelData('REPAIR');
-  const radar = levelData('RADAR_RANGE');
-  const optics = levelData('RECON_OPTICS');
+  const hqRadar = levelData('HQ_RADAR');
   const fort = levelData('HQ_FORTIFICATION');
 
   return {
@@ -258,10 +244,7 @@ export function getHqBonuses(hqTree) {
     repairMaxCharges: repair.maxCharges,
     repairHealAmount: repair.healAmount,
     repairDurationSec: repair.durationSec,
-    radarBonusCells: radar.radarBonusCells,
-    sightBonusCells: optics.sightBonusCells,
-    reconRadiusBonusCells: optics.reconRadiusBonusCells,
-    reconDurationBonusSec: optics.reconDurationBonusSec,
+    hqRadarCells: hqRadar.hqRadarCells,
     baseHpMultiplier: fort.baseHpMultiplier,
   };
 }

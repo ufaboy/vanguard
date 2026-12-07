@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.1.0",
+    "version": "5.1.0",
+    "label": "v5.1.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-06",
+    "tag": "GARAGE UI",
+    "title": "Interactive Tank Blueprint Schematic & Armory Grid",
+    "paragraphs": [
+      "Replaced the plain component list in the Garage with a 3-column interactive top-down tank blueprint schematic featuring hover-based component inspection, direct upgrade/repair buttons, and canonical 5-tier rarity colors (grey, green, blue, purple, gold) via <code>UPGRADE_TIERS</code>.",
+      "Redesigned the Ammunition &amp; Charges panel into a 1 + 2×2 tactical armory grid with large multi-tone 64×64 SVG icons, clear role descriptions, inline charge counters without layout shift, horizontal HQ upgrade comparison rows, and larger readable typography across the Garage."
+    ]
+  },
+  {
     "id": "v5.0.2",
     "version": "5.0.2",
     "label": "v5.0.2",

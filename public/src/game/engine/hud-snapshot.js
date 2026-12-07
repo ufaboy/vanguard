@@ -76,9 +76,8 @@ export function buildHudSnapshot(engine) {
       engine.enemies,
       JAMMER_ECM.SYSTEM_RADIUS_CELLS * TILE_SIZE
     );
-  const hqBonuses = engine.getHqBonuses?.();
   const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
-  const radarRangeCells = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) + (hqBonuses?.radarBonusCells || 0);
+  const radarRangeCells = radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
   const activeHeli = (engine.enemyHelicopters || []).find(
     (h) => h && h.phase !== 'crashing' && h.phase !== 'depart' && h.hullHitsRemaining > 0
   );

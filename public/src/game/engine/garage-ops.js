@@ -483,9 +483,6 @@ export class GarageOps {
       e.baseMaxHp = Math.max(1, Math.round(e.baseMaxHp * ratio));
       e.baseHp = Math.min(e.baseMaxHp, (e.baseHp || prevMax) + Math.max(0, e.baseMaxHp - prevMax));
     }
-    if (nodeId === 'RECON_OPTICS') {
-      e.recomputePlayerStats?.(true);
-    }
     if (nodeId === 'REPAIR' && e.repairKitState) {
       const nextMax = getHqBonuses(e.hqTree).repairMaxCharges;
       e.repairKitState.maxCharges = nextMax;

@@ -5,6 +5,7 @@ import {
   ENEMY_VISIBILITY,
   HYDRA,
   PLAYER_UPGRADES,
+  RADAR_RANGE_CELLS,
   TANK_RIDE_HEIGHT,
   TITAN,
   UPGRADE,
@@ -129,7 +130,8 @@ export class EnemyAiController {
     if (!engine.baseAlive) return false;
     const baseCenter = engine.sectorLoader?.getCommandBaseCenter?.();
     if (!baseCenter) return false;
-    const radiusWorld = ENEMY_VISIBILITY.HQ_RECON_RADIUS_CELLS * TILE_SIZE;
+    const hqRadarCells = engine.getHqBonuses?.().hqRadarCells ?? ENEMY_VISIBILITY.HQ_RECON_RADIUS_CELLS;
+    const radiusWorld = hqRadarCells * TILE_SIZE;
     return Math.hypot(x - baseCenter.x, z - baseCenter.z) <= radiusWorld;
   }
 
@@ -139,7 +141,9 @@ export class EnemyAiController {
     if (engine.isPointRevealedByReconDrone?.(enemy.x, enemy.z)) return true;
     if (this.isPointRevealedByPlayerBase(enemy.x, enemy.z)) return true;
     const dist = Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);
-    if (dist <= ENEMY_VISIBILITY.PLAYER_PROXIMITY_RADIUS_CELLS * TILE_SIZE) return true;
+    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const maxSightWorld = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) * TILE_SIZE;
+    if (dist > maxSightWorld) return false;
     if (!this.hasLineOfSight(engine.playerX, engine.playerZ, enemy.x, enemy.z)) return false;
     if (dist <= ENEMY_VISIBILITY.FOREST_SIGHT_RADIUS) return true;
     const eCell = engine.worldToGrid?.(enemy.x, enemy.z);

@@ -431,12 +431,10 @@ export class HelicopterController {
     const { engine } = this;
     if (!heli || heli.hullHitsRemaining <= 0) return false;
     if (heli.phase === 'crashing' || heli.phase === 'depart') return false;
-    const hqBonuses = engine.getHqBonuses?.();
     const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
-    const radarRangeCells = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) + (hqBonuses?.radarBonusCells || 0);
-    const sightCells = Math.max(engine.playerStats?.sightRadius ?? 14, radarRangeCells);
+    const radarRangeCells = radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
     const dist = Math.hypot(heli.x - (engine.playerX ?? 0), heli.z - (engine.playerZ ?? 0));
-    if (dist <= sightCells * TILE_SIZE) return true;
+    if (dist <= radarRangeCells * TILE_SIZE) return true;
     if (engine.isPointRevealedByReconDrone?.(heli.x, heli.z)) return true;
     return Boolean(engine.isPointRevealedByPlayerBase?.(heli.x, heli.z));
   }

@@ -155,13 +155,12 @@ tb.cyl('trim', 0.3, 0.06, T((cx, cy, TZ1 + 0.2)), 28)
 for k in range(6):
     a = k * math.tau / 6 + 0.3
     tb.box('glass', (0.02, 0.12, 0.05), T((cx + 0.415 * math.cos(a), cy + 0.415 * math.sin(a), TZ1 + 0.12), (0, 0, a)))
-# Gunner sight, left-rear antenna, bustle box, IFF lights (commander mast & center-rear antenna replaced by Radar R1-R5 slot)
+# Gunner sight, left-rear antenna, IFF lights (commander mast & center-rear antenna replaced by Radar R1-R5 slot).
+# No rear bustle box: it would sweep through the E4 nacelle and E5 reactor domes behind the turret.
 tb.box('paint', (0.38, 0.3, 0.26), T((0.85, 0.72, TZ1 + 0.13)))
 tb.box('glass', (0.02, 0.22, 0.14), T((1.05, 0.72, TZ1 + 0.12)))
 tb.cyl('dark', 0.05, 0.1, T((-1.5, 0.98, TZ1 + 0.05)), 16)
 tb.cyl('dark', 0.009, 1.9, T((-1.5, 0.98, TZ1 + 0.1 + 1.9 / 2)), 8, r2=0.004)
-tb.box('paint', (0.5, 1.7, 0.42), T((-2.18, 0, TZ0 + 0.28)))
-tb.box('trim', (0.52, 1.72, 0.03), T((-2.18, 0, TZ0 + 0.47)))
 for s in (1, -1):
     tb.cyl('iff', 0.04, 0.06, T((-1.85, s * 0.92, TZ1 + 0.03)), 12)
 done(tb, TURRET_P)
