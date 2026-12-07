@@ -1,6 +1,7 @@
 import { battlefieldUrl } from '../app/routes.js';
 import { t } from '../i18n/index.js';
 import { attachSettingsModal } from '../app/shell.js';
+import { mountDifficultySelectors } from '../ui/difficulty-selector.js';
 import { loadPlayerSave } from '../app/state.js';
 import { renderChallengeBannerIfPresent } from '../ui/challenge-banner.js';
 import {
@@ -15,6 +16,7 @@ const completedMissions = playerSave?.completedMissions || {};
 
 if (root) {
   attachSettingsModal(root);
+  mountDifficultySelectors(root);
   renderChallengeBannerIfPresent({
     container: root.querySelector('main') || root,
     pageHint: 'contracts',

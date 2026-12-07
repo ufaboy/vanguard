@@ -61,6 +61,7 @@ import {
   recordMedalsAndRank,
 } from './sim/medals.js';
 import { getLocale, t } from './i18n/index.js';
+import { DEFAULT_DIFFICULTY, isHardModeDifficulty, normalizeDifficulty } from './game/difficulty.js';
 
 const INITIAL_STATS = computeTankStats({
   gun: CANNONS.CANNON_Mk1,
@@ -79,6 +80,7 @@ const state = {
   selectedSector: 0,
   cameraPreset: 'ISOMETRIC',
   missileFpvEnabled: false,
+  difficulty: DEFAULT_DIFFICULTY,
   hardMode: false,
   soundEnabled: true,
   graphicsQuality: 'high',
@@ -196,7 +198,8 @@ state.soundEnabled = initialPrefs.soundEnabled;
 state.cameraPreset = initialPrefs.cameraPreset;
 state.cameraZoom = initialPrefs.cameraZoom;
 state.missileFpvEnabled = Boolean(initialPrefs.missileFpvEnabled);
-state.hardMode = Boolean(initialPrefs.hardMode);
+state.difficulty = normalizeDifficulty(initialPrefs.difficulty, Boolean(initialPrefs.hardMode));
+state.hardMode = isHardModeDifficulty(state.difficulty);
 state.graphicsQuality = initialPrefs.graphicsQuality;
 state.fpsCap = initialPrefs.fpsCap;
 state.touchControlsMode = initialPrefs.touchControlsMode;
@@ -207,6 +210,7 @@ function savePreferences() {
     cameraPreset: state.cameraPreset,
     cameraZoom: state.cameraZoom,
     missileFpvEnabled: state.missileFpvEnabled,
+    difficulty: state.difficulty,
     hardMode: state.hardMode,
     graphicsQuality: state.graphicsQuality,
     fpsCap: state.fpsCap,
@@ -473,7 +477,7 @@ function initApp() {
     engine.applyUpgrades(state.upgrades);
     engine.setCameraPreset(state.cameraPreset);
     engine.setMissileFpvEnabled(state.missileFpvEnabled);
-    engine.setHardMode(state.hardMode);
+    engine.setDifficulty(state.difficulty);
     if (typeof state.cameraZoom === 'number') {
       engine.setCameraZoom(state.cameraZoom);
     }
@@ -573,17 +577,20 @@ function initApp() {
     state.soundEnabled = prefs.soundEnabled;
     state.cameraPreset = prefs.cameraPreset;
     state.missileFpvEnabled = Boolean(prefs.missileFpvEnabled);
-    state.hardMode = Boolean(prefs.hardMode);
+    if (state.hud.status === GameStatus.MENU) {
+      state.difficulty = normalizeDifficulty(prefs.difficulty, Boolean(prefs.hardMode));
+      state.hardMode = isHardModeDifficulty(state.difficulty);
+      engine?.setDifficulty(state.difficulty);
+    }
     state.graphicsQuality = prefs.graphicsQuality;
     state.fpsCap = prefs.fpsCap;
     state.touchControlsMode = prefs.touchControlsMode;
     engine?.setCameraPreset(prefs.cameraPreset);
     engine?.setMissileFpvEnabled(state.missileFpvEnabled);
-    engine?.setHardMode(state.hardMode);
     engine?.setQuality(prefs.graphicsQuality);
     engine?.setFpsCap(prefs.fpsCap);
     renderUI(true);
-  });
+  }, { isDifficultyLocked: () => state.hud.status !== GameStatus.MENU });
   window.addEventListener('popstate', () => applyRoute(parseRoute()));
   applyRoute(parseRoute());
   renderUI(true);

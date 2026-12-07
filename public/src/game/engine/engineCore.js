@@ -7,6 +7,11 @@ import { createBattleMedalTracker } from '../../sim/medals.js';
 /** Core Three.js WebGL game loop, combat physics, and simulation. */
 
 import { isCampaignMissionUnlocked } from '../campaign.js';
+import {
+  DEFAULT_DIFFICULTY,
+  isHardModeDifficulty,
+  normalizeDifficulty,
+} from '../difficulty.js';
 import * as THREE from 'three';
 import { SurvivalDirector, ContractDirector } from './mode-directors.js';
 import { AiDebugOverlay } from './ai-debug-overlay.js';
@@ -142,6 +147,8 @@ export class TankGameEngine {
     this.targetCameraAzimuth = DEFAULT_CAMERA_AZIMUTH;
     this.missileFpvEnabled = false;
     this.missileFpvHoldTimer = 0;
+    this.difficulty = DEFAULT_DIFFICULTY;
+    this.activeMissionDifficulty = DEFAULT_DIFFICULTY;
     this.hardMode = false;
     this.aiDebugMode = false;
     this.inspectMode = false;
@@ -871,11 +878,17 @@ export class TankGameEngine {
     }
   }
 
-  setHardMode(enabled) {
-    this.hardMode = Boolean(enabled);
-    if (!this.hardMode && this.status === GameStatus.PLAYING && this.activeMissionRun) {
-      this.activeMissionRun.hardMode = false;
+  setDifficulty(level) {
+    const normalized = normalizeDifficulty(level, this.hardMode);
+    this.difficulty = normalized;
+    // Difficulty is locked once a mission has started; only update active hardMode in MENU.
+    if (this.status === GameStatus.MENU) {
+      this.hardMode = isHardModeDifficulty(normalized);
     }
+  }
+
+  setHardMode(enabled) {
+    this.setDifficulty(enabled ? 'hard' : 'normal');
   }
 
   getActivePlayerMissile() {

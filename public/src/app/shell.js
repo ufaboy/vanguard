@@ -1,4 +1,5 @@
 import { CAMERA_LABELS, FPS_CAP_OPTIONS, TOUCH_CONTROLS_MODES, loadPreferences, savePreferences, resetAllProgress } from './state.js';
+import { DIFFICULTY_ORDER, isHardModeDifficulty, normalizeDifficulty } from '../game/difficulty.js';
 import { renderSettings } from '../pages/settings.js';
 import { sound } from '../game/sound.js';
 import { attachMedalsModal } from '../ui/medals-modal.js';
@@ -40,10 +41,12 @@ function bindLanguageMenus() {
 }
 
 /** Attaches a lightweight Settings modal handler to any page root. */
-export function attachSettingsModal(root, onSettingsChange = null) {
+export function attachSettingsModal(root, onSettingsChange = null, options = {}) {
   attachMedalsModal(root);
   bindLanguageMenus();
   const prefs = loadPreferences();
+  const resolveDifficultyLocked = () =>
+    Boolean(typeof options.isDifficultyLocked === 'function' ? options.isDifficultyLocked() : options.isDifficultyLocked);
   if (!root || root.dataset.settingsModalBound === '1') {
     return { openModal: () => {}, closeModal: () => {}, prefs };
   }
@@ -76,13 +79,14 @@ export function attachSettingsModal(root, onSettingsChange = null) {
           <button type="button" class="menu-secondary" data-action="close-settings">${t('Close [ESC]')}</button>
         </div>
         <div class="settings-modal-body">
-          ${renderSettings({ ...prefs, confirmReset }, CAMERA_LABELS)}
+          ${renderSettings({ ...prefs, confirmReset, difficultyLocked: resolveDifficultyLocked() }, CAMERA_LABELS)}
         </div>
       </div>
     `;
   }
 
   function openModal() {
+    Object.assign(prefs, loadPreferences());
     confirmReset = false;
     renderModal();
     modal.classList.remove('hidden');
@@ -148,10 +152,15 @@ export function attachSettingsModal(root, onSettingsChange = null) {
         prefs.missileFpvEnabled = !prefs.missileFpvEnabled;
         settingName = 'missile_fpv';
         settingValue = prefs.missileFpvEnabled;
-      } else if (action === 'toggle-hard-mode') {
-        prefs.hardMode = !prefs.hardMode;
-        settingName = 'hard_mode';
-        settingValue = prefs.hardMode;
+      } else if (action === 'cycle-difficulty') {
+        if (resolveDifficultyLocked()) return;
+        const current = normalizeDifficulty(prefs.difficulty, Boolean(prefs.hardMode));
+        const next = DIFFICULTY_ORDER[(DIFFICULTY_ORDER.indexOf(current) + 1) % DIFFICULTY_ORDER.length];
+        prefs.difficulty = next;
+        prefs.hardMode = isHardModeDifficulty(next);
+        settingName = 'difficulty';
+        settingValue = next;
+        window.dispatchEvent(new CustomEvent('bt:difficulty-change', { detail: { difficulty: next } }));
       } else if (action === 'cycle-touch-controls') {
         prefs.touchControlsMode =
           TOUCH_CONTROLS_MODES[(TOUCH_CONTROLS_MODES.indexOf(prefs.touchControlsMode) + 1) % TOUCH_CONTROLS_MODES.length];

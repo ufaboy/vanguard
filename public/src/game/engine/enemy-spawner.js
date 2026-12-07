@@ -231,6 +231,7 @@ export class EnemySpawnerController {
     const sector = SECTORS[engine.currentSectorIndex];
     const maxConcurrent =
       engine.survivalState?.waveSpec?.maxConcurrentEnemies ??
+      engine.effectiveMaxConcurrentEnemies ??
       sector?.maxConcurrentEnemies ??
       8;
     if (
@@ -763,8 +764,8 @@ export class EnemySpawnerController {
         engine.encounterState,
         dt,
         engine.enemies.length,
-        sector.maxConcurrentEnemies,
-        sector.spawnIntervalSec,
+        engine.effectiveMaxConcurrentEnemies ?? sector.maxConcurrentEnemies,
+        engine.effectiveSpawnIntervalSec ?? sector.spawnIntervalSec,
         (type, group) => engine.enemySpawner.spawnEncounterEnemy(type, group),
         (label) => engine.setStatusBanner(t(label), 4)
       );
@@ -779,7 +780,7 @@ export class EnemySpawnerController {
           (engine.trainController?.countRequiredActiveTrains?.() ?? 0) === 0
         ) {
           const totalHostiles =
-            sector.enemyPool.length +
+            (engine.initialEnemyCount ?? sector.enemyPool.length) +
             (engine.activeMapRules?.spawnSectorBossOnClear !== false ? 1 : 0);
           engine.triggerMissionVictory(
             `${sector.name.toUpperCase()} COMPLETE — ALL ${totalHostiles} HOSTILES ELIMINATED`
@@ -789,8 +790,8 @@ export class EnemySpawnerController {
       return;
     }
     const sector = SECTORS[engine.currentSectorIndex];
-    const maxConcurrent = sector?.maxConcurrentEnemies ?? 8;
-    const spawnInterval = sector?.spawnIntervalSec ?? 2.6;
+    const maxConcurrent = engine.effectiveMaxConcurrentEnemies ?? sector?.maxConcurrentEnemies ?? 8;
+    const spawnInterval = engine.effectiveSpawnIntervalSec ?? sector?.spawnIntervalSec ?? 2.6;
 
     this.stepBossSequenceSpawning(sector);
 

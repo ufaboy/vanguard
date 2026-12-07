@@ -203,6 +203,7 @@ export function buildHudSnapshot(engine) {
     baseHp: Math.ceil(engine.baseHp ?? (engine.baseAlive ? 1 : 0)),
     baseMaxHp: engine.baseMaxHp || 1,
     gameMode: engine.activeMapRules?.gameMode || sector.gameMode || 'extermination',
+    difficulty: engine.activeMissionDifficulty || engine.difficulty || 'normal',
     mapModeName: engine.activeMapRules?.name || N_('Total Extermination'),
     mapObjectiveLabel:
       engine.activeMapRules?.shortLabel || N_('DESTROY ALL HOSTILES'),
@@ -228,7 +229,7 @@ export function buildHudSnapshot(engine) {
           : 0),
     totalEnemiesInSector: engine.survivalState
       ? engine.survivalState.waveSpec?.totalHostiles || 1
-      : sector.enemyCount +
+      : (engine.initialEnemyCount || sector.enemyCount) +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
             ? sector.bossSequence.reduce((s, st) => s + st.length, 0)

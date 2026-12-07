@@ -16,6 +16,13 @@
  */
 
 import { GRID_SIZE, TILE_SIZE } from '../game/constants.js';
+import {
+  DEFAULT_DIFFICULTY,
+  normalizeDifficulty,
+  resolveMaxConcurrent,
+  scaleRegularEnemyList,
+  scaleSpawnInterval,
+} from '../game/difficulty.js';
 import { EnemyClass } from '../game/vehicles/tanks.js';
 import { N_ } from '../i18n/index.js';
 
@@ -204,6 +211,31 @@ export function normalizeContractLayout(rawContract, mapId = 'contract') {
   });
 }
 
+function scaleContractGroupsCatalog(groupsCatalog, difficulty) {
+  const scaled = {};
+  for (const [id, group] of Object.entries(groupsCatalog || {})) {
+    const flatUnits = group.packets.flat();
+    const scaledUnits = scaleRegularEnemyList(flatUnits, difficulty);
+    if (scaledUnits.length === flatUnits.length) {
+      scaled[id] = group;
+    } else {
+      const packets = chunk(scaledUnits, Math.max(2, group.packets[0]?.length || 2));
+      scaled[id] = { ...group, packets };
+    }
+  }
+  return scaled;
+}
+
+function computeContractTotalBudget(groupsCatalog) {
+  return Object.values(groupsCatalog || {}).reduce(
+    (sum, group) =>
+      sum +
+      group.packets.reduce((n, packet) => n + packet.length, 0) *
+        (group.id === 'ALARM' ? CONTRACT_TUNING.MAX_ALARMS : 1),
+    0
+  );
+}
+
 /** Creates a fresh per-attempt runtime state for the contract. */
 export function createContractState({
   contractDef = LAST_CARGO_CONTRACT,
@@ -211,7 +243,17 @@ export function createContractState({
   gates,
   gridToWorld,
   rng = Math.random,
+  difficulty = DEFAULT_DIFFICULTY,
 }) {
+  const normalizedDifficulty = normalizeDifficulty(difficulty);
+  const groupsCatalog = scaleContractGroupsCatalog(contractDef.groups, normalizedDifficulty);
+  const totalBudget = computeContractTotalBudget(groupsCatalog);
+  const maxLiveEnemies = resolveMaxConcurrent(
+    CONTRACT_TUNING.MAX_LIVE_ENEMIES,
+    normalizedDifficulty,
+    { isContract: true }
+  );
+  const packetIntervalSec = scaleSpawnInterval(CONTRACT_TUNING.PACKET_INTERVAL_SEC, normalizedDifficulty);
   const realIdx = new Set(
     pickWeighted(
       layout.containers.map((c) => c.realWeight),
@@ -245,7 +287,7 @@ export function createContractState({
     contractId: contractDef.id,
     name: contractDef.name,
     code: contractDef.code,
-    groupsCatalog: contractDef.groups,
+    groupsCatalog,
     gates,
     intercepts: layout.intercepts,
     containers,
@@ -270,10 +312,13 @@ export function createContractState({
       centerZ: (a.z + b.z) / 2,
     },
     scheduler: {
+      difficulty: normalizedDifficulty,
+      maxLiveEnemies,
+      packetIntervalSec,
       triggered: [],
       queue: [],
       postDeliveryPause: 0,
-      totalBudget: MAX_TOTAL_ENEMIES,
+      totalBudget,
       totalSpawned: 0,
       waitingAtCap: false,
     },
@@ -638,10 +683,13 @@ export function stepContractScheduler(state, dt, liveEnemyCount, trySpawnUnit, o
     group.warningTimer = Math.max(0, group.warningTimer - dt);
   }
 
+  const maxLiveEnemies = sched.maxLiveEnemies ?? CONTRACT_TUNING.MAX_LIVE_ENEMIES;
+  const packetIntervalSec = sched.packetIntervalSec ?? CONTRACT_TUNING.PACKET_INTERVAL_SEC;
+
   const head = sched.queue.find((g) => !g.completed);
   sched.waitingAtCap = false;
   if (!head || head.warningTimer > 0 || sched.postDeliveryPause > 0) return;
-  if (liveEnemyCount >= CONTRACT_TUNING.MAX_LIVE_ENEMIES) {
+  if (liveEnemyCount >= maxLiveEnemies) {
     sched.waitingAtCap = true;
     return;
   }
@@ -654,7 +702,7 @@ export function stepContractScheduler(state, dt, liveEnemyCount, trySpawnUnit, o
   }
   while (
     head.unitCursor < packet.length &&
-    liveEnemyCount < CONTRACT_TUNING.MAX_LIVE_ENEMIES &&
+    liveEnemyCount < maxLiveEnemies &&
     sched.totalSpawned < sched.totalBudget
   ) {
     const unitType = packet[head.unitCursor];
@@ -674,9 +722,9 @@ export function stepContractScheduler(state, dt, liveEnemyCount, trySpawnUnit, o
     if (head.packetCursor >= head.packets.length) {
       head.completed = true;
       const next = sched.queue.find((g) => !g.completed);
-      if (next) next.packetCooldown = Math.max(next.packetCooldown, CONTRACT_TUNING.PACKET_INTERVAL_SEC);
+      if (next) next.packetCooldown = Math.max(next.packetCooldown, packetIntervalSec);
     } else {
-      head.packetCooldown = CONTRACT_TUNING.PACKET_INTERVAL_SEC;
+      head.packetCooldown = packetIntervalSec;
     }
   }
 }
@@ -724,8 +772,8 @@ export function settleContractMission({ playerSave, missionRun, outcome = 'victo
 
   const cargoCreditsSecured = missionRun.contractCargoCredits || 0;
   const completionBonus = outcome === 'victory' ? CONTRACT_PAYOUTS.COMPLETION : 0;
-  const hardModeBonus = missionRun.hardMode ? Math.round(completionBonus * 0.25) : 0;
-  const settlementAddition = completionBonus + hardModeBonus;
+  const hardModeBonus = 0;
+  const settlementAddition = completionBonus;
   playerSave.credits = (playerSave.credits || 0) + settlementAddition;
   missionRun.status = outcome;
   missionRun.rewardsCommitted = true;
