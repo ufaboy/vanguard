@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.2.1",
+    "version": "5.2.1",
+    "label": "v5.2.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-07",
+    "tag": "GAMEPLAY",
+    "title": "Crushable Car Wrecks with Tank Slowdown",
+    "paragraphs": [
+      "Fixed <code>car_wreck</code> props so any tank driving over them crushes the burnt-out car with debris/spark FX and takes a brief wreck slowdown (<code>WRECK_SLOW_DURATION</code>), while bosses and tanks equipped with a <code>DOZER_BLADE</code> crush them without losing speed.",
+      "Blasts continue to leave <code>car_wreck</code> props intact, and newly flung car wrecks finish their flight arc before they can be crushed."
+    ]
+  },
+  {
     "id": "v5.2.0",
     "version": "5.2.0",
     "label": "v5.2.0",

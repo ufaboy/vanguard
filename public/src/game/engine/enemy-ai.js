@@ -1446,11 +1446,14 @@ export class EnemyAiController {
           e.z = nextZ;
         }
         if (isTryingToMove) {
-          engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, radius + 0.25, {
+          const propHit = engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, radius + 0.25, {
             rammerAngle: e.hullAngle,
             rammerX: e.x,
             rammerZ: e.z,
           });
+          if (propHit?.crushedCarWreck && !e.isBoss && !enemyHasDozer) {
+            e.wreckSlowTimer = Math.max(e.wreckSlowTimer || 0, WRECK_SLOW_DURATION);
+          }
         }
 
         const distMoved = Math.hypot(e.x - startX, e.z - startZ);
@@ -1611,11 +1614,14 @@ export class EnemyAiController {
     const cell = engine.grid?.[row]?.[col];
     const hasDozer = Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
     if (cell?.type === TileType.RUBBLE && hasDozer) engine.terrainDestruction?.clearRubbleCell?.(cell);
-    engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25, {
+    const propHit = engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25, {
       rammerAngle: e.hullAngle,
       rammerX: e.x,
       rammerZ: e.z,
     });
+    if (propHit?.crushedCarWreck && !e.isBoss && !hasDozer) {
+      e.wreckSlowTimer = Math.max(e.wreckSlowTimer || 0, WRECK_SLOW_DURATION);
+    }
   }
 
   /**

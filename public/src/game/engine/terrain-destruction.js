@@ -1265,6 +1265,7 @@ export class TerrainDestructionController {
         f.prop.mesh.rotation.z = Math.sin(t * Math.PI) * f.rollZ;
       }
       if (t >= 1) {
+        if (f.prop) f.prop._flying = false;
         if (f.prop?.mesh) {
           f.prop.mesh.position.set(f.endX, 0, f.endZ);
           f.prop.mesh.rotation.z = 0;
@@ -1336,6 +1337,7 @@ export class TerrainDestructionController {
         if (rammerAngle != null && (wreckTarget.x !== x || wreckTarget.z !== z)) {
           wreckMesh.position.set(x, 0, z);
           wreckMesh.rotation.y = baseRotY;
+          prop._flying = true;
           engine.pendingWreckFlights ||= [];
           engine.pendingWreckFlights.push({
             prop,
@@ -1451,22 +1453,27 @@ export class TerrainDestructionController {
   /**
    * Handles 3D dressing props within `radius` of `(x, z)`:
    * - `car` props detonate and leave a burnt `car_wreck`
-   * - `car_wreck` props persist as battlefield debris
+   * - `car_wreck` props are crushed by tanks on contact (returning `{ crushedCarWreck: true }`
+   *   so callers can apply wreck slowdown), while blasts leave them intact
    * - other props (`lamp`, `fence`, `shrub`, `barricade`) are crushed with zero speed penalty.
    */
   crushPropsNear(x, z, radius = 0.95, opts = {}) {
     const { engine } = this;
     const props = engine.crushableProps;
-    if (!props?.length) return;
+    if (!props?.length) return { crushedCarWreck: false };
+    const isTankContact = opts.rammerAngle != null || Boolean(opts.crushCarWrecks);
+    let crushedCarWreck = false;
     const carsToExplode = [];
     for (let i = props.length - 1; i >= 0; i--) {
       const prop = props[i];
-      if (!prop?.alive || prop.kind === 'car_wreck') continue;
+      if (!prop?.alive) continue;
+      if (prop.kind === 'car_wreck' && (!isTankContact || prop._flying)) continue;
       if (Math.hypot(prop.x - x, prop.z - z) <= radius) {
         if (prop.kind === 'car') {
           carsToExplode.push(prop);
           continue;
         }
+        const isCarWreck = prop.kind === 'car_wreck';
         prop.alive = false;
         if (prop.mesh) {
           disposeOwned(prop.mesh);
@@ -1474,13 +1481,21 @@ export class TerrainDestructionController {
           prop.mesh = null;
         }
         sound.playBrickHit({ x: prop.x, z: prop.z });
-        engine.fx?.masonryHit?.(prop.x, 0.25, prop.z, { concrete: false, heavy: false });
+        engine.fx?.masonryHit?.(prop.x, isCarWreck ? 0.35 : 0.25, prop.z, {
+          concrete: false,
+          heavy: false,
+        });
+        if (isCarWreck) {
+          engine.spawnSparks?.(prop.x, 0.35, prop.z, 0xffaa44, 8);
+          crushedCarWreck = true;
+        }
         props.splice(i, 1);
       }
     }
     for (const car of carsToExplode) {
       this.explodeCarProp(car, opts);
     }
+    return { crushedCarWreck };
   }
 }
 

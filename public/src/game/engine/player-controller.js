@@ -563,14 +563,20 @@ export class PlayerController {
       engine.playerX, engine.playerZ, TANK_HIT_RADIUS.PLAYER, false
     )) engine.componentWaterEgress = false;
     const canCrossWater = engine.playerStats.canCrossWater || engine.componentWaterEgress;
-    if (currentCell?.type === TileType.RUBBLE && engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE')) {
+    const playerHasDozer = Boolean(engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE'));
+    if (currentCell?.type === TileType.RUBBLE && playerHasDozer) {
       engine.terrainDestruction?.clearRubbleCell?.(currentCell);
     }
-    engine.terrainDestruction?.crushPropsNear?.(engine.playerX, engine.playerZ, 0.95, {
+    const propHit = engine.terrainDestruction?.crushPropsNear?.(engine.playerX, engine.playerZ, 0.95, {
       rammerAngle: engine.playerHullAngle,
       rammerX: engine.playerX,
       rammerZ: engine.playerZ,
     });
+    if (propHit?.crushedCarWreck && !playerHasDozer) {
+      engine.playerWreckSlowTimer = Math.max(engine.playerWreckSlowTimer || 0, WRECK_SLOW_DURATION);
+      engine.playerVx *= 0.65;
+      engine.playerVz *= 0.65;
+    }
     engine.onWater = currentCell?.type === TileType.DEEP_WATER;
     engine.onIce = !canHover && !allTerrain && currentCell?.type === TileType.ICE;
     engine.onSand = !canHover && !allTerrain && (currentCell?.type === TileType.SAND || currentCell?.type === TileType.ASH);
@@ -717,7 +723,6 @@ export class PlayerController {
 
     const radius = 0.72;
     const playerMass = engine.playerStats?.totalMass ?? 90;
-    const playerHasDozer = Boolean(engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE'));
     const canCrushHedgehog = Boolean(engine.playerStats?.canCrushHedgehog);
     const isMoving = Math.abs(engine.playerVx) > 0.05 || Math.abs(engine.playerVz) > 0.05;
     const nextX = engine.playerX + engine.playerVx * dt;
