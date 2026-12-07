@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.3.0",
+    "version": "5.3.0",
+    "label": "v5.3.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-07",
+    "tag": "GAMEPLAY & UI",
+    "title": "4-Tier Difficulty System & Compact Settings Modal",
+    "paragraphs": [
+      "Replaced the binary Hard Mode toggle with a 4-tier difficulty selector (<code>Easy</code>, <code>Normal</code> default, <code>Hard</code>, and <code>Brutal</code>) mounted on the pre-battle Campaign, Contracts, and Survival screens as well as Settings. Difficulty is locked once combat begins and shown as a badge in the tactical pause menu.",
+      "<code>Easy</code> keeps 100% of each mission's enemy roster while lowering the active concurrent cap to 6 and slowing spawns; <code>Hard</code> and <code>Brutal</code> scale regular enemy counts (~120% / ~140% without duplicating bosses), raise active caps, accelerate spawns, and enable line-of-sight fog and manual ATGM targeting. Hard Mode medals count on both <code>Hard</code> and <code>Brutal</code>, mission credit rewards remain flat (1.0x) across all tiers, and legacy <code>hardMode</code> preferences migrate automatically.",
+      "Redesigned the Settings modal into a compact, uniformly aligned layout with concise labels, value-only controls, hover tooltips, and a renamed <code>Reset all data</code> action that clears both saved progress and user preferences."
+    ]
+  },
+  {
     "id": "v5.2.1",
     "version": "5.2.1",
     "label": "v5.2.1",

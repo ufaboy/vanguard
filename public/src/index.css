@@ -2592,10 +2592,10 @@ html.campaign-hydrating .campaign-recon-square > * {
 
 .settings-modal-panel {
   position: relative;
-  width: min(760px, 94vw);
+  width: min(560px, 94vw);
   max-height: 85vh;
   overflow-y: auto;
-  padding: 24px 28px;
+  padding: 20px 24px;
   background: linear-gradient(180deg, #131d29 0%, #0b1119 100%);
   border: 1px solid #2c3e55;
   border-radius: 6px;
@@ -2608,8 +2608,8 @@ html.campaign-hydrating .campaign-recon-square > * {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 14px;
-  margin-bottom: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
   border-bottom: 1px solid #223247;
 }
 
@@ -2642,29 +2642,30 @@ html.campaign-hydrating .campaign-recon-square > * {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 14px 0;
+  gap: 16px;
+  padding: 10px 0;
   border-top: 1px solid #1e293b;
 }
 
-.settings-modal-body .menu-settings h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #f8fafc;
+.settings-modal-body .menu-settings:first-child {
+  border-top: none;
 }
 
-.settings-modal-body .menu-settings p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #94a3b8;
+.settings-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e2e8f0;
 }
 
 .settings-modal-body .menu-secondary {
   flex-shrink: 0;
-  min-width: 170px;
-  padding: 10px 14px;
+  box-sizing: border-box;
+  width: 210px;
+  height: 36px;
+  padding: 0 12px;
   font-family: var(--font-mono, monospace);
   font-size: 12px;
   background: #172331;
@@ -2673,17 +2674,32 @@ html.campaign-hydrating .campaign-recon-square > * {
   border-radius: 3px;
 }
 
-.settings-modal-body .menu-secondary:hover {
+.settings-modal-body .menu-secondary[aria-pressed="true"] {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.settings-modal-body .menu-secondary[aria-pressed="false"] {
+  color: #94a3b8;
+}
+
+.settings-modal-body .menu-secondary:hover:not(:disabled) {
   border-color: #f59e0b;
   background: #1e2d3f;
   color: #fcd34d;
+}
+
+.settings-modal-body .menu-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .settings-modal-body .menu-select {
   appearance: none;
   -webkit-appearance: none;
   justify-content: flex-start;
-  padding-right: 34px;
+  padding-right: 30px;
   text-transform: none;
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
@@ -2704,11 +2720,14 @@ html.campaign-hydrating .campaign-recon-square > * {
 .settings-modal-body .menu-actions {
   display: flex;
   flex-shrink: 0;
-  gap: 8px;
+  width: 210px;
+  gap: 6px;
 }
 
 .settings-modal-body .menu-actions .menu-secondary {
-  min-width: 96px;
+  flex: 1;
+  width: auto;
+  min-width: 0;
 }
 
 .settings-modal-body .menu-reset-btn {

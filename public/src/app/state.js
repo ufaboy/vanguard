@@ -125,9 +125,11 @@ const PROGRESS_STORAGE_KEYS = Object.freeze([
   'battle_tank_tank_config',
   'battle_tank_survival_tank_config',
   'battle_tank_contract_tank_config',
+  SETTINGS_KEY,
+  'battle_tank_locale',
 ]);
 
-/** Clears all campaign, survival, contract, upgrade, and medal progress while preserving user preferences. */
+/** Clears all campaign, survival, contract, upgrade, medal progress, and user settings. */
 export function resetAllProgress() {
   try {
     if (typeof localStorage === 'undefined') return;
