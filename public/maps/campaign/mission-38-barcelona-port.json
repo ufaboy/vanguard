@@ -145,7 +145,7 @@
     "house1": [[3,37,3,2,10],[7,8,1,3,11],[8,8,2,1,11],[8,10,2,1,11],[9,9,1,1,11],[10,16,1,5,9],[14,31,2,2,10],[18,15,2,3,11],[27,27,3,2,9],[27,32,2,2,11],[30,8,2,2,4],[36,8,2,3,11],[36,33,2,3,10]],
     "fixed_object": [["container",19,29,"ns",3],["locomotive",28,16,"ew"],["container",29,18,"ns",2],["container",29,17,"ns",2],["container",29,22,"ns",1],["container",29,21,"ns",1],["container",29,13,"ns",1]],
     "landmark": [["COLUMBUS_MONUMENT",26,16],["W_HOTEL_BARCELONA",30,31]],
-    "decal": [["label",25,17,3,"COLUMBUS MONUMENT"],["label",21,6,3,"PORT VELL"],["label",13,19,3,"CONTAINER TERMINAL"],["label",10,35,3,"BREAKWATER"],["hazard_zone",7,25,1.5],["hazard_zone",16,19,1.5],["hazard_zone",29,36,1.5],["loading",9,11,2],["loading",19,20,2],["helipad",31,27,2],["drain_grate",12,7],["drain_grate",24,32],["crosswalk",23,17,1,null,90],["crosswalk",24,17,1,null,90]],
+    "decal": [["label",25,17,3,"COLUMBUS MONUMENT"],["label",21,6,3,"PORT VELL"],["label",13,19,3,"CONTAINER TERMINAL"],["label",10,35,3,"BREAKWATER"],["hazard_zone",7,25,1.5],["hazard_zone",16,19,1.5],["hazard_zone",29,36,1.5],["loading",9,11,2],["loading",19,20,2],["helipad",31,27,2],["crosswalk",23,17,1,null,90],["crosswalk",24,17,1,null,90]],
     "prop": [["lamp",25,19],["barricade",30,19]]
   },
   "code": ""

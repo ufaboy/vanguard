@@ -86,11 +86,9 @@ export const DECORATIONS = sortPalette([
   { kind: 'gravel_road', group: 'decal', name: 'Gravel Road', sub: 'Ground, Sand, Grass, Pavers, Swamp, Mud', color: '#78716c' },
   { kind: 'crosswalk', group: 'decal', name: 'Crosswalk', sub: 'Road only', color: '#e2e8f0' },
   { kind: 'parking', group: 'decal', name: 'Parking Bay', color: '#94a3b8' },
-  { kind: 'manhole', group: 'decal', name: 'Manhole', color: '#475569' },
   { kind: 'loading', group: 'decal', name: 'Loading Zone', color: '#f59e0b' },
   { kind: 'helipad', group: 'decal', name: 'Helipad (2×2)', sub: '2×2 landing pad decal', color: '#38bdf8' },
   { kind: 'hazard_zone', group: 'decal', name: 'Hazard Zone', color: '#eab308' },
-  { kind: 'drain_grate', group: 'decal', name: 'Drain Grate', color: '#64748b' },
   { kind: 'shallow_water', group: 'decal', name: 'Shallow Water', sub: 'Translucent puddle overlay', color: '#38bdf8' },
   { kind: 'label', group: 'decal', name: 'District Label', color: '#a855f7' },
 ]);

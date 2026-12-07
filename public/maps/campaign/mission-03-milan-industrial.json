@@ -129,7 +129,7 @@
     "fixed_object": [["locomotive",8,6,"ew"],["container",6,13,"ew",2],["container",5,13,"ew",3],["container",3,13,"ew",1]],
     "landmark": [["MILAN_DUOMO",25,22]],
     "rotations": [[4,13,1,2,90],[8,12,1,2,90]],
-    "decal": [["label",17,7,1,"NAVIGLIO CANAL"],["label",7,21,1,"CONSORTIUM HUB"],["label",24,19,1,"RAIL SIDING"],["loading",24,33,1.5],["hazard_zone",19,19,1.2],["drain_grate",18,8],["loading",5,16,1,null,90],["loading",5,15,1,null,90],["loading",4,15,1,null,90],["loading",4,16,1,null,90],["loading",3,16,1,null,90],["loading",3,15,1,null,90],["parking",26,36],["parking",27,36],["parking",28,36],["crosswalk",11,8],["crosswalk",11,9],["crosswalk",27,8],["crosswalk",27,9],["gravel_road",28,16],["gravel_road",28,15],["gravel_road",28,14],["gravel_road",28,13],["gravel_road",28,12],["gravel_road",28,11],["gravel_road",28,10]],
+    "decal": [["label",17,7,1,"NAVIGLIO CANAL"],["label",7,21,1,"CONSORTIUM HUB"],["label",24,19,1,"RAIL SIDING"],["loading",24,33,1.5],["hazard_zone",19,19,1.2],["loading",5,16,1,null,90],["loading",5,15,1,null,90],["loading",4,15,1,null,90],["loading",4,16,1,null,90],["loading",3,16,1,null,90],["loading",3,15,1,null,90],["parking",26,36],["parking",27,36],["parking",28,36],["crosswalk",11,8],["crosswalk",11,9],["crosswalk",27,8],["crosswalk",27,9],["gravel_road",28,16],["gravel_road",28,15],["gravel_road",28,14],["gravel_road",28,13],["gravel_road",28,12],["gravel_road",28,11],["gravel_road",28,10]],
     "prop": [["lamp",12,19],["lamp",20,19],["fence",13,8],["fence",13,9]]
   }
 }

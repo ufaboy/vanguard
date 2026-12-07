@@ -360,28 +360,6 @@ function drawLandmark(ctx, landmark, unit, accent) {
       ctx.fillStyle = 'rgba(180, 178, 162, 0.45)';
       ctx.fillRect(cx - step * 0.26, -unit * 0.28, step * 0.52, Math.max(1.5, unit * 0.06));
     }
-  } else if (landmark.kind === 'manhole') {
-    const rad = span * 0.18;
-    ctx.fillStyle = 'rgba(14, 18, 20, 0.65)';
-    ctx.beginPath();
-    ctx.arc(0, 0, rad * 1.18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#31393e';
-    ctx.strokeStyle = '#8b9494';
-    ctx.lineWidth = Math.max(1.2, unit * 0.04);
-    ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(20, 24, 28, 0.6)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, rad * 0.62, 0, Math.PI * 2);
-    ctx.moveTo(-rad * 0.8, 0);
-    ctx.lineTo(rad * 0.8, 0);
-    ctx.moveTo(0, -rad * 0.8);
-    ctx.lineTo(0, rad * 0.8);
-    ctx.stroke();
   } else if (landmark.kind === 'loading') {
     ctx.strokeStyle = 'rgba(205, 172, 82, 0.62)';
     ctx.lineWidth = Math.max(1.6, unit * 0.055);
@@ -431,20 +409,6 @@ function drawLandmark(ctx, landmark, unit, accent) {
     ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
     ctx.fillRect(-span * 0.44, -span * 0.44, span * 0.88, span * 0.88);
-  } else if (landmark.kind === 'drain_grate') {
-    ctx.fillStyle = '#131a22';
-    ctx.fillRect(-span * 0.24, -span * 0.16, span * 0.48, span * 0.32);
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = Math.max(1.2, unit * 0.04);
-    ctx.strokeRect(-span * 0.24, -span * 0.16, span * 0.48, span * 0.32);
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = Math.max(1.0, unit * 0.032);
-    for (let sx = -0.16; sx <= 0.17; sx += 0.08) {
-      ctx.beginPath();
-      ctx.moveTo(span * sx, -span * 0.12);
-      ctx.lineTo(span * sx, span * 0.12);
-      ctx.stroke();
-    }
   }
   ctx.restore();
 }

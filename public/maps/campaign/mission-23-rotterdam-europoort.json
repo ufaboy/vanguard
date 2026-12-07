@@ -119,7 +119,7 @@
     "rail_curve": [[26,29,270]],
     "fixed_object": [["container",14,8,"ns",3],["container",18,30,"ns",1],["locomotive",26,12,"ew"]],
     "landmark": [["ERASMUS_BRIDGE",17,34,90]],
-    "decal": [["label",13,19,1,"EUROPOORT TERMINAL"],["label",13,7,1,"MAASHAVEN QUAY"],["label",13,31,1,"OIL TANK FARM"],["loading",19,19,2],["loading",24,6,1.5],["hazard_zone",15,30,2],["hazard_zone",26,32,1.5],["drain_grate",33,22],["parking",3,28],["parking",4,28],["parking",5,28],["parking",5,9],["parking",4,9],["parking",2,9],["parking",3,9],["parking",4,1],["parking",3,1],["parking",2,1],["parking",16,25],["parking",25,27],["parking",26,27],["manhole",27,22]],
+    "decal": [["label",13,19,1,"EUROPOORT TERMINAL"],["label",13,7,1,"MAASHAVEN QUAY"],["label",13,31,1,"OIL TANK FARM"],["loading",19,19,2],["loading",24,6,1.5],["hazard_zone",15,30,2],["hazard_zone",26,32,1.5],["parking",3,28],["parking",4,28],["parking",5,28],["parking",5,9],["parking",4,9],["parking",2,9],["parking",3,9],["parking",4,1],["parking",3,1],["parking",2,1],["parking",16,25],["parking",25,27],["parking",26,27]],
     "prop": [["lamp",28,19],["barricade",20,12]]
   },
   "code": ""

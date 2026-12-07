@@ -190,7 +190,9 @@ function ensureTacticalMaterials(factory) {
   factory._tacticalMats = {
     ballast: new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.96, metalness: 0.04 }),
     sleeper: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9, metalness: 0.05 }),
-    railSteel: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.85 }),
+    railSteel: applyPropMicroFinish(
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.42, metalness: 0.65 })
+    ),
     concretePad: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, metalness: 0.1 }),
     darkIron: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.75 }),
     lampGlow: new THREE.MeshStandardMaterial({
@@ -285,9 +287,65 @@ export function createRailCurveBlock(factory, x = 0, z = 0, rotationDeg = 0) {
   return markOwned(group, { geometries: false, materials: false });
 }
 
+function ensureMirroredRailCurveTemplate(tacticalModels) {
+  if (!tacticalModels?.templates) return false;
+  if (tacticalModels.templates.has('RAIL_CURVE_LEFT_3X3')) return true;
+  const src = tacticalModels.templates.get('RAIL_CURVE_3X3');
+  if (!src?.length) return false;
+  const mirrored = src.map((part) => {
+    const geo = part.geometry.clone();
+    geo.scale(-1, 1, 1);
+    if (geo.index) {
+      const idx = geo.index.array;
+      for (let i = 0; i < idx.length; i += 3) {
+        const tmp = idx[i + 1];
+        idx[i + 1] = idx[i + 2];
+        idx[i + 2] = tmp;
+      }
+      geo.index.needsUpdate = true;
+    } else if (geo.attributes.position) {
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      for (let i = 0; i < pos.count; i += 3) {
+        for (const attr of [pos, norm]) {
+          if (!attr) continue;
+          for (let k = 0; k < 3; k++) {
+            const a = attr.array[(i + 1) * 3 + k];
+            attr.array[(i + 1) * 3 + k] = attr.array[(i + 2) * 3 + k];
+            attr.array[(i + 2) * 3 + k] = a;
+          }
+        }
+      }
+      pos.needsUpdate = true;
+      if (norm) norm.needsUpdate = true;
+    }
+    geo.userData.shared = true;
+    return { geometry: geo, material: part.material };
+  });
+  tacticalModels.templates.set('RAIL_CURVE_LEFT_3X3', mirrored);
+  return true;
+}
+
 function buildRailTJunction(factory, x, z, rotationDeg, glbKey) {
   const group = new THREE.Group();
-  factory.tacticalModels?.apply(group, glbKey, { castShadow: false, receiveShadow: true });
+  const applied = factory.tacticalModels?.apply(group, glbKey, { castShadow: false, receiveShadow: true });
+  if (!applied && factory.tacticalModels?.ready) {
+    const isLeft = glbKey === 'RAIL_T_JUNCTION_LEFT_3X3';
+    const curveKey = isLeft && ensureMirroredRailCurveTemplate(factory.tacticalModels)
+      ? 'RAIL_CURVE_LEFT_3X3'
+      : 'RAIL_CURVE_3X3';
+    const curveGroup = new THREE.Group();
+    factory.tacticalModels.apply(curveGroup, curveKey, { castShadow: false, receiveShadow: true });
+    group.add(curveGroup);
+
+    for (const dc of [-1, 0, 1]) {
+      const seg = new THREE.Group();
+      factory.tacticalModels.apply(seg, 'RAIL_STRAIGHT', { castShadow: false, receiveShadow: true });
+      seg.rotation.y = Math.PI / 2;
+      seg.position.set(dc * TILE_SIZE, 0, -TILE_SIZE);
+      group.add(seg);
+    }
+  }
   group.rotation.y = (rotationDeg * Math.PI) / 180;
   group.position.set(x, 0, z);
   group.userData.batchTile = true;

@@ -86,7 +86,7 @@
     "house2": [[4,6,2,2,8],[4,16,2,2,11],[4,23,2,2,11],[4,34,2,2,0],[7,32,2,2,11],[10,4,2,2,9],[10,30,2,2,7],[13,36,2,2,11],[13,39,2,1,11],[23,0,2,2,9],[23,3,2,1,9],[25,30,2,2,11],[29,8,2,3,10],[29,29,2,3,8],[35,6,2,3,1]],
     "house1": [[7,18,2,2,9],[17,6,3,2,8],[21,0,2,2,4],[21,6,2,2,9],[23,30,2,2,1]],
     "powerup": [["REPAIR",31,16],["APS",6,5],["REPAIR",22,4],["MISSILE",9,16],["EMP",16,20],["REPAIR",26,20],["APS",6,34],["MISSILE",17,33],["REPAIR",28,29],["APS",12,23]],
-    "decal": [["loading",13,8,3],["loading",16,19,3],["loading",9,31,3],["loading",35,19,4],["label",12,8,2,"RELAY A // WEST ARRAY"],["label",15,19,2,"RELAY B // ECM CITADEL"],["label",8,31,2,"RELAY C // UPLINK BUNKER"],["label",33,19,2,"EXTRACTION PAD"],["parking",10,1,1.8],["parking",25,1,1.8],["manhole",12,38],["parking",27,37,1.8],["hazard_zone",11,10,1.3],["drain_grate",18,0]],
+    "decal": [["loading",13,8,3],["loading",16,19,3],["loading",9,31,3],["loading",35,19,4],["label",12,8,2,"RELAY A // WEST ARRAY"],["label",15,19,2,"RELAY B // ECM CITADEL"],["label",8,31,2,"RELAY C // UPLINK BUNKER"],["label",33,19,2,"EXTRACTION PAD"],["parking",10,1,1.8],["parking",25,1,1.8],["parking",27,37,1.8],["hazard_zone",11,10,1.3]],
     "prop": [["lamp",15,19],["barricade",24,20]]
   }
 }

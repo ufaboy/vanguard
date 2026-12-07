@@ -19,12 +19,10 @@ const DECORATION_LANDMARKS = Object.freeze([
   'gravel_road',
   'crosswalk',
   'parking',
-  'manhole',
   'loading',
   'label',
   'helipad',
   'hazard_zone',
-  'drain_grate',
   'shallow_water',
 ]);
 const has = (catalog, key) => Object.hasOwn(catalog, key);

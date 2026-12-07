@@ -119,7 +119,7 @@
     "bridge": [[6,13,2,2,"ns"],[6,25,2,2,"ns"],[10,4,2,2,"ns"],[12,34,2,2,"ns"],[18,13,2,2,"ns"],[18,25,2,2,"ns"],[22,4,2,2,"ns"]],
     "house1": [[4,1,2,2,0],[4,37,2,2,5],[13,0,2,2,10],[15,37,2,1,4],[16,38,1,1,4],[23,36,2,2,0],[28,1,2,2,5],[28,37,2,2,9],[33,9,2,2,3],[33,29,2,2,9]],
     "house2": [[12,18,2,2,2],[29,13,2,2,4],[29,25,2,2,1],[34,1,2,2,6],[34,37,2,2,3]],
-    "decal": [["label",14,19,3,"STORM-SURGE BARRIER"],["label",9,13,3,"WEST SLUICE"],["label",21,25,3,"EAST LOCK"],["helipad",32,19,2],["hazard_zone",13,21,1.3],["parking",35,14,2.5],["loading",30,34,2.5],["drain_grate",15,13],["drain_grate",16,25],["parking",31,25],["crosswalk",26,4],["crosswalk",26,5],["crosswalk",26,34],["crosswalk",26,35]]
+    "decal": [["label",14,19,3,"STORM-SURGE BARRIER"],["label",9,13,3,"WEST SLUICE"],["label",21,25,3,"EAST LOCK"],["helipad",32,19,2],["hazard_zone",13,21,1.3],["parking",35,14,2.5],["loading",30,34,2.5],["parking",31,25],["crosswalk",26,4],["crosswalk",26,5],["crosswalk",26,34],["crosswalk",26,35]]
   },
   "code": ""
 }

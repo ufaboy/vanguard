@@ -126,7 +126,7 @@
     "rail_curve": [[26,15,90],[26,24,180]],
     "fixed_object": [["locomotive",7,15,"ns"],["locomotive",17,5,"ns"],["container",14,9,"ns",2],["container",19,16,"ew",0],["container",20,16,"ew",3],["container",11,27,"ew",0],["container",10,27,"ew",0],["container",8,27,"ew",2],["container",23,6,"ew",2],["container",21,6,"ew",1],["container",19,6,"ew",3],["container",17,6,"ew",0]],
     "rotations": [[27,27,90]],
-    "decal": [["label",8,20,1,"BLUEPRINT VAULT"],["label",14,10,1,"WALL LINE"],["label",22,20,1,"OSTBAHNHOF YARD"],["label",23,8,1,"WEST WORKS"],["loading",22,32,1.5],["loading",29,20,1.5],["hazard_zone",19,20,1.2],["drain_grate",28,22],["crosswalk",24,3],["crosswalk",24,4],["crosswalk",25,34],["crosswalk",25,35]],
+    "decal": [["label",8,20,1,"BLUEPRINT VAULT"],["label",14,10,1,"WALL LINE"],["label",22,20,1,"OSTBAHNHOF YARD"],["label",23,8,1,"WEST WORKS"],["loading",22,32,1.5],["loading",29,20,1.5],["hazard_zone",19,20,1.2],["crosswalk",24,3],["crosswalk",24,4],["crosswalk",25,34],["crosswalk",25,35]],
     "prop": [["lamp",13,20],["fence",19,8],["barricade",27,20]]
   }
 }
