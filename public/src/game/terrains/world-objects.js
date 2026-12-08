@@ -3,9 +3,11 @@
  * windmills, field radars, smokestacks, pumpjacks, city fountains, and obelisks.
  *
  * Footprints: 1 cell = 2 world units, +X east, +Z south, model origin at the
- * footprint centre on the ground. Blocked cells become TileType.LANDMARK
- * (indestructible solid footprint cells); open cells (such as the centre bay
- * under a PORT_CRANE) stay drivable.
+ * footprint centre on the ground. Blocked cells become solid TileType.LANDMARK
+ * cells until the structure's HP runs out; `damageWorldStructure`
+ * (engine/terrain-destruction.js) then collapses, topples, bursts or blasts it
+ * by its spec `archetype` and turns the footprint into rubble. Open cells (such
+ * as the centre bay under a PORT_CRANE) stay drivable.
  */
 
 import * as THREE from 'three';
@@ -110,11 +112,14 @@ export class WorldObjectModels {
       this.templates.set(kind, root);
     }
     for (const group of this.liveGroups) {
+      // A structure destroyed before the pack arrived has already been removed and disposed.
+      if (!group.parent) continue;
       const kind = group.userData?.worldObjectKind;
       if (kind && this.templates.has(kind)) {
         this.populateFromTemplate(group, kind);
       }
     }
+    this.liveGroups.clear();
     return this.templates.size > 0;
   }
 
@@ -131,7 +136,10 @@ export class WorldObjectModels {
   populateFromTemplate(group, kind) {
     const template = this.templates.get(kind);
     if (!template) return false;
-    group.clear();
+    // Keep battle damage (scorch patches) attached before the GLB pack finished loading.
+    for (const child of [...group.children]) {
+      if (!child.userData?.structureDamageMark) group.remove(child);
+    }
     const clone = template.clone(true);
     const phaseBase = (this.animatedParts.length * 1.37) % (Math.PI * 2);
     clone.traverse((node) => {
@@ -196,7 +204,9 @@ export class WorldObjectModels {
   }
 
   populateFallback(group, kind) {
-    group.clear();
+    for (const child of [...group.children]) {
+      if (!child.userData?.structureDamageMark) group.remove(child);
+    }
     const spec = WORLD_OBJECT_SPECS[kind] || { cols: 1, rows: 1, height: 2 };
     this.fallbackMat ||= new THREE.MeshStandardMaterial({ color: 0x7a8490, roughness: 0.75, metalness: 0.25 });
     const w = Math.max(1.0, spec.cols * 2 - 0.4);

@@ -31,7 +31,10 @@ const SAND_PROOF_OBJECTS = new Set([
   TileType.WATER_TOWER,
 ]);
 
-/** Cells that a toppling tall structure (smokestack, lighthouse, obelisk) must never fall onto. */
+/**
+ * Cells that a toppling tall structure (smokestack, lighthouse, obelisk) must never fall onto.
+ * Water and trenches are included: rubble left on them would open a passable crossing.
+ */
 const TOPPLING_PROTECTED_TILES = new Set([
   TileType.LANDMARK,
   TileType.BASE,
@@ -39,15 +42,8 @@ const TOPPLING_PROTECTED_TILES = new Set([
   TileType.BRIDGE,
   TileType.RAIL_BRIDGE,
   TileType.DEEP_WATER,
-]);
-
-const OIL_SPILL_EXCLUDED_TILES = new Set([
-  TileType.DEEP_WATER,
-  TileType.BASE,
-  TileType.ENEMY_BASE,
-  TileType.LANDMARK,
-  TileType.BRIDGE,
-  TileType.RAIL_BRIDGE,
+  TileType.WATER,
+  TileType.TRENCH,
 ]);
 
 /** Decoration path surfaces that represent hard paving rather than porous soil. */
@@ -1527,8 +1523,7 @@ export class TerrainDestructionController {
     }
     cell.mesh = cell.surfaceMesh || null;
     cell.worldStructure = null;
-    cell.object = TileType.RUBBLE;
-    syncCellType(cell);
+    setCellObject(cell, TileType.RUBBLE);
     cell.hp = 1;
     cell.maxHp = 1;
     const factory = engine.modelFactory;
@@ -1585,6 +1580,7 @@ export class TerrainDestructionController {
       const ang = (st.damageStage * 2.1 + i * 2.09);
       patch.position.set(Math.cos(ang) * 0.55, 0.25 + i * 0.22, Math.sin(ang) * 0.55);
       patch.rotation.y = ang;
+      patch.userData.structureDamageMark = true;
       st.mesh.add(markOwned(patch, { geometries: true, materials: true }));
     }
   }
@@ -1663,9 +1659,8 @@ export class TerrainDestructionController {
           engine.blocksDestroyed++;
         } else {
           cell.worldStructure = null;
-          cell.object = null;
+          setCellObject(cell, null);
           cell.hp = 0;
-          syncCellType(cell);
         }
       }
     } else {
@@ -1682,38 +1677,6 @@ export class TerrainDestructionController {
       engine.fx?.shockwave?.(st.x, 0.15, st.z, 0.4, 5.2, 0xff6b00, 0.45);
       // Environmental blast: plays its own sound, fire-ball and shake, and damages tanks and terrain in range.
       engine.detonateExplosionAt(st.x, st.z, 4.2, 24, fromPlayer, null, true);
-
-      let spilled = 0;
-      for (const { row, col } of st.blockedCells) {
-        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-          if (spilled >= 4) break;
-          const nb = engine.grid[row + dr]?.[col + dc];
-          if (
-            !nb ||
-            nb.object != null ||
-            OIL_SPILL_EXCLUDED_TILES.has(nb.type) ||
-            OIL_SPILL_EXCLUDED_TILES.has(nb.surface)
-          ) {
-            continue;
-          }
-          nb.surface = TileType.OIL_SLICK;
-          syncCellType(nb);
-          if (nb.surfaceMesh) {
-            engine.mapGroup?.remove(nb.surfaceMesh);
-            disposeOwned(nb.surfaceMesh);
-            nb.surfaceMesh = null;
-          }
-          if (engine.modelFactory?.createOilSlickBlock && engine.mapGroup) {
-            const nbPos = engine.gridToWorld(nb.row, nb.col);
-            const oilMesh = engine.modelFactory.createOilSlickBlock(nbPos.x, nbPos.z);
-            engine.mapGroup.add(oilMesh);
-            nb.surfaceMesh = oilMesh;
-          }
-          engine.setGroundSplatCell?.(nb.row, nb.col, TileType.OIL_SLICK);
-          this.igniteOilSlick(nb);
-          spilled++;
-        }
-      }
     } else if (archetype === 'water_burst') {
       sound.playExplosion(1.0, { x: st.x, z: st.z });
       engine.screenShake = Math.max(engine.screenShake, 0.4);
@@ -1888,8 +1851,7 @@ export class TerrainDestructionController {
       } else if (cell.type === TileType.WATER_TOWER) {
         this.ruptureWaterTower(cell);
       } else if (cell.type === TileType.FOREST) {
-        cell.object = null;
-        syncCellType(cell);
+        setCellObject(cell, null);
         engine.fx?.blockDestroyed?.(pos.x, pos.z, 'forest');
       } else if (
         cell.type === TileType.BRICK ||
@@ -1905,12 +1867,7 @@ export class TerrainDestructionController {
         this.damageTileCell(cell, 45, pos.x, pos.z, fromPlayer);
       }
 
-      if (
-        cell.object == null &&
-        cell.surface !== TileType.DEEP_WATER &&
-        cell.surface !== TileType.BRIDGE &&
-        cell.surface !== TileType.RAIL_BRIDGE
-      ) {
+      if (cell.object == null && canPlaceOnSurface(TileType.RUBBLE, cell.surface)) {
         this._setCellToRubble(cell);
       }
     }
@@ -1921,7 +1878,7 @@ export class TerrainDestructionController {
       const enemy = enemies[i];
       if (!enemy || enemy.hp <= 0) continue;
       if (isOnFallLine(enemy.x, enemy.z)) {
-        engine.damageEnemy(enemy, 45, st.x, st.z);
+        engine.damageEnemy(enemy, 45, { aspect: 'top' });
         engine.fx?.armorHit?.(enemy.x, 0.5, enemy.z, { scale: 1.3, colorHex: 0xffaa44 });
       }
     }

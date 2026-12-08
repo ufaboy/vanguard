@@ -1,6 +1,6 @@
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { WORLD_OBJECT_SPECS } from '/public/src/game/terrains/world-objects.js';
+import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '/public/src/game/terrains/world-objects.js';
 import { canPlaceOnSurface } from '/public/src/game/terrains/layers.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
 import { validateRailroadLayout } from '/public/src/game/terrains/rail-rules.js';
@@ -25,13 +25,25 @@ import { Viewport3D } from './viewport3d.js';
 
 const $ = (id) => document.getElementById(id);
 
-const matchStructureFootprint = (item, row, col) => {
+/** Rotated footprint size `{ rows, cols }` of a world object entry (1×1 for unknown kinds). */
+const structureExtent = (item) => {
   const spec = WORLD_OBJECT_SPECS[item.kind];
-  if (!spec) return item.row === row && item.col === col;
+  if (!spec) return { rows: 1, cols: 1 };
   const rotated = ((Math.round((Number(item.rotation) || 0) / 90) % 2) + 2) % 2 === 1;
-  const effCols = rotated ? spec.rows : spec.cols;
-  const effRows = rotated ? spec.cols : spec.rows;
-  return row >= item.row && row < item.row + effRows && col >= item.col && col < item.col + effCols;
+  return { rows: rotated ? spec.cols : spec.rows, cols: rotated ? spec.rows : spec.cols };
+};
+
+const matchStructureFootprint = (item, row, col) => {
+  if (!WORLD_OBJECT_SPECS[item.kind]) return item.row === row && item.col === col;
+  const { rows, cols } = structureExtent(item);
+  return row >= item.row && row < item.row + rows && col >= item.col && col < item.col + cols;
+};
+
+/** Largest anchor row / col that keeps an entity's whole footprint on a `size`-cell map. */
+const entityMaxAnchor = (layer, item, size) => {
+  if (layer.kind !== 'structure') return { maxRow: size - 1, maxCol: size - 1 };
+  const { rows, cols } = structureExtent(item);
+  return { maxRow: size - rows, maxCol: size - cols };
 };
 
 const matchDecalCell = (item, row, col) =>
@@ -447,9 +459,13 @@ class MapEditorApp {
             removedProp = true;
           }
         }
-        for (let mine = this._mineMarkerAt(r, c); mine; mine = this._mineMarkerAt(r, c)) {
-          mine.list.splice(mine.idx, 1);
-          removedProp = true;
+        for (const list of [this.state.mines, this.state.mineSigns]) {
+          for (let i = (list || []).length - 1; i >= 0; i--) {
+            if (list[i].row === r && list[i].col === c) {
+              list.splice(i, 1);
+              removedProp = true;
+            }
+          }
         }
         let removedStructure = false;
         for (let sIdx = this._structureIndexAt(r, c); sIdx >= 0; sIdx = this._structureIndexAt(r, c)) {
@@ -581,12 +597,18 @@ class MapEditorApp {
       if (existingIdx >= 0) {
         this.state.structures.splice(existingIdx, 1);
       } else {
-        this.state.structures.push({
+        const entry = {
           kind,
           row: centerCell.row,
           col: centerCell.col,
           ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
-        });
+        };
+        const problem = this._structurePlacementProblem(entry);
+        if (problem) {
+          this._toast(`Cannot place ${WORLD_OBJECT_SPECS[kind]?.label || kind}: ${problem}`);
+          return false;
+        }
+        this.state.structures.push(entry);
       }
       this.viewport.rebuildLandmarks();
       return true;
@@ -926,6 +948,19 @@ class MapEditorApp {
     }
   }
 
+  /** Why a new world object entry cannot go where it is, or `null` when its footprint is free. */
+  _structurePlacementProblem(entry) {
+    const size = this.state.size;
+    const base = this.state.baseCell;
+    for (const { row, col } of worldObjectBlockedCells(entry)) {
+      if (row < 0 || row >= size || col < 0 || col >= size) return 'footprint leaves the map';
+      if (this.state.objectGrid[row]?.[col] != null) return 'footprint covers an object';
+      if (base && row === base.row && (col === base.col || col === base.col + 1)) return 'footprint covers the HQ';
+      if (this._structureIndexAt(row, col) >= 0) return 'footprint overlaps another object';
+    }
+    return null;
+  }
+
   /** Index in `this.state.structures` whose footprint covers `(row, col)`, or `-1`. */
   _structureIndexAt(row, col) {
     const list = this.state.structures || [];
@@ -1174,8 +1209,9 @@ class MapEditorApp {
     const clamp = (v, max) => Math.max(0, Math.min(max, v));
     const rebuilds = new Set();
     for (const entry of drag.entities) {
-      entry.item.row = clamp(entry.originRow + dRow, size - 1);
-      entry.item.col = clamp(entry.originCol + dCol, size - 1);
+      const { maxRow, maxCol } = entityMaxAnchor(entry.layer, entry.item, size);
+      entry.item.row = clamp(entry.originRow + dRow, maxRow);
+      entry.item.col = clamp(entry.originCol + dCol, maxCol);
       rebuilds.add(entry.layer.rebuild);
     }
     for (const rebuild of rebuilds) rebuild(this.viewport);
@@ -1505,9 +1541,9 @@ class MapEditorApp {
     const drag = this.moveDrag;
     if (!drag || !cell) return;
     if (drag.kind === 'entity') {
-      const size = this.state.size;
-      drag.item.row = Math.max(0, Math.min(size - 1, cell.row - (drag.rowOffset || 0)));
-      drag.item.col = Math.max(0, Math.min(size - 1, cell.col - (drag.colOffset || 0)));
+      const { maxRow, maxCol } = entityMaxAnchor(drag.layer, drag.item, this.state.size);
+      drag.item.row = Math.max(0, Math.min(maxRow, cell.row - (drag.rowOffset || 0)));
+      drag.item.col = Math.max(0, Math.min(maxCol, cell.col - (drag.colOffset || 0)));
       drag.layer.rebuild(this.viewport);
       this.viewport.updateMovePreviewCell(Math.floor(drag.item.row), Math.floor(drag.item.col));
     } else if (this._isRailPieceKind(drag.kind)) {

@@ -155,11 +155,16 @@ function parseMapGrids(mapJson) {
     if (!WORLD_OBJECT_SPECS[entry?.kind]) {
       throw new Error(`${mapJson.mapId || 'map'}: unsupported world object kind ${entry?.kind}`);
     }
+    const where = `${entry.kind} at (${entry.row}, ${entry.col})`;
     for (const { row, col } of worldObjectBlockedCells(entry)) {
-      if (row >= 0 && row < size && col >= 0 && col < size) {
-        surfaceGrid[row][col] = TileType.EMPTY;
-        objectGrid[row][col] = TileType.LANDMARK;
+      if (!(row >= 0 && row < size && col >= 0 && col < size)) {
+        throw new Error(`${mapJson.mapId || 'map'}: world object ${where} leaves the map`);
       }
+      if (objectGrid[row][col] != null) {
+        throw new Error(`${mapJson.mapId || 'map'}: world object ${where} overlaps an object at (${row}, ${col})`);
+      }
+      surfaceGrid[row][col] = TileType.EMPTY;
+      objectGrid[row][col] = TileType.LANDMARK;
     }
   }
 

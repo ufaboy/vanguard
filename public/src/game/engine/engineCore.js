@@ -483,6 +483,7 @@ export class TankGameEngine {
     const sector = SECTORS[sectorIdx];
     return this.modelFactory.waitForModels(getSectorEnemyClasses(sector), {
       landmarks: sectorLandmarkKinds(sector),
+      structures: sector.structures?.length > 0,
     });
   }
 
