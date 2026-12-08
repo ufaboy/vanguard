@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.0",
+    "version": "5.5.0",
+    "label": "v5.5.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-08",
+    "tag": "ARENA & EDITOR",
+    "title": "Destructible World Structures, Urban Decals & Ambient City Life",
+    "paragraphs": [
+      "Added 8 reusable destructible 3D world structures (<code>port_crane</code>, <code>lighthouse</code>, <code>windmill</code>, <code>field_radar</code>, <code>smokestack</code>, <code>pumpjack</code>, <code>city_fountain</code>, and <code>obelisk_monument</code>) in <code>world_objects.glb</code> and placed them across 31 campaign and contract maps. Structures feature procedural damage stages, 45° diagonal safe toppling onto destructible terrain and tanks, exploding pumpjacks, fire-extinguishing water bursts, and crane collapse animations.",
+      "Moved <code>RUBBLE</code> from the surface layer to the object layer so fallen debris sits cleanly over <code>ROAD</code> and <code>PAVERS</code> without deleting the underlying pavement, and added flat urban decals (<code>tram_track</code>, <code>roundabout</code>), streetlamp ground glow pools, and ambient circling bird flocks.",
+      "Refactored the 3D Map Editor with generic whole-state Undo/Redo (<code>structuredClone</code> + <code>rebuildOverlays</code>) and a unified <code>ENTITY_LAYERS</code> registry for priority-ordered Move, Select, Rotate, Delete, and Eraser tools."
+    ]
+  },
+  {
     "id": "v5.4.0",
     "version": "5.4.0",
     "label": "v5.4.0",

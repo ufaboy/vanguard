@@ -50,6 +50,7 @@ import { resolveMapRules } from './mapRules.js';
 import { normalizeDecoration } from './render/decoration.js';
 import { POWERUP, POWERUP_TYPES, POWERUP_MAX_ON_MAP } from './powerups.js';
 import { PLACEABLE_LANDMARKS, landmarkBlockedCells } from './terrains/landmarks.js';
+import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from './terrains/world-objects.js';
 import { unpackTerrain } from './terrains/terrain-format.js';
 
 export const GRID_SIZE = 40;
@@ -123,7 +124,7 @@ function parseMapGrids(mapJson) {
   }
   const size = mapJson?.gridSize || GRID_SIZE;
   const unpacked = unpackTerrain(mapJson?.terrain, size);
-  const { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, powerups, mines, mineSigns, decals, props } = unpacked;
+  const { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props } = unpacked;
 
   const baseCell = {
     row: mapJson?.baseCell?.row ?? BASE_CELL.row,
@@ -150,10 +151,27 @@ function parseMapGrids(mapJson) {
     }
   }
 
+  for (const entry of structures) {
+    if (!WORLD_OBJECT_SPECS[entry?.kind]) {
+      throw new Error(`${mapJson.mapId || 'map'}: unsupported world object kind ${entry?.kind}`);
+    }
+    const where = `${entry.kind} at (${entry.row}, ${entry.col})`;
+    for (const { row, col } of worldObjectBlockedCells(entry)) {
+      if (!(row >= 0 && row < size && col >= 0 && col < size)) {
+        throw new Error(`${mapJson.mapId || 'map'}: world object ${where} leaves the map`);
+      }
+      if (objectGrid[row][col] != null) {
+        throw new Error(`${mapJson.mapId || 'map'}: world object ${where} overlaps an object at (${row}, ${col})`);
+      }
+      surfaceGrid[row][col] = TileType.EMPTY;
+      objectGrid[row][col] = TileType.LANDMARK;
+    }
+  }
+
   const grid = Array.from({ length: size }, (_, r) =>
     Array.from({ length: size }, (__, c) => objectGrid[r][c] ?? surfaceGrid[r][c])
   );
-  return { grid, surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, powerups, mines, mineSigns, decals, props };
+  return { grid, surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props };
 }
 
 /** Normalizes a raw JSON map object from `/public/maps/*.json` into the runtime Sector format. */
@@ -214,6 +232,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     railTJunctions,
     railTJunctionsLeft,
     landmarks3d,
+    structures,
     powerups: rawPowerups,
     mines,
     mineSigns,
@@ -295,6 +314,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     baseModel: rawMap.baseModel || null,
     baseDefense: rawMap.baseDefense || 'standard',
     landmarks3d,
+    structures,
     bridges,
     railBridges,
     fixedObjects,

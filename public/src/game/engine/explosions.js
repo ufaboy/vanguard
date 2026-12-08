@@ -359,6 +359,7 @@ export class ExplosionsController {
     const maxRow = Math.min(engine.grid.length - 1, maxG.row + 1);
     const minCol = Math.max(0, minG.col - 1);
     const damagedPairs = new Set();
+    const damagedStructures = new Set();
     for (let r = minRow; r <= maxRow; r++) {
       const row = engine.grid[r];
       if (!row) continue;
@@ -396,6 +397,19 @@ export class ExplosionsController {
         } else if (cell.type === TileType.CONCRETE || cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
           const hit = breachPointToward(pos.x, pos.z, x, z);
           engine.damageTileCell(cell, tileDmg, hit.x, hit.z, fromPlayer);
+        } else if (cell.type === TileType.LANDMARK && cell.worldStructure?.state === 'intact') {
+          if (!damagedStructures.has(cell.worldStructure)) {
+            damagedStructures.add(cell.worldStructure);
+            engine.terrainDestruction.damageWorldStructure(
+              cell.worldStructure,
+              tileDmg,
+              pos.x,
+              pos.z,
+              pos.x - x,
+              pos.z - z,
+              fromPlayer
+            );
+          }
         } else if (cell.type === TileType.BASE && !fromPlayer) {
           baseHitDmg = Math.max(baseHitDmg, tileDmg);
         } else if (cell.type === TileType.ENEMY_BASE && fromPlayer) {
@@ -515,6 +529,7 @@ export class ExplosionsController {
     const minCol = Math.max(0, minG.col - 1);
     const maxCol = Math.min(GRID_SIZE - 1, maxG.col + 1);
     const damagedPairs = new Set();
+    const damagedStructures = new Set();
     for (let r = minRow; r <= maxRow; r++) {
       for (let c = minCol; c <= maxCol; c++) {
         const cell = engine.grid[r]?.[c];
@@ -547,6 +562,19 @@ export class ExplosionsController {
           } else if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
             const hit = breachPointToward(pos.x, pos.z, x, z);
             engine.damageTileCell(cell, 15, hit.x, hit.z);
+          } else if (cell.type === TileType.LANDMARK && cell.worldStructure?.state === 'intact') {
+            if (!damagedStructures.has(cell.worldStructure)) {
+              damagedStructures.add(cell.worldStructure);
+              engine.terrainDestruction.damageWorldStructure(
+                cell.worldStructure,
+                15,
+                pos.x,
+                pos.z,
+                pos.x - x,
+                pos.z - z,
+                fromPlayer
+              );
+            }
           } else if (cell.type === TileType.BASE && !fromPlayer && !isEnvironmental) {
             hitCommandBase = true;
           } else if (cell.type === TileType.ENEMY_BASE && fromPlayer) {

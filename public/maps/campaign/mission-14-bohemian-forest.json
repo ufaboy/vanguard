@@ -108,6 +108,7 @@
     "house2": [[16,20,2,6,11],[20,18,2,2,3]],
     "rail_curve": [[3,2]],
     "fixed_object": [["container",5,21,"ew",3],["container",5,24,"ew",2],["container",5,27,"ew",1],["container",5,30,"ew",0]],
+    "structure": [["windmill",37,25],["windmill",9,15],["field_radar",9,24]],
     "rotations": [[4,21,1,3,90],[4,25,90],[4,28,1,3,90],[5,23,90],[5,26,90],[5,29,90],[19,36,90],[20,18,2,2,90],[23,9,90]],
     "decal": [["label",21,19,3,"TIMBER CROSSROADS"],["hazard_zone",22,20,1.2],["loading",19,22,1.6]]
   }

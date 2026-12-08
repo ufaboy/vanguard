@@ -28,8 +28,10 @@ import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
 import { landmarkFootprintCenter } from '../terrains/landmarks.js';
+import { WORLD_OBJECT_SPECS, worldObjectBlockedCells, worldObjectFootprintCenter } from '../terrains/world-objects.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
 import { computeRoadCellMasks } from '../render/models.js';
+import { createAmbientBirds } from '../render/ambient-birds.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { updateMountainPerimeterQuality } from '../terrains/mountains.js';
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
@@ -264,6 +266,12 @@ export class SectorLoaderController {
     } else {
       engine.modelFactory.landmarkModels?.unload?.();
     }
+    if (sector.structures?.length) {
+      engine.modelFactory.worldObjectModels?.clearLiveGroups?.();
+      engine.modelFactory.worldObjectModels?.ensureLoaded?.();
+    } else {
+      engine.modelFactory.worldObjectModels?.unload?.();
+    }
     engine.empTimer = 0;
     engine.activeMapRules = sector.rules || resolveMapRules(sector);
     engine.enemyBaseAlive = false;
@@ -364,11 +372,6 @@ export class SectorLoaderController {
             (isTrench(r + 1, c) ? 4 : 0) |
             (isTrench(r, c - 1) ? 8 : 0);
           surfaceMesh = engine.modelFactory.createTrenchBlock(x, z, trenchMask);
-          engine.mapGroup.add(surfaceMesh);
-        } else if (surface === TileType.RUBBLE && engine.modelFactory.createRubbleBlock) {
-          surfaceMesh = engine.modelFactory.createRubbleBlock('house2');
-          surfaceMesh.position.set(x, 0, z);
-          surfaceMesh.rotation.y = ((r * 7 + c * 13) % 4) * (Math.PI / 2);
           engine.mapGroup.add(surfaceMesh);
         } else if (surface === TileType.OIL_SLICK && engine.modelFactory.createOilSlickBlock) {
           surfaceMesh = engine.modelFactory.createOilSlickBlock(x, z);
@@ -487,8 +490,9 @@ export class SectorLoaderController {
           engine.mapGroup.add(mesh);
           hp = 1;
         } else if (type === TileType.RUBBLE && engine.modelFactory.createRubbleBlock) {
-          mesh = engine.modelFactory.createRubbleBlock('house2');
-          mesh.position.set(x, 0, z);
+          const rubbleKind = ['house1', 'house2', 'industrial'][(r * 5 + c * 11) % 3];
+          mesh = engine.modelFactory.createRubbleBlock(rubbleKind);
+          mesh.position.set(x, 0.02, z);
           mesh.rotation.y = rotDeg ? rotRad : ((r * 7 + c * 13) % 4) * (Math.PI / 2);
           engine.mapGroup.add(mesh);
           hp = 1;
@@ -650,6 +654,50 @@ export class SectorLoaderController {
       }
     }
 
+    engine.worldStructures = [];
+    engine.fallingStructures = [];
+    if (sector.structures?.length && engine.modelFactory.worldObjectModels) {
+      for (const entry of sector.structures) {
+        const spec = WORLD_OBJECT_SPECS[entry.kind];
+        if (!spec) continue;
+        const pos = worldObjectFootprintCenter(
+          entry.kind,
+          entry.row,
+          entry.col,
+          (rr, cc) => this.gridToWorld(rr, cc),
+          entry.rotation || 0
+        );
+        const mesh = engine.modelFactory.worldObjectModels.create(entry.kind);
+        mesh.position.set(pos.x, 0, pos.z);
+        if (entry.rotation) mesh.rotation.y = (entry.rotation * Math.PI) / 180;
+        engine.mapGroup.add(mesh);
+
+        const blockedCells = worldObjectBlockedCells(entry).filter(
+          ({ row, col }) => row >= 0 && row < GRID_SIZE && col >= 0 && col < GRID_SIZE
+        );
+        const record = {
+          kind: entry.kind,
+          spec,
+          row: entry.row,
+          col: entry.col,
+          rotation: entry.rotation || 0,
+          x: pos.x,
+          z: pos.z,
+          hp: spec.hp ?? 30,
+          maxHp: spec.hp ?? 30,
+          damageStage: 0,
+          state: 'intact',
+          mesh,
+          blockedCells,
+        };
+        for (const { row, col } of blockedCells) {
+          const cell = engine.grid[row]?.[col];
+          if (cell) cell.worldStructure = record;
+        }
+        engine.worldStructures.push(record);
+      }
+    }
+
     if (sector.railCurves?.length && engine.modelFactory.createRailCurveBlock) {
       for (const rc of sector.railCurves) {
         const center = this.gridToWorld(rc.row + 1, rc.col + 1);
@@ -741,6 +789,12 @@ export class SectorLoaderController {
           engine.mapGroup.add(
             engine.modelFactory.createHelipadOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
           );
+        } else if (lm.kind === 'tram_track' && engine.modelFactory.createTramTrackOverlay) {
+          engine.mapGroup.add(engine.modelFactory.createTramTrackOverlay(pos.x, pos.z, lm.rotation || 0));
+        } else if (lm.kind === 'roundabout' && engine.modelFactory.createRoundaboutOverlay) {
+          engine.mapGroup.add(
+            engine.modelFactory.createRoundaboutOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
+          );
         } else if (lm.kind === 'gravel_road' && engine.modelFactory.createGravelRoadOverlay) {
           const mask =
             (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
@@ -795,6 +849,16 @@ export class SectorLoaderController {
       TileType.DEEP_WATER
     );
     engine.mapGroup.add(engine.waterSurfaceMesh);
+    engine._ambientBirds?.dispose?.();
+    engine._ambientBirds = null;
+    if (!engine.isSoftwareGl) {
+      const birdTheme = sector.decoration?.theme || sector.theme || 'urban';
+      const birds = createAmbientBirds(birdTheme);
+      if (birds) {
+        engine.mapGroup.add(birds.mesh);
+        engine._ambientBirds = birds;
+      }
+    }
     for (const { row, col } of sector.railBridges || []) {
       const { x, z } = this.gridToWorld(row, col);
       const isRail = (rr, cc) =>

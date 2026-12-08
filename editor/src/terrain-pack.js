@@ -14,7 +14,6 @@ const TILE_TO_SURFACE_NAME = new Map([
   [TileType.STONE, 'stone'],
   [TileType.GRASS, 'grass'],
   [TileType.SWAMP, 'swamp'],
-  [TileType.RUBBLE, 'rubble'],
   [TileType.RAIL, 'rail'],
   [TileType.TRENCH, 'trench'],
   [TileType.SNOW, 'snow'],
@@ -33,6 +32,7 @@ const TILE_TO_OBJECT_NAME = new Map([
   [TileType.BARREL, 'barrel'],
   [TileType.BOXES, 'boxes'],
   [TileType.CRATER, 'crater'],
+  [TileType.RUBBLE, 'rubble'],
   [TileType.WATER_TOWER, 'water_tower'],
   [TileType.BRIDGE, 'bridge'],
   [TileType.HOUSE_1, 'house1'],
@@ -100,6 +100,7 @@ export function packTerrain({
   tacticalStyles = null,
   objectRotations = null,
   landmarks3d = [],
+  structures = [],
   powerups = [],
   mines = [],
   mineSigns = [],
@@ -254,6 +255,13 @@ export function packTerrain({
       terrain,
       'landmark',
       lm.rotation ? [lm.kind, lm.row, lm.col, lm.rotation] : [lm.kind, lm.row, lm.col]
+    );
+  }
+  for (const st of structures) {
+    pushGroup(
+      terrain,
+      'structure',
+      st.rotation ? [st.kind, st.row, st.col, st.rotation] : [st.kind, st.row, st.col]
     );
   }
   for (const pw of powerups) {

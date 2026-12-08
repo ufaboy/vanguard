@@ -10,7 +10,7 @@ import {
   TANK_HIT_RADIUS,
   computeEffectiveDamage,
 } from '../constants.js';
-import { disposeOwned } from '../render/dispose.js';
+import { disposeOwned, markOwned } from '../render/dispose.js';
 import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { rollBoxLoot } from '../terrains/boxes-loot.js';
@@ -29,6 +29,21 @@ const SAND_PROOF_OBJECTS = new Set([
   TileType.BRIDGE,
   TileType.RAIL_BRIDGE,
   TileType.WATER_TOWER,
+]);
+
+/**
+ * Cells that a toppling tall structure (smokestack, lighthouse, obelisk) must never fall onto.
+ * Water and trenches are included: rubble left on them would open a passable crossing.
+ */
+const TOPPLING_PROTECTED_TILES = new Set([
+  TileType.LANDMARK,
+  TileType.BASE,
+  TileType.ENEMY_BASE,
+  TileType.BRIDGE,
+  TileType.RAIL_BRIDGE,
+  TileType.DEEP_WATER,
+  TileType.WATER,
+  TileType.TRENCH,
 ]);
 
 /** Decoration path surfaces that represent hard paving rather than porous soil. */
@@ -121,11 +136,11 @@ export class TerrainDestructionController {
   clearRubbleCell(cell) {
     const { engine } = this;
     if (!cell || cell.type !== TileType.RUBBLE) return false;
-    if (cell.mesh) {
+    if (cell.mesh && cell.mesh !== cell.surfaceMesh) {
       disposeOwned(cell.mesh);
       engine.mapGroup?.remove(cell.mesh);
-      cell.mesh = null;
     }
+    cell.mesh = cell.surfaceMesh || null;
     cell.object = cell.railBridge ? TileType.RAIL_BRIDGE : null;
     syncCellType(cell);
     cell.hp = 0;
@@ -1496,6 +1511,385 @@ export class TerrainDestructionController {
       this.explodeCarProp(car, opts);
     }
     return { crushedCarWreck };
+  }
+
+  /** Converts a cell into passable building/structure rubble over its existing surface. */
+  _setCellToRubble(cell) {
+    const { engine } = this;
+    if (!cell) return;
+    if (cell.mesh && cell.mesh !== cell.surfaceMesh) {
+      disposeOwned(cell.mesh);
+      engine.mapGroup?.remove(cell.mesh);
+    }
+    cell.mesh = cell.surfaceMesh || null;
+    cell.worldStructure = null;
+    setCellObject(cell, TileType.RUBBLE);
+    cell.hp = 1;
+    cell.maxHp = 1;
+    const factory = engine.modelFactory;
+    if (factory?.createRubbleBlock && engine.mapGroup) {
+      const { x, z } = engine.gridToWorld(cell.row, cell.col);
+      const kind = ['house1', 'house2', 'industrial'][(cell.row * 5 + cell.col * 11) % 3];
+      const rubble = factory.createRubbleBlock(kind);
+      rubble.position.set(x, 0.02, z);
+      rubble.rotation.y = ((cell.row * 7 + cell.col * 13) % 4) * (Math.PI / 2);
+      engine.mapGroup.add(rubble);
+      cell.mesh = rubble;
+      engine.tileBatcher?.markDirty(rubble);
+    }
+  }
+
+  /** Applies damage to a destructible reusable world structure (`terrain.structure`). */
+  damageWorldStructure(st, dmg, hitX, hitZ, dirX = 0, dirZ = 0, fromPlayer = false) {
+    const { engine } = this;
+    if (!st || st.state !== 'intact') return;
+    st.hp = Math.max(0, st.hp - dmg);
+    sound.playBrickHit({ x: hitX, z: hitZ });
+    engine.fx?.masonryHit?.(hitX, 0.85, hitZ, { concrete: true, heavy: dmg >= 8 });
+
+    const ratio = st.hp / Math.max(1, st.maxHp);
+    if (st.damageStage < 1 && ratio <= 0.7 && st.hp > 0) {
+      st.damageStage = 1;
+      this._attachStructureDamageMarks(st, 2);
+      engine.spawnSparks?.(hitX, 0.9, hitZ, 0xffaa44, 6);
+    }
+    if (st.damageStage < 2 && ratio <= 0.35 && st.hp > 0) {
+      st.damageStage = 2;
+      this._attachStructureDamageMarks(st, 3);
+      if (st.mesh) {
+        st.mesh.userData.animStopped = true;
+        if (st.spec?.archetype === 'topple' || st.kind === 'windmill' || st.kind === 'field_radar') {
+          st.mesh.rotation.z += 0.065;
+        }
+      }
+      engine.spawnSparks?.(st.x, 1.2, st.z, 0xff6622, 10);
+    }
+
+    if (st.hp <= 0) {
+      this._destroyWorldStructure(st, dirX, dirZ, fromPlayer);
+    }
+  }
+
+  _attachStructureDamageMarks(st, count = 2) {
+    if (!st.mesh) return;
+    for (let i = 0; i < count; i++) {
+      const w = 0.32 + ((i * 17) % 10) * 0.025;
+      const h = 0.28 + ((i * 23) % 10) * 0.03;
+      const mat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.95, metalness: 0.05 });
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat);
+      const ang = (st.damageStage * 2.1 + i * 2.09);
+      patch.position.set(Math.cos(ang) * 0.55, 0.25 + i * 0.22, Math.sin(ang) * 0.55);
+      patch.rotation.y = ang;
+      patch.userData.structureDamageMark = true;
+      st.mesh.add(markOwned(patch, { geometries: true, materials: true }));
+    }
+  }
+
+  _pickSafeFallDirection(st) {
+    const { engine } = this;
+    const len = Math.max(2, Math.round((st.spec?.fallLength || 4) / Math.SQRT2));
+    const dirs = [
+      { dr: -1, dc: 1, dx: Math.SQRT1_2, dz: -Math.SQRT1_2 },
+      { dr: 1, dc: 1, dx: Math.SQRT1_2, dz: Math.SQRT1_2 },
+      { dr: 1, dc: -1, dx: -Math.SQRT1_2, dz: Math.SQRT1_2 },
+      { dr: -1, dc: -1, dx: -Math.SQRT1_2, dz: -Math.SQRT1_2 },
+    ];
+    for (let i = dirs.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+    }
+    for (const d of dirs) {
+      const cells = [];
+      let safe = true;
+      for (let step = 1; step <= len; step++) {
+        const r = st.row + d.dr * step;
+        const c = st.col + d.dc * step;
+        if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) {
+          safe = false;
+          break;
+        }
+        const cell = engine.grid[r]?.[c];
+        if (
+          !cell ||
+          TOPPLING_PROTECTED_TILES.has(cell.type) ||
+          TOPPLING_PROTECTED_TILES.has(cell.surface) ||
+          cell.worldStructure
+        ) {
+          safe = false;
+          break;
+        }
+        cells.push({ row: r, col: c });
+      }
+      if (safe) return { ...d, cells };
+    }
+    return null;
+  }
+
+  _destroyWorldStructure(st, _dirX, _dirZ, fromPlayer) {
+    const { engine } = this;
+    const archetype = st.spec?.archetype || 'collapse';
+    if (archetype === 'topple') {
+      const dir = this._pickSafeFallDirection(st);
+      if (dir) {
+        this._startToppleStructure(st, dir, fromPlayer);
+        return;
+      }
+      this._startCollapseStructure(st);
+      return;
+    }
+    if (archetype === 'collapse') {
+      this._startCollapseStructure(st);
+      return;
+    }
+
+    st.state = 'destroyed';
+    if (st.mesh) {
+      disposeOwned(st.mesh);
+      engine.mapGroup?.remove(st.mesh);
+      st.mesh = null;
+    }
+    if (archetype === 'water_burst') {
+      const first = st.blockedCells[0];
+      for (const { row, col } of st.blockedCells) {
+        const cell = engine.grid[row]?.[col];
+        if (!cell) continue;
+        if (first && row === first.row && col === first.col) {
+          this._setCellToRubble(cell);
+          if (cell.mesh) cell.mesh.position.set(st.x, 0, st.z);
+          engine.blocksDestroyed++;
+        } else {
+          cell.worldStructure = null;
+          setCellObject(cell, null);
+          cell.hp = 0;
+        }
+      }
+    } else {
+      for (const { row, col } of st.blockedCells) {
+        const cell = engine.grid[row]?.[col];
+        if (cell) {
+          this._setCellToRubble(cell);
+          engine.blocksDestroyed++;
+        }
+      }
+    }
+
+    if (archetype === 'oil_blast') {
+      engine.fx?.shockwave?.(st.x, 0.15, st.z, 0.4, 5.2, 0xff6b00, 0.45);
+      // Environmental blast: plays its own sound, fire-ball and shake, and damages tanks and terrain in range.
+      engine.detonateExplosionAt(st.x, st.z, 4.2, 24, fromPlayer, null, true);
+    } else if (archetype === 'water_burst') {
+      sound.playExplosion(1.0, { x: st.x, z: st.z });
+      engine.screenShake = Math.max(engine.screenShake, 0.4);
+      engine.fx?.shockwave?.(st.x, 0.15, st.z, 0.4, 5.4, 0x0ea5e9, 0.45);
+      engine.fx?.sparks?.(st.x, 0.9, st.z, 0x38bdf8, 34, { speed: 3.2, up: 2.2 });
+
+      for (let r = Math.max(0, st.row - 2); r <= Math.min(GRID_SIZE - 1, st.row + 3); r++) {
+        for (let c = Math.max(0, st.col - 2); c <= Math.min(GRID_SIZE - 1, st.col + 3); c++) {
+          const nb = engine.grid[r]?.[c];
+          if (!nb) continue;
+          const pos = engine.gridToWorld(r, c);
+          const dist = Math.hypot(pos.x - st.x, pos.z - st.z);
+          if (dist <= 5.5) {
+            if (nb.type === TileType.FOREST && nb.isBurning) {
+              nb.isBurning = false;
+              if (engine.burningForests?.length) {
+                const fIdx = engine.burningForests.findIndex((bf) => bf.cell === nb);
+                if (fIdx >= 0) engine.burningForests.splice(fIdx, 1);
+              }
+            }
+            if (nb.type === TileType.OIL_SLICK && nb.isBurning) {
+              this.extinguishOilCell(nb);
+            }
+            if (dist <= 4.4) {
+              this.floodCellFromWaterTower(nb);
+            }
+          }
+        }
+      }
+    } else {
+      sound.playBrickHit({ x: st.x, z: st.z });
+      engine.screenShake = Math.max(engine.screenShake, 0.35);
+      engine.fx?.blockDestroyed?.(st.x, st.z, 'concrete');
+      engine.spawnSparks?.(st.x, 1.2, st.z, 0xffaa44, 14);
+    }
+
+    engine.tileBatcher?.sync?.();
+  }
+
+  _startToppleStructure(st, dir, fromPlayer) {
+    const { engine } = this;
+    st.state = 'falling';
+    if (st.mesh) st.mesh.userData.animStopped = true;
+    sound.playBrickHit({ x: st.x, z: st.z });
+    engine.spawnSparks?.(st.x, 1.0, st.z, 0xffaa44, 12);
+    engine.fallingStructures ||= [];
+    engine.fallingStructures.push({
+      st,
+      mode: 'topple',
+      dir,
+      fromPlayer,
+      elapsed: 0,
+      duration: 0.7,
+      baseQuat: st.mesh ? st.mesh.quaternion.clone() : new THREE.Quaternion(),
+      tiltAxis: new THREE.Vector3(dir.dz, 0, -dir.dx),
+    });
+  }
+
+  _startCollapseStructure(st) {
+    const { engine } = this;
+    st.state = 'falling';
+    if (st.mesh) st.mesh.userData.animStopped = true;
+    sound.playBrickHit({ x: st.x, z: st.z });
+    engine.spawnSparks?.(st.x, 1.2, st.z, 0xffaa44, 14);
+    let dx = Math.SQRT1_2;
+    let dz = Math.SQRT1_2;
+    if (st.kind === 'port_crane') {
+      const rad = ((st.rotation || 0) * Math.PI) / 180;
+      dx = Math.sin(rad);
+      dz = Math.cos(rad);
+    } else if (Math.random() < 0.5) {
+      dx = -dx;
+    }
+    engine.fallingStructures ||= [];
+    engine.fallingStructures.push({
+      st,
+      mode: 'collapse',
+      elapsed: 0,
+      duration: 0.65,
+      baseQuat: st.mesh ? st.mesh.quaternion.clone() : new THREE.Quaternion(),
+      baseY: st.mesh ? st.mesh.position.y : 0,
+      maxAngle: 0.95,
+      tiltAxis: new THREE.Vector3(dz, 0, -dx),
+    });
+  }
+
+  updateFallingStructures(dt) {
+    const list = this.engine.fallingStructures;
+    if (!list?.length) return;
+    const qTilt = new THREE.Quaternion();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const entry = list[i];
+      entry.elapsed += dt;
+      const t = Math.min(1, entry.elapsed / entry.duration);
+      const ease = t * t;
+      const maxAngle = entry.mode === 'collapse' ? entry.maxAngle : Math.PI / 2;
+      const angle = maxAngle * ease;
+      if (entry.st.mesh) {
+        qTilt.setFromAxisAngle(entry.tiltAxis, angle);
+        entry.st.mesh.quaternion.copy(qTilt).multiply(entry.baseQuat);
+        if (entry.mode === 'collapse') {
+          entry.st.mesh.position.y = entry.baseY - ease * 1.4;
+        }
+      }
+      if (t >= 1) {
+        list.splice(i, 1);
+        if (entry.mode === 'collapse') {
+          this._resolveCollapseImpact(entry);
+        } else {
+          this._resolveToppleImpact(entry);
+        }
+      }
+    }
+  }
+
+  _resolveCollapseImpact({ st }) {
+    const { engine } = this;
+    st.state = 'destroyed';
+    if (st.mesh) {
+      disposeOwned(st.mesh);
+      engine.mapGroup?.remove(st.mesh);
+      st.mesh = null;
+    }
+    for (const { row, col } of st.blockedCells) {
+      const cell = engine.grid[row]?.[col];
+      if (cell) {
+        this._setCellToRubble(cell);
+        engine.blocksDestroyed++;
+      }
+    }
+    sound.playExplosion(1.0, { x: st.x, z: st.z });
+    engine.screenShake = Math.max(engine.screenShake, 0.45);
+    engine.fx?.shockwave?.(st.x, 0.15, st.z, 0.4, 4.4, 0xc2b280, 0.35);
+    engine.fx?.blockDestroyed?.(st.x, st.z, 'concrete');
+    engine.spawnSparks?.(st.x, 1.0, st.z, 0xffaa44, 14);
+    engine.tileBatcher?.sync?.();
+  }
+
+  _resolveToppleImpact({ st, dir, fromPlayer }) {
+    const { engine } = this;
+    st.state = 'destroyed';
+    if (st.mesh) {
+      disposeOwned(st.mesh);
+      engine.mapGroup?.remove(st.mesh);
+      st.mesh = null;
+    }
+
+    for (const { row, col } of st.blockedCells) {
+      const cell = engine.grid[row]?.[col];
+      if (cell) {
+        this._setCellToRubble(cell);
+        engine.blocksDestroyed++;
+      }
+    }
+
+    const midCell = dir.cells[Math.floor(dir.cells.length / 2)] || { row: st.row, col: st.col };
+    const midPos = engine.gridToWorld(midCell.row, midCell.col);
+    sound.playExplosion(1.1, { x: midPos.x, z: midPos.z });
+    engine.screenShake = Math.max(engine.screenShake, 0.55);
+    engine.fx?.shockwave?.(midPos.x, 0.15, midPos.z, 0.4, 4.8, 0xc2b280, 0.4);
+
+    const lineCenters = [];
+    for (const { row, col } of dir.cells) {
+      const cell = engine.grid[row]?.[col];
+      if (!cell) continue;
+      const pos = engine.gridToWorld(row, col);
+      lineCenters.push(pos);
+      engine.fx?.blockDestroyed?.(pos.x, pos.z, 'concrete');
+
+      if (cell.type === TileType.BARREL) {
+        engine.explodeBarrel(cell, fromPlayer);
+      } else if (cell.type === TileType.WATER_TOWER) {
+        this.ruptureWaterTower(cell);
+      } else if (cell.type === TileType.FOREST) {
+        setCellObject(cell, null);
+        engine.fx?.blockDestroyed?.(pos.x, pos.z, 'forest');
+      } else if (
+        cell.type === TileType.BRICK ||
+        cell.type === TileType.CONCRETE ||
+        cell.type === TileType.HOUSE_1 ||
+        cell.type === TileType.HOUSE_2 ||
+        cell.type === TileType.BOXES ||
+        cell.type === TileType.CONTAINER ||
+        cell.type === TileType.HEDGEHOG ||
+        cell.type === TileType.RAIL_CAR ||
+        cell.type === TileType.LOCOMOTIVE
+      ) {
+        this.damageTileCell(cell, 45, pos.x, pos.z, fromPlayer);
+      }
+
+      if (cell.object == null && canPlaceOnSurface(TileType.RUBBLE, cell.surface)) {
+        this._setCellToRubble(cell);
+      }
+    }
+
+    const isOnFallLine = (tx, tz) => lineCenters.some((p) => Math.hypot(tx - p.x, tz - p.z) <= 1.45);
+    const enemies = engine.enemies || [];
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const enemy = enemies[i];
+      if (!enemy || enemy.hp <= 0) continue;
+      if (isOnFallLine(enemy.x, enemy.z)) {
+        engine.damageEnemy(enemy, 45, { aspect: 'top' });
+        engine.fx?.armorHit?.(enemy.x, 0.5, enemy.z, { scale: 1.3, colorHex: 0xffaa44 });
+      }
+    }
+    if (engine.playerHp > DURABILITY.ZERO_HP && isOnFallLine(engine.playerX, engine.playerZ)) {
+      const dmg = computeEffectiveDamage(45, 0, engine.playerStats?.armor ?? 0);
+      engine.damagePlayer(dmg, { zone: 'hull', aspect: 'top' });
+      engine.emitHudUpdate?.();
+      engine.fx?.armorHit?.(engine.playerX, 0.5, engine.playerZ, { scale: 1.3, colorHex: 0xffaa44 });
+    }
+
+    engine.tileBatcher?.sync?.();
   }
 }
 
