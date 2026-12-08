@@ -19,7 +19,7 @@ export const SURFACE_TOKENS = Object.freeze({
   R: TileType.ROAD, P: TileType.PAVERS, g: TileType.GRAVEL, V: TileType.GRASS,
   S: TileType.SAND, N: TileType.SAND, '*': TileType.SNOW, m: TileType.MUD, '^': TileType.STONE,
   M: TileType.SWAMP, t: TileType.TRENCH, I: TileType.ICE, L: TileType.OIL_SLICK, W: TileType.WATER,
-  U: TileType.RUBBLE, '#': TileType.RAIL,
+  '#': TileType.RAIL,
 });
 
 /** Draft `objectLayout` tokens (same letters as the map editor). `H` marks the HQ (stored as `baseCell`). */
@@ -28,7 +28,7 @@ export const OBJECT_TOKENS = Object.freeze({
   D: TileType.BARREL, O: TileType.BARREL, Q: TileType.BOXES, K: TileType.CRATER, T: TileType.WATER_TOWER,
   '=': TileType.BRIDGE, A: TileType.HOUSE_1, P: TileType.HOUSE_2, J: TileType.CONTAINER,
   V: TileType.RAIL_CAR, M: TileType.LOCOMOTIVE,
-  L: TileType.OIL_SLICK, H: TileType.BASE, E: TileType.ENEMY_BASE,
+  U: TileType.RUBBLE, L: TileType.OIL_SLICK, H: TileType.BASE, E: TileType.ENEMY_BASE,
 });
 const EMPTY_OBJECT_TOKENS = new Set(['.', '_', ' ']);
 
@@ -38,7 +38,7 @@ const EFFECTIVE_SURFACE = new Map([
   [TileType.EMPTY, '.'], [TileType.GROUND, '.'], [TileType.ROAD, 'R'], [TileType.PAVERS, 'p'],
   [TileType.GRAVEL, 'g'], [TileType.GRASS, 'V'], [TileType.SAND, 'S'], [TileType.SNOW, '*'], [TileType.MUD, 'm'],
   [TileType.STONE, '^'], [TileType.SWAMP, 'M'], [TileType.TRENCH, 't'], [TileType.ICE, 'I'],
-  [TileType.OIL_SLICK, 'L'], [TileType.WATER, 'W'], [TileType.RUBBLE, 'U'], [TileType.RAIL, 'r'],
+  [TileType.OIL_SLICK, 'L'], [TileType.WATER, 'W'], [TileType.RAIL, 'r'],
 ]);
 const EFFECTIVE_OBJECT = new Map([
   [TileType.BRICK, 'B'], [TileType.CONCRETE, 'C'], [TileType.FOREST, 'F'], [TileType.HEDGEHOG, 'X'],

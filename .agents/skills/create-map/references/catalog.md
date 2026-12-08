@@ -21,7 +21,6 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 | `m` | Mud (`mud`) | slow (×0.68) | churned front-line tracks, wet earth |
 | `^` | Stone (`stone`) | top speed capped (1.5 cells/s) | rocky ground, scree, quarries, mountain slopes |
 | `M` | Swamp / bog (`swamp`) | very slow (×0.58) | marshes, wet riverbanks, flooded fields |
-| `U` | Rubble (`rubble`) | very slow, slows all-terrain hulls too | collapsed buildings, ruined walls, bombed streets |
 | `t` | Anti-tank trench (`trench`) | **impassable** for stock tracks; water-crossing hulls and bridges cross | fortified defensive ditches, anti-tank barriers |
 | `I` | Ice (`ice`) | slippery for the player | frozen lakes and rivers, glaciers, iced roads |
 | `W` | Water (`water`) | impassable for tracks (`CH1`–`CH5`); hover enemies cross it | rivers, lakes, sea, canals, docks |
@@ -37,6 +36,7 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 | `C` | Concrete wall (`concrete`) | yes | yes | 16 | bunkers, quays, dams, industrial walls, hard breaches |
 | `A` | 1-storey building (`house1`) | yes | yes | 25 | houses, sheds, warehouses; collapses into rubble |
 | `P` | 2-storey building (`house2`) | yes | yes | 70 | apartment blocks, offices, factory halls |
+| `U` | Rubble (`rubble`) | no | no | – | very slow, slows all-terrain hulls too; collapsed buildings, ruined walls, bombed streets |
 | `F` | Forest canopy (`forest`) | no | no | – | woods, tree lines, parks; hides tanks |
 | `X` / `Z` | Czech hedgehog (`hedgehog`) | yes | no | – | defence lines beside or across roads (leave a gap) |
 | `D` / `O` | Fuel barrel (`barrel`) | yes | yes | 1 | explodes with chain reactions |

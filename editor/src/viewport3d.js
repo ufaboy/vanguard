@@ -611,10 +611,6 @@ export class Viewport3D {
         (isTrench(r + 1, c) ? 4 : 0) |
         (isTrench(r, c - 1) ? 8 : 0);
       sMesh = this.modelFactory.createTrenchBlock(x, z, trenchMask);
-    } else if (surface === TileType.RUBBLE && this.modelFactory.createRubbleBlock) {
-      sMesh = this.modelFactory.createRubbleBlock('house2');
-      sMesh.position.set(x, 0, z);
-      sMesh.rotation.y = ((r * 7 + c * 13) % 4) * (Math.PI / 2);
     } else if (surface === TileType.OIL_SLICK && this.modelFactory.createOilSlickBlock) {
       sMesh = this.modelFactory.createOilSlickBlock(x, z);
     } else if (surface === TileType.RAIL && this.modelFactory.createRailBlock && !this.railCurveCellSet?.has(`${r},${c}`)) {

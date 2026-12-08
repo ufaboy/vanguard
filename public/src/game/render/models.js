@@ -3866,6 +3866,9 @@ export class ModelFactory extends TextureGenerator {
   /** Lazily attaches a 3D burning inferno rig when an oil slick tile ignites. */
   attachOilBurnRig(group) {
     if (group.userData.burnRig) return group.userData.burnRig;
+    if (!this.oilFireBedMat) {
+      this.createOilSlickBlock(0, 0);
+    }
     this.ensureOilBurnGeometries();
 
     const burnGroup = new THREE.Group();

@@ -1094,8 +1094,30 @@ export class ProjectilesController {
           continue;
         } else if (cell.type === TileType.LANDMARK) {
           if (p.isMissile) engine.detonateMissile(p);
-          sound.playBrickHit({ x: p.x, z: p.z });
-          engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false });
+          if (cell.worldStructure && cell.worldStructure.state === 'intact') {
+            const stDmg = p.isFlame
+              ? 0.5
+              : p.isMissile
+              ? 25
+              : p.weaponId === 'AUTOCANNON'
+              ? 1
+              : p.bulletPower === BULLET_POWER.HEAVY
+              ? 12
+              : 5;
+            const entry = wallEntryPoint(engine, cell, p);
+            engine.terrainDestruction.damageWorldStructure(
+              cell.worldStructure,
+              stDmg,
+              entry.x,
+              entry.z,
+              p.vx || 0,
+              p.vz || 0,
+              Boolean(p.fromPlayer)
+            );
+          } else {
+            sound.playBrickHit({ x: p.x, z: p.z });
+            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false });
+          }
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.BASE) {

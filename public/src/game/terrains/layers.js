@@ -1,8 +1,8 @@
 /**
  * Layered terrain entity model:
  * - Surface (flat ground per cell: GROUND, ROAD, WATER, ICE, SAND, STONE, GRASS, SWAMP, OIL_SLICK)
- * - Decoration (slot: FOREST, CRATER, HEDGEHOG, BARREL, BOXES; overlays: ROAD_MARKING, SCORCH, TRACK_MARK)
- * - Facility (single/multi-cell: HOUSE_1, HOUSE_2, RUBBLE, WATER_TOWER, BRIDGE, LANDMARK, TURRET_*, BASE, ENEMY_BASE)
+ * - Decoration (slot: FOREST, CRATER, HEDGEHOG, BARREL, BOXES, RUBBLE; overlays: ROAD_MARKING, SCORCH, TRACK_MARK)
+ * - Facility (single/multi-cell: HOUSE_1, HOUSE_2, WATER_TOWER, BRIDGE, LANDMARK, TURRET_*, BASE, ENEMY_BASE)
  * - Wall (slot: BRICK, CONCRETE)
  */
 
@@ -17,7 +17,6 @@ const SURFACE_TILE_SET = new Set([
   TileType.STONE,
   TileType.GRASS,
   TileType.SWAMP,
-  TileType.RUBBLE,
   TileType.RAIL,
   TileType.TRENCH,
   TileType.SNOW,
@@ -53,6 +52,7 @@ const DECORATION_TILE_SET = new Set([
   TileType.HEDGEHOG,
   TileType.BARREL,
   TileType.BOXES,
+  TileType.RUBBLE,
 ]);
 
 const DRY_SOLID_SURFACES = new Set([
@@ -61,7 +61,6 @@ const DRY_SOLID_SURFACES = new Set([
   TileType.STONE,
   TileType.GRASS,
   TileType.ROAD,
-  TileType.RUBBLE,
   TileType.RAIL,
   TileType.SNOW,
   TileType.GRAVEL,
@@ -105,7 +104,6 @@ const BRIDGE_SURFACES = new Set([
   TileType.ICE,
   TileType.STONE,
   TileType.SWAMP,
-  TileType.RUBBLE,
   TileType.TRENCH,
   TileType.MUD,
 ]);

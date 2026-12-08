@@ -1706,6 +1706,7 @@ export class TankGameEngine {
         this.playerController.updateSmokeAndLoot(dt);
         this.updateBarrelExplosions(dt);
         this.terrainDestruction.updateBurningOil(dt);
+        this.terrainDestruction.updateFallingStructures(dt);
         this.updateBrickRubble(dt);
         this.forestFire.update(dt, elapsed);
         if (perf) perf.recordUpdatePhase('world', performance.now() - t);
@@ -1718,6 +1719,7 @@ export class TankGameEngine {
         this.explosions.updateHazardZones(dt, elapsed);
         this.updateBarrelExplosions(dt);
         this.terrainDestruction.updateBurningOil(dt);
+        this.terrainDestruction.updateFallingStructures(dt);
         this.updateBrickRubble(dt);
         this.forestFire.update(dt, elapsed);
         if (this.playerRig && !this.playerDeathState) {
@@ -1742,6 +1744,7 @@ export class TankGameEngine {
         this.explosions.updateHazardZones(dt, elapsed);
         this.updateBarrelExplosions(dt);
         this.terrainDestruction.updateBurningOil(dt);
+        this.terrainDestruction.updateFallingStructures(dt);
         this.updateBrickRubble(dt);
         this.forestFire.update(dt, elapsed);
         if (this.defeatCinematicsTimer <= 0) {
