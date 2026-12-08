@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.2",
+    "version": "5.5.2",
+    "label": "v5.5.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-08",
+    "tag": "AI",
+    "title": "Enemy Unstuck Watchdog & Last-Unit Hunt",
+    "paragraphs": [
+      "Added a two-stage long-term stuck watchdog and border-ingress timeout for autonomous enemy tanks so units wedged between buildings, corners, or map edges automatically recenter, replan, or relocate to the nearest clear passable cell instead of stalling wave progression.",
+      "Added last-unit hunt behavior when 1–2 enemies remain in an exhausted wave and stay unengaged: passive ambush and patrol states are cleared and the remaining units actively converge toward the player."
+    ]
+  },
+  {
     "id": "v5.5.1",
     "version": "5.5.1",
     "label": "v5.5.1",

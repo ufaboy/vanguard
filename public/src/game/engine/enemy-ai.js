@@ -37,6 +37,7 @@ import {
   findTacticalCells,
   isAutonomous,
   isBossHardSolid,
+  isPassableCell,
   randomCellAround,
   randomCellInOtherZone,
   randomCellInZone,
@@ -52,6 +53,13 @@ import {
 const HUNTER_ZIGZAG_RAD = 0.45;
 const HULL_FLANK_ANGLE_THRESHOLD_RAD = 0.45;
 const HULL_HOLD_REACTION_DELAY_SEC = 0.32;
+const STUCK_CHECK_DIST = 1.6;
+const STUCK_STAGE1_SEC = 4.0;
+const STUCK_STAGE2_SEC = 8.5;
+const ENTRY_STUCK_MAX_SEC = 6.0;
+const LAST_UNIT_MAX_COUNT = 2;
+const LAST_UNIT_IDLE_SEC = 9.0;
+const LAST_UNIT_HUNT_REFRESH_SEC = 4.0;
 
 function getEnemyHullTurnRate(e) {
   const moveSpeed = e.stats?.moveSpeed ?? 2.07;
@@ -287,6 +295,7 @@ export class EnemyAiController {
         return e.sinceHit <= afterHit || lowHp;
       }
       case 'ambush': {
+        if (e.lastUnitHunt) return false;
         // Sprung: the player came close enough, the next action (usually move_to_player) takes over
         const trigger = (action.triggerCells ?? ACTION_TUNING.AMBUSH_TRIGGER_CELLS) * TILE_SIZE;
         if (situation.canSeePlayer && situation.distToPlayer <= trigger) return false;
@@ -463,7 +472,8 @@ export class EnemyAiController {
     const random = e.behaviorRng ?? Math.random;
     const here = engine.worldToGrid(e.x, e.z);
     const intended = engine.enemyAi.intendedMoveGoal(e, action, here, situation);
-    const success = rollLuck(action.luck, random);
+    const success =
+      e.lastUnitHunt && action.id === 'move_to_player' ? true : rollLuck(action.luck, random);
     const goal = success
       ? intended.goal
       : randomCellInOtherZone(
@@ -911,6 +921,234 @@ export class EnemyAiController {
     return null;
   }
 
+  /** True when the current wave / encounter group has no remaining enemies to spawn. */
+  isCurrentWaveExhausted() {
+    const engine = this.engine;
+    if (engine.scriptedMode || engine.contractState) return false;
+    if (engine.encounterState) {
+      const grp = engine.encounterState.groups?.[engine.encounterState.index];
+      return !grp || engine.encounterState.cursor >= grp.enemies.length;
+    }
+    return (engine.enemiesRemainingToSpawn || 0) <= 0;
+  }
+
+  /**
+   * When only 1-2 autonomous enemies remain in an exhausted wave and have been
+   * unengaged for too long, break passive ambush/patrol and vector them toward the player.
+   */
+  updateLastUnitHunt(e, dt, { canSeePlayer, waveExhausted, liveAutonomousCount }) {
+    const engine = this.engine;
+    if (canSeePlayer || (e.sinceHit ?? Infinity) <= 1.0) {
+      e.unengagedTimer = 0;
+      e.lastUnitHunt = false;
+      e.lastUnitHuntRefresh = 0;
+      return;
+    }
+    if (!waveExhausted || liveAutonomousCount <= 0 || liveAutonomousCount > LAST_UNIT_MAX_COUNT) {
+      e.unengagedTimer = 0;
+      e.lastUnitHunt = false;
+      e.lastUnitHuntRefresh = 0;
+      return;
+    }
+    e.unengagedTimer = (e.unengagedTimer || 0) + dt;
+    if (e.unengagedTimer < LAST_UNIT_IDLE_SEC) return;
+
+    e.lastUnitHunt = true;
+    e.lastUnitHuntRefresh = (e.lastUnitHuntRefresh || 0) - dt;
+    if (e.lastUnitHuntRefresh <= 0 || !e.alertTarget || (e.alertTimer || 0) <= 0.5) {
+      const random = e.behaviorRng ?? Math.random;
+      e.lastUnitHuntRefresh = LAST_UNIT_HUNT_REFRESH_SEC;
+      e.alertTarget = {
+        x: engine.playerX + (random() - 0.5) * 4.0,
+        z: engine.playerZ + (random() - 0.5) * 4.0,
+      };
+      e.alertTimer = Math.max(e.alertTimer || 0, 8.0);
+      if (e.ai && !e.hasDetectedPlayer) {
+        e.ai.state = 'alert_move';
+        e.ai.lastKnownTargetPos = { x: engine.playerX, z: engine.playerZ };
+      }
+      if (e.movePlan && e.movePlan.id !== 'move_to_player') {
+        e.movePlan = null;
+        e.aiTimer = 0;
+      }
+    }
+  }
+
+  /**
+   * Finds the nearest unobstructed passable cell around (worldX, worldZ),
+   * preferring open cells with more passable neighbors and (optionally) out of player LOS.
+   */
+  findNearestClearCell(e, worldX, worldZ, radius, { maxRadiusCells = 6, preferOutOfPlayerSight = false } = {}) {
+    const engine = this.engine;
+    const origin = engine.worldToGrid(worldX, worldZ);
+    const canCross = Boolean(e.stats?.canCrossWater);
+    const avoidWrecks = !canTankCrushWreck({
+      mass: e.stats?.totalMass ?? 0,
+      hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+      isBoss: Boolean(e.isBoss),
+    });
+    const minPlayerDist = Math.max(radius + 2.5, 5.0);
+
+    let best = null;
+    let bestScore = -Infinity;
+    for (let d = 1; d <= maxRadiusCells; d++) {
+      for (let dr = -d; dr <= d; dr++) {
+        for (let dc = -d; dc <= d; dc++) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue;
+          const r = origin.row + dr;
+          const c = origin.col + dc;
+          if (r < 1 || r >= GRID_SIZE - 1 || c < 1 || c >= GRID_SIZE - 1) continue;
+          if (!isPassableCell(engine.grid, r, c, canCross)) continue;
+
+          const pos = engine.gridToWorld(r, c);
+          if (engine.checkTankWallCollision?.(pos.x, pos.z, radius, canCross)) continue;
+          if (engine.checkTankEnemyCollision?.(e, pos.x, pos.z, radius)) continue;
+          if (Math.hypot(pos.x - engine.playerX, pos.z - engine.playerZ) <= minPlayerDist) continue;
+          if (avoidWrecks && engine.wreckController?.blocksCircle?.(pos.x, pos.z, radius)) continue;
+
+          let openNeighbors = 0;
+          if (isPassableCell(engine.grid, r - 1, c, canCross)) openNeighbors++;
+          if (isPassableCell(engine.grid, r + 1, c, canCross)) openNeighbors++;
+          if (isPassableCell(engine.grid, r, c - 1, canCross)) openNeighbors++;
+          if (isPassableCell(engine.grid, r, c + 1, canCross)) openNeighbors++;
+
+          let score = openNeighbors - d * 0.45;
+          if (preferOutOfPlayerSight && !engine.hasLineOfSight(engine.playerX, engine.playerZ, pos.x, pos.z)) {
+            score += 2.0;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            best = { row: r, col: c, x: pos.x, z: pos.z };
+          }
+        }
+      }
+      if (best && bestScore >= 2.0) break;
+    }
+    return best;
+  }
+
+  /**
+   * Long-term stuck watchdog: detects tanks that fail to displace over several seconds
+   * (excluding active wall breaching that is dealing damage) and recovers them in two stages.
+   */
+  updateEnemyStuckWatchdog(e, dt, radius) {
+    const engine = this.engine;
+    const wantsToMove = Math.hypot(e.targetDirX, e.targetDirZ) > 0.05 || Boolean(e.breachTarget);
+    if (!wantsToMove) {
+      e.longStuckTimer = Math.max(0, (e.longStuckTimer || 0) - dt * 1.5);
+      if (e.longStuckTimer === 0) {
+        e._stuckStage = 0;
+        e._stuckAnchorX = e.x;
+        e._stuckAnchorZ = e.z;
+        e._lastBreachHp = null;
+      }
+      return;
+    }
+
+    if (e._stuckAnchorX === undefined) {
+      e._stuckAnchorX = e.x;
+      e._stuckAnchorZ = e.z;
+      e.longStuckTimer = 0;
+      e._stuckStage = 0;
+    }
+
+    if (Math.hypot(e.x - e._stuckAnchorX, e.z - e._stuckAnchorZ) >= STUCK_CHECK_DIST) {
+      e._stuckAnchorX = e.x;
+      e._stuckAnchorZ = e.z;
+      e.longStuckTimer = 0;
+      e._stuckStage = 0;
+      e._lastBreachHp = null;
+      return;
+    }
+
+    if (e.breachTarget) {
+      const cell = engine.grid[e.breachTarget.row]?.[e.breachTarget.col];
+      if (cell && cell.hp > 0) {
+        if (e._lastBreachHp !== null && e._lastBreachHp !== undefined && cell.hp < e._lastBreachHp) {
+          e.longStuckTimer = 0;
+          e._stuckStage = 0;
+        }
+        e._lastBreachHp = cell.hp;
+      }
+    } else {
+      e._lastBreachHp = null;
+    }
+
+    e.longStuckTimer = (e.longStuckTimer || 0) + dt;
+
+    if (e.longStuckTimer >= STUCK_STAGE1_SEC && (e._stuckStage || 0) < 1) {
+      e._stuckStage = 1;
+      e.breachTarget = null;
+      e.yieldTimer = 0;
+
+      const curCell = engine.worldToGrid(e.x, e.z);
+      const canCross = Boolean(e.stats?.canCrossWater);
+      if (isPassableCell(engine.grid, curCell.row, curCell.col, canCross)) {
+        const center = engine.gridToWorld(curCell.row, curCell.col);
+        const dx = center.x - e.x;
+        const dz = center.z - e.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.05) {
+          const step = Math.min(0.45, dist);
+          const nx = e.x + (dx / dist) * step;
+          const nz = e.z + (dz / dist) * step;
+          const avoidWrecks = !canTankCrushWreck({
+            mass: e.stats?.totalMass ?? 0,
+            hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+            isBoss: Boolean(e.isBoss),
+          });
+          if (
+            !engine.checkTankWallCollision?.(nx, nz, radius, canCross) &&
+            !engine.checkTankEnemyCollision?.(e, nx, nz, radius) &&
+            (!avoidWrecks || !engine.wreckController?.blocksCircle?.(nx, nz, radius))
+          ) {
+            e.x = nx;
+            e.z = nz;
+          }
+        }
+      }
+
+      if (e.movePlan) {
+        e.movePlan.path = [];
+        e.movePlan.pathIdx = 0;
+        if (e.movePlan.id !== 'move_to_player') e.movePlan.done = true;
+      }
+      if (e.brain) {
+        e.brain.path = [];
+        e.brain.pathIdx = 0;
+        e.brain.goal = null;
+      }
+      e.aiTimer = 0;
+    }
+
+    if (e.longStuckTimer >= STUCK_STAGE2_SEC) {
+      const preferHidden = !this.isEnemyVisibleToPlayer(e);
+      const clear =
+        this.findNearestClearCell(e, e.x, e.z, radius, {
+          maxRadiusCells: 6,
+          preferOutOfPlayerSight: preferHidden,
+        }) ||
+        this.findNearestClearCell(e, e.x, e.z, radius, {
+          maxRadiusCells: 12,
+          preferOutOfPlayerSight: false,
+        });
+      if (clear) {
+        e.x = clear.x;
+        e.z = clear.z;
+        e.breachTarget = null;
+        e.yieldTimer = 0;
+        e.movePlan = null;
+        if (e.brain) resetBrain(e.brain);
+        e.aiTimer = 0;
+      }
+      e._stuckAnchorX = e.x;
+      e._stuckAnchorZ = e.z;
+      e.longStuckTimer = 0;
+      e._stuckStage = 0;
+      e._lastBreachHp = null;
+    }
+  }
+
   rebuildFrameEnemyCells() {
     const engine = this.engine;
     const list = (this._frameEnemyCells ||= []);
@@ -1080,6 +1318,12 @@ export class EnemyAiController {
     this.rebuildFrameEnemyCells();
     this.rebuildFrameWreckCells();
 
+    const waveExhausted = this.isCurrentWaveExhausted();
+    let liveAutonomousCount = 0;
+    for (const u of engine.enemies) {
+      if (u && u.hp > 0 && !u._removed && isAutonomous(u)) liveAutonomousCount++;
+    }
+
     const enemiesSnapshot = [...engine.enemies];
     for (let i = enemiesSnapshot.length - 1; i >= 0; i--) {
       const e = enemiesSnapshot[i];
@@ -1211,6 +1455,11 @@ export class EnemyAiController {
         }
       }
 
+      // Seconds since the last hit (take_cover & last-unit hunt)
+      e.sinceHit = e.prevHp !== undefined && e.hp < e.prevHp ? 0 : (e.sinceHit ?? Infinity) + dt;
+      e.prevHp = e.hp;
+      this.updateLastUnitHunt(e, dt, { canSeePlayer, waveExhausted, liveAutonomousCount });
+
       const hasActiveAlert = Boolean(e.alertTarget && e.alertTimer > 0);
       const navTargetX = canSeePlayer
         ? engine.playerX
@@ -1250,10 +1499,6 @@ export class EnemyAiController {
       if (inContactRange(e, distToPlayer) && engine.enemyCombat.spendContactEnemy(e)) continue;
       if (e.hp <= 0 || e._removed) continue;
 
-      // Seconds since the last hit (take_cover)
-      e.sinceHit = e.prevHp !== undefined && e.hp < e.prevHp ? 0 : (e.sinceHit ?? Infinity) + dt;
-      e.prevHp = e.hp;
-
       const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
       const arenaInset = e.isBoss ? 1.25 : 1.0;
       const isInsideArena = (x, z) =>
@@ -1261,11 +1506,13 @@ export class EnemyAiController {
 
       // Cross the out-of-bounds entry strip while keeping turret & gunnery combat-ready
       if (e.entryTarget) {
+        e.entryElapsed = (e.entryElapsed || 0) + dt;
         const toTgtX = e.entryTarget.x - e.x;
         const toTgtZ = e.entryTarget.z - e.z;
         const distToTgt = Math.hypot(toTgtX, toTgtZ);
         if (isInsideArena(e.x, e.z) || distToTgt <= 0.05) {
           e.entryTarget = null;
+          e.entryElapsed = 0;
         } else {
           e.targetDirX = toTgtX / distToTgt;
           e.targetDirZ = toTgtZ / distToTgt;
@@ -1285,6 +1532,21 @@ export class EnemyAiController {
           }
           if (isInsideArena(e.x, e.z)) {
             e.entryTarget = null;
+            e.entryElapsed = 0;
+          } else if (e.entryElapsed >= ENTRY_STUCK_MAX_SEC) {
+            const clear = this.findNearestClearCell(e, e.entryTarget.x, e.entryTarget.z, entryRadius, {
+              maxRadiusCells: 5,
+            });
+            if (clear) {
+              e.x = clear.x;
+              e.z = clear.z;
+            } else {
+              const maxBound = halfArena - entryRadius - 0.02;
+              e.x = Math.max(-maxBound, Math.min(maxBound, e.x));
+              e.z = Math.max(-maxBound, Math.min(maxBound, e.z));
+            }
+            e.entryTarget = null;
+            e.entryElapsed = 0;
           }
         }
       }
@@ -1560,6 +1822,7 @@ export class EnemyAiController {
         } else {
           e.stuckTimer = Math.max(0, (e.stuckTimer || 0) - dt * 2);
         }
+        this.updateEnemyStuckWatchdog(e, dt, radius);
       }
 
       // Special slot & gunnery remain active even while crossing the border onto the arena.
