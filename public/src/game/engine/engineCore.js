@@ -1825,6 +1825,8 @@ export class TankGameEngine {
 
   isPointRevealedByPlayerBase(x, z) { return this.enemyAi.isPointRevealedByPlayerBase(x, z); }
 
+  isPointRevealedByRadar(x, z) { return this.enemyAi.isWorldPointRevealedByRadar(x, z); }
+
   isEnemyVisibleToPlayer(enemy) { return this.enemyAi.isEnemyVisibleToPlayer(enemy); }
 
   broadcastPlayerLocationFrom(spotter, targetX, targetZ) { this.enemyAi.broadcastPlayerLocationFrom(spotter, targetX, targetZ); }

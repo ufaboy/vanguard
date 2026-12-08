@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.1",
+    "version": "5.5.1",
+    "label": "v5.5.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-08",
+    "tag": "COMBAT",
+    "title": "Unified Screen Visibility & ATGM Target Lock",
+    "paragraphs": [
+      "Unified 3D screen visibility and Hard/Brutal ATGM target acquisition under a single sensor-visibility state so any enemy tank visible on screen—via line of sight, R2–R5 through-wall radar, recon drone, HQ radar, or while fading out—can be locked consistently without false <code>NO VISIBLE TARGET</code> blocks.",
+      "Extended R2–R5 through-wall radar detection to reveal the Enemy HQ for ATGM lock, kept unrevealed <code>STEALTH</code> silhouettes untargetable until detected, and wired through-wall radar suppression to the active 5-cell close ECM/EMP disruption radius."
+    ]
+  },
+  {
     "id": "v5.5.0",
     "version": "5.5.0",
     "label": "v5.5.0",

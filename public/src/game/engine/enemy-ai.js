@@ -122,6 +122,7 @@ export class EnemyAiController {
     if (!baseCell) return false;
     const pos = engine.gridToWorld(baseCell.row, baseCell.col);
     if (engine.isPointRevealedByReconDrone?.(pos.x, pos.z)) return true;
+    if (this.isPointRevealedByRadar(Math.hypot(pos.x - x0, pos.z - z0))) return true;
     return this.hasLineOfSight(x0, z0, pos.x, pos.z, TileType.ENEMY_BASE);
   }
 
@@ -156,28 +157,50 @@ export class EnemyAiController {
     const engine = this.engine;
     const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
     const radarRevealWorld = (radarSpec?.throughObstacleCells || 0) * TILE_SIZE;
-    return !engine.jammerActive && radarRevealWorld > 0 && distToPlayer <= radarRevealWorld;
+    const jammed = Boolean(engine.playerController?.isInsideJammerSystemRadius?.());
+    return !jammed && radarRevealWorld > 0 && distToPlayer <= radarRevealWorld;
+  }
+
+  isWorldPointRevealedByRadar(x, z) {
+    const engine = this.engine;
+    return this.isPointRevealedByRadar(Math.hypot(x - engine.playerX, z - engine.playerZ));
+  }
+
+  getEnemyVisibilityState(enemy, distToPlayer = null) {
+    const engine = this.engine;
+    const dist = distToPlayer ?? Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);
+    const revealedByRadar = this.isPointRevealedByRadar(dist);
+    const hasVision = !engine.hardMode || this.hasPlayerLineOfSight(enemy) || revealedByRadar;
+    if (enemy.enemyClass === EnemyClass.STEALTH) {
+      const spottedByDrone = Boolean(engine.isPointRevealedByReconDrone?.(enemy.x, enemy.z));
+      const spottedByHq = this.isPointRevealedByPlayerBase(enemy.x, enemy.z);
+      const stealthRevealed =
+        spottedByDrone ||
+        spottedByHq ||
+        revealedByRadar ||
+        (hasVision && (dist < 6.2 || (enemy.stealthRevealTimer ?? 0) > 0));
+      return { dist, revealedByRadar, hasVision, spottedByDrone, spottedByHq, stealthRevealed };
+    }
+    return {
+      dist,
+      revealedByRadar,
+      hasVision,
+      spottedByDrone: false,
+      spottedByHq: false,
+      stealthRevealed: false,
+    };
   }
 
   isEnemyVisibleToPlayer(enemy) {
     const engine = this.engine;
     if (!enemy || enemy.hp <= 0) return false;
     if (!engine.hardMode) return true;
-    const dist = Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);
-    const revealedByRadar = this.isPointRevealedByRadar(dist);
-    if (!this.hasPlayerLineOfSight(enemy) && !revealedByRadar) return false;
+    const state = this.getEnemyVisibilityState(enemy);
     if (enemy.enemyClass === EnemyClass.STEALTH) {
-      const spottedByDrone = Boolean(engine.isPointRevealedByReconDrone?.(enemy.x, enemy.z));
-      const spottedByHq = this.isPointRevealedByPlayerBase(enemy.x, enemy.z);
-      return (
-        spottedByDrone ||
-        spottedByHq ||
-        revealedByRadar ||
-        dist < 6.2 ||
-        (enemy.stealthRevealTimer ?? 0) > 0
-      );
+      return Boolean(state.hasVision && state.stealthRevealed);
     }
-    return true;
+    if (state.hasVision) return true;
+    return Boolean(enemy.rig?.root?.visible && (enemy.visibilityOpacity ?? 0) > 0.05);
   }
 
   /** When an enemy tank spots the Player, it broadcasts the Player's current coordinates. */
@@ -987,14 +1010,17 @@ export class EnemyAiController {
    */
   syncEnemyVisibility(e, dt, distToPlayer) {
     const engine = this.engine;
-    const revealedByRadar = this.isPointRevealedByRadar(distToPlayer);
+    const vis = this.getEnemyVisibilityState(e, distToPlayer);
     if (e.enemyClass === EnemyClass.STEALTH && e.rig.stealthMaterials) {
-      const spottedByDrone = Boolean(engine.isPointRevealedByReconDrone?.(e.x, e.z));
-      const spottedByHq = this.isPointRevealedByPlayerBase(e.x, e.z);
-      const hasLos = !engine.hardMode || this.hasPlayerLineOfSight(e) || revealedByRadar;
-      const revealed = spottedByDrone || spottedByHq || revealedByRadar || (hasLos && (distToPlayer < 6.2 || e.stealthRevealTimer > 0));
       const moving = Math.hypot(e.targetDirX, e.targetDirZ) > 0.05;
-      const targetOpacity = !hasLos && !spottedByDrone && !spottedByHq ? 0.0 : revealed ? 0.96 : moving ? 0.3 : 0.12;
+      const targetOpacity =
+        !vis.hasVision && !vis.spottedByDrone && !vis.spottedByHq
+          ? 0.0
+          : vis.stealthRevealed
+          ? 0.96
+          : moving
+          ? 0.3
+          : 0.12;
       let currentOpacity = 0;
       for (const mat of e.rig.stealthMaterials) {
         mat.opacity = THREE.MathUtils.damp(mat.opacity, targetOpacity, 8, dt);
@@ -1007,7 +1033,7 @@ export class EnemyAiController {
         e.rig.hpBarFill.visible = engine.aiDebugMode;
       }
     } else if (e.rig?.fadeMaterials?.length) {
-      const visibleToPlayer = !engine.hardMode || this.hasPlayerLineOfSight(e) || revealedByRadar;
+      const visibleToPlayer = vis.hasVision;
       const targetOpacity = visibleToPlayer ? 1.0 : 0.0;
       const prevOpacity = e.visibilityOpacity ?? 1.0;
       const nextOpacity = engine.hardMode

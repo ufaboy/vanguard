@@ -404,7 +404,11 @@ export class PlayerController {
       isEnemyVisible: (e) => engine.isEnemyVisibleToPlayer?.(e) ?? true,
       isHelicopterVisible: (h) => engine.helicopterController?.isVisibleToPlayer?.(h) ?? false,
       isBaseRevealed: (x, z) =>
-        Boolean(engine.isPointRevealedByPlayerBase?.(x, z) || engine.isPointRevealedByReconDrone?.(x, z)),
+        Boolean(
+          engine.isPointRevealedByPlayerBase?.(x, z) ||
+          engine.isPointRevealedByReconDrone?.(x, z) ||
+          engine.isPointRevealedByRadar?.(x, z)
+        ),
     });
     if (!initialSelection.allowed) {
       engine.setStatusBanner(t('NO VISIBLE TARGET FOR ATGM'), 2.0);
