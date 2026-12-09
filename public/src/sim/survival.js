@@ -7,9 +7,9 @@
  * - Objective: survive for `HOLD_DURATION_SEC`. Only the loss of the player tank causes defeat; the field
  *   garage in the city centre repairs and rearms, and losing it only takes repairs and the Garage offline.
  * - Every cleared wave earns free max-level supply air drops (`WAVE_AIR_DROPS`, `BOSS_WAVE_AIR_DROPS`).
- * - Waves arrive on a strict `WAVE_INTERVAL_SEC` timer even if prior waves are still active. A whole wave
- *   drives in at its spawn interval: there is no field cap besides the `MAX_FIELD_ENEMIES` performance
- *   guard, and no attack-token limit (every enemy that sees the player may fire).
+ * - Waves arrive on a `WAVE_INTERVAL_SEC` timer, held back if a Sector Boss is alive or more than
+ *   `OVERLAP_GUARD_MAX_ACTIVE` enemies are still active on the field. There is no hard field cap
+ *   besides `MAX_FIELD_ENEMIES` for performance, and no attack-token limit.
  * - Sector Bosses lead the waves in `HOLD_BOSS_WAVES`; in Overtime a boss comes every
  *   `OVERTIME_BOSS_EVERY` waves, cycling through `OVERTIME_BOSS_ORDER` with a growing escort.
  * - Attack-helicopter raids are timed: first at `HELICOPTER_RAID_FIRST_SEC`, then every
@@ -37,8 +37,9 @@ export const SURVIVAL_CONFIG = Object.freeze({
   SUBTITLE: 'HOLD CENTRAL PARIS',
   STARTING_CREDITS: 1500,
   HOLD_DURATION_SEC: 1200.0,
-  WAVE_INTERVAL_SEC: 60.0,
-  // Waves 8, 14 and 20 start at 7:00, 13:00 and 19:00.
+  WAVE_INTERVAL_SEC: 70.0,
+  OVERLAP_GUARD_MAX_ACTIVE: 8, // next timed wave waits while a boss is alive or more than this many enemies are active
+  // Boss waves at 8, 14, and 20.
   HOLD_BOSS_WAVES: Object.freeze({ 8: 'MAMMOTH', 14: 'HYDRA', 20: 'TITAN' }),
   OVERTIME_FIRST_BOSS_WAVE: 25,
   OVERTIME_BOSS_EVERY: 5,
@@ -46,13 +47,13 @@ export const SURVIVAL_CONFIG = Object.freeze({
   OVERTIME_ESCORT_STEP: 3, // extra escorts per Overtime boss cycle
   OVERTIME_WAVE_GROWTH: 1, // extra tanks per regular Overtime wave
   MAX_FIELD_ENEMIES: 30, // performance guard only; waves are otherwise uncapped
-  HELICOPTER_RAID_FIRST_SEC: 240.0,
+  HELICOPTER_RAID_FIRST_SEC: 360.0,
   HELICOPTER_RAID_INTERVAL_SEC: 180.0,
   HELICOPTER_RAID_BOSS_GUARD_SEC: 10.0, // a due raid is skipped when a boss wave starts within this time
   INTERMISSION_SEC: 15.0,
   EARLY_CALL_BONUS: 400,
-  WAVE_BASE_REWARD: 250,
-  WAVE_STEP_REWARD: 50,
+  WAVE_BASE_REWARD: 400,
+  WAVE_STEP_REWARD: 75,
   BOSS_WAVE_BONUS: 600,
   WAVE_AIR_DROPS: 1,
   BOSS_WAVE_AIR_DROPS: 2,
@@ -151,7 +152,7 @@ const WAVE_PRESETS = Object.freeze({
     roster: [
       EnemyClass.HOVER,
       EnemyClass.HOVER,
-      EnemyClass.HOWITZER,
+      EnemyClass.STANDARD,
       EnemyClass.FLAMETHROWER,
       EnemyClass.SCOUT,
       EnemyClass.STANDARD,
@@ -165,30 +166,31 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.STANDARD,
       EnemyClass.KAMIKAZE,
       EnemyClass.SAPPER,
-      EnemyClass.STRIKER,
       EnemyClass.STANDARD,
+      EnemyClass.SCOUT,
       EnemyClass.ENGINEER,
       EnemyClass.HOWITZER,
     ],
   },
   5: {
-    title: N_('ELECTRONIC SIEGE'),
+    title: N_('SHOCK SPEARHEAD'),
     roster: [
-      EnemyClass.JAMMER,
-      EnemyClass.STEALTH,
       EnemyClass.STRIKER,
+      EnemyClass.ARMOR,
       EnemyClass.STANDARD,
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
       EnemyClass.HOVER,
       EnemyClass.SAPPER,
       EnemyClass.STANDARD,
+      EnemyClass.SCOUT,
     ],
   },
   6: {
     title: N_('GRAND PINCER'),
     roster: [
       EnemyClass.ARMOR,
+      EnemyClass.JAMMER,
       EnemyClass.HOVER,
       EnemyClass.FLAMETHROWER,
       EnemyClass.STRIKER,
@@ -197,14 +199,13 @@ const WAVE_PRESETS = Object.freeze({
       EnemyClass.SAPPER,
       EnemyClass.HOWITZER,
       EnemyClass.ENGINEER,
-      EnemyClass.STANDARD,
     ],
   },
   7: {
     title: N_('ARMORED PUSH'),
     roster: [
       EnemyClass.ARMOR,
-      EnemyClass.STANDARD,
+      EnemyClass.STEALTH,
       EnemyClass.STRIKER,
       EnemyClass.HOVER,
       EnemyClass.ENGINEER,

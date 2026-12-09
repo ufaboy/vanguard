@@ -9,7 +9,7 @@ import {
 } from '../../sim/behavior/index.js';
 import { ARMOR_PANEL_CATALOG, HULL_CATALOG, TURRET_CATALOG } from '../../sim/catalog.js';
 import { SeededRng } from '../../sim/rng.js';
-import { getSurvivalWaveEdge } from '../../sim/survival.js';
+import { SURVIVAL_CONFIG, getSurvivalWaveEdge } from '../../sim/survival.js';
 import { equipAbilities } from '../abilities/index.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { findBorderIngressCell } from '../campaign-navigation.js';
@@ -720,7 +720,12 @@ export class EnemySpawnerController {
       // A due wave may briefly wait for its tank models (see SurvivalDirector.requestWave).
       if (engine.survivalDirector.stepPendingWave(dt)) return;
 
-      if (engine.survivalState.waveTimer <= 0) {
+      const bossAlive = engine.enemies.some(
+        (enemy) => enemy.isBoss && enemy.hp > 0 && !enemy._removed
+      );
+      const overlapBlocked =
+        bossAlive || engine.enemies.length > SURVIVAL_CONFIG.OVERLAP_GUARD_MAX_ACTIVE;
+      if (engine.survivalState.waveTimer <= 0 && !overlapBlocked) {
         engine.survivalDirector.requestWave(engine.survivalState.wave + 1, false);
         return;
       }

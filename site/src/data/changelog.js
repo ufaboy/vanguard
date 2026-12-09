@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.7",
+    "version": "5.5.7",
+    "label": "v5.5.7",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-09",
+    "tag": "SURVIVAL",
+    "title": "Survival Mode Pacing, Wave Curve & Reward Rebalance",
+    "paragraphs": [
+      "Increased Survival wave interval from <code>60s</code> to <code>70s</code> and added an overlap guard so the next timed wave waits while a Sector Boss is alive or more than <code>8</code> enemies remain active on the field.",
+      "Smoothed early wave compositions (Waves 3–7), pushed the first Attack Helicopter raid back from <code>4:00</code> to <code>6:00</code>, and increased wave completion rewards from <code>250 + 50×wave</code> to <code>400 + 75×wave</code> credits."
+    ]
+  },
+  {
     "id": "v5.5.6",
     "version": "5.5.6",
     "label": "v5.5.6",
