@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.3",
+    "version": "5.5.3",
+    "label": "v5.5.3",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-09",
+    "tag": "RENDER",
+    "title": "Mirrored Rail T-Junction Batching Fix",
+    "paragraphs": [
+      "Fixed an instanced batching key collision in <code>TileBatcher</code> where non-parameterized GLB geometries stamped <code>geometry.uuid</code> into <code>userData.batchGeometryKey</code>, causing cloned mirrored geometries such as <code>RAIL_CURVE_LEFT_3X3</code> to inherit the original key and render as un-mirrored <code>RAIL_CURVE_3X3</code> in-game.",
+      "Updated <code>ensureMirroredRailCurveTemplate</code> to clear any inherited <code>batchGeometryKey</code> on cloned geometries, resolving misplaced <code>rail_t_junction_left</code> turnouts on Mission 31 and other rail maps."
+    ]
+  },
+  {
     "id": "v5.5.2",
     "version": "5.5.2",
     "label": "v5.5.2",

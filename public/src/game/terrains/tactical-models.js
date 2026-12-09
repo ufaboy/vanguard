@@ -295,6 +295,7 @@ function ensureMirroredRailCurveTemplate(tacticalModels) {
   if (!src?.length) return false;
   const mirrored = src.map((part) => {
     const geo = part.geometry.clone();
+    delete geo.userData.batchGeometryKey;
     geo.scale(-1, 1, 1);
     if (geo.index) {
       const idx = geo.index.array;

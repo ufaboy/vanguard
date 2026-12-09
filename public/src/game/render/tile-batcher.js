@@ -11,9 +11,8 @@ const MIN_CAPACITY = 32;
 
 function geometryKey(geometry) {
   if (geometry.userData.batchGeometryKey) return geometry.userData.batchGeometryKey;
-  const key = geometry.parameters
-    ? `${geometry.type}:${JSON.stringify(geometry.parameters)}`
-    : geometry.uuid;
+  if (!geometry.parameters) return geometry.uuid;
+  const key = `${geometry.type}:${JSON.stringify(geometry.parameters)}`;
   geometry.userData.batchGeometryKey = key;
   return key;
 }
