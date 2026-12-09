@@ -4,6 +4,14 @@ import { N_ } from '../i18n/index.js';
 export const DIFFICULTY_ORDER = Object.freeze(['easy', 'normal', 'hard', 'brutal']);
 export const DEFAULT_DIFFICULTY = 'normal';
 
+const BRUTAL_HELICOPTER_MIN_MISSION = 8;
+const BRUTAL_DEFAULT_HELICOPTER_RAID = Object.freeze({
+  enabled: true,
+  firstDelaySec: 25,
+  repeatIntervalSec: 0,
+  maxRaids: 1,
+});
+
 export const DIFFICULTY_CONFIGS = Object.freeze({
   easy: Object.freeze({
     id: 'easy',
@@ -35,7 +43,7 @@ export const DIFFICULTY_CONFIGS = Object.freeze({
   brutal: Object.freeze({
     id: 'brutal',
     label: N_('Brutal'),
-    summary: N_('~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM'),
+    summary: N_('~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM · gunship raids (M8+)'),
     enemyCountMult: 1.4,
     spawnIntervalMult: 0.7,
     strictVisibility: true,
@@ -109,4 +117,22 @@ export function scaleEncounterGroups(groups, difficulty = DEFAULT_DIFFICULTY) {
     ...group,
     enemies: scaleRegularEnemyList(group.enemies, difficulty),
   }));
+}
+
+/**
+ * Resolves the helicopter raid configuration for a sector and difficulty.
+ * On Brutal difficulty, enables a single gunship raid on all non-boss campaign missions from Mission 8 onward.
+ */
+export function resolveHelicopterRaid(
+  sector,
+  difficulty = DEFAULT_DIFFICULTY,
+  { isSurvival = false, isContract = false } = {}
+) {
+  if (sector?.helicopterRaid?.enabled) return sector.helicopterRaid;
+  if (normalizeDifficulty(difficulty) !== 'brutal') return null;
+  if (!sector || isSurvival || isContract) return null;
+  const missionId = Number(sector.id);
+  if (!Number.isFinite(missionId) || missionId < BRUTAL_HELICOPTER_MIN_MISSION) return null;
+  if (sector.rules?.spawnSectorBossOnClear || sector.bossSequence?.length) return null;
+  return BRUTAL_DEFAULT_HELICOPTER_RAID;
 }

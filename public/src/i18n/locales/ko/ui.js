@@ -506,7 +506,7 @@ export default {
   "Hard": "어려움",
   "~120% regular enemies · up to 9 active · faster spawns · LoS fog & manual ATGM": "일반 적 ~120% · 동시 최대 9기 · 빠른 증원 · 시야 제한 & 수동 ATGM",
   "Brutal": "가혹",
-  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM": "일반 적 ~140% · 동시 최대 11기 · 초고속 증원 · 시야 제한 & 수동 ATGM",
+  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM · gunship raids (M8+)": "일반 적 ~140% · 동시 최대 11기 · 초고속 증원 · 시야 제한 & 수동 ATGM · 건십 공습 (M8+)",
   "Locked during combat — change in the pre-battle menu before deploying.": "전투 중 잠김 — 출격 전 대기 메뉴에서 변경하십시오.",
   "Difficulty": "난이도",
   "Audio": "오디오",

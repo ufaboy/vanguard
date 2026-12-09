@@ -579,7 +579,7 @@ export default {
   "Hard": "Difícil",
   "~120% regular enemies · up to 9 active · faster spawns · LoS fog & manual ATGM": "~120% de inimigos regulares · até 9 ativos · ritmo mais rápido · névoa de LoS e ATGM manual",
   "Brutal": "Brutal",
-  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM": "~140% de inimigos regulares · até 11 ativos · ritmo acelerado · névoa de LoS e ATGM manual",
+  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM · gunship raids (M8+)": "~140% de inimigos regulares · até 11 ativos · ritmo acelerado · névoa de LoS e ATGM manual · ataques de helicóptero (M8+)",
   "Locked during combat — change in the pre-battle menu before deploying.": "Bloqueado em combate — altere no menu antes de implantar.",
   "Difficulty": "Dificuldade",
   "Difficulty: {level}": "Dificuldade: {level}",

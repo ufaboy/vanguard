@@ -579,7 +579,7 @@ export default {
   "Hard": "Difficile",
   "~120% regular enemies · up to 9 active · faster spawns · LoS fog & manual ATGM": "~120% d'ennemis réguliers · jusqu'à 9 actifs · apparitions rapides · brouillard LoS & ATGM manuel",
   "Brutal": "Brutal",
-  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM": "~140% d'ennemis réguliers · jusqu'à 11 actifs · apparitions très rapides · brouillard LoS & ATGM manuel",
+  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM · gunship raids (M8+)": "~140% d'ennemis réguliers · jusqu'à 11 actifs · apparitions très rapides · brouillard LoS & ATGM manuel · raids d'hélicoptères (M8+)",
   "Locked during combat — change in the pre-battle menu before deploying.": "Verrouillé au combat — à modifier dans le menu avant déploiement.",
   "Difficulty": "Difficulté",
   "Difficulty: {level}": "Difficulté : {level}",

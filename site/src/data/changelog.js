@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.5",
+    "version": "5.5.5",
+    "label": "v5.5.5",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-09",
+    "tag": "DIFFICULTY",
+    "title": "Brutal Difficulty Gunship Raids (M8+)",
+    "paragraphs": [
+      "Enabled enemy Attack Helicopter raids on <code>brutal</code> difficulty across all 26 non-boss Campaign missions from Mission 8 onward (excluding boss sectors 15, 21, 26, 32, and 38), with 1 raid per mission arriving after a 25-second delay.",
+      "Updated the Brutal difficulty summary and all 6 UI locales (<code>de</code>, <code>es</code>, <code>fr</code>, <code>ja</code>, <code>ko</code>, <code>pt-BR</code>) to reflect the M8+ gunship raids."
+    ]
+  },
+  {
     "id": "v5.5.4",
     "version": "5.5.4",
     "label": "v5.5.4",

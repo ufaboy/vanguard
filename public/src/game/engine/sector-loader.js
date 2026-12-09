@@ -17,6 +17,7 @@ import { createEncounterState, remainingEncounterEnemies } from '../encounters.j
 import {
   isHardModeDifficulty,
   normalizeDifficulty,
+  resolveHelicopterRaid,
   resolveMaxConcurrent,
   scaleEncounterGroups,
   scaleRegularEnemyList,
@@ -1177,8 +1178,12 @@ export class SectorLoaderController {
       engine.syncAudioPauseState();
     }
 
-    if (sector.helicopterRaid?.enabled) {
-      engine.helicopterController?.configureRaid?.(sector.helicopterRaid);
+    const helicopterRaid = resolveHelicopterRaid(sector, difficulty, {
+      isSurvival: isSurvivalSector,
+      isContract: isContractMap(sector),
+    });
+    if (helicopterRaid?.enabled) {
+      engine.helicopterController?.configureRaid?.(helicopterRaid);
       engine.helicopterController?.preloadGlbModel?.();
     } else if (isSurvivalSector) {
       engine.helicopterController?.preloadGlbModel?.();

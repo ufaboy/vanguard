@@ -507,7 +507,7 @@ export default {
   "Hard": "ハード",
   "~120% regular enemies · up to 9 active · faster spawns · LoS fog & manual ATGM": "通常敵約120% · 同時最大9機 · 出現高速化 · 視線霧＆手動 ATGM",
   "Brutal": "ブルータル",
-  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM": "通常敵約140% · 同時最大11機 · 超高速出現 · 視線霧＆手動 ATGM",
+  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM · gunship raids (M8+)": "通常敵約140% · 同時最大11機 · 超高速出現 · 視線霧＆手動 ATGM · ガンシップ強襲 (M8+)",
   "Locked during combat — change in the pre-battle menu before deploying.": "戦闘中は変更不可 — 出撃前のメニューで変更してください。",
   "Difficulty": "難易度",
   "Audio": "オーディオ",

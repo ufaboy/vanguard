@@ -579,7 +579,7 @@ export default {
   "Hard": "Schwer",
   "~120% regular enemies · up to 9 active · faster spawns · LoS fog & manual ATGM": "~120% reguläre Gegner · bis zu 9 aktiv · schnellere Spawns · Sichtlinien-Nebel & manuelle ATGM",
   "Brutal": "Brutal",
-  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM": "~140% reguläre Gegner · bis zu 11 aktiv · rasante Spawns · Sichtlinien-Nebel & manuelle ATGM",
+  "~140% regular enemies · up to 11 active · rapid spawns · LoS fog & manual ATGM · gunship raids (M8+)": "~140% reguläre Gegner · bis zu 11 aktiv · rasante Spawns · Sichtlinien-Nebel & manuelle ATGM · Kampfhubschrauber-Angriffe (M8+)",
   "Locked during combat — change in the pre-battle menu before deploying.": "Im Gefecht gesperrt — vor dem Einsatz im Vormenü ändern.",
   "Difficulty": "Schwierigkeit",
   "Difficulty: {level}": "Schwierigkeit: {level}",
