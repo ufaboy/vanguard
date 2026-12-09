@@ -415,6 +415,7 @@ export const LAND_MINE = Object.freeze({
   DAMAGE: 40, // High-explosive anti-tank blast damage at epicenter
   PENETRATION: 25, // Under-hull shaped-charge armor penetration (%)
   BLAST_RADIUS_CELLS: 2.25, // Blast radius in grid cells (4.5m world units)
+  CHAIN_RADIUS_RATIO: 0.85, // Fraction of blast radius that triggers adjacent mines
   TRIGGER_RADIUS: 1.65, // Proximity detonation radius in world units (~0.82 cells)
   DETECT_RADIUS_CELLS: 3, // Proximity radius in grid cells to detect hidden mines
   REVEAL_FADE_SEC: 0.25, // Smooth 3D fade-in duration when a mine is discovered

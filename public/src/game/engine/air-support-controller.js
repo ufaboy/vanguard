@@ -49,6 +49,31 @@ export function isActiveAirStrikeMission(mission) {
   return true;
 }
 
+/**
+ * Generates checkerboard-pattern offsets inside [-half, half]^2 while
+ * guaranteeing nearest diagonal neighbors stay at least `minSafeDist` apart.
+ */
+function computeAirMineOffsets(count, half, minSafeDist) {
+  if (count <= 1) return [{ dx: 0, dz: 0 }];
+  let n = 2;
+  while (Math.ceil((n * n) / 2) < count) n++;
+  const minStep = minSafeDist / Math.SQRT2;
+  const bound = Math.max(half * 0.94, ((n - 1) * minStep) / 2);
+  const step = (2 * bound) / (n - 1);
+  const parity = Math.floor((n * n) / 2) >= count && Math.random() < 0.5 ? 1 : 0;
+  const slots = [];
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if ((r + c) % 2 !== parity) continue;
+      const dx = (c - (n - 1) / 2) * step;
+      const dz = (r - (n - 1) / 2) * step;
+      slots.push({ dx, dz, distSq: dx * dx + dz * dz, tie: Math.random() });
+    }
+  }
+  slots.sort((a, b) => (Math.abs(a.distSq - b.distSq) > 1e-4 ? a.distSq - b.distSq : a.tie - b.tie));
+  return slots.slice(0, count).map(({ dx, dz }) => ({ dx, dz }));
+}
+
 const EMPTY_MINE_SURFACES = new Set([
   TileType.EMPTY,
   TileType.ROAD,
@@ -465,10 +490,11 @@ export class AirSupportController {
 
     const group = new THREE.Group();
     if (targeting.type === 'MINES' || (targeting.type === 'STRIKE' && targeting.strikeVariant === 'STRIKE_MINES')) {
-      const boxGeo = new THREE.RingGeometry(radius * 1.15 - 0.16, radius * 1.15, 4);
+      const outer = radius * Math.SQRT2;
+      const boxGeo = new THREE.RingGeometry(outer - 0.16, outer, 4);
       boxGeo.rotateX(-Math.PI / 2);
       boxGeo.rotateY(Math.PI / 4);
-      const fillGeo = new THREE.CircleGeometry(radius * 1.15, 4);
+      const fillGeo = new THREE.CircleGeometry(outer, 4);
       fillGeo.rotateX(-Math.PI / 2);
       fillGeo.rotateY(Math.PI / 4);
       group.add(
@@ -821,17 +847,11 @@ export class AirSupportController {
     engine.airSupportMissions ||= [];
     const flyby = this.spawnStrategicBomberFlyby(launch, targetX, targetZ, cfg.flightSec);
 
-    // Center mine + hex ring across the zone so mines stay outside chain-detonation range
+    // Distribute mines across the 2D zone so every pair stays outside chain-detonation range
     const count = Math.max(1, hq?.mineCount ?? cfg.mineCount ?? 7);
-    const ringCount = count - 1;
-    const ringRadius = half * 0.78;
-    const baseAngle = Math.random() * Math.PI * 2;
-    const offsets = [{ dx: (Math.random() - 0.5) * 0.7, dz: (Math.random() - 0.5) * 0.7 }];
-    for (let i = 0; i < ringCount; i++) {
-      const ang = baseAngle + (i / ringCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
-      const r = ringRadius + (Math.random() - 0.5) * 0.7;
-      offsets.push({ dx: Math.cos(ang) * r, dz: Math.sin(ang) * r });
-    }
+    const blastRadius = LAND_MINE.BLAST_RADIUS_CELLS * TILE_SIZE;
+    const minSafeDist = Math.max(blastRadius * 1.05, blastRadius * LAND_MINE.CHAIN_RADIUS_RATIO + 0.9);
+    const offsets = computeAirMineOffsets(count, half, minSafeDist);
     for (const { dx, dz } of offsets) {
       const mx = targetX + dx;
       const mz = targetZ + dz;

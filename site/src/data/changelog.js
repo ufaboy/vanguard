@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.4",
+    "version": "5.5.4",
+    "label": "v5.5.4",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-09",
+    "tag": "AIR SUPPORT",
+    "title": "Checkerboard Air Mine Drop Pattern",
+    "paragraphs": [
+      "Replaced the single-ring Carpet Air Mines (<code>STRIKE_MINES</code>) drop layout with a staggered checkerboard grid inside the drop zone so adjacent mines always stay safely outside chain-detonation range (<code>LAND_MINE.CHAIN_RADIUS_RATIO</code>), preventing an entire upgraded minefield from chain-detonating from a single trigger.",
+      "Adjusted the square air-mine targeting reticle to <code>radius * Math.SQRT2</code> so its footprint accurately matches the full drop zone."
+    ]
+  },
+  {
     "id": "v5.5.3",
     "version": "5.5.3",
     "label": "v5.5.3",

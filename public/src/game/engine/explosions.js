@@ -206,7 +206,7 @@ export class ExplosionsController {
     for (let i = engine.mines.length - 1; i >= 0; i--) {
       const other = engine.mines[i];
       if (!other) continue;
-      if (Math.hypot(other.x - m.x, other.z - m.z) <= blastRadius * 0.85) {
+      if (Math.hypot(other.x - m.x, other.z - m.z) <= blastRadius * LAND_MINE.CHAIN_RADIUS_RATIO) {
         this.detonateMine(i, { triggeredByPlayer });
         i = Math.min(i, engine.mines.length);
       }
