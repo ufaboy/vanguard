@@ -19,6 +19,7 @@ import {
   getMaxApsAmmo,
   getMaxCannonAmmo,
   getMaxMissileAmmo,
+  getMaxSmokeCharges,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
 import { PLAYER_TANK_CONFIG } from '../vehicles/tanks.js';
@@ -179,6 +180,10 @@ export class PlayerController {
 
   getPlayerMaxRepairKitCharges() {
     return this.engine.getHqBonuses?.()?.repairMaxCharges ?? AIR_SUPPORT.REPAIR.defaultMaxCharges;
+  }
+
+  getPlayerMaxSmokeCharges() {
+    return getMaxSmokeCharges(this.engine.upgrades?.frame || 1);
   }
 
   initApsLaunchers(rounds) {

@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.6",
+    "version": "5.5.6",
+    "label": "v5.5.6",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-09",
+    "tag": "GARAGE",
+    "title": "Garage Smoke Charge Resupply & Frame Capacity Scaling",
+    "paragraphs": [
+      "Updated the <code>Smoke Screen</code> module in the Garage so individual smoke charges can be purchased after installation (<code>300 Cr</code> per charge, with <code>1</code> starting charge included upon installing the module) and refilled via Buy Max.",
+      "Scaled maximum Smoke Screen capacity by Frame tier (<code>1</code> to <code>5</code> charges across Frame Tiers 1–5), added <code>+1</code> Smoke Screen charge to Supply Air Drops when the module is installed, added Smoke capacity to the Frame upgrade comparison, and updated all 6 UI locales."
+    ]
+  },
+  {
     "id": "v5.5.5",
     "version": "5.5.5",
     "label": "v5.5.5",

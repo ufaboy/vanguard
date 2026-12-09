@@ -970,6 +970,8 @@ export class TankGameEngine {
 
   getPlayerMaxRepairKitCharges() { return this.playerController.getPlayerMaxRepairKitCharges(); }
 
+  getPlayerMaxSmokeCharges() { return this.playerController.getPlayerMaxSmokeCharges(); }
+
   addApsRounds(count) { this.playerController.addApsRounds(count); }
 
   syncApsVisuals() { this.playerController.syncApsVisuals(); }
@@ -1200,6 +1202,8 @@ export class TankGameEngine {
   buyMissileInGarage() { return this.garageOps.buyMissile(); }
 
   buyApsChargeInGarage() { return this.garageOps.buyApsCharge(); }
+
+  buySmokeChargeInGarage() { return this.garageOps.buySmokeCharge(); }
 
   buyReconDroneInGarage() { return this.garageOps.buyReconDrone(); }
 
@@ -2061,6 +2065,7 @@ export class TankGameEngine {
       };
       this.cannonAmmo = this.getPlayerMaxCannonAmmo();
       this.missileAmmo = this.atgmOwned ? this.getPlayerMaxMissileAmmo() : 0;
+      this.smokeCharges = this.smokeOwned ? this.getPlayerMaxSmokeCharges() : 0;
       if (this.apsOwned) {
         this.playerController.initApsLaunchers(this.getPlayerMaxApsAmmo());
       } else {

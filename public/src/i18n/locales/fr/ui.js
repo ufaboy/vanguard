@@ -594,4 +594,5 @@ export default {
   "Reset": "Réinitialiser",
   "Reset all data": "Tout réinitialiser",
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "Efface toute la progression de campagne, crédits, améliorations, records, médailles et paramètres sur cet appareil.",
+  "Smoke capacity": "Capacité fumigène",
 };

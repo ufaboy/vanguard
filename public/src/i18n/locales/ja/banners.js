@@ -131,4 +131,11 @@ export default {
   "G2 // BRIDGE BLOCKADE INBOUND": "G2 // 橋梁封鎖部隊接近中",
   "G3 // QUAYSIDE STRIKE GROUP INBOUND": "G3 // 埠頭強襲部隊接近中",
   "ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND": "警報 // 罠作動 — 急襲部隊接近中",
+  "Open the garage to purchase smoke charges.": "ガレージを開いて発煙弾チャージを購入してください。",
+  "Install the Smoke module first.": "先に発煙モジュールを搭載してください。",
+  "Smoke dispenser is already at maximum capacity ({maxSmoke} charges).": "発煙弾発射機はすでに最大容量です（{maxSmoke}発）。",
+  "+1 SMOKE CHARGE PURCHASED! ({smokeCharges}/{maxSmoke}) (-${cost})": "+1 発煙弾チャージ購入！({smokeCharges}/{maxSmoke}) (-${cost})",
+  "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 発煙弾チャージを購入しました（{smokeCharges}/{maxSmoke}）。",
+  "Smoke charges refilled ({cur}/{max}) (-${cost})": "発煙弾チャージを補充（{cur}/{max}）（-${cost}）",
+  "SMOKE RESUPPLY BLOCKED: {reason}": "発煙弾補給不可：{reason}",
 };

@@ -374,6 +374,19 @@ export function setupDelegatedEvents(
           renderUI(true);
         }
         break;
+      case 'buy-smoke-charge':
+        if (engine) {
+          const res = engine.buySmokeChargeInGarage();
+          if (res.success) {
+            analyticsManager.trackEvent('supply_purchase', { item: 'smoke_charge' });
+          }
+          state.garageFeedback = res.reason;
+          if (!res.success && res.reason) {
+            engine.setStatusBanner(t('SMOKE RESUPPLY BLOCKED: {reason}', { reason: res.reason.toUpperCase() }), 2.4);
+          }
+          renderUI(true);
+        }
+        break;
       case 'buy-max-supply': {
         const kind = btn.getAttribute('data-kind');
         if (kind && engine) {

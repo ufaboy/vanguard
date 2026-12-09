@@ -270,6 +270,7 @@ export class SurvivalDirector {
       e.powerupsController?.spawnAirDrop({
         shells,
         repairKits: SURVIVAL_CONFIG.AIR_DROP_REPAIR_KITS,
+        smoke: 1,
       });
     }
   }

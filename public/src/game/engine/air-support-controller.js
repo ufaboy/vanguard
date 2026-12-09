@@ -904,6 +904,7 @@ export class AirSupportController {
       aps: 0,
       missiles: 0,
       repairKits: 0,
+      smoke: cfg.smoke ?? 1,
     });
   }
 
@@ -951,6 +952,7 @@ export class AirSupportController {
             aps: m.aps,
             missiles: m.missiles,
             repairKits: m.repairKits,
+            smoke: m.smoke,
             spawnCell: m.gridPos,
           });
           if (drop) {

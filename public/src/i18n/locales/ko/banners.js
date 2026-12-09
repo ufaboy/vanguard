@@ -130,4 +130,11 @@ export default {
   "G2 // BRIDGE BLOCKADE INBOUND": "G2 // 교량 봉쇄선 접근 중",
   "G3 // QUAYSIDE STRIKE GROUP INBOUND": "G3 // 부두 타격대 접근 중",
   "ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND": "경보 // 부비트랩 작동 — 대응팀 접근 중",
+  "Open the garage to purchase smoke charges.": "연막탄 충전량을 구매하려면 차고를 여세요.",
+  "Install the Smoke module first.": "먼저 연막 모듈을 장착하세요.",
+  "Smoke dispenser is already at maximum capacity ({maxSmoke} charges).": "연막 발사기가 이미 최대 용량입니다 ({maxSmoke}발).",
+  "+1 SMOKE CHARGE PURCHASED! ({smokeCharges}/{maxSmoke}) (-${cost})": "+1 연막탄 충전 구매! ({smokeCharges}/{maxSmoke}) (-${cost})",
+  "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 연막탄 충전량을 구매했습니다 ({smokeCharges}/{maxSmoke}).",
+  "Smoke charges refilled ({cur}/{max}) (-${cost})": "연막탄 충전량 보충 ({cur}/{max}) (-${cost})",
+  "SMOKE RESUPPLY BLOCKED: {reason}": "연막 보급 차단: {reason}",
 };

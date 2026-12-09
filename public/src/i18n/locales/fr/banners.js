@@ -136,4 +136,11 @@ export default {
   "G2 // BRIDGE BLOCKADE INBOUND": "G2 // BLOCUS DES PONTS EN APPROCHE",
   "G3 // QUAYSIDE STRIKE GROUP INBOUND": "G3 // GROUPE D'ASSAUT DU QUAI EN APPROCHE",
   "ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND": "ALERTE // PIÈGE DÉCLENCHÉ — ÉQUIPE D'INTERVENTION EN APPROCHE",
+  "Open the garage to purchase smoke charges.": "Ouvrez le garage pour acheter des charges fumigènes.",
+  "Install the Smoke module first.": "Installez d'abord le module fumigène.",
+  "Smoke dispenser is already at maximum capacity ({maxSmoke} charges).": "Le lance-fumigène est déjà à pleine capacité ({maxSmoke} charges).",
+  "+1 SMOKE CHARGE PURCHASED! ({smokeCharges}/{maxSmoke}) (-${cost})": "+1 CHARGE FUMIGÈNE ACHETÉE ! ({smokeCharges}/{maxSmoke}) (-${cost})",
+  "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 charge fumigène achetée ({smokeCharges}/{maxSmoke}).",
+  "Smoke charges refilled ({cur}/{max}) (-${cost})": "Charges fumigènes rechargées ({cur}/{max}) (-${cost})",
+  "SMOKE RESUPPLY BLOCKED: {reason}": "RAVITAILLEMENT FUMIGÈNE BLOQUÉ : {reason}",
 };

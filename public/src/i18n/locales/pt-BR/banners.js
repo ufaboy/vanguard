@@ -136,4 +136,11 @@ export default {
   "G2 // BRIDGE BLOCKADE INBOUND": "G2 // BLOQUEIO DAS PONTES A CAMINHO",
   "G3 // QUAYSIDE STRIKE GROUP INBOUND": "G3 // GRUPO DE ATAQUE DO CAIS A CAMINHO",
   "ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND": "ALARME // ARMADILHA ACIONADA — EQUIPE DE RESPOSTA A CAMINHO",
+  "Open the garage to purchase smoke charges.": "Abra a garagem para comprar cargas de fumaça.",
+  "Install the Smoke module first.": "Instale o módulo de fumaça primeiro.",
+  "Smoke dispenser is already at maximum capacity ({maxSmoke} charges).": "O lançador de fumaça já está na capacidade máxima ({maxSmoke} cargas).",
+  "+1 SMOKE CHARGE PURCHASED! ({smokeCharges}/{maxSmoke}) (-${cost})": "+1 CARGA DE FUMAÇA COMPRADA! ({smokeCharges}/{maxSmoke}) (-${cost})",
+  "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 carga de fumaça comprada ({smokeCharges}/{maxSmoke}).",
+  "Smoke charges refilled ({cur}/{max}) (-${cost})": "Cargas de fumaça recarregadas ({cur}/{max}) (-${cost})",
+  "SMOKE RESUPPLY BLOCKED: {reason}": "REABASTECIMENTO DE FUMAÇA BLOQUEADO: {reason}",
 };

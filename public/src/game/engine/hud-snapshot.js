@@ -138,6 +138,7 @@ export function buildHudSnapshot(engine) {
     playerArmorPanels: engine.playerArmorPanels,
     repairKitState: engine.repairKitState,
     smokeCharges: engine.smokeCharges,
+    smokeMaxCharges: engine.getPlayerMaxSmokeCharges(),
     smokeCooldown: engine.smokeCooldown,
     priorityTargetId: engine.priorityTargetId,
     observedTarget,

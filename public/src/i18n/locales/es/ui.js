@@ -591,4 +591,5 @@ export default {
   "Reset": "Reiniciar",
   "Reset all data": "Restablecer datos",
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "Borra todo el progreso de campaña, créditos, mejoras, récords, medallas y ajustes en este dispositivo.",
+  "Smoke capacity": "Capacidad de humo",
 };

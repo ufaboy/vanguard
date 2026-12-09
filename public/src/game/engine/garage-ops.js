@@ -9,6 +9,7 @@ import {
   UPGRADE_MAX_LEVEL,
   getMaxApsAmmo,
   getMaxMissileAmmo,
+  getMaxSmokeCharges,
 } from '../constants.js';
 import { DRONE_CONFIGS } from '../vehicles/drones.js';
 import { GameStatus, TileType } from '../types.js';
@@ -347,6 +348,41 @@ export class GarageOps {
     return { success: true, total: newTotal, reason: t('+1 APS charge purchased ({newTotal}/{maxAps}).', { newTotal, maxAps }) };
   }
 
+  buySmokeCharge() {
+    const e = this.engine;
+    if (!e.isGarageOpen) {
+      return { success: false, reason: t('Open the garage to purchase smoke charges.') };
+    }
+    if (!e.smokeOwned) {
+      return { success: false, reason: t('Install the Smoke module first.') };
+    }
+    const maxSmoke = e.getPlayerMaxSmokeCharges ? e.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(e.upgrades?.frame || 1);
+    if ((e.smokeCharges || 0) >= maxSmoke) {
+      return { success: false, reason: t('Smoke dispenser is already at maximum capacity ({maxSmoke} charges).', { maxSmoke }) };
+    }
+    const cost = SMOKE.CHARGE_CREDIT_PRICE || 300;
+    const { ok, inBattle } = this.spendForPurchase(cost);
+    if (!ok) {
+      return {
+        success: false,
+        reason: t('Insufficient Credits (Need ${cost}).', { cost }),
+      };
+    }
+
+    e.smokeCharges = (e.smokeCharges || 0) + 1;
+    if (!inBattle && e.playerSave) {
+      e.syncCampaignCredits?.();
+      e.saveRepo?.savePlayerSave?.(e.playerSave);
+    }
+    sound.playPowerUp();
+    e.setStatusBanner?.(
+      t('+1 SMOKE CHARGE PURCHASED! ({smokeCharges}/{maxSmoke}) (-${cost})', { smokeCharges: e.smokeCharges, maxSmoke, cost }),
+      2.5
+    );
+    e.emitHudUpdate?.();
+    return { success: true, reason: t('+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).', { smokeCharges: e.smokeCharges, maxSmoke }) };
+  }
+
   buyReconDrone() {
     const e = this.engine;
     if (!e.isGarageOpen) {
@@ -433,7 +469,8 @@ export class GarageOps {
       return { success: false, reason: t('Insufficient Credits (Need ${cost}).', { cost }) };
     }
     e.smokeOwned = true;
-    e.smokeCharges = SMOKE.MAX_CHARGES;
+    const maxSmoke = e.getPlayerMaxSmokeCharges ? e.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(e.upgrades?.frame || 1);
+    e.smokeCharges = Math.min(maxSmoke, Math.max(e.smokeCharges || 0, SMOKE.START_CHARGES || 1));
     e.smokeCooldown = 0;
     if (!inBattle && e.playerSave) {
       e.syncCampaignCredits?.();
@@ -577,6 +614,26 @@ export class GarageOps {
       sound.playPowerUp();
       e.emitHudUpdate?.();
       return { success: true, reason: t('Missiles refilled ({cur}/{max}) (-${cost})', { cur: e.missileAmmo, max: maxMissiles, cost: totalCost }) };
+    }
+
+    if (kind === 'smoke') {
+      if (!e.smokeOwned) return { success: false, reason: t('Install the Smoke module first.') };
+      const maxSmoke = e.getPlayerMaxSmokeCharges ? e.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(e.upgrades?.frame || 1);
+      const missing = Math.max(0, maxSmoke - (e.smokeCharges || 0));
+      if (missing <= 0) return { success: false, reason: t('Smoke dispenser is already at maximum capacity ({maxSmoke} charges).', { maxSmoke }) };
+      const unitCost = SMOKE.CHARGE_CREDIT_PRICE || 300;
+      const units = Math.min(missing, Math.floor(available / unitCost));
+      if (units <= 0) return { success: false, reason: t('Insufficient Credits (Need ${cost}).', { cost: unitCost }) };
+      const totalCost = units * unitCost;
+      this.spendForPurchase(totalCost);
+      e.smokeCharges = Math.min(maxSmoke, (e.smokeCharges || 0) + units);
+      if (!inBattle && e.playerSave) {
+        e.syncCampaignCredits?.();
+        e.saveRepo?.savePlayerSave?.(e.playerSave);
+      }
+      sound.playPowerUp();
+      e.emitHudUpdate?.();
+      return { success: true, reason: t('Smoke charges refilled ({cur}/{max}) (-${cost})', { cur: e.smokeCharges, max: maxSmoke, cost: totalCost }) };
     }
 
     return { success: false, reason: '' };

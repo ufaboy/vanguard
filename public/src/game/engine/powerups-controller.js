@@ -11,6 +11,7 @@ import {
   getMaxCannonAmmo,
   getMaxMissileAmmo,
   getMaxRepairKitCharges,
+  getMaxSmokeCharges,
 } from '../constants.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { isUsefulPowerUp } from '../powerup-drops.js';
@@ -365,13 +366,15 @@ export class PowerupsController {
     const maxMissiles = engine.getPlayerMaxMissileAmmo ? engine.getPlayerMaxMissileAmmo() : getMaxMissileAmmo(engine.upgrades?.frame || 1);
     const maxRepairKits = engine.repairKitState?.maxCharges
       ?? (engine.getPlayerMaxRepairKitCharges ? engine.getPlayerMaxRepairKitCharges() : getMaxRepairKitCharges(engine.upgrades?.frame || 1));
+    const maxSmoke = engine.getPlayerMaxSmokeCharges ? engine.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(engine.upgrades?.frame || 1);
     const needsShells = (Number(config.shells) || 0) > 0 && engine.cannonAmmo < maxCannon;
     const curAps = engine.apsAmmo.reduce((sum, r) => sum + r, 0);
     const needsAps = Boolean(engine.apsOwned) && (Number(config.aps) || 0) > 0 && curAps < maxAps;
     const needsMissiles = Boolean(engine.atgmOwned) && (Number(config.missiles) || 0) > 0 && engine.missileAmmo < maxMissiles;
     const needsRepairKits =
       (Number(config.repairKits) || 0) > 0 && (engine.repairKitState?.charges ?? 0) < maxRepairKits;
-    return needsShells || needsAps || needsMissiles || needsRepairKits;
+    const needsSmoke = Boolean(engine.smokeOwned) && (Number(config.smoke) || 0) > 0 && (engine.smokeCharges || 0) < maxSmoke;
+    return needsShells || needsAps || needsMissiles || needsRepairKits || needsSmoke;
   }
 
   applyAirDrop(config) {
@@ -404,6 +407,13 @@ export class PowerupsController {
     if (addMissiles > 0) {
       engine.missileAmmo = Math.min(maxMissiles, engine.missileAmmo + addMissiles);
       parts.push(`ATGM ${engine.missileAmmo}/${maxMissiles}`);
+    }
+
+    const maxSmoke = engine.getPlayerMaxSmokeCharges ? engine.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(engine.upgrades?.frame || 1);
+    const addSmoke = engine.smokeOwned ? resolveFlatAmount(config.smoke) : 0;
+    if (addSmoke > 0) {
+      engine.smokeCharges = Math.min(maxSmoke, (engine.smokeCharges || 0) + addSmoke);
+      parts.push(`${t('SMOKE')} ${engine.smokeCharges}/${maxSmoke}`);
     }
 
     const addRepairKits = Math.max(0, Math.floor(Number(config.repairKits) || 0));

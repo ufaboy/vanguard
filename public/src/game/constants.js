@@ -83,7 +83,10 @@ export const BASE_REPAIR = Object.freeze({
 
 export const SMOKE = Object.freeze({
   MODULE_CREDIT_PRICE: 500, // Credit cost in Garage to install the Tucha-S Smoke Discharger module
-  MAX_CHARGES: 3, // Smoke charges granted at the start of each mission once installed
+  CHARGE_CREDIT_PRICE: 300, // Credit cost in Garage for one smoke screen charge
+  START_CHARGES: 1, // Starting smoke charges granted upon installing the module
+  MAX_CHARGES: 5, // Maximum smoke charges at Frame Tier 5
+  MAX_CHARGES_BY_FRAME: Object.freeze([1, 2, 3, 4, 5]), // Max smoke charge capacity per Frame tier 1..5
   COOLDOWN_SEC: 25, // Cooldown in seconds between smoke screen deployments
 });
 
@@ -396,6 +399,12 @@ export function getMaxRepairKitCharges(frameTier = 1) {
   return REPAIR_KIT.MAX_BY_FRAME[idx];
 }
 
+/** Maximum player smoke screen charges for the given purchased Frame tier (1..5). */
+export function getMaxSmokeCharges(frameTier = 1) {
+  const idx = Math.max(0, Math.min(SMOKE.MAX_CHARGES_BY_FRAME.length - 1, Math.floor(frameTier || 1) - 1));
+  return SMOKE.MAX_CHARGES_BY_FRAME[idx];
+}
+
 export const FLAME_STREAM = Object.freeze({
   DAMAGE_PER_PUFF: 5.0, // Damage inflicted by each individual flame particle/puff
   PUFF_INTERVAL: 0.12, // Emission interval between successive flame puffs in seconds
@@ -660,6 +669,7 @@ export const AIR_SUPPORT = Object.freeze({
     aps: 0,
     missiles: 0,
     repairKits: 0,
+    smoke: 1,
   }),
 });
 

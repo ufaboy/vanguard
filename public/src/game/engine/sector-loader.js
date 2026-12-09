@@ -8,7 +8,6 @@ import {
   HYDRA,
   INFERNO,
   MAMMOTH,
-  SMOKE,
   TITAN,
   TANK_RIDE_HEIGHT,
   BRIDGE_DECK_SURFACE_Y,
@@ -964,7 +963,7 @@ export class SectorLoaderController {
     engine.inSmoke = false;
     engine.smokeOwned = isIsolatedSector ? false : Boolean(engine.smokeOwned);
     engine.preBattleSmokeOwned = engine.smokeOwned;
-    engine.smokeCharges = engine.smokeOwned ? SMOKE.MAX_CHARGES : 0;
+    engine.smokeCharges = engine.smokeOwned ? engine.getPlayerMaxSmokeCharges() : 0;
     engine.smokeCooldown = 0;
     engine.priorityTargetId = null;
     engine.sensorContacts.clear();

@@ -3,7 +3,7 @@ import { CONTRACT_CONFIG } from '../../sim/contract.js';
 import { createDefaultHqTree, normalizeHqTree } from '../../sim/hq-tree.js';
 import { createRepairKitState } from '../../sim/subsystems.js';
 import { SURVIVAL_CONFIG, createSurvivalHqTree } from '../../sim/survival.js';
-import { AIR_SUPPORT, SMOKE, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, UPGRADE_MAX_LEVEL } from '../constants.js';
+import { AIR_SUPPORT, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, getMaxSmokeCharges, UPGRADE_MAX_LEVEL } from '../constants.js';
 import { distributeApsRounds } from './player-controller.js';
 
 /** Manages player profile persistence, mode saves, upgrades, and credit grants. */
@@ -63,7 +63,9 @@ export class ProfileSaveController {
       engine.atgmOwned = Boolean(parsed?.atgmOwned);
       engine.reconDroneOwned = Boolean(parsed?.reconDroneOwned);
       engine.smokeOwned = Boolean(parsed?.smokeOwned);
-      engine.smokeCharges = engine.smokeOwned ? SMOKE.MAX_CHARGES : 0;
+      engine.smokeCharges = engine.smokeOwned
+        ? (engine.getPlayerMaxSmokeCharges ? engine.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(frameTier))
+        : 0;
       if (engine.apsOwned) {
         const maxAps = engine.getPlayerMaxApsAmmo ? engine.getPlayerMaxApsAmmo() : getMaxApsAmmo(frameTier);
         engine.apsAmmo = [0, 0, 0, 0];

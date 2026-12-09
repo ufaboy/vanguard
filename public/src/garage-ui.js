@@ -18,6 +18,7 @@ import {
   getMaxApsAmmo,
   getMaxCannonAmmo,
   getMaxMissileAmmo,
+  getMaxSmokeCharges,
 } from './game/constants.js';
 import { DRONE_CONFIGS } from './game/vehicles/drones.js';
 import { PLAYER_TANK_CONFIG } from './game/vehicles/tanks.js';
@@ -162,6 +163,9 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const atgmOwned = Boolean(hud.atgmOwned);
   const reconDroneOwned = Boolean(hud.reconDroneOwned);
   const smokeOwned = Boolean(hud.smokeOwned);
+  const smokeTotal = hud.smokeCharges ?? 0;
+  const smokeMax = hud.smokeMaxCharges ?? getMaxSmokeCharges(purchasedFrame);
+  const smokePrice = SMOKE.CHARGE_CREDIT_PRICE || 300;
   const apsModulePrice = APS.MODULE_CREDIT_PRICE || 3000;
   const atgmModulePrice = MISSILE.MODULE_CREDIT_PRICE || 3500;
   const reconDronePrice = DRONE_CONFIGS.RECON_DRONE.creditPrice;
@@ -176,6 +180,8 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   after.missileMaxAmmo = getMaxMissileAmmo(Math.min(5, purchasedFrame + 1));
   before.cannonMaxAmmo = getMaxCannonAmmo(purchasedFrame);
   after.cannonMaxAmmo = getMaxCannonAmmo(Math.min(5, purchasedFrame + 1));
+  before.smokeMaxCharges = getMaxSmokeCharges(purchasedFrame);
+  after.smokeMaxCharges = getMaxSmokeCharges(Math.min(5, purchasedFrame + 1));
 
   const bars = level => `<span class="garage-tier-bars" aria-label="${t('Tier {n} of 5', { n: level })}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= level ? 'filled' : ''}"></i>`).join('')}</span>`;
   const hqTree = hud.hqTree || createDefaultHqTree();
@@ -219,10 +225,10 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       : '<path d="M25 25L32 7L39 25V49H25V25Z" fill="#334155" stroke="#7dd3fc" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 25L32 8L38 25H26Z" fill="#38bdf8"/><rect x="25" y="25" width="14" height="5" fill="#f59e0b"/><rect x="25" y="32" width="14" height="17" fill="#b45309" opacity="0.9"/><rect x="22" y="49" width="20" height="6" rx="1.5" fill="#d97706" stroke="#fde68a" stroke-width="1.8"/><line x1="29" y1="15" x2="29" y2="46" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>';
     const glyph = `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">${icon}</svg>`;
 
-    if (kind === 'recon' || kind === 'smoke' || (kind === 'aps' && !apsOwned) || (kind === 'missile' && !atgmOwned)) {
-      const modOwned = (kind === 'recon' || kind === 'smoke') ? full : false;
-      const modPrice = kind === 'aps' ? apsModulePrice : kind === 'missile' ? atgmModulePrice : unitPrice;
-      const modAction = kind === 'aps' ? 'buy-aps-module' : kind === 'missile' ? 'buy-atgm-module' : action;
+    if (kind === 'recon' || (kind === 'smoke' && !smokeOwned) || (kind === 'aps' && !apsOwned) || (kind === 'missile' && !atgmOwned)) {
+      const modOwned = kind === 'recon' ? full : false;
+      const modPrice = kind === 'aps' ? apsModulePrice : kind === 'missile' ? atgmModulePrice : kind === 'smoke' ? smokeModulePrice : unitPrice;
+      const modAction = kind === 'aps' ? 'buy-aps-module' : kind === 'missile' ? 'buy-atgm-module' : kind === 'smoke' ? 'buy-smoke-module' : action;
       const modAffordable = credits >= modPrice;
       const modTitle = modOwned
         ? `${label} — ${t('INSTALLED')}`
@@ -487,7 +493,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
         ${supplyCard('aps', N_('APS'), apsTotal, apsMax, apsPrice, 1, 'buy-aps-charge', '+1')}
         ${supplyCard('missile', N_('Missile'), missileTotal, missileMax, MISSILE.CREDIT_PRICE, 1, 'buy-missile', '+1')}
         ${supplyCard('recon', N_('Recon Drone'), reconDroneOwned ? 1 : 0, 1, reconDronePrice, 1, 'buy-recon-drone', t('BUY'))}
-        ${supplyCard('smoke', N_('Smoke Screen'), smokeOwned ? 1 : 0, 1, smokeModulePrice, 1, 'buy-smoke-module', t('BUY'))}
+        ${supplyCard('smoke', N_('Smoke Screen'), smokeTotal, smokeMax, smokePrice, 1, 'buy-smoke-charge', '+1')}
       </div>
     </section>
   `;
@@ -680,6 +686,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
           ${statItem(N_('Shells capacity'), before.cannonMaxAmmo, after.cannonMaxAmmo, '')}
           ${statItem(N_('APS capacity'), before.apsMaxAmmo, after.apsMaxAmmo, '')}
           ${statItem(N_('Missile capacity'), before.missileMaxAmmo, after.missileMaxAmmo, '')}
+        ${statItem(N_('Smoke capacity'), before.smokeMaxCharges, after.smokeMaxCharges, '')}
           ${statItem(N_('Radar range'), radarRangeBefore, radarRangeAfter, ' c')}
           ${statItem(N_('Through-cover'), throughCoverBefore, throughCoverAfter, ' c')}
         </div>

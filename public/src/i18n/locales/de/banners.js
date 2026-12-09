@@ -136,4 +136,11 @@ export default {
   "G2 // BRIDGE BLOCKADE INBOUND": "G2 // BRÜCKENSPERRE IM ANMARSCH",
   "G3 // QUAYSIDE STRIKE GROUP INBOUND": "G3 // KAI-ANGRIFFSGRUPPE IM ANMARSCH",
   "ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND": "ALARM // SPRENGFALLE AUSGELÖST — EINSATZTRUPP IM ANMARSCH",
+  "Open the garage to purchase smoke charges.": "Öffne die Garage, um Nebelladungen zu kaufen.",
+  "Install the Smoke module first.": "Installiere zuerst das Nebelmodul.",
+  "Smoke dispenser is already at maximum capacity ({maxSmoke} charges).": "Der Nebelwerfer hat bereits maximale Kapazität ({maxSmoke} Ladungen).",
+  "+1 SMOKE CHARGE PURCHASED! ({smokeCharges}/{maxSmoke}) (-${cost})": "+1 NEBELLADUNG GEKAUFT! ({smokeCharges}/{maxSmoke}) (-${cost})",
+  "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 Nebelladung gekauft ({smokeCharges}/{maxSmoke}).",
+  "Smoke charges refilled ({cur}/{max}) (-${cost})": "Nebelladungen aufgefüllt ({cur}/{max}) (-${cost})",
+  "SMOKE RESUPPLY BLOCKED: {reason}": "NEBEL-NACHLADUNG BLOCKIERT: {reason}",
 };
