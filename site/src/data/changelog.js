@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.6.3",
+    "version": "5.6.3",
+    "label": "v5.6.3",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-10",
+    "tag": "SURVIVAL",
+    "title": "Survival Wave Size Tuning",
+    "paragraphs": [
+      "Reduced enemy count by <code>2</code> across every Survival wave — including preset waves, endless escalation waves, and boss escort squads — to smooth out wave pacing."
+    ]
+  },
+  {
     "id": "v5.6.2",
     "version": "5.6.2",
     "label": "v5.6.2",
