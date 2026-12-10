@@ -384,11 +384,6 @@ export class TerrainDestructionController {
       sound.playBrickHit({ x: hitX, z: hitZ });
       if (cell.hp === 0) {
         engine.destroyTileCell(cell);
-        if (fromPlayer) {
-          const pos = engine.gridToWorld(cell.row, cell.col);
-          const type = rollBoxLoot(engine.boxPowerUpPool, Math.random, engine);
-          if (type) engine.createPowerUpEntity(type, pos.x, pos.z);
-        }
       } else engine.fx.blockDestroyed(hitX, hitZ, 'boxes');
       engine.emitHudUpdate();
       return;
@@ -563,6 +558,11 @@ export class TerrainDestructionController {
       z,
       wasBoxes ? 'boxes' : wasConcrete ? 'concrete' : wasForest ? 'forest' : 'brick'
     );
+
+    if (wasBoxes && engine.boxPowerUpPool && engine.createPowerUpEntity) {
+      const type = rollBoxLoot(engine.boxPowerUpPool, Math.random, engine);
+      if (type) engine.createPowerUpEntity(type, x, z);
+    }
 
     if (partner && partner.type !== TileType.EMPTY) {
       this.destroyTileCell(partner);

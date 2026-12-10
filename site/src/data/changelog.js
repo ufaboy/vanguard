@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.6.1",
+    "version": "5.6.1",
+    "label": "v5.6.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-10",
+    "tag": "GAMEPLAY",
+    "title": "Enemy-Destroyed Supply Crates Drop Loot",
+    "paragraphs": [
+      "Supply crates (<code>BOXES</code>) now drop tactical power-ups whenever they are destroyed by enemies — via gunfire, explosions, or tank/boss crushing — matching the behavior when destroyed by the player.",
+      "Centralized box loot spawning inside <code>destroyTileCell()</code> so every destruction path produces consistent drops."
+    ]
+  },
+  {
     "id": "v5.6.0",
     "version": "5.6.0",
     "label": "v5.6.0",

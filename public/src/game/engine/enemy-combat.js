@@ -34,7 +34,6 @@ import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
-import { rollBoxLoot } from '../terrains/boxes-loot.js';
 import { EnemyClass, TANK_CONFIGS, TileType, checkMapVictory } from '../types.js';
 import { t } from '../../i18n/index.js';
 
@@ -787,7 +786,7 @@ export class EnemyCombatController {
     engine.setStatusBanner(t('{name}: HOMING ATGM SALVO INBOUND', { name: t(e.name).toUpperCase() }), 1.6);
   }
 
-  /** Crushes BOXES supply crates and detonates BARREL hazards under any moving tank; only player-crushed crates drop loot. */
+  /** Crushes BOXES supply crates and detonates BARREL hazards under any moving tank; destroyed crates drop loot. */
   crushBoxObstacles(x, z, radius, fromPlayer = false) {
     const { engine } = this;
     if (!engine.grid?.length) return false;
@@ -810,10 +809,6 @@ export class EnemyCombatController {
         const pos = engine.gridToWorld(cell.row, cell.col);
         engine.destroyTileCell(cell);
         sound.playBrickHit({ x: pos.x, z: pos.z });
-        if (fromPlayer) {
-          const type = rollBoxLoot(engine.boxPowerUpPool, Math.random, engine);
-          if (type) engine.createPowerUpEntity(type, pos.x, pos.z);
-        }
         crushed = true;
       }
     }
