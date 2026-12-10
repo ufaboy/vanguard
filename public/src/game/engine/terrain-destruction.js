@@ -256,6 +256,14 @@ export class TerrainDestructionController {
   damageCommandBase(dmg = 1, hitX = null, hitZ = null) {
     const { engine } = this;
     if (!engine.baseAlive) return;
+    if (engine.activeMapRules?.baseInvulnerable || engine.survivalState) {
+      const basePos = engine.sectorLoader.getCommandBaseCenter();
+      const hx = hitX ?? basePos.x;
+      const hz = hitZ ?? basePos.z;
+      sound.playBrickHit({ x: hx, z: hz });
+      engine.fx.masonryHit(hx, 0.9, hz, { concrete: true, heavy: false });
+      return;
+    }
     const maxHp = engine.baseMaxHp || 1;
     if (maxHp <= 1) {
       this.destroyCommandBase();
@@ -276,7 +284,7 @@ export class TerrainDestructionController {
 
   destroyCommandBase() {
     const { engine } = this;
-    if (!engine.baseAlive) return;
+    if (!engine.baseAlive || engine.activeMapRules?.baseInvulnerable || engine.survivalState) return;
     engine.baseAlive = false;
     engine.baseHp = 0;
     engine.inBaseRepairZone = false;

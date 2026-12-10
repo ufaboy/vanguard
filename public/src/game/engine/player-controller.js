@@ -53,7 +53,7 @@ import {
   updatePlayerSensorContacts,
 } from '../../sim/ai.js';
 import { settleMission } from '../../sim/garage.js';
-import { SURVIVAL_CONFIG, recordSurvivalRun } from '../../sim/survival.js';
+import { recordSurvivalRun } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
 const DEFAULT_SENSOR_TURRET = Object.freeze({ visionRange: 75 });
@@ -925,25 +925,7 @@ export class PlayerController {
     }
 
     const baseWorld = engine.sectorLoader.getCommandBaseCenter();
-    if (engine.survivalState && engine.baseMaxHp > 1 && engine.baseHp < engine.baseMaxHp) {
-      const prevDisplayed = Math.ceil(engine.baseHp);
-      engine.baseHp = Math.min(
-        engine.baseMaxHp,
-        engine.baseHp + SURVIVAL_CONFIG.HQ_AUTO_REPAIR_RATE * dt
-      );
-      if (Math.ceil(engine.baseHp) !== prevDisplayed || engine.baseHp >= engine.baseMaxHp) {
-        engine.emitHudUpdate?.();
-      }
-      engine.hqAutoRepairSparkTimer = (engine.hqAutoRepairSparkTimer || 0) - dt;
-      if (engine.hqAutoRepairSparkTimer <= 0) {
-        engine.hqAutoRepairSparkTimer = SURVIVAL_CONFIG.HQ_AUTO_REPAIR_SPARK_INTERVAL_SEC;
-        const ox = (Math.random() - 0.5) * TILE_SIZE * 1.4;
-        const oz = (Math.random() - 0.5) * TILE_SIZE * 0.8;
-        engine.spawnSparks?.(baseWorld.x + ox, 0.9, baseWorld.z + oz, 0x10b981, 2);
-      }
-    } else {
-      engine.hqAutoRepairSparkTimer = 0;
-    }
+    engine.hqAutoRepairSparkTimer = 0;
     const distCells =
       Math.hypot(engine.playerX - baseWorld.x, engine.playerZ - baseWorld.z) /
       TILE_SIZE;

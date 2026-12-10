@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.2",
+    "version": "5.7.2",
+    "label": "v5.7.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-10",
+    "tag": "SURVIVAL",
+    "title": "Invulnerable Survival HQ",
+    "paragraphs": [
+      "Removed HQ durability from Survival mode: the allied Field Garage in central Paris is now invulnerable, its HP bar and auto-repair mechanics are removed, and the <code>HQ_FORTIFICATION</code> upgrade is hidden in Survival."
+    ]
+  },
+  {
     "id": "v5.7.1",
     "version": "5.7.1",
     "label": "v5.7.1",

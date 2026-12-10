@@ -255,10 +255,16 @@ export class SectorLoaderController {
       }
     }
     engine.defenseTurrets = [];
+    engine.activeMapRules = sector.rules || resolveMapRules(sector);
     engine.baseAlive = true;
-    const baseHpMult = engine.getHqBonuses?.().baseHpMultiplier || 1;
-    engine.baseMaxHp = Math.max(1, Math.round((sector.baseMaxHp || 1) * baseHpMult));
-    engine.baseHp = engine.baseMaxHp;
+    if (engine.activeMapRules.baseInvulnerable) {
+      engine.baseMaxHp = 1;
+      engine.baseHp = 1;
+    } else {
+      const baseHpMult = engine.getHqBonuses?.().baseHpMultiplier || 1;
+      engine.baseMaxHp = Math.max(1, Math.round((sector.baseMaxHp || 1) * baseHpMult));
+      engine.baseHp = engine.baseMaxHp;
+    }
     engine.hqAutoRepairSparkTimer = 0;
     engine.baseLandmarkMesh = null;
     if (sectorUsesLandmarks(sector)) {
@@ -274,7 +280,6 @@ export class SectorLoaderController {
       engine.modelFactory.worldObjectModels?.unload?.();
     }
     engine.empTimer = 0;
-    engine.activeMapRules = sector.rules || resolveMapRules(sector);
     engine.enemyBaseAlive = false;
     engine._enemyBaseCell = null;
     engine.enemyBaseMaxHp = engine.activeMapRules.enemyBaseMaxHp || 48;

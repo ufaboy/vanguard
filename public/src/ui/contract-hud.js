@@ -45,31 +45,6 @@ export function renderContractHud(hud) {
   ) {
     const sv = hud.survival;
     setHidden(hudEl, false);
-    const baseMaxHp = Math.max(1, hud.baseMaxHp || 120);
-    const baseHp = Math.max(0, hud.baseHp ?? baseMaxHp);
-    const basePct = Math.max(0, Math.min(100, Math.round((baseHp / baseMaxHp) * 100)));
-    const baseBarColor =
-      basePct > 60 ? 'bg-emerald-400' : basePct > 30 ? 'bg-amber-400' : 'bg-red-500';
-    const baseTextColor =
-      basePct > 60 ? 'text-emerald-300' : basePct > 30 ? 'text-amber-300' : 'text-red-300';
-    const repairBadge =
-      hud.baseAlive !== false && hud.baseAutoRepairRate > 0 && baseHp < baseMaxHp
-        ? ` <span class="text-emerald-400 text-[10px]">+${hud.baseAutoRepairRate}/s</span>`
-        : '';
-
-    const hqBarHtml = `
-      <div class="px-3 py-1.5 rounded border ${
-        basePct <= 30 ? 'border-red-500/90 bg-red-950/90' : 'border-slate-700 bg-slate-900/95'
-      } font-mono text-xs">
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-200">🔧 ${t('FIELD GARAGE')}</span>
-          <span class="text-[11px] font-bold tabular-nums ${baseTextColor}">${baseHp} / ${baseMaxHp} HP${repairBadge}</span>
-        </div>
-        <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
-          <div class="h-full ${baseBarColor}" style="width:${basePct}%"></div>
-        </div>
-      </div>
-    `;
 
     const phaseBadge =
       sv.phase === 'intermission'
@@ -117,8 +92,7 @@ export function renderContractHud(hud) {
       hudEl,
       `
         <div class="hud-card hud-objectives-card">
-          ${hqBarHtml}
-          <div class="mt-1.5">${phaseBadge}</div>
+          <div>${phaseBadge}</div>
           <div class="mt-1.5">${statsBadge}</div>
         </div>
       `

@@ -174,6 +174,9 @@ export function canUpgradeHqNode({
   if (!spec) {
     return { ok: false, reasonCode: 'UNKNOWN', reason: t('Unknown HQ node'), cost: null, nextLevel: null };
   }
+  if (profileMode === 'survival' && nodeId === 'HQ_FORTIFICATION') {
+    return { ok: false, reasonCode: 'UNAVAILABLE', reason: t('HQ is invulnerable in Survival'), cost: null, nextLevel: null };
+  }
   const level = getHqNodeLevel(hqTree, nodeId);
   if (level >= HQ_TREE_MAX_LEVEL) {
     return { ok: false, reasonCode: 'MAX', reason: t('Maximum level reached'), cost: null, nextLevel: null };

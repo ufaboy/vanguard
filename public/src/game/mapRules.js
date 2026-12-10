@@ -167,8 +167,9 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     spawnSectorBossOnClear: false,
     hasEnemyFortifiedBase: false,
     enemyBaseMaxHp: 0,
+    baseInvulnerable: true,
     description:
-      N_('Endless holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 70s from every side with Sector Bosses starting from Wave 14; the field garage in the city centre repairs and rearms you, and losing it only takes repairs offline.'),
+      N_('Endless holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 70s from every side with Sector Bosses starting from Wave 14; the invulnerable field garage in the city centre repairs and rearms you.'),
     objectiveBanner:
       'OBJECTIVE: SURVIVE ENDLESS ARMORED WAVES FROM EVERY SIDE',
     victoryBanner:
@@ -270,6 +271,11 @@ export function resolveMapRules(rawMapOrMode = {}) {
     // Staged maps (the showcase reel) never end: the scenario decides when a scene is over.
     disableVictory: Boolean(rawRules.disableVictory),
     disableDefeat: Boolean(rawRules.disableDefeat),
+    baseInvulnerable: Boolean(
+      rawRules.baseInvulnerable ??
+        rawMapOrMode.baseInvulnerable ??
+        baseConfig.baseInvulnerable
+    ),
   });
 }
 

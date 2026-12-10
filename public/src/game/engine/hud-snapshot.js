@@ -16,7 +16,7 @@ import {
   applyRadarJamming,
   isPointWithinJammerRadius,
 } from '../../sim/jammer.js';
-import { SURVIVAL_CONFIG, buildSurvivalHudSnapshot } from '../../sim/survival.js';
+import { buildSurvivalHudSnapshot } from '../../sim/survival.js';
 import { getRankProgress } from '../../sim/medals.js';
 import { N_ } from '../../i18n/index.js';
 import { isActiveAirStrikeMission } from './air-support-controller.js';
@@ -201,15 +201,10 @@ export function buildHudSnapshot(engine) {
     apsJammed,
     inBaseRepairZone: engine.inBaseRepairZone,
     baseAlive: engine.baseAlive,
+    baseInvulnerable: Boolean(engine.activeMapRules?.baseInvulnerable || engine.survivalState),
     baseHp: Math.ceil(engine.baseHp ?? (engine.baseAlive ? 1 : 0)),
     baseMaxHp: engine.baseMaxHp || 1,
-    baseAutoRepairRate:
-      engine.survivalState &&
-      engine.baseAlive &&
-      (engine.baseMaxHp || 1) > 1 &&
-      (engine.baseHp ?? 0) < (engine.baseMaxHp || 1)
-        ? SURVIVAL_CONFIG.HQ_AUTO_REPAIR_RATE
-        : 0,
+    baseAutoRepairRate: 0,
     gameMode: engine.activeMapRules?.gameMode || sector.gameMode || 'extermination',
     difficulty: engine.activeMissionDifficulty || engine.difficulty || 'normal',
     mapModeName: engine.activeMapRules?.name || N_('Total Extermination'),

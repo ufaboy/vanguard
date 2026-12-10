@@ -193,10 +193,13 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const radarRangeAfter = radarAfterSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
   const throughCoverBefore = radarBeforeSpec?.throughObstacleCells || 0;
   const throughCoverAfter = radarAfterSpec?.throughObstacleCells || 0;
-  const hqTotalLevels = HQ_TREE_NODES.reduce((sum, n) => sum + getHqNodeLevel(hqTree, n.id), 0);
-  const hqMaxLevels = HQ_TREE_NODES.length * HQ_TREE_MAX_LEVEL;
   const profileMode = hud.profileMode || 'campaign';
   const playerRankId = hud.playerRankId || 'recruit';
+  const visibleHqNodes = profileMode === 'survival'
+    ? HQ_TREE_NODES.filter(n => n.id !== 'HQ_FORTIFICATION')
+    : HQ_TREE_NODES;
+  const hqTotalLevels = visibleHqNodes.reduce((sum, n) => sum + getHqNodeLevel(hqTree, n.id), 0);
+  const hqMaxLevels = visibleHqNodes.length * HQ_TREE_MAX_LEVEL;
 
   const supplyMeta = {
     cannon: { role: N_('AMMO'), desc: N_('Main cannon AP ammunition') },
@@ -508,7 +511,8 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       </div>
       <div class="garage-hq-branches">
         ${HQ_TREE_BRANCHES.map(branch => {
-          const nodes = HQ_TREE_NODES.filter(n => n.branch === branch.id);
+          const nodes = visibleHqNodes.filter(n => n.branch === branch.id);
+          if (!nodes.length) return '';
           const branchLvl = nodes.reduce((sum, n) => sum + getHqNodeLevel(hqTree, n.id), 0);
           const branchMax = nodes.length * HQ_TREE_MAX_LEVEL;
           return `
