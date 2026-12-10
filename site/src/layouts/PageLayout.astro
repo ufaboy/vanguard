@@ -25,6 +25,7 @@ interface Props {
   imageAlt?: string;
   imageSize?: boolean;
   ogLocale?: boolean;
+  rawMeta?: boolean;
   jsonLd?: object[];
   bodyPage?: string;
   contentClass?: string;
@@ -33,9 +34,10 @@ interface Props {
 const {
   locale, slug, title, description, ogTitle = title, ogDescription = description, ogType = 'website', twitterTitle = ogTitle,
   twitterDescription = ogDescription, image = 'https://battletank.online/images/og-battle-v3.jpg', imageAlt,
-  imageSize = false, ogLocale = false, jsonLd = [], bodyPage, contentClass = 'menu-content', script,
+  imageSize = false, ogLocale = false, rawMeta = false, jsonLd = [], bodyPage, contentClass = 'menu-content', script,
 } = Astro.props;
 const t = useTranslations(locale);
+const m = (text) => (rawMeta ? text : t(text));
 const url = pageUrl(slug, locale);
 const alternates = isLocalized(slug);
 const importMap = {
@@ -44,15 +46,15 @@ const importMap = {
     'three/addons/': assetHref('vendor/three/examples/jsm/', locale, slug),
   },
 };
-const ldBlocks = jsonLd.map((block) => JSON.stringify(localizeJsonLd(block, locale), null, 2));
+const ldBlocks = jsonLd.map((block) => JSON.stringify(rawMeta ? block : localizeJsonLd(block, locale), null, 2));
 ---
 <!doctype html>
 <html lang={HTML_LANG[locale] ?? locale}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{t(title)}</title>
-    <meta name="description" content={t(description)} />
+    <title>{m(title)}</title>
+    <meta name="description" content={m(description)} />
     <meta name="theme-color" content="#0B1120" />
     <Analytics />
     <link rel="canonical" href={url} />
@@ -65,8 +67,8 @@ const ldBlocks = jsonLd.map((block) => JSON.stringify(localizeJsonLd(block, loca
     <link rel="apple-touch-icon" sizes="180x180" href={assetHref('images/apple-touch-icon.png', locale, slug)} />
     <link rel="manifest" href={assetHref('manifest.webmanifest', locale, slug)} />
     <meta property="og:site_name" content="BATTLE TANK" />
-    <meta property="og:title" content={t(ogTitle)} />
-    <meta property="og:description" content={t(ogDescription)} />
+    <meta property="og:title" content={m(ogTitle)} />
+    <meta property="og:description" content={m(ogDescription)} />
     <meta property="og:type" content={ogType} />
     {ogLocale && <meta property="og:locale" content={OG_LOCALES[locale]} />}
     {ogLocale && LOCALES.filter((l) => l !== locale).map((l) => <meta property="og:locale:alternate" content={OG_LOCALES[l]} />)}
@@ -74,10 +76,10 @@ const ldBlocks = jsonLd.map((block) => JSON.stringify(localizeJsonLd(block, loca
     <meta property="og:image" content={image} />
     {imageSize && <meta property="og:image:width" content="1200" />}
     {imageSize && <meta property="og:image:height" content="630" />}
-    {imageAlt && <meta property="og:image:alt" content={t(imageAlt)} />}
+    {imageAlt && <meta property="og:image:alt" content={m(imageAlt)} />}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={t(twitterTitle)} />
-    <meta name="twitter:description" content={t(twitterDescription)} />
+    <meta name="twitter:title" content={m(twitterTitle)} />
+    <meta name="twitter:description" content={m(twitterDescription)} />
     <meta name="twitter:image" content={image} />
     {ldBlocks.map((json) => <script is:inline type="application/ld+json" set:html={json} />)}
     <link rel="stylesheet" href={assetHref('src/index.css', locale, slug)} />

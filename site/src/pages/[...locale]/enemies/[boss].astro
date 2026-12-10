@@ -1,0 +1,177 @@
+---
+// Programmatic SEO dossier page for each of the 4 Sector Bosses across all localized routes.
+import PageLayout from '../../../layouts/PageLayout.astro';
+import { LOCALES, SITE, localHref, pageHref, pageUrl, useTranslations } from '../../../i18n/index.js';
+import { BOSS_SEO_PAGES } from '../../../data/seo-routes.js';
+
+export function getStaticPaths() {
+  return LOCALES.flatMap((locale) =>
+    BOSS_SEO_PAGES.map((boss) => ({
+      params: {
+        locale: locale === 'en' ? undefined : locale,
+        boss: boss.slug,
+      },
+      props: { locale, boss },
+    })),
+  );
+}
+
+const { locale, boss } = Astro.props;
+const t = useTranslations(locale);
+const h = (href) => localHref(href, locale, boss.routeSlug);
+const link = (slug) => pageHref(slug, locale, boss.routeSlug);
+
+const localizedBossName = t(boss.config.name);
+const localizedRole = t(boss.config.role);
+const localizedDescription = t(boss.config.description);
+const pageTitle = t("Boss Dossier: {name} — BATTLE TANK", { name: localizedBossName });
+const imageUrl = `${SITE}/${boss.image}`;
+
+const { stats, components } = boss;
+const armorSummary = `${stats.armorByAspect.front}% / ${stats.armorByAspect.left}% / ${stats.armorByAspect.rear}%`;
+const speedFormatted = stats.moveSpeed.toFixed(2);
+const reloadFormatted = `${stats.fireCooldown}s`;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": t("Home"), "item": pageUrl('', locale) },
+      { "@type": "ListItem", "position": 2, "name": t("Enemies & Bosses"), "item": pageUrl('enemies', locale) },
+      { "@type": "ListItem", "position": 3, "name": localizedBossName, "item": pageUrl(boss.routeSlug, locale) },
+    ],
+  },
+];
+---
+<PageLayout
+  locale={locale}
+  slug={boss.routeSlug}
+  title={pageTitle}
+  description={localizedDescription}
+  ogTitle={pageTitle}
+  ogDescription={localizedDescription}
+  twitterTitle={pageTitle}
+  twitterDescription={localizedDescription}
+  image={imageUrl}
+  imageAlt={localizedBossName}
+  ogLocale
+  rawMeta
+  jsonLd={jsonLd}
+  bodyPage="boss-dossier"
+  script="src/pages/how-to-play.js"
+>
+  <nav class="seo-breadcrumb" aria-label={t("Breadcrumb")}>
+    <a href={link('')}>{t("Home")}</a>
+    <span aria-hidden="true">/</span>
+    <a href={link('enemies')}>{t("Enemies & Bosses")}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{localizedBossName}</span>
+  </nav>
+
+  <p class="menu-kicker" style="margin-top:12px;">{t(boss.kicker)}</p>
+  <h1 class="menu-page-title" tabindex="-1">{localizedBossName}</h1>
+  <p class="menu-lead">{localizedRole}</p>
+
+  <div class="seo-two-col" style="margin-top:24px;">
+    <figure class="menu-card" style="cursor:default;padding:14px;">
+      <img
+        src={h(`./${boss.image}`)}
+        alt={localizedBossName}
+        width="640"
+        height="360"
+        style="width:100%;height:auto;border-radius:4px;display:block;"
+      />
+      <figcaption style="margin-top:10px;color:#acbcbd;font-size:13px;">{localizedRole}</figcaption>
+    </figure>
+
+    <div class="seo-stack">
+      <section class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("Combat Profile & Stats")}</span>
+        <dl class="seo-stats-list" style="margin-top:10px;">
+          <div><dt>{t("Hull Integrity (HP)")}</dt><dd>{stats.maxHP} HP</dd></div>
+          <div><dt>{t("Armor (Front / Sides / Rear)")}</dt><dd>{armorSummary}</dd></div>
+          <div><dt>{t("Total Mass")}</dt><dd>{stats.totalMass} t</dd></div>
+          <div><dt>{t("Top Speed")}</dt><dd>{speedFormatted}</dd></div>
+          <div><dt>{t("Damage / Penetration / Reload")}</dt><dd>{stats.damage} · {stats.penetration}% · {reloadFormatted}</dd></div>
+        </dl>
+      </section>
+
+      <section class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("Phase Mechanics")}</span>
+        <p style="margin-top:6px;">{t(boss.phaseSummary)}</p>
+      </section>
+
+      <section class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("How to Counter")}</span>
+        <p style="margin-top:6px;">{t(boss.counterTip)}</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="menu-card" style="cursor:default;margin-top:24px;">
+    <p>{localizedDescription}</p>
+  </div>
+
+  <h2 style="margin-top:36px;font-size:22px;font-weight:800;">{t("Component Loadout")}</h2>
+  <div class="menu-grid" style="margin-top:14px;">
+    <article class="menu-card" style="cursor:default;">
+      <span class="menu-kicker">{t("Cannon")}</span>
+      <strong>{t(components.gun.name)}</strong>
+      <p>{t(components.gun.description)}</p>
+    </article>
+    <article class="menu-card" style="cursor:default;">
+      <span class="menu-kicker">{t("Chassis")}</span>
+      <strong>{t(components.chassis.name)}</strong>
+      <p>{t(components.chassis.description)}</p>
+    </article>
+    <article class="menu-card" style="cursor:default;">
+      <span class="menu-kicker">{t("Frame")}</span>
+      <strong>{t(components.frame.name)}</strong>
+      <p>{t(components.frame.description)}</p>
+    </article>
+    <article class="menu-card" style="cursor:default;">
+      <span class="menu-kicker">{t("Engine")}</span>
+      <strong>{t(components.engine.name)}</strong>
+      <p>{t(components.engine.description)}</p>
+    </article>
+    <article class="menu-card" style="cursor:default;">
+      <span class="menu-kicker">{t("Armor")}</span>
+      <strong>{t(components.armor.name)}</strong>
+      <p>{t(components.armor.description)}</p>
+    </article>
+    {components.modules.length > 0 && (
+      <article class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("Optional Modules")}</span>
+        {components.modules.map((mod) => (
+          <div style="margin-top:6px;">
+            <strong>{t(mod.name)}</strong>
+            <p>{t(mod.description)}</p>
+          </div>
+        ))}
+      </article>
+    )}
+  </div>
+
+  <h2 style="margin-top:36px;font-size:22px;font-weight:800;">{t("Campaign Appearances")}</h2>
+  <div class="menu-grid" style="margin-top:14px;">
+    {boss.appearances.map((m) => (
+      <article class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t(m.chapterName)} · {t(m.difficulty)}</span>
+        <strong>{m.padded}. {t(m.name)}</strong>
+        <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;">
+          <a class="menu-primary" href={h(`./campaign?mission=${m.id}`)}>{t("Play Mission {n} →", { n: m.padded })}</a>
+          <a class="menu-secondary" href={link(m.routeSlug)}>{t("View Mission Briefing →")}</a>
+        </div>
+      </article>
+    ))}
+  </div>
+
+  <h2 style="margin-top:36px;font-size:22px;font-weight:800;">{t("Other Sector Bosses")}</h2>
+  <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;">
+    {BOSS_SEO_PAGES.filter((other) => other.slug !== boss.slug).map((other) => (
+      <a class="menu-secondary" href={link(other.routeSlug)}>{t(other.shortName)}</a>
+    ))}
+    <a class="menu-secondary" href={link('enemies')}>{t("Back to Enemy & Boss Guide")}</a>
+  </div>
+</PageLayout>

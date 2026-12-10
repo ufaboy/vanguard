@@ -57,10 +57,20 @@ function lastCommitDate(relPaths) {
  */
 function sitemapUrlToFiles(loc) {
   const parts = new URL(loc).pathname.split('/').filter(Boolean);
-  const locale = parts[0] && fs.existsSync(path.join('i18n', 'pages', `${parts[0]}.mjs`)) ? parts.shift() : null;
+  const maybeLocale = parts[0] === 'pt-br' ? 'pt-BR' : parts[0];
+  const locale = maybeLocale && fs.existsSync(path.join('i18n', 'pages', `${maybeLocale}.mjs`)) ? maybeLocale : null;
+  if (locale) parts.shift();
   const slug = parts.join('/') || 'index';
-  const page = `site/src/pages/[...locale]/${slug}.astro`;
-  if (!fs.existsSync(page)) return [`public/${slug}.html`];
+  let page = `site/src/pages/[...locale]/${slug}.astro`;
+  if (!fs.existsSync(page)) {
+    if (parts[0] === 'campaign' && parts.length === 2) {
+      page = 'site/src/pages/[...locale]/campaign/[mission].astro';
+    } else if (parts[0] === 'enemies' && parts.length === 2) {
+      page = 'site/src/pages/[...locale]/enemies/[boss].astro';
+    } else {
+      return [`public/${slug}.html`];
+    }
+  }
   return locale ? [page, `i18n/pages/${locale}`, `i18n/pages/${locale}.mjs`] : [page];
 }
 

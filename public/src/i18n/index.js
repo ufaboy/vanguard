@@ -12,10 +12,11 @@
  */
 
 const DEFAULT_LOCALE = 'en';
-export const SUPPORTED_LOCALES = Object.freeze(['en', 'es', 'pt-BR', 'de', 'fr', 'ja', 'ko']);
-export const LOCALE_NAMES = Object.freeze({ en: 'English', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français', ja: '日本語', ko: '한국어' });
+export const SUPPORTED_LOCALES = Object.freeze(['en', 'es', 'pt-BR', 'de', 'fr', 'ja', 'ko', 'pl']);
+export const LOCALE_NAMES = Object.freeze({ en: 'English', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français', ja: '日本語', ko: '한국어', pl: 'Polski' });
 
 const LOCALE_STORAGE_KEY = 'battle_tank_locale';
+const LOCALE_EXPLICIT_KEY = 'battle_tank_locale_explicit';
 const LOADERS = {
   es: () => import('./locales/es.js'),
   'pt-BR': () => import('./locales/pt-BR.js'),
@@ -23,8 +24,9 @@ const LOADERS = {
   fr: () => import('./locales/fr.js'),
   ja: () => import('./locales/ja.js'),
   ko: () => import('./locales/ko.js'),
+  pl: () => import('./locales/pl.js'),
 };
-const NUMBER_LOCALE_TAGS = { en: 'en-US', es: 'es-ES', 'pt-BR': 'pt-BR', de: 'de-DE', fr: 'fr-FR', ja: 'ja-JP', ko: 'ko-KR' };
+const NUMBER_LOCALE_TAGS = { en: 'en-US', es: 'es-ES', 'pt-BR': 'pt-BR', de: 'de-DE', fr: 'fr-FR', ja: 'ja-JP', ko: 'ko-KR', pl: 'pl-PL' };
 
 let currentLocale = DEFAULT_LOCALE;
 let messages = null;
@@ -50,14 +52,32 @@ function getStoredLocale() {
   }
 }
 
+export function detectBrowserLocale() {
+  const languages = typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : [];
+  for (const lang of languages) {
+    const match = normalize(lang);
+    if (match) return match;
+  }
+  return null;
+}
+
 /** Saves the player's language choice for pages that follow the preference (the battlefield). */
-export function storeLocale(code) {
+export function storeLocale(code, { explicit = true } = {}) {
   const locale = normalize(code);
   if (!locale) return;
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    if (explicit) localStorage.setItem(LOCALE_EXPLICIT_KEY, '1');
   } catch {
     // ignore storage errors
+  }
+}
+
+export function hasExplicitLocaleChoice() {
+  try {
+    return localStorage.getItem(LOCALE_EXPLICIT_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -66,11 +86,9 @@ function resolveLocale() {
   const root = document.documentElement;
   const fromQuery = normalize(new URLSearchParams(location.search).get('lang'));
   if (root?.dataset?.locale !== 'auto') {
-    // Static page: its language is fixed by the HTML. A page that exists in several languages
-    // (it lists hreflang alternates) remembers the visited language for the battlefield.
-    const pageLocale = normalize(root?.lang) || DEFAULT_LOCALE;
-    if (document.querySelector('link[rel="alternate"][hreflang]')) storeLocale(pageLocale);
-    return pageLocale;
+    // Static page: its language is fixed by the HTML; do not overwrite the user's saved preference
+    // so battlefield.html can still auto-detect browser language when no explicit choice was made.
+    return normalize(root?.lang) || DEFAULT_LOCALE;
   }
   if (fromQuery) {
     storeLocale(fromQuery);
@@ -78,12 +96,7 @@ function resolveLocale() {
   }
   const stored = getStoredLocale();
   if (stored) return stored;
-  const languages = typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : [];
-  for (const lang of languages) {
-    const match = normalize(lang);
-    if (match) return match;
-  }
-  return DEFAULT_LOCALE;
+  return detectBrowserLocale() || DEFAULT_LOCALE;
 }
 
 async function initLocale() {

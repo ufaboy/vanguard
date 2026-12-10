@@ -11,23 +11,55 @@ import de from '../../../i18n/pages/de.mjs';
 import fr from '../../../i18n/pages/fr.mjs';
 import ja from '../../../i18n/pages/ja.mjs';
 import ko from '../../../i18n/pages/ko.mjs';
+import pl from '../../../i18n/pages/pl.mjs';
+import esGame from '../../../public/src/i18n/locales/es.js';
+import ptBrGame from '../../../public/src/i18n/locales/pt-BR.js';
+import deGame from '../../../public/src/i18n/locales/de.js';
+import frGame from '../../../public/src/i18n/locales/fr.js';
+import jaGame from '../../../public/src/i18n/locales/ja.js';
+import koGame from '../../../public/src/i18n/locales/ko.js';
+import plGame from '../../../public/src/i18n/locales/pl.js';
+import { ALL_LOCALIZED_SLUGS } from '../data/seo-routes.js';
 
 export const SITE = 'https://battletank.online';
 export const DEFAULT_LOCALE = 'en';
-export const LOCALES = ['en', 'es', 'pt-br', 'de', 'fr', 'ja', 'ko'];
-export const HTML_LANG = { en: 'en', es: 'es', 'pt-br': 'pt-BR', de: 'de', fr: 'fr', ja: 'ja', ko: 'ko' };
-export const LANGUAGE_NAMES = { en: 'English', es: 'Español', 'pt-br': 'Português (Brasil)', de: 'Deutsch', fr: 'Français', ja: '日本語', ko: '한국어' };
-export const OG_LOCALES = { en: 'en_US', es: 'es_ES', 'pt-br': 'pt_BR', de: 'de_DE', fr: 'fr_FR', ja: 'ja_JP', ko: 'ko_KR' };
-const DICTIONARIES = { es, 'pt-br': ptBr, de, fr, ja, ko };
+export const LOCALES = ['en', 'es', 'pt-br', 'de', 'fr', 'ja', 'ko', 'pl'];
+export const HTML_LANG = { en: 'en', es: 'es', 'pt-br': 'pt-BR', de: 'de', fr: 'fr', ja: 'ja', ko: 'ko', pl: 'pl' };
+export const LANGUAGE_NAMES = {
+  en: 'English',
+  es: 'Español',
+  'pt-br': 'Português (Brasil)',
+  de: 'Deutsch',
+  fr: 'Français',
+  ja: '日本語',
+  ko: '한국어',
+  pl: 'Polski',
+};
+export const OG_LOCALES = {
+  en: 'en_US',
+  es: 'es_ES',
+  'pt-br': 'pt_BR',
+  de: 'de_DE',
+  fr: 'fr_FR',
+  ja: 'ja_JP',
+  ko: 'ko_KR',
+  pl: 'pl_PL',
+};
+const DICTIONARIES = {
+  es: { ...esGame, ...es },
+  'pt-br': { ...ptBrGame, ...ptBr },
+  de: { ...deGame, ...de },
+  fr: { ...frGame, ...fr },
+  ja: { ...jaGame, ...ja },
+  ko: { ...koGame, ...ko },
+  pl: { ...plGame, ...pl },
+};
 
 /**
  * Pages built in every locale (`''` is the home page); every other page is English only.
  * Translated twins live under `/<locale>/` and carry hreflang alternates and a language menu.
  */
-export const LOCALIZED_SLUGS = Object.freeze([
-  '', 'enemies', 'campaign', 'campaign/walkthrough', 'survival', 'contracts', 'how-to-play', 'arsenal',
-  'destructible-terrain', 'games-like-battle-city', 'tech', 'about', 'privacy-policy', 'terms', 'contact',
-]);
+export const LOCALIZED_SLUGS = ALL_LOCALIZED_SLUGS;
 const TWINS = new Set(LOCALIZED_SLUGS);
 
 /** True when page `slug` has translated twins. */
@@ -50,18 +82,25 @@ const decode = (text) =>
     return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
   });
 
+function interpolate(template, params) {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name) =>
+    Object.hasOwn(params, name) ? String(params[name]) : match,
+  );
+}
+
 /**
- * Returns `t(englishText)` for `locale`. The key may be plain text or HTML text with entities (the
- * dictionary format); internal whitespace is collapsed. Output is plain text (Astro escapes it).
+ * Returns `t(englishText, params)` for `locale`. The key may be plain text or HTML text with entities
+ * (the dictionary format); internal whitespace is collapsed. Output is plain text (Astro escapes it).
  */
 export function useTranslations(locale) {
   const dict = DICTIONARIES[locale];
-  return (text) => {
+  return (text, params = null) => {
     const key = normalize(text);
-    if (!dict || !/\p{L}{2,}/u.test(key)) return decode(key);
+    if (!dict || !/\p{L}{2,}/u.test(key)) return interpolate(decode(key), params);
     const value = dict[key] ?? dict[encode(key)];
     if (value === undefined) throw new Error(`[i18n:${locale}] missing translation: ${JSON.stringify(key)}`);
-    return decode(value);
+    return interpolate(decode(value), params);
   };
 }
 

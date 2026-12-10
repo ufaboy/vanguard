@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.0",
+    "version": "5.7.0",
+    "label": "v5.7.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-10",
+    "tag": "SEO & LOCALIZATION",
+    "title": "Mission & Boss SEO Pages, Auto-Sitemap & Polish (pl)",
+    "paragraphs": [
+      "Added dedicated localized pages for all 38 Campaign missions (<code>/campaign/&lt;slug&gt;</code>) and all 4 Sector Bosses (<code>/enemies/mammoth</code>, <code>hydra</code>, <code>inferno</code>, <code>titan</code>) with live stats, component loadouts, enemy rosters, and cross-links from <code>/campaign</code>, <code>/campaign/walkthrough</code>, and <code>/enemies</code>.",
+      "Replaced the static <code>sitemap.xml</code> with build-time generation (<code>457</code> URLs with <code>hreflang</code> alternates and git-derived <code>lastmod</code> dates), removed <code>Placeholder Mission</code> stubs from the Campaign page, and added descriptive <code>alt</code> text on Contract cards.",
+      "Added full Polish (<code>pl</code>) localization across the battlefield UI and all static pages under <code>/pl/</code>, plus a non-intrusive browser-language suggestion banner on static pages that preserves automatic browser-language detection for the battlefield."
+    ]
+  },
+  {
     "id": "v5.6.3",
     "version": "5.6.3",
     "label": "v5.6.3",
