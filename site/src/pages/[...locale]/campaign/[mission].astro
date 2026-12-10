@@ -1,0 +1,162 @@
+---
+// Programmatic SEO page for each of the 38 Campaign missions across all localized routes.
+import PageLayout from '../../../layouts/PageLayout.astro';
+import { LOCALES, SITE, localHref, pageHref, pageUrl, useTranslations } from '../../../i18n/index.js';
+import { CAMPAIGN_SEO_MISSIONS } from '../../../data/seo-routes.js';
+
+export function getStaticPaths() {
+  return LOCALES.flatMap((locale) =>
+    CAMPAIGN_SEO_MISSIONS.map((mission) => ({
+      params: {
+        locale: locale === 'en' ? undefined : locale,
+        mission: mission.slug,
+      },
+      props: { locale, mission },
+    })),
+  );
+}
+
+const { locale, mission } = Astro.props;
+const t = useTranslations(locale);
+const h = (href) => localHref(href, locale, mission.routeSlug);
+const link = (slug) => pageHref(slug, locale, mission.routeSlug);
+
+const localizedName = t(mission.name);
+const localizedRegion = t(mission.chapter.name);
+const localizedObjective = t(mission.objective);
+const localizedMode = t(mission.gameModeLabel);
+const localizedDifficulty = t(mission.difficulty);
+
+const pageTitle = t("Mission {n}: {name} — BATTLE TANK", { n: mission.padded, name: localizedName });
+const pageDescription = `${localizedRegion} · ${localizedMode} · ${localizedObjective}`;
+const imageUrl = `${SITE}/${mission.image}`;
+const imageAlt = `${localizedName} — ${t("Reconnaissance map")}`;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": t("Home"), "item": pageUrl('', locale) },
+      { "@type": "ListItem", "position": 2, "name": t("Campaign"), "item": pageUrl('campaign', locale) },
+      { "@type": "ListItem", "position": 3, "name": `${mission.padded}. ${localizedName}`, "item": pageUrl(mission.routeSlug, locale) },
+    ],
+  },
+];
+---
+<PageLayout
+  locale={locale}
+  slug={mission.routeSlug}
+  title={pageTitle}
+  description={pageDescription}
+  ogTitle={pageTitle}
+  ogDescription={pageDescription}
+  twitterTitle={pageTitle}
+  twitterDescription={pageDescription}
+  image={imageUrl}
+  imageAlt={imageAlt}
+  ogLocale
+  rawMeta
+  jsonLd={jsonLd}
+  bodyPage="mission-briefing"
+  script="src/pages/how-to-play.js"
+>
+  <nav class="seo-breadcrumb" aria-label={t("Breadcrumb")}>
+    <a href={link('')}>{t("Home")}</a>
+    <span aria-hidden="true">/</span>
+    <a href={link('campaign')}>{t("Campaign")}</a>
+    <span aria-hidden="true">/</span>
+    <span>{localizedRegion}</span>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{t("Mission {n}", { n: mission.padded })}</span>
+  </nav>
+
+  <p class="menu-kicker" style="margin-top:12px;">{t("Sector {n} // {region}", { n: mission.padded, region: localizedRegion })}</p>
+  <h1 class="menu-page-title" tabindex="-1">{mission.padded}. {localizedName}</h1>
+  <p class="menu-lead">{localizedObjective}</p>
+
+  <div class="seo-meta-badges">
+    <span class="seo-badge">{t("Game Mode")}: <strong>{localizedMode}</strong></span>
+    <span class="seo-badge">{t("Difficulty")}: <strong>{localizedDifficulty}</strong></span>
+    <span class="seo-badge">{t("Enemy Count")}: <strong>{mission.totalEnemies}</strong></span>
+  </div>
+
+  <div class="menu-actions" style="margin-top:20px;gap:12px;flex-wrap:wrap;">
+    <a class="menu-primary" href={h(`./campaign?mission=${mission.id}`)}>{t("Play Mission {n} →", { n: mission.padded })}</a>
+    <a class="menu-secondary" href={link('campaign/walkthrough')}>{t("All 38 Missions (Walkthrough)")}</a>
+    <a class="menu-secondary" href={link('campaign')}>{t("Back to Campaign Map")}</a>
+  </div>
+
+  <div class="seo-two-col" style="margin-top:28px;">
+    <figure class="menu-card" style="cursor:default;padding:14px;">
+      <img
+        src={h(`./${mission.image}`)}
+        alt={imageAlt}
+        width="600"
+        height="600"
+        style="width:100%;height:auto;border-radius:4px;display:block;"
+      />
+      <figcaption style="margin-top:10px;color:#acbcbd;font-size:13px;">{t("Reconnaissance map")} — {localizedName}</figcaption>
+    </figure>
+
+    <div class="seo-stack">
+      <section class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("Mission Objective")}</span>
+        <p style="margin-top:6px;">{localizedObjective}</p>
+      </section>
+
+      <section class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("Commander Briefing")}</span>
+        <p style="margin-top:6px;">{t(mission.briefing)}</p>
+      </section>
+
+      <section class="menu-card" style="cursor:default;">
+        <span class="menu-kicker">{t("Field Recon & Situation")}</span>
+        <p style="margin-top:6px;">{t(mission.layout)}</p>
+      </section>
+    </div>
+  </div>
+
+  <h2 style="margin-top:36px;font-size:22px;font-weight:800;">{t("Enemy Roster")}</h2>
+  <div class="campaign-roster-chips" style="margin-top:14px;">
+    {mission.roster.map((enemy) => (
+      <a
+        class="campaign-roster-chip"
+        href={enemy.bossSlug ? link(`enemies/${enemy.bossSlug}`) : `${link('enemies')}#${enemy.anchor}`}
+      >
+        <span class="campaign-roster-name">{t(enemy.displayName)}</span>
+        <span class="campaign-roster-count">×{enemy.count}</span>
+      </a>
+    ))}
+  </div>
+
+  <h2 style="margin-top:36px;font-size:22px;font-weight:800;">{t("More Missions in {region}", { region: localizedRegion })}</h2>
+  <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;">
+    {mission.chapterMissions.map((other) => (
+      <a
+        class={other.id === mission.id ? 'menu-primary' : 'menu-secondary'}
+        href={link(other.routeSlug)}
+        aria-current={other.id === mission.id ? 'page' : undefined}
+      >
+        {other.padded}. {t(other.name)}
+      </a>
+    ))}
+  </div>
+
+  <nav class="seo-prev-next" aria-label={t("Mission navigation")}>
+    <div>
+      {mission.prev && (
+        <a class="menu-secondary" href={link(mission.prev.routeSlug)}>
+          ← {t("Previous Mission")}: {mission.prev.padded}. {t(mission.prev.name)}
+        </a>
+      )}
+    </div>
+    <div>
+      {mission.next && (
+        <a class="menu-secondary" href={link(mission.next.routeSlug)}>
+          {t("Next Mission")}: {mission.next.padded}. {t(mission.next.name)} →
+        </a>
+      )}
+    </div>
+  </nav>
+</PageLayout>

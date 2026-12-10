@@ -144,7 +144,7 @@ const jsonLd = [
 
       <div class="ct-board">
         <a class="ct-card is-featured" href={h("./battlefield?mission=contract-last-cargo")} data-contract-card="contract-last-cargo">
-          <img class="ct-card-art" src={h(`./${HERO}`)} alt="" loading="lazy" width="1920" height="1080">
+          <img class="ct-card-art" src={h(`./${HERO}`)} alt={t("Last Cargo")} loading="lazy" width="1920" height="1080">
           <div class="ct-card-body">
             <p class="ct-card-code">{t("Contract 01 · Hamburg")} <span class="ct-card-tag" data-contract-tag>{t("Recon &amp; tow raid")}</span></p>
             <h3>{t("Last Cargo")}</h3>
@@ -163,7 +163,7 @@ const jsonLd = [
       <div class="ct-ops">
         {operations.map((op) => (
           <a class="ct-card is-op" href={h(`./battlefield?mission=${op.id}`)} data-contract-card={op.id}>
-            <img class="ct-card-art" src={h(`./images/${op.thumb}`)} alt="" loading="lazy" width="640" height="360">
+            <img class="ct-card-art" src={h(`./images/${op.thumb}`)} alt={t(op.title)} loading="lazy" width="640" height="360">
             <div class="ct-card-body">
               <p class="ct-card-code">{t(op.code)} <span class="ct-card-tag" data-contract-tag>{t("Operation")}</span></p>
               <h3>{t(op.title)}</h3>

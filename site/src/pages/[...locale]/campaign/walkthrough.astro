@@ -1,12 +1,14 @@
 ---
 // Static page: English source text; translations come from i18n/pages/<locale>.mjs.
 import PageLayout from '../../../layouts/PageLayout.astro';
-import { localHref, localeStaticPaths, useTranslations } from '../../../i18n/index.js';
+import { localHref, localeStaticPaths, pageHref, useTranslations } from '../../../i18n/index.js';
+import { getMissionById } from '../../../data/seo-routes.js';
 
 export const getStaticPaths = () => localeStaticPaths("campaign/walkthrough");
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const h = (href) => localHref(href, locale, 'campaign/walkthrough');
+const briefingHref = (id) => pageHref(getMissionById(id).routeSlug, locale, 'campaign/walkthrough');
 
 const jsonLd = [
   {
@@ -118,31 +120,31 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 01 // EXTERMINATION // URBAN")}</span>
       <strong>{t("01. Rome: Forum & Colosseum")}</strong>
       <p>{t("Consortium strike teams hold the ruins around the Colosseum, Arch of Constantine, and Via dei Fori Imperiali to cover the stolen convoy's escape north. Use stone colonnades to break crossfire lanes, eliminate all enemy units, and restore satellite tracking.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-01")}>{t("Play Mission 01 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-01")}>{t("Play Mission 01 →")}</a><a class="menu-secondary" href={briefingHref("campaign-01")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 02 // BASE DEFENSE // ALPINE")}</span>
       <strong>{t("02. Apennine Gorge")}</strong>
       <p>{t("VANGUARD's forward workshop sits exposed at the only heavy crossing over the Apennines as Kranz's rearguard wheels back to crush it. Defend the field HQ across the stone bridge and downstream ford, using retaining-wall breaches to rotate between flanks.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-02")}>{t("Play Mission 02 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-02")}>{t("Play Mission 02 →")}</a><a class="menu-secondary" href={briefingHref("campaign-02")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 03 // STRONGHOLD ASSAULT // INDUSTRIAL")}</span>
       <strong>{t("03. Milan Industrial")}</strong>
       <p>{t("Phantom convoy beacons are flooding Northern Italy from Milan's factory belt beside the Naviglio canal. Punch through the sawtooth-roof workshops and rail sidings to destroy the central relay hub and expose the real route toward Lake Garda.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-03")}>{t("Play Mission 03 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-03")}>{t("Play Mission 03 →")}</a><a class="menu-secondary" href={briefingHref("campaign-03")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 04 // EXTERMINATION // COAST")}</span>
       <strong>{t("04. Lake Garda & Verona")}</strong>
       <p>{t("Lake Garda seals one flank while cypress bends and Verona's ancient walls hide ambushers guarding the Adige valley climb. Wipe out every Consortium escort unit along the narrow lakeside highway before their heavy transporters reach the mountains.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-04")}>{t("Play Mission 04 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-04")}>{t("Play Mission 04 →")}</a><a class="menu-secondary" href={briefingHref("campaign-04")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 05 // STRONGHOLD ASSAULT // ALPINE")}</span>
       <strong>{t("05. Dolomites Pass")}</strong>
       <p>{t("Demolitions have sealed every side trail, leaving a single icy switchback beneath a concrete Consortium fortress. Watch your traction on snow and ice, fight up the hairpin turns, and shatter the pass fortress HQ to cross into the Alps.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-05")}>{t("Play Mission 05 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-05")}>{t("Play Mission 05 →")}</a><a class="menu-secondary" href={briefingHref("campaign-05")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
@@ -159,31 +161,31 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 06 // STRONGHOLD ASSAULT // FOREST")}</span>
       <strong>{t("06. Füssen & Neuschwanstein")}</strong>
       <p>{t("The Consortium has turned Neuschwanstein into a regional command core overlooking Lake Alpsee and the Pöllat gorge bridge. Push through the pine forest, cross the narrow gorge, and destroy the castle HQ to recover Innsbruck rail schedules.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-06")}>{t("Play Mission 06 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-06")}>{t("Play Mission 06 →")}</a><a class="menu-secondary" href={briefingHref("campaign-06")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 07 // STRONGHOLD ASSAULT // ALPINE")}</span>
       <strong>{t("07. Innsbruck Rail Tunnel")}</strong>
       <p>{t("Stolen guidance and crypto modules are being loaded onto sealed trains at the Brenner tunnel portals by the River Inn. Fight through snowy rail sidings and capture the tunnel-mouth loading terminal before the cargo disappears underground.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-07")}>{t("Play Mission 07 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-07")}>{t("Play Mission 07 →")}</a><a class="menu-secondary" href={briefingHref("campaign-07")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 08 // BASE DEFENSE // URBAN")}</span>
       <strong>{t("08. Hohensalzburg Fortress")}</strong>
       <p>{t("VANGUARD holds Salzburg's Old Town along the Salzach River while the Consortium garrison charges down from Hohensalzburg Fortress to cut the bridges. Lock down the narrow river crossings and hold the HQ against every wave.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-08")}>{t("Play Mission 08 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-08")}>{t("Play Mission 08 →")}</a><a class="menu-secondary" href={briefingHref("campaign-08")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 09 // EXTERMINATION // FOREST")}</span>
       <strong>{t("09. Wachau: Danube Valley")}</strong>
       <p>{t("Mobile Consortium patrols lurk among forested ridges and terraced vineyards beneath the cliffside abbey along the Danube. Clear every patrol tank from the river corridor so VANGUARD can strike Vienna before Kranz shifts direction.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-09")}>{t("Play Mission 09 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-09")}>{t("Play Mission 09 →")}</a><a class="menu-secondary" href={briefingHref("campaign-09")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 10 // EXTERMINATION // CAPITAL")}</span>
       <strong>{t("10. Vienna: Hofburg")}</strong>
       <p>{t("Kranz's guard blocks the Ringstrasse and Heldenplatz outside the Hofburg while the main convoy unexpectedly turns north toward Bohemia instead of west. Break the Vienna blockade across long boulevard sightlines to keep on the northern trail.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-10")}>{t("Play Mission 10 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-10")}>{t("Play Mission 10 →")}</a><a class="menu-secondary" href={briefingHref("campaign-10")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
@@ -200,31 +202,31 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 11 // EXTERMINATION // FOREST")}</span>
       <strong>{t("11. Moravian Karst")}</strong>
       <p>{t("Impassable sinkholes and the 138-meter Macocha Abyss split the forested limestone plateau into narrow ravine lanes. Flush Consortium decryption teams out of their cave-mouth bunkers to uncover their Bohemian archive.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-11")}>{t("Play Mission 11 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-11")}>{t("Play Mission 11 →")}</a><a class="menu-secondary" href={briefingHref("campaign-11")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 12 // STRONGHOLD ASSAULT // FOREST")}</span>
       <strong>{t("12. Konopiště Castle")}</strong>
       <p>{t("Ponds, deer-park woods, and narrow castle gates channel your assault into kill zones at Konopiště. Breach the perimeter and destroy the archive HQ to seize Project Titan schematics and learn the Sector Boss codenames.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-12")}>{t("Play Mission 12 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-12")}>{t("Play Mission 12 →")}</a><a class="menu-secondary" href={briefingHref("campaign-12")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 13 // EXTERMINATION // URBAN")}</span>
       <strong>{t("13. Prague: Charles Bridge")}</strong>
       <p>{t("Consortium rearguards barricade Charles Bridge and the Vltava embankments to buy 24 hours for their Elbe defenses. Avoid head-on bottlenecks on the stone spans, clear the riverfront quarters, and open the road to Saxony.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-13")}>{t("Play Mission 13 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-13")}>{t("Play Mission 13 →")}</a><a class="menu-secondary" href={briefingHref("campaign-13")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 14 // BASE DEFENSE // FOREST")}</span>
       <strong>{t("14. Bohemian Forest")}</strong>
       <p>{t("In dense post-rain fog among Šumava spruces and peat bogs, Consortium jäger armor ambushes VANGUARD's forward camp from three logging roads at once. Hold an all-around perimeter and repel every wave to reach the Elbe.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-14")}>{t("Play Mission 14 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-14")}>{t("Play Mission 14 →")}</a><a class="menu-secondary" href={briefingHref("campaign-14")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 15 // EXTERMINATION + BOSS // URBAN")}</span>
       <strong>{t("15. Dresden & the Elbe")}</strong>
       <p>{t("Cross the Augustus Bridge past the Frauenkirche and Zwinger onto the open Elbe meadows where")} <strong>{t("MAMMOTH")}</strong> {t("awaits. Powered by the first Prometheus core, this dual-cannon dreadnought deploys APS, homing ATGMs, and a 50% HP phase shield with armored escorts.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-15")}>{t("Play Mission 15 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-15")}>{t("Play Mission 15 →")}</a><a class="menu-secondary" href={briefingHref("campaign-15")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
@@ -241,37 +243,37 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 16 // EXTERMINATION // CAPITAL")}</span>
       <strong>{t("16. Berlin: Brandenburg Gate")}</strong>
       <p>{t("Guards block Berlin's central axis to buy time for server wipes across the Spree. Use side streets to flank long avenue sightlines and smash the Brandenburg Gate screen.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-16")}>{t("Play Mission 16 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-16")}>{t("Play Mission 16 →")}</a><a class="menu-secondary" href={briefingHref("campaign-16")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 17 // STRONGHOLD ASSAULT // CAPITAL")}</span>
       <strong>{t("17. Berlin: Reichstag & Spree")}</strong>
       <p>{t("Cross the bridges of the Spreebogen bend near the Victory Column and storm the open lawn before the Reichstag. Destroy the German directorate HQ to pinpoint Kranz's secret East Berlin blueprint vault.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-17")}>{t("Play Mission 17 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-17")}>{t("Play Mission 17 →")}</a><a class="menu-secondary" href={briefingHref("campaign-17")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 18 // STRONGHOLD ASSAULT // INDUSTRIAL")}</span>
       <strong>{t("18. East Berlin Rail Yards")}</strong>
       <p>{t("Among rusted sidings, warehouses, and remnants of the Berlin Wall, Kranz hides backup Prometheus blueprints and Ruhr relay links. Breach the depot and destroy the fortified vault to blind Consortium logistics.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-18")}>{t("Play Mission 18 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-18")}>{t("Play Mission 18 →")}</a><a class="menu-secondary" href={briefingHref("campaign-18")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 19 // EXTERMINATION // FOREST")}</span>
       <strong>{t("19. Harz Mountains")}</strong>
       <p>{t("Consortium spotters and scouts use granite outcrops, dense spruce woods, and the narrow-gauge railway on Mount Brocken to track VANGUARD's march west. Sweep the slopes clean before approaching the Rhine.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-19")}>{t("Play Mission 19 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-19")}>{t("Play Mission 19 →")}</a><a class="menu-secondary" href={briefingHref("campaign-19")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 20 // BASE DEFENSE // URBAN")}</span>
       <strong>{t("20. Remagen Bridgehead")}</strong>
       <p>{t("VANGUARD seizes the Rhine crossing at Remagen, wedged between the river and steep gorge cliffs. Repel furious western reserve counterattacks along converging streets to keep the road into the Ruhr wide open.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-20")}>{t("Play Mission 20 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-20")}>{t("Play Mission 20 →")}</a><a class="menu-secondary" href={briefingHref("campaign-20")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 21 // EXTERMINATION + BOSS // INDUSTRIAL")}</span>
       <strong>{t("21. Ruhr: Coal & Steel")}</strong>
       <p>{t("Amid blast furnaces, slag heaps, and Zollverein-style headframes,")} <strong>{t("CERBERUS-T")}</strong> {t("(Inferno) defends the steelworks. Its 2.5-cell fuel-air shells burn walls, forests, and ice into scorched sand—keep moving, dodge telegraphed overdrive rams, and watch for mines.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-21")}>{t("Play Mission 21 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-21")}>{t("Play Mission 21 →")}</a><a class="menu-secondary" href={briefingHref("campaign-21")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
@@ -288,31 +290,31 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 22 // EXTERMINATION // URBAN")}</span>
       <strong>{t("22. Amsterdam Canals")}</strong>
       <p>{t("Retreating Consortium units split into mobile packs across Amsterdam's concentric canal rings and narrow bridges beneath the Westerkerk tower. Trap them on the brick quays before they cover the Rotterdam loading.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-22")}>{t("Play Mission 22 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-22")}>{t("Play Mission 22 →")}</a><a class="menu-secondary" href={briefingHref("campaign-22")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 23 // STRONGHOLD ASSAULT // INDUSTRIAL")}</span>
       <strong>{t("23. Rotterdam Europoort")}</strong>
       <p>{t("Deep inside Europe's container jungle near the Erasmus Bridge, prototype crates await barge loading. Fight between towering container stacks, gantry cranes, and fuel tanks to destroy the loading command post.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-23")}>{t("Play Mission 23 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-23")}>{t("Play Mission 23 →")}</a><a class="menu-secondary" href={briefingHref("campaign-23")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 24 // STRONGHOLD ASSAULT // CAPITAL")}</span>
       <strong>{t("24. Brussels: Cinquantenaire")}</strong>
       <p>{t("Kranz's European headquarters sits defiantly beneath the Cinquantenaire triumphal arch. Use the park's side colonnades to bypass open parterre crossfire and smash the command node to uncover the Antwerp landing plan.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-24")}>{t("Play Mission 24 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-24")}>{t("Play Mission 24 →")}</a><a class="menu-secondary" href={briefingHref("campaign-24")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 25 // BASE DEFENSE // INDUSTRIAL")}</span>
       <strong>{t("25. Antwerp Docks")}</strong>
       <p>{t("Consortium landing barges strike VANGUARD's forward dock workshop behind the giant Scheldt ship locks. Channel enemy waves across lock bridges and warehouse lanes to throw the amphibious assault back into the river.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-25")}>{t("Play Mission 25 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-25")}>{t("Play Mission 25 →")}</a><a class="menu-secondary" href={briefingHref("campaign-25")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 26 // EXTERMINATION + BOSS // COAST")}</span>
       <strong>{t("26. Scheldt Delta Dams")}</strong>
       <p>{t("At the storm-surge barrier, amphibious rocket cruiser")} <strong>{t("HYDRA")}</strong> {t("skims open water beyond tracked reach, firing telegraphed 3-rocket triangle salvos and close-range ATGMs. Use dam piers for cover and long-range fire to seal the North Sea forever.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-26")}>{t("Play Mission 26 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-26")}>{t("Play Mission 26 →")}</a><a class="menu-secondary" href={briefingHref("campaign-26")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
@@ -329,37 +331,37 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 27 // EXTERMINATION // CAPITAL")}</span>
       <strong>{t("27. Paris: Champs-Élysées")}</strong>
       <p>{t("A Consortium armored column races down the Champs-Élysées between the Arc de Triomphe and Place de la Concorde. Avoid slugging it out down the open avenue—use side streets and gardens to shatter the column from the flanks.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-27")}>{t("Play Mission 27 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-27")}>{t("Play Mission 27 →")}</a><a class="menu-secondary" href={briefingHref("campaign-27")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 28 // BASE DEFENSE // CAPITAL")}</span>
       <strong>{t("28. Versailles")}</strong>
       <p>{t("Kranz's northern reserves counterattack VANGUARD's forward HQ in the Versailles palace gardens. Anchor your defense around the Latona and Apollo fountain basins to break their last northern reserve.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-28")}>{t("Play Mission 28 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-28")}>{t("Play Mission 28 →")}</a><a class="menu-secondary" href={briefingHref("campaign-28")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 29 // STRONGHOLD ASSAULT // INDUSTRIAL")}</span>
       <strong>{t("29. Lyon Industrial")}</strong>
       <p>{t("In Lyon's Rhône Chemical Valley, power spikes reveal an emergency refit line rebuilding a heavy boss. Cut through petrochemical tanks and pipe corridors to wreck the main assembly hall before more giants roll out.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-29")}>{t("Play Mission 29 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-29")}>{t("Play Mission 29 →")}</a><a class="menu-secondary" href={briefingHref("campaign-29")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 30 // STRONGHOLD ASSAULT // ALPINE")}</span>
       <strong>{t("30. Mont Blanc")}</strong>
       <p>{t("A broadband jammer on a high Mont Blanc glacier col blinds coalition satellites across southern France. Navigate icy bridges between impassable crevasses in fog and destroy the radar fortress to restore eyes in the sky.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-30")}>{t("Play Mission 30 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-30")}>{t("Play Mission 30 →")}</a><a class="menu-secondary" href={briefingHref("campaign-30")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 31 // EXTERMINATION // DESERT")}</span>
       <strong>{t("31. Provence Lavender")}</strong>
       <p>{t("Sun-baked stone ridges, lavender rows, and a hilltop village conceal anti-tank snipers and fast scouts. Stay low in the dry riverbed to close the distance and clear every ridge above the Riviera.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-31")}>{t("Play Mission 31 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-31")}>{t("Play Mission 31 →")}</a><a class="menu-secondary" href={briefingHref("campaign-31")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 32 // EXTERMINATION + BOSS // COAST")}</span>
       <strong>{t("32. Nice: Côte d'Azur")}</strong>
       <p>{t("The refitted giant from Lyon emerges on the Promenade des Anglais: a heavier, faster")} <strong>{t("MAMMOTH MK-V")}</strong> {t("rematch. Use the tight ochre alleys of Old Nice and Port Lympia for cover to bring down the beast and open the Pyrenees.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-32")}>{t("Play Mission 32 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-32")}>{t("Play Mission 32 →")}</a><a class="menu-secondary" href={briefingHref("campaign-32")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
@@ -376,37 +378,37 @@ const jsonLd = [
       <span class="menu-kicker">{t("MISSION 33 // BASE DEFENSE // ALPINE")}</span>
       <strong>{t("33. Andorra: Pas de la Casa")}</strong>
       <p>{t("At one of Europe's highest border passes, Consortium snowbound assault columns attack from surrounding ski slopes into the town streets. Hold Pas de la Casa to secure VANGUARD's descent into Spain.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-33")}>{t("Play Mission 33 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-33")}>{t("Play Mission 33 →")}</a><a class="menu-secondary" href={briefingHref("campaign-33")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 34 // EXTERMINATION // DESERT")}</span>
       <strong>{t("34. Bardenas Reales Range")}</strong>
       <p>{t("Kranz's elite guard column is zeroing its guns on the semi-desert military firing range of Navarre. Use clay mesas, dry gullies, and concrete range bunkers to ambush and wipe them out on the march.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-34")}>{t("Play Mission 34 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-34")}>{t("Play Mission 34 →")}</a><a class="menu-secondary" href={briefingHref("campaign-34")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 35 // STRONGHOLD ASSAULT // ALPINE")}</span>
       <strong>{t("35. Montserrat")}</strong>
       <p>{t("Consortium spotters on Montserrat's serrated stone spires oversee every approach to Barcelona. Fight terrace by terrace up the funicular ridge under plunging fire and capture the observation post.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-35")}>{t("Play Mission 35 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-35")}>{t("Play Mission 35 →")}</a><a class="menu-secondary" href={briefingHref("campaign-35")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 36 // EXTERMINATION // URBAN")}</span>
       <strong>{t("36. Barcelona: Gothic Quarter & Sagrada Família")}</strong>
       <p>{t("Breach Barcelona's center across two contrasting eras: point-blank alleys in the Gothic Quarter near the Cathedral, followed by octagonal Eixample intersections beneath the spires of Sagrada Família.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-36")}>{t("Play Mission 36 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-36")}>{t("Play Mission 36 →")}</a><a class="menu-secondary" href={briefingHref("campaign-36")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 37 // STRONGHOLD ASSAULT // COAST")}</span>
       <strong>{t("37. Barcelona: Montjuic")}</strong>
       <p>{t("Long-range coastal batteries and guidance relays on Montjuïc Hill cover every entrance to the harbor below. Storm the Olympic Ring approaches and Montjuïc Castle to silence the artillery umbrella.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-37")}>{t("Play Mission 37 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-37")}>{t("Play Mission 37 →")}</a><a class="menu-secondary" href={briefingHref("campaign-37")}>{t("View Mission Briefing →")}</a></div>
     </article>
     <article class="menu-card" style="cursor:default">
       <span class="menu-kicker">{t("MISSION 38 // ALL-BOSS ESCALATION → TITAN // INDUSTRIAL")}</span>
       <strong>{t("38. Barcelona: Port")}</strong>
       <p>{t("At the ghost freighter's berth between Port Vell and the container terminal, Kranz throws every surviving Sector Boss into an escalating gauntlet before deploying")} <strong>{t("TITAN")}</strong>{t("—a four-barrel super-heavy dreadnought with directional Aegis armor. Flank its hull, shatter its escorts, and stop the freighter from sailing.")}</p>
-      <a class="menu-secondary" href={h("./campaign?mission=campaign-38")}>{t("Play Mission 38 →")}</a>
+      <div class="menu-actions" style="margin-top:12px;gap:8px;flex-wrap:wrap;"><a class="menu-secondary" href={h("./campaign?mission=campaign-38")}>{t("Play Mission 38 →")}</a><a class="menu-secondary" href={briefingHref("campaign-38")}>{t("View Mission Briefing →")}</a></div>
     </article>
   </div>
 
