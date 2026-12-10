@@ -16,6 +16,7 @@ export const SUPPORTED_LOCALES = Object.freeze(['en', 'es', 'pt-BR', 'de', 'fr',
 export const LOCALE_NAMES = Object.freeze({ en: 'English', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français', ja: '日本語', ko: '한국어', pl: 'Polski' });
 
 const LOCALE_STORAGE_KEY = 'battle_tank_locale';
+const LOCALE_EXPLICIT_KEY = 'battle_tank_locale_explicit';
 const LOADERS = {
   es: () => import('./locales/es.js'),
   'pt-BR': () => import('./locales/pt-BR.js'),
@@ -43,7 +44,7 @@ function normalize(code) {
   return isSupported(base) ? base : null;
 }
 
-export function getStoredLocale() {
+function getStoredLocale() {
   try {
     return normalize(localStorage.getItem(LOCALE_STORAGE_KEY));
   } catch {
@@ -61,13 +62,22 @@ export function detectBrowserLocale() {
 }
 
 /** Saves the player's language choice for pages that follow the preference (the battlefield). */
-export function storeLocale(code) {
+export function storeLocale(code, { explicit = true } = {}) {
   const locale = normalize(code);
   if (!locale) return;
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    if (explicit) localStorage.setItem(LOCALE_EXPLICIT_KEY, '1');
   } catch {
     // ignore storage errors
+  }
+}
+
+export function hasExplicitLocaleChoice() {
+  try {
+    return localStorage.getItem(LOCALE_EXPLICIT_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 

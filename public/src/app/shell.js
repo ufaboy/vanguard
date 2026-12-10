@@ -4,7 +4,7 @@ import { renderSettings } from '../pages/settings.js';
 import { sound } from '../game/sound.js';
 import { attachMedalsModal } from '../ui/medals-modal.js';
 import { analyticsManager } from './analyticsManager.js';
-import { SUPPORTED_LOCALES, detectBrowserLocale, getLocale, getPreferredLocale, getStoredLocale, storeLocale, t } from '../i18n/index.js';
+import { SUPPORTED_LOCALES, detectBrowserLocale, getLocale, getPreferredLocale, hasExplicitLocaleChoice, storeLocale, t } from '../i18n/index.js';
 
 const LANG_BANNER_COPY = Object.freeze({
   en: { msg: 'This page is available in English.', cta: 'Switch to English', close: 'Dismiss' },
@@ -60,7 +60,7 @@ function bindLanguageMenus() {
 function maybeShowLanguageBanner() {
   if (typeof document === 'undefined' || document.documentElement.dataset.locale === 'auto') return;
   if (document.getElementById('lang-suggest-banner')) return;
-  if (getStoredLocale()) return;
+  if (hasExplicitLocaleChoice()) return;
   try {
     if (localStorage.getItem(LANG_BANNER_DISMISSED_KEY) === '1') return;
   } catch {
