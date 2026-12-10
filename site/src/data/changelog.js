@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.5.8",
+    "version": "5.5.8",
+    "label": "v5.5.8",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-10",
+    "tag": "RENDERING",
+    "title": "Fix Discovered Land Mine 3D Mesh Visibility",
+    "paragraphs": [
+      "Fixed a material-sharing bug in <code>createLandMineMesh()</code> where hidden land mines zeroed out the opacity of shared <code>PropModels</code> materials, leaving already discovered mines visible only as a red ring without their 3D mine body.",
+      "Cloned <code>LAND_MINE</code> materials per mine instance with proper resource ownership and added a procedural fallback mesh when <code>PropModels</code> is not yet loaded."
+    ]
+  },
+  {
     "id": "v5.5.7",
     "version": "5.5.7",
     "label": "v5.5.7",

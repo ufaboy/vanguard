@@ -1653,7 +1653,30 @@ export class ModelFactory extends TextureGenerator {
 
   createLandMineMesh() {
     const group = new THREE.Group();
-    this.propModels?.apply(group, 'LAND_MINE');
+    const applied = this.propModels?.apply(group, 'LAND_MINE');
+    if (applied) {
+      // Clone shared PropModels materials per mine so reveal alpha never clobbers other mines or props.
+      group.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map((m) => (m ? m.clone() : m));
+        } else {
+          child.material = child.material.clone();
+        }
+      });
+    } else {
+      const bodyGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.14, 12);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.55,
+        metalness: 0.65,
+      });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.07;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+    }
 
     const ringGeo = new THREE.RingGeometry(0.68, 0.78, 22);
     ringGeo.rotateX(-Math.PI / 2);
@@ -1667,7 +1690,7 @@ export class ModelFactory extends TextureGenerator {
     ring.position.y = 0.03;
     group.add(ring);
 
-    return markOwned(group, { materials: false });
+    return markOwned(group, { geometries: true, materials: true });
   }
 
   getRepairZoneMaterial() {
