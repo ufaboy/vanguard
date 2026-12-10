@@ -88,11 +88,9 @@ export function renderContractHud(hud) {
              </div>
            </div>`;
 
-    const timerLabel = sv.overtime ? t('OVERTIME') : t('HOLD PARIS');
-    const timerValue = sv.overtime
-      ? formatSurvivalDuration(sv.elapsedSec)
-      : formatSurvivalDuration(sv.holdRemainingSec);
-    const timerColor = sv.overtime ? 'text-amber-300' : 'text-sky-300';
+    const timerLabel = t('TIME');
+    const timerValue = formatSurvivalDuration(sv.elapsedSec);
+    const timerColor = 'text-sky-300';
 
     const statsBadge = `
       <div class="px-3 py-1.5 rounded border border-slate-700 bg-slate-900/95 text-slate-200 font-mono text-xs flex items-center gap-3">

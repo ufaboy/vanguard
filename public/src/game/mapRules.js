@@ -154,7 +154,7 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     id: MAP_MODES.SURVIVAL,
     code: 'MODE-05 // SURVIVAL DEFENSE',
     name: N_('Paris: Last Stand'),
-    shortLabel: N_('SURVIVE 20:00 IN PARIS'),
+    shortLabel: N_('ENDLESS SURVIVAL IN PARIS'),
     accentHex: '#F97316',
     victoryCondition: VICTORY_CONDITIONS.ENDLESS_SURVIVAL,
     defeatCondition: DEFEAT_CONDITIONS.PLAYER_DESTROYED,
@@ -168,11 +168,11 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     hasEnemyFortifiedBase: false,
     enemyBaseMaxHp: 0,
     description:
-      N_('Timed 20-minute holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 60s from every side; the field garage in the city centre repairs and rearms you, but losing it does not end the run. Survive 20:00 to win, then extract or continue into endless Overtime for records.'),
+      N_('Endless holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 70s from every side with Sector Bosses starting from Wave 14; the field garage in the city centre repairs and rearms you, and losing it only takes repairs offline.'),
     objectiveBanner:
-      'OBJECTIVE: SURVIVE 20:00 AGAINST TIMED ARMORED WAVES FROM EVERY SIDE',
+      'OBJECTIVE: SURVIVE ENDLESS ARMORED WAVES FROM EVERY SIDE',
     victoryBanner:
-      N_('PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!'),
+      N_('SURVIVAL RECORD LOGGED!'),
     baseLostBanner:
       N_('FIELD GARAGE DESTROYED! REPAIRS & GARAGE OFFLINE!'),
   }),

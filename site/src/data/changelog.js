@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.6.0",
+    "version": "5.6.0",
+    "label": "v5.6.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-10",
+    "tag": "SURVIVAL",
+    "title": "Pure Endless Survival & Revised Boss Schedule",
+    "paragraphs": [
+      "Removed the 20-minute holdout cutoff, victory pause, and Overtime split so Survival runs as a pure endless mode from <code>00:00</code> with an elapsed survival timer and updated HUD, modals, and static guide pages across all locales.",
+      "Moved the first Sector Boss to <code>Wave 14</code> (<code>15:10</code> at the 70s wave pace) with subsequent bosses every <code>5</code> waves (<code>MAMMOTH</code> → <code>HYDRA</code> → <code>INFERNO</code> → <code>TITAN</code>, at least <code>5m 50s</code> apart at normal pace), replaced Wave 8 with a regular wave, set post-Wave-15 regular wave growth to <code>+1</code> tank per wave, and removed <code>ARMOR</code>, <code>STRIKER</code>, and <code>JAMMER</code> from base boss escorts."
+    ]
+  },
+  {
     "id": "v5.5.8",
     "version": "5.5.8",
     "label": "v5.5.8",

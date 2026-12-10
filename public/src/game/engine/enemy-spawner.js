@@ -706,15 +706,6 @@ export class EnemySpawnerController {
         engine.survivalState.intermissionTimer = engine.survivalState.waveTimer;
       }
 
-      if (
-        !engine.survivalState.victoryAchieved &&
-        !engine.survivalState.overtime &&
-        engine.survivalState.elapsedSec >= engine.survivalState.holdTargetSec
-      ) {
-        engine.survivalDirector.onHoldVictory();
-        return;
-      }
-
       engine.survivalDirector.stepHelicopterRaids();
 
       // A due wave may briefly wait for its tank models (see SurvivalDirector.requestWave).

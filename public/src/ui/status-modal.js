@@ -214,63 +214,6 @@ function renderPausedModal(state, hud, currentSector) {
 
 function renderVictoryModal(state, hud, currentSector, accuracy) {
   const s = hud.lastSettlementSummary;
-  if (hud.gameMode === 'survival' || currentSector.gameMode === 'survival') {
-    const sv = hud.survival;
-    const rec = sv?.recordSummary;
-    const waveReached = rec?.waveReached ?? sv?.wave ?? 7;
-    const timeSec = rec?.timeSec ?? sv?.elapsedSec ?? 420;
-    const baseHp = Math.max(0, hud.baseHp ?? 120);
-    const baseMaxHp = Math.max(1, hud.baseMaxHp ?? 120);
-    const newWaveBadge = rec?.isNewWaveRecord ? NEW_PILL() : '';
-    const newKillBadge = rec?.isNewKillRecord ? NEW_PILL() : '';
-    const newTimeBadge = rec?.isNewTimeRecord ? NEW_PILL() : '';
-    return `
-      <div class="battle-modal-card">
-        <div class="text-emerald-400 font-mono text-xs uppercase tracking-[0.2em] mb-1">
-          ${t('PARIS HELD FOR 20:00')}
-        </div>
-        <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-2">
-          ${t('PARIS: LAST STAND — VICTORY ACHIEVED')}
-        </h2>
-        <p class="text-xs font-mono text-slate-400 mb-4">
-          ${t('Victory logged to Survival Records · Extract now or continue into endless Overtime waves.')}
-        </p>
-
-        <div class="grid grid-cols-4 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
-          <div>
-            <span class="battle-stat-label">${t('WAVE')} ${newWaveBadge}</span>
-            <span class="text-lg font-bold text-amber-300 tabular-nums">${t('WAVE {n}', { n: waveReached })}</span>
-          </div>
-          <div>
-            <span class="battle-stat-label">${t('KILLS')} ${newKillBadge}</span>
-            <span class="text-lg font-bold text-emerald-400 tabular-nums">${hud.kills}</span>
-          </div>
-          <div>
-            <span class="battle-stat-label">${t('TIME')} ${newTimeBadge}</span>
-            <span class="text-lg font-bold text-sky-300 tabular-nums">${formatSurvivalDuration(timeSec)}</span>
-          </div>
-          <div>
-            <span class="battle-stat-label">${t('HQ INTEGRITY')}</span>
-            <span class="text-lg font-bold text-emerald-300 tabular-nums">${baseHp}/${baseMaxHp} HP</span>
-          </div>
-        </div>
-
-        ${renderBattleMedalsAndRankSection(state)}
-        ${renderBattleShareBar(state, hud, currentSector, accuracy)}
-
-        <div class="battle-modal-actions">
-          <button
-            data-action="survival-overtime"
-            class="battle-btn-primary"
-          >
-            ${RIVETS_HTML}${ICON_TANK}<span>${t('CONTINUE IN OVERTIME (ENDLESS)')}</span>${ICON_CHEVRONS}
-          </button>
-          <button class="battle-btn-secondary" data-action="return-survival">${RIVETS_HTML}<span>${t('Extract &amp; records')}</span></button>
-          <button class="battle-btn-secondary" data-action="start-survival">${RIVETS_HTML}<span>${t('New run')}</span></button>
-        </div>
-      </div>
-    `;
-  }
   if (hud.gameMode === 'contract' || currentSector.gameMode === 'contract') {
     return `
       <div class="battle-modal-card">
@@ -388,11 +331,10 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
     const newWaveBadge = rec?.isNewWaveRecord ? NEW_PILL() : '';
     const newKillBadge = rec?.isNewKillRecord ? NEW_PILL() : '';
     const newTimeBadge = rec?.isNewTimeRecord ? NEW_PILL() : '';
-    const wasOvertime = Boolean(sv?.victoryAchieved || rec?.victoryAchieved);
     return `
       <div class="battle-modal-card">
-        <div class="${wasOvertime ? 'text-emerald-400' : 'text-amber-400'} font-mono text-xs uppercase tracking-[0.2em] mb-1">
-          ${wasOvertime ? t('OVERTIME RUN CONCLUDED // PARIS VICTORY LOGGED') : t('SURVIVAL RUN CONCLUDED // RECORD LOGGED')}
+        <div class="text-amber-400 font-mono text-xs uppercase tracking-[0.2em] mb-1">
+          ${t('SURVIVAL RUN CONCLUDED // RECORD LOGGED')}
         </div>
         <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-2">
           ${t('FALLEN ON WAVE {wave} ({cleared} WAVES CLEARED)', { wave: waveReached, cleared: wavesCleared })}

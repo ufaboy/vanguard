@@ -174,10 +174,6 @@ export function setupDelegatedEvents(
         if (index >= 0) startSector(index);
         break;
       }
-      case 'survival-overtime':
-        engine?.continueSurvivalOvertime();
-        renderUI(true);
-        break;
       case 'return-survival':
         // Settle first (saves the survival record and reports mission_abort), then leave.
         engine?.abortMission();

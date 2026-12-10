@@ -8,14 +8,15 @@ const { locale } = Astro.props;
 const t = useTranslations(locale);
 const h = (href) => localHref(href, locale);
 
-// Timeline markers on the 20-minute hold (position = minute / 20).
-const raids = [4, 10, 16];
+// Timeline markers on the first 35 minutes (position = minute / 35).
+const raids = [6, 9, 12, 18, 24, 30];
 const bosses = [
-  { min: 7, name: "MAMMOTH MK-V" },
-  { min: 13, name: "HYDRA MLRS-X" },
-  { min: 19, name: "SUPREME DREADNOUGHT" },
+  { min: 15.17, label: "15:10", name: "MAMMOTH MK-V" },
+  { min: 21, label: "21:00", name: "HYDRA MLRS-X" },
+  { min: 26.83, label: "26:50", name: "CERBERUS-T" },
+  { min: 32.67, label: "32:40", name: "SUPREME DREADNOUGHT" },
 ];
-const ticks = Array.from({ length: 21 }, (_, i) => i);
+const ticks = Array.from({ length: 36 }, (_, i) => i);
 
 const jsonLd = [
   {
@@ -42,9 +43,9 @@ const jsonLd = [
   locale={locale}
   slug="survival"
   title={"Tank Survival: Endless Waves in Paris — BATTLE TANK"}
-  description={"Free tank survival game in your browser: survive 20 minutes of armored waves in 3D Paris, then hold out against endless waves and Sector Bosses."}
-  ogDescription={"Tank survival mode: survive 20 minutes of timed armored waves in 3D Paris, then face Sector Bosses and endless Overtime."}
-  twitterDescription={"Tank survival in 3D Paris: last 20 minutes against armored waves from every side."}
+  description={"Free endless tank survival game in your browser: hold out against timed armored waves, helicopter raids, and Sector Bosses in 3D Paris."}
+  ogDescription={"Endless tank survival mode: face timed armored waves, helicopter raids, and Sector Bosses starting from Wave 14 in 3D Paris."}
+  twitterDescription={"Endless tank survival in 3D Paris: hold out against armored waves and Sector Bosses from every side."}
   image={"https://battletank.online/images/survival-hero.webp"}
   jsonLd={jsonLd}
   bodyPage="survival"
@@ -64,13 +65,13 @@ const jsonLd = [
 
     <div class="sv-hero-body">
       <p class="sv-eyebrow"><span class="sv-dot" aria-hidden="true"></span>{t("Survival mode · Paris: Last Stand")}</p>
-      <h1 id="sv-title" class="sv-title" tabindex="-1">{t("Hold Paris for 20 minutes")}</h1>
-      <p class="sv-lead">{t("One tank, a field Garage in the heart of the city and a new armored wave every minute. Stay alive until 20:00 to win — then extract with the victory or stay for endless Overtime.")}</p>
+      <h1 id="sv-title" class="sv-title" tabindex="-1">{t("Endless Survival in Paris")}</h1>
+      <p class="sv-lead">{t("One tank, a field Garage in the heart of the city and a new armored wave every 70 seconds. Survive as long as possible against escalating waves, helicopter raids and Sector Bosses.")}</p>
 
       <ul class="sv-stats">
-        <li><strong>20:00</strong><span>{t("to win")}</span></li>
-        <li><strong>60 s</strong><span>{t("between waves")}</span></li>
-        <li><strong>3</strong><span>{t("Sector Bosses")}</span></li>
+        <li><strong>∞</strong><span>{t("endless holdout")}</span></li>
+        <li><strong>70 s</strong><span>{t("between waves")}</span></li>
+        <li><strong>4</strong><span>{t("Sector Bosses")}</span></li>
         <li><strong>$1,500</strong><span>{t("starting credits")}</span></li>
       </ul>
 
@@ -102,8 +103,8 @@ const jsonLd = [
       <ol class="sv-steps">
         <li class="sv-step">
           <span class="sv-step-num" aria-hidden="true">01</span>
-          <h3>{t("A wave every minute")}</h3>
-          <p>{t("Waves arrive on a strict 60-second clock, each from the next edge of the city in clockwise order. The clock never waits: fall behind and you fight two waves at once.")}</p>
+          <h3>{t("A wave every 70 seconds")}</h3>
+          <p>{t("Waves arrive on a 70-second clock, each from the next edge of the city in clockwise order. A wave waits only while a Sector Boss is alive or more than 8 enemies remain on the field.")}</p>
         </li>
         <li class="sv-step">
           <span class="sv-step-num" aria-hidden="true">02</span>
@@ -125,34 +126,29 @@ const jsonLd = [
 
     <section class="sv-section" aria-labelledby="sv-timeline-title">
       <p class="sv-kicker">{t("The schedule")}</p>
-      <h2 id="sv-timeline-title">{t("Twenty minutes, minute by minute")}</h2>
-      <p class="sv-intro">{t("Waves grow every minute. Attack helicopters and Sector Bosses arrive on fixed minutes, so you always know what is coming next.")}</p>
+      <h2 id="sv-timeline-title">{t("Endless escalation, wave by wave")}</h2>
+      <p class="sv-intro">{t("Waves grow every 70 seconds. Attack helicopters strike every 3 minutes from 6:00, and Sector Bosses arrive starting at Wave 14 (15:10) and every 5 waves thereafter.")}</p>
 
       <div class="sv-timeline" aria-hidden="true">
         <div class="sv-track">
           <span class="sv-track-fill"></span>
-          {ticks.map((m) => <span class={`sv-tick${m % 5 === 0 ? ' major' : ''}`} style={`--at:${m * 5}%`}>{m % 5 === 0 ? `${m}:00` : ''}</span>)}
+          {ticks.map((m) => <span class={`sv-tick${m % 5 === 0 ? ' major' : ''}`} style={`--at:${(m / 35) * 100}%`}>{m % 5 === 0 ? `${m}:00` : ''}</span>)}
           {raids.map((m) => (
-            <span class="sv-mark raid" style={`--at:${m * 5}%`}>
+            <span class="sv-mark raid" style={`--at:${(m / 35) * 100}%`}>
               <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 7h18M12 7v3m-6 3h12l-2 4H8l-2-4zm2 4-1 3m9-3 1 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
               <em>{m}:00</em>
             </span>
           ))}
           {bosses.map((b) => (
-            <span class="sv-mark boss" style={`--at:${b.min * 5}%`}>
+            <span class="sv-mark boss" style={`--at:${(b.min / 35) * 100}%`}>
               <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3c-4.4 0-7 2.9-7 6.7 0 2.4 1.1 4.3 2.6 5.4V18c0 .9.7 1.5 1.6 1.5h5.6c.9 0 1.6-.6 1.6-1.5v-2.9c1.5-1.1 2.6-3 2.6-5.4C19 5.9 16.4 3 12 3zm-3 9a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 0 1 9 12zm6 0a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 0 1 15 12z" fill="currentColor"/></svg>
-              <em>{b.min}:00</em>
+              <em>{b.label}</em>
             </span>
           ))}
-          <span class="sv-mark win" style="--at:100%">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 21V4m0 0h11l-2.5 4L17 12H6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
-            <em>20:00</em>
-          </span>
         </div>
         <div class="sv-legend">
           <span><i class="lg raid"></i>{t("Helicopter raid")}</span>
           <span><i class="lg boss"></i>{t("Sector Boss")}</span>
-          <span><i class="lg win"></i>{t("Victory")}</span>
         </div>
       </div>
 
@@ -161,20 +157,20 @@ const jsonLd = [
           <h3>{t("Opening waves")}</h3>
           <ol class="sv-waves">
             <li><time>0:00</time><div><strong>{t("Recon Probe")}</strong><span>{t("Scouts, line tanks and a mine-laying sapper test your perimeter.")}</span></div></li>
-            <li><time>1:00</time><div><strong>{t("Armored Bridgehead")}</strong><span>{t("Line tanks and heavy armor push down the avenues with an engineer welding them back together.")}</span></div></li>
-            <li><time>2:00</time><div><strong>{t("Amphibious Raiders")}</strong><span>{t("Hover tanks strike from the river under howitzer cover.")}</span></div></li>
-            <li><time>3:00</time><div><strong>{t("Heavy Breachers")}</strong><span>{t("Twin heavy tanks, a kamikaze rammer and missile strikers try to break the walls.")}</span></div></li>
-            <li><time>4:00</time><div><strong>{t("Electronic Siege")}</strong><span>{t("A jammer, a stealth sniper and artillery blind and shell the defense.")}</span></div></li>
-            <li><time>5:00</time><div><strong>{t("Grand Pincer")}</strong><span>{t("Every enemy role at once: armor, flamethrowers, kamikazes, strikers and howitzers.")}</span></div></li>
+            <li><time>1:10</time><div><strong>{t("Armored Bridgehead")}</strong><span>{t("Line tanks and heavy armor push down the avenues with an engineer welding them back together.")}</span></div></li>
+            <li><time>2:20</time><div><strong>{t("Amphibious Raiders")}</strong><span>{t("Hover tanks strike from the river under howitzer cover.")}</span></div></li>
+            <li><time>3:30</time><div><strong>{t("Heavy Breachers")}</strong><span>{t("Twin heavy tanks, a kamikaze rammer and missile strikers try to break the walls.")}</span></div></li>
+            <li><time>4:40</time><div><strong>{t("Electronic Siege")}</strong><span>{t("A jammer, a stealth sniper and artillery blind and shell the defense.")}</span></div></li>
+            <li><time>5:50</time><div><strong>{t("Grand Pincer")}</strong><span>{t("Every enemy role at once: armor, flamethrowers, kamikazes, strikers and howitzers.")}</span></div></li>
           </ol>
         </div>
         <div class="sv-schedule-col">
           <h3>{t("Later in the hold")}</h3>
           <ul class="sv-notes">
-            <li><time>4:00</time><span>{t("Attack helicopters strike at 4:00, 10:00 and 16:00.")}</span></li>
-            <li><time>6:00+</time><span>{t("Mixed waves of every enemy role, a little larger every minute.")}</span></li>
-            <li><time>7:00</time><span>{t("Each Sector Boss leads its own wave with an escort — see below.")}</span></li>
-            <li><time>20:00</time><span>{t("Victory. Extract and bank the result, or continue into Overtime.")}</span></li>
+            <li><time>6:00+</time><span>{t("Attack helicopters strike at 6:00 and every 3 minutes thereafter (paused during boss fights).")}</span></li>
+            <li><time>7:00+</time><span>{t("Mixed waves of every enemy role, growing larger every wave.")}</span></li>
+            <li><time>15:10</time><span>{t("First Sector Boss arrives on Wave 14, then a new boss every 5 waves (at least 5m 50s apart).")}</span></li>
+            <li><time>∞</time><span>{t("Endless escalation — fight until your tank falls to set a new Survival record.")}</span></li>
           </ul>
           <p class="sv-pressure">{t("No cap on how many enemies take the field or fire at you at once: every tank of a wave rolls in, and every gun that sees you opens fire.")}</p>
         </div>
@@ -183,12 +179,12 @@ const jsonLd = [
 
     <section class="sv-section" aria-labelledby="sv-bosses-title">
       <p class="sv-kicker">{t("The bosses")}</p>
-      <h2 id="sv-bosses-title">{t("Three Sector Bosses before 20:00")}</h2>
+      <h2 id="sv-bosses-title">{t("Sector Boss rotation (Wave 14+)")}</h2>
       <div class="sv-bosses">
         <article class="sv-boss">
           <img src={h("./images/tanks/tank_boss_mammoth.webp")} alt={t("MAMMOTH MK-V siege dreadnought 3D model")} loading="lazy" width="640" height="360">
           <div class="sv-boss-body">
-            <time>7:00</time>
+            <time>15:10 · {t("Wave 14")}</time>
             <h3>MAMMOTH MK-V</h3>
             <p>{t("A siege dreadnought with twin heavy guns and homing missiles, escorted by line tanks, armor and an engineer.")}</p>
           </div>
@@ -196,7 +192,7 @@ const jsonLd = [
         <article class="sv-boss">
           <img src={h("./images/tanks/tank_boss_hydra.webp")} alt={t("HYDRA MLRS-X amphibious rocket cruiser 3D model")} loading="lazy" width="640" height="360">
           <div class="sv-boss-body">
-            <time>13:00</time>
+            <time>21:00 · {t("Wave 19")}</time>
             <h3>HYDRA MLRS-X</h3>
             <p>{t("An amphibious rocket cruiser that shells you from the Seine while hover tanks screen it.")}</p>
           </div>
@@ -204,9 +200,9 @@ const jsonLd = [
         <article class="sv-boss">
           <img src={h("./images/tanks/tank_boss_titan.webp")} alt={t("SUPREME DREADNOUGHT twin-turret boss 3D model")} loading="lazy" width="640" height="360">
           <div class="sv-boss-body">
-            <time>19:00</time>
+            <time>32:40 · {t("Wave 29")}</time>
             <h3>SUPREME DREADNOUGHT</h3>
-            <p>{t("A twin-turret super-heavy tank leading the last push before victory. Its front is nearly impenetrable — flank it.")}</p>
+            <p>{t("A twin-turret super-heavy tank with nearly impenetrable front armor — flank it to survive.")}</p>
           </div>
         </article>
       </div>
@@ -219,9 +215,9 @@ const jsonLd = [
         <p class="sv-intro">{t("Every run starts with $1,500. Spend what you earn in the field Garage to upgrade Cannon, Chassis, Frame, Engine and Armor during the run. Survival credits never carry over to your Campaign or Contracts profile, so every run starts on an even footing.")}</p>
       </div>
       <dl class="sv-pay">
-        <div><dt>{t("Cleared wave")}</dt><dd>$250 + $50 × {t("wave number")}</dd></div>
+        <div><dt>{t("Cleared wave")}</dt><dd>$400 + $75 × {t("wave number")}</dd></div>
         <div><dt>{t("Boss wave bonus")}</dt><dd>+$600</dd></div>
-        <div><dt>{t("Calling the next wave early")}</dt><dd>+$150</dd></div>
+        <div><dt>{t("Calling the next wave early")}</dt><dd>+$400</dd></div>
         <div><dt>{t("Supply crates")}</dt><dd>{t("free, after every wave")}</dd></div>
       </dl>
     </section>
@@ -229,10 +225,10 @@ const jsonLd = [
     <section class="sv-overtime" aria-labelledby="sv-overtime-title">
       <img class="sv-overtime-art" src={h("./images/survival-hero.webp")} alt="" loading="lazy" width="1920" height="1080">
       <div class="sv-overtime-body">
-        <p class="sv-kicker">{t("After 20:00")}</p>
-        <h2 id="sv-overtime-title">{t("Endless Overtime")}</h2>
-        <p>{t("Won the hold? Stay in the fight. The waves keep coming and grow every minute, and every fifth wave brings a Sector Boss — CERBERUS-T, MAMMOTH MK-V, HYDRA MLRS-X and the SUPREME DREADNOUGHT in turn, each round with a bigger escort.")}</p>
-        <p>{t("Your best wave, most kills, longest hold and number of Paris victories are saved in your browser and shown at the top of this page.")}</p>
+        <p class="sv-kicker">{t("Endless escalation")}</p>
+        <h2 id="sv-overtime-title">{t("No time limit")}</h2>
+        <p>{t("There is no 20-minute cutoff. Waves keep coming and growing, and every fifth wave from Wave 14 brings a Sector Boss — MAMMOTH MK-V, HYDRA MLRS-X, CERBERUS-T and the SUPREME DREADNOUGHT in turn, each cycle with a bigger escort.")}</p>
+        <p>{t("Your best wave, most kills and longest hold are saved in your browser and shown at the top of this page.")}</p>
       </div>
     </section>
 

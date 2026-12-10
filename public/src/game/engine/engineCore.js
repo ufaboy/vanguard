@@ -1133,7 +1133,6 @@ export class TankGameEngine {
   }
 
   callNextSurvivalWave() { return this.survivalDirector.callNextWave(); }
-  continueSurvivalOvertime() { return this.survivalDirector.enterOvertime(); }
 
   spawnSpecificEnemy(enemyClass) {
     this.enemySpawner.spawnSpecificEnemy(enemyClass);

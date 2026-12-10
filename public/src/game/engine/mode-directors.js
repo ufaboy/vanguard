@@ -27,7 +27,6 @@ import {
   SURVIVAL_CONFIG,
   buildSurvivalWaveSpec,
   canLaunchSurvivalHelicopterRaid,
-  recordSurvivalRun,
 } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
@@ -297,43 +296,6 @@ export class SurvivalDirector {
     e.survivalState.earlyWaveCalls = (e.survivalState.earlyWaveCalls || 0) + 1;
     sound.playPowerUp();
     this.requestWave(e.survivalState.wave + 1, true);
-    return true;
-  }
-
-  onHoldVictory() {
-    const e = this.engine;
-    if (!e.survivalState || e.survivalState.victoryAchieved) return;
-    e.survivalState.victoryAchieved = true;
-    const campaignSave = e.campaignSaveRepo?.loadPlayerSave();
-    if (campaignSave) {
-      e.survivalState.recordSummary = recordSurvivalRun(
-        campaignSave,
-        e.survivalState,
-        e.kills
-      );
-      e.campaignSaveRepo.savePlayerSave(campaignSave);
-    }
-    e.status = GameStatus.SECTOR_CLEAR;
-    sound.stopEngineLoop();
-    sound.playPowerUp();
-    e.setStatusBanner(
-      t('PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!'),
-      5.0
-    );
-    e.emitHudUpdate();
-  }
-
-  enterOvertime() {
-    const e = this.engine;
-    if (!e.survivalState) return false;
-    e.survivalState.overtime = true;
-    e.survivalState.victoryAchieved = true;
-    e.status = GameStatus.PLAYING;
-    e.setStatusBanner(
-      t('OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!'),
-      4.0
-    );
-    e.emitHudUpdate();
     return true;
   }
 }
