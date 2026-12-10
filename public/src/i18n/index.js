@@ -43,12 +43,21 @@ function normalize(code) {
   return isSupported(base) ? base : null;
 }
 
-function getStoredLocale() {
+export function getStoredLocale() {
   try {
     return normalize(localStorage.getItem(LOCALE_STORAGE_KEY));
   } catch {
     return null;
   }
+}
+
+export function detectBrowserLocale() {
+  const languages = typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : [];
+  for (const lang of languages) {
+    const match = normalize(lang);
+    if (match) return match;
+  }
+  return null;
 }
 
 /** Saves the player's language choice for pages that follow the preference (the battlefield). */
@@ -67,11 +76,9 @@ function resolveLocale() {
   const root = document.documentElement;
   const fromQuery = normalize(new URLSearchParams(location.search).get('lang'));
   if (root?.dataset?.locale !== 'auto') {
-    // Static page: its language is fixed by the HTML. A page that exists in several languages
-    // (it lists hreflang alternates) remembers the visited language for the battlefield.
-    const pageLocale = normalize(root?.lang) || DEFAULT_LOCALE;
-    if (document.querySelector('link[rel="alternate"][hreflang]')) storeLocale(pageLocale);
-    return pageLocale;
+    // Static page: its language is fixed by the HTML; do not overwrite the user's saved preference
+    // so battlefield.html can still auto-detect browser language when no explicit choice was made.
+    return normalize(root?.lang) || DEFAULT_LOCALE;
   }
   if (fromQuery) {
     storeLocale(fromQuery);
@@ -79,12 +86,7 @@ function resolveLocale() {
   }
   const stored = getStoredLocale();
   if (stored) return stored;
-  const languages = typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : [];
-  for (const lang of languages) {
-    const match = normalize(lang);
-    if (match) return match;
-  }
-  return DEFAULT_LOCALE;
+  return detectBrowserLocale() || DEFAULT_LOCALE;
 }
 
 async function initLocale() {

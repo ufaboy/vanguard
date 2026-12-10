@@ -4,7 +4,19 @@ import { renderSettings } from '../pages/settings.js';
 import { sound } from '../game/sound.js';
 import { attachMedalsModal } from '../ui/medals-modal.js';
 import { analyticsManager } from './analyticsManager.js';
-import { SUPPORTED_LOCALES, getPreferredLocale, storeLocale, t } from '../i18n/index.js';
+import { SUPPORTED_LOCALES, detectBrowserLocale, getLocale, getPreferredLocale, getStoredLocale, storeLocale, t } from '../i18n/index.js';
+
+const LANG_BANNER_COPY = Object.freeze({
+  en: { msg: 'This page is available in English.', cta: 'Switch to English', close: 'Dismiss' },
+  es: { msg: 'Esta página está disponible en español.', cta: 'Cambiar a Español', close: 'Cerrar' },
+  'pt-BR': { msg: 'Esta página está disponível em português.', cta: 'Mudar para Português', close: 'Fechar' },
+  de: { msg: 'Diese Seite ist auf Deutsch verfügbar.', cta: 'Zu Deutsch wechseln', close: 'Schließen' },
+  fr: { msg: 'Cette page est disponible en français.', cta: 'Passer en Français', close: 'Fermer' },
+  ja: { msg: 'このページは日本語でもご覧いただけます。', cta: '日本語に切り替え', close: '閉じる' },
+  ko: { msg: '이 페이지는 한국어로도 제공됩니다.', cta: '한국어로 전환', close: '닫기' },
+  pl: { msg: 'Dostępna jest polska wersja tej strony.', cta: 'Przejdź na Polski', close: 'Zamknij' },
+});
+const LANG_BANNER_DISMISSED_KEY = 'battle_tank_lang_banner_dismissed';
 
 /**
  * Applies a new UI language. A page with a translated twin (`<link rel="alternate" hreflang>`)
@@ -29,7 +41,11 @@ function bindLanguageMenus() {
   document.addEventListener('click', (event) => {
     for (const menu of openMenus()) if (!menu.contains(event.target)) menu.open = false;
     const option = event.target.closest('details[data-lang-menu] a[hreflang]');
-    if (option) analyticsManager.trackEvent('setting_change', { setting: 'language', value: option.getAttribute('hreflang') });
+    if (option) {
+      const lang = option.getAttribute('hreflang');
+      if (lang) storeLocale(lang);
+      analyticsManager.trackEvent('setting_change', { setting: 'language', value: lang });
+    }
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
@@ -40,10 +56,66 @@ function bindLanguageMenus() {
   });
 }
 
+/** Shows a non-intrusive banner suggesting the user's browser language when an alternate exists. */
+function maybeShowLanguageBanner() {
+  if (typeof document === 'undefined' || document.documentElement.dataset.locale === 'auto') return;
+  if (document.getElementById('lang-suggest-banner')) return;
+  if (getStoredLocale()) return;
+  try {
+    if (localStorage.getItem(LANG_BANNER_DISMISSED_KEY) === '1') return;
+  } catch {
+    return;
+  }
+  const browserLocale = detectBrowserLocale();
+  if (!browserLocale || browserLocale === getLocale()) return;
+  const alternate = document.querySelector(`link[rel="alternate"][hreflang="${browserLocale}"]`);
+  if (!alternate?.href) return;
+  const copy = LANG_BANNER_COPY[browserLocale];
+  if (!copy) return;
+
+  const target = new URL(alternate.href);
+  const href = `${target.pathname}${target.search}`;
+
+  const banner = document.createElement('aside');
+  banner.id = 'lang-suggest-banner';
+  banner.className = 'lang-suggest-banner';
+  banner.setAttribute('aria-label', copy.cta);
+
+  const msg = document.createElement('span');
+  msg.className = 'lang-suggest-msg';
+  msg.textContent = copy.msg;
+
+  const link = document.createElement('a');
+  link.className = 'lang-suggest-cta';
+  link.href = href;
+  link.hreflang = browserLocale;
+  link.textContent = copy.cta;
+  link.addEventListener('click', () => {
+    storeLocale(browserLocale);
+    analyticsManager.trackEvent('setting_change', { setting: 'language_banner', value: browserLocale });
+  });
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'lang-suggest-close';
+  closeBtn.setAttribute('aria-label', copy.close);
+  closeBtn.textContent = '×';
+  closeBtn.addEventListener('click', () => {
+    try {
+      localStorage.setItem(LANG_BANNER_DISMISSED_KEY, '1');
+    } catch {}
+    banner.remove();
+  });
+
+  banner.append(msg, link, closeBtn);
+  document.body.appendChild(banner);
+}
+
 /** Attaches a lightweight Settings modal handler to any page root. */
 export function attachSettingsModal(root, onSettingsChange = null, options = {}) {
   attachMedalsModal(root);
   bindLanguageMenus();
+  maybeShowLanguageBanner();
   const prefs = loadPreferences();
   const resolveDifficultyLocked = () =>
     Boolean(typeof options.isDifficultyLocked === 'function' ? options.isDifficultyLocked() : options.isDifficultyLocked);
