@@ -259,6 +259,7 @@ export class SectorLoaderController {
     const baseHpMult = engine.getHqBonuses?.().baseHpMultiplier || 1;
     engine.baseMaxHp = Math.max(1, Math.round((sector.baseMaxHp || 1) * baseHpMult));
     engine.baseHp = engine.baseMaxHp;
+    engine.hqAutoRepairSparkTimer = 0;
     engine.baseLandmarkMesh = null;
     if (sectorUsesLandmarks(sector)) {
       engine.modelFactory.landmarkModels?.clearLiveGroups?.();

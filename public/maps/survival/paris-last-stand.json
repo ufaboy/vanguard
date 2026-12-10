@@ -10,6 +10,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":19,"col":17},
   "baseCell": {"row":19,"col":19},
+  "baseMaxHp": 120,
   "baseDefense": "authored",
   "rules": {"gameMode":"survival","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
   "completionReward": {"credits":0},

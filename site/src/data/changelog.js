@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.6.2",
+    "version": "5.6.2",
+    "label": "v5.6.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-10",
+    "tag": "SURVIVAL",
+    "title": "Survival HQ Durability & Auto-Repair",
+    "paragraphs": [
+      "Gave the Survival Field Garage HQ a <code>120 HP</code> base durability pool (scaling up to <code>180 HP</code> with <code>HQ Fortification</code>) and continuous <code>1 HP/s</code> auto-repair while intact.",
+      "Added a live <code>+1/s</code> repair indicator to the <code>FIELD GARAGE</code> HUD bar along with subtle green repair sparks on the HQ while regenerating."
+    ]
+  },
+  {
     "id": "v5.6.1",
     "version": "5.6.1",
     "label": "v5.6.1",

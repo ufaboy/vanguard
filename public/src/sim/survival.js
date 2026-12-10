@@ -56,6 +56,8 @@ export const SURVIVAL_CONFIG = Object.freeze({
   WAVE_AIR_DROPS: 1,
   BOSS_WAVE_AIR_DROPS: 2,
   AIR_DROP_REPAIR_KITS: 1,
+  HQ_AUTO_REPAIR_RATE: 1.0,
+  HQ_AUTO_REPAIR_SPARK_INTERVAL_SEC: 0.9,
 });
 
 /** HQ tree a Survival run starts with: stock nodes, Supply Air Drop at its maximum level. */
