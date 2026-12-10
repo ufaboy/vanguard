@@ -81,6 +81,11 @@ function maybeShowLanguageBanner() {
   banner.className = 'lang-suggest-banner';
   banner.setAttribute('aria-label', copy.cta);
 
+  const icon = document.createElement('span');
+  icon.className = 'lang-suggest-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '🌐';
+
   const msg = document.createElement('span');
   msg.className = 'lang-suggest-msg';
   msg.textContent = copy.msg;
@@ -107,7 +112,7 @@ function maybeShowLanguageBanner() {
     banner.remove();
   });
 
-  banner.append(msg, link, closeBtn);
+  banner.append(icon, msg, link, closeBtn);
   document.body.appendChild(banner);
 }
 
