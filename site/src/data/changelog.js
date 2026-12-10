@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.1",
+    "version": "5.7.1",
+    "label": "v5.7.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-10",
+    "tag": "SURVIVAL",
+    "title": "Survival HQ APS Rearm",
+    "paragraphs": [
+      "In Survival mode, the allied Command Base HQ repair zone now replenishes up to <code>2</code> APS intercept charges at the same interval as ATGM resupply (<code>3.0s</code> per charge) when the APS module is installed."
+    ]
+  },
+  {
     "id": "v5.7.0",
     "version": "5.7.0",
     "label": "v5.7.0",

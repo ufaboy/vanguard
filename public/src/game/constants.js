@@ -93,6 +93,7 @@ export const SMOKE = Object.freeze({
 export const APS = Object.freeze({
   START_ROUNDS: 2, // Default APS intercept charges available at sector spawn
   PICKUP_ROUNDS: 4, // Intercept charges added upon collecting an APS field power-up
+  SURVIVAL_BASE_REARM_CAP: 2, // Emergency APS intercept charges replenished at HQ in Survival mode
   ROUNDS: 12, // Legacy constant for total rounds
   MAX_TOTAL_AMMO: 12, // Maximum intercept ammunition capacity across all 4 corner launchers (Frame Tier 5)
   MAX_TOTAL_BY_FRAME: Object.freeze([4, 6, 8, 10, 12]), // Max APS capacity per Frame tier 1..5

@@ -1043,6 +1043,29 @@ export class PlayerController {
         engine.missileBaseRearmTimer = 0;
       }
 
+      const maxAps = engine.getPlayerMaxApsAmmo
+        ? engine.getPlayerMaxApsAmmo()
+        : getMaxApsAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
+      const apsRearmCap = isSurvival ? Math.min(maxAps, APS.SURVIVAL_BASE_REARM_CAP) : 0;
+      const curAps = (engine.apsAmmo || []).reduce((sum, r) => sum + r, 0);
+      if (isSurvival && engine.apsOwned && curAps < apsRearmCap) {
+        engine.apsBaseRearmTimer = (engine.apsBaseRearmTimer || 0) + dt;
+        if (engine.apsBaseRearmTimer >= missileRearmInterval) {
+          engine.apsBaseRearmTimer = 0;
+          if (engine.addApsRounds) {
+            engine.addApsRounds(1);
+          } else {
+            this.addApsRounds(1);
+          }
+          engine.recomputePlayerStats?.(true);
+          engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0x38bdf8, 2);
+          repairedAny = true;
+          engine.emitHudUpdate?.();
+        }
+      } else {
+        engine.apsBaseRearmTimer = 0;
+      }
+
       if (repairedAny) {
         if (!wasInZone && !engine.statusMessage) {
           engine.setStatusBanner?.(
