@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.11",
+    "version": "5.7.11",
+    "label": "v5.7.11",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "GAMEPLAY",
+    "title": "Increase Default Player HQ Durability to 100 HP",
+    "paragraphs": [
+      "Raised the default <code>baseMaxHp</code> for vulnerable player Command Bases from <code>1</code> to <code>100</code> (<code>DEFAULT_BASE_MAX_HP</code> in <code>public/src/game/levels.js</code>) across Campaign missions and Contracts.",
+      "The <code>HQ_FORTIFICATION</code> upgrade now scales HQ durability meaningfully (<code>100</code> / <code>125</code> / <code>150</code> HP), while Survival mode retains its invulnerable Command Base."
+    ]
+  },
+  {
     "id": "v5.7.10",
     "version": "5.7.10",
     "label": "v5.7.10",

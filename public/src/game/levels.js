@@ -55,6 +55,7 @@ import { unpackTerrain } from './terrains/terrain-format.js';
 
 export const GRID_SIZE = 40;
 export const TILE_SIZE = 2.0;
+const DEFAULT_BASE_MAX_HP = 100;
 
 /** Anchor (left) cell of the Allied HQ. The HQ always sits on an outermost row and is two cells wide. */
 export const BASE_CELL = Object.freeze({ row: 39, col: 19 });
@@ -310,7 +311,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
           rows: Number(rawMap.baseFootprint.rows ?? 1),
         }
       : { cols: 2, rows: 1 },
-    baseMaxHp: Math.max(1, Number(rawMap.baseMaxHp ?? 1)),
+    baseMaxHp: Math.max(1, Number(rawMap.baseMaxHp ?? DEFAULT_BASE_MAX_HP)),
     baseModel: rawMap.baseModel || null,
     baseDefense: rawMap.baseDefense || 'standard',
     landmarks3d,
