@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.9",
+    "version": "5.7.9",
+    "label": "v5.7.9",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "UI",
+    "title": "Fix Survival Garage Prompt & Wave Bar Overlap",
+    "paragraphs": [
+      "Grouped <code>#garage-prompt</code> and <code>#contract-action-bar</code> inside a shared <code>#bottom-prompt-stack</code> flex-column container in <code>public/battlefield.html</code> and <code>public/src/main.js</code>.",
+      "When standing near HQ during Survival intermission (or when both contextual bars are visible), the garage prompt and wave action bar now stack vertically without overlapping."
+    ]
+  },
+  {
     "id": "v5.7.8",
     "version": "5.7.8",
     "label": "v5.7.8",

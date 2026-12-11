@@ -240,12 +240,14 @@ function initApp() {
       <div id="top-compass" class="hidden fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none"></div>
       <div id="sensor-minimap" class="fixed top-16 right-4 z-20 bg-[#0B0F17]/95 border border-slate-700/80 rounded p-2 shadow-2xl"></div>
       <div id="contract-hud" class="hidden fixed top-20 left-4 z-20 flex flex-col gap-2 max-w-[min(560px,92vw)]"></div>
-      <div id="contract-action-bar" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center"></div>
       <div id="boss-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[min(560px,90vw)] bg-[#0B0F17]/95 border border-red-500/70 px-5 py-3 rounded shadow-2xl"></div>
       <div id="target-badge" class="hidden fixed top-36 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-[#0B0F17]/95 border border-teal-500/70 px-4 py-1.5 rounded text-xs font-mono uppercase tracking-wider shadow-lg"></div>
       <div id="status-toast" class="hidden fixed top-48 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-[#0B0F17]/95 border border-amber-500/70 px-5 py-2 rounded text-xs font-mono uppercase tracking-[0.12em] text-amber-300 shadow-lg"></div>
       <div id="modifiers-strip" class="fixed top-64 right-4 z-20 flex flex-col gap-1.5 items-end pointer-events-none"></div>
-      <div id="garage-prompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none"></div>
+      <div id="bottom-prompt-stack" class="fixed bottom-24 left-4 right-4 z-20 flex flex-col items-center gap-2 pointer-events-none">
+        <div id="garage-prompt" class="hidden pointer-events-none"></div>
+        <div id="contract-action-bar" class="hidden flex items-center justify-center pointer-events-none"></div>
+      </div>
       <div id="air-recon-hud" class="hidden fixed inset-0 z-20 pointer-events-none"></div>
       <div id="upgrade-drawer" class="hidden garage-shell" role="dialog" aria-modal="true" aria-label="${t('Vehicle maintenance garage')}"></div>
       <footer id="bottom-hud" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(1120px,96vw)] bg-[#0B0F17]/95 border border-slate-700/70 px-5 py-3 rounded shadow-2xl flex flex-wrap items-center justify-between gap-4"></footer>

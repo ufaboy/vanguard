@@ -136,9 +136,6 @@
       <!-- Contract Cargo & Gate Warning HUD -->
       <div id="contract-hud" class="hidden fixed left-4 z-20 flex flex-col gap-2"></div>
 
-      <!-- Contextual Contract Interaction / Extraction Control Bar -->
-      <div id="contract-action-bar" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center"></div>
-
       <!-- Boss Condition Banner -->
       <div id="boss-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[min(560px,90vw)] bg-[#0B0F17]/95 border border-red-500/70 px-5 py-3 rounded shadow-2xl"></div>
 
@@ -154,8 +151,13 @@
       <!-- Active Combat Modifiers Strip -->
       <div id="modifiers-strip" class="hidden fixed right-4 z-20 flex flex-col gap-1.5 items-end pointer-events-none"></div>
 
-      <!-- Prominent Garage Entry Prompt -->
-      <div id="garage-prompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none"></div>
+      <!-- Bottom-Center Contextual Prompt & Action Stack -->
+      <div id="bottom-prompt-stack" class="fixed bottom-24 left-4 right-4 z-20 flex flex-col items-center gap-2 pointer-events-none">
+        <!-- Prominent Garage Entry Prompt -->
+        <div id="garage-prompt" class="hidden pointer-events-none"></div>
+        <!-- Contextual Contract Interaction / Extraction Control Bar -->
+        <div id="contract-action-bar" class="hidden flex items-center justify-center pointer-events-none"></div>
+      </div>
 
       <!-- Air Support Recon Targeting HUD -->
       <div id="air-recon-hud" class="hidden fixed inset-0 z-20 pointer-events-none"></div>
