@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.7",
+    "version": "5.7.7",
+    "label": "v5.7.7",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "UI",
+    "title": "Prominent Top-Right Language Switcher",
+    "paragraphs": [
+      "Moved the language selector (<code>details.lang-menu</code>) out of the footer into a prominent top-right position across all localized pages.",
+      "Enlarged the switcher button and dropdown menu, added high-contrast dark styling with amber accents, and displayed the full active language name for immediate visibility."
+    ]
+  },
+  {
     "id": "v5.7.6",
     "version": "5.7.6",
     "label": "v5.7.6",

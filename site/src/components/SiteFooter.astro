@@ -1,6 +1,6 @@
 ---
-// Shared footer: one place for the navigation, the language menu and the settings buttons.
-import { HTML_LANG, LOCALES, LANGUAGE_NAMES, isLocalized, pageHref, twinHref, useTranslations } from '../i18n/index.js';
+// Shared footer: one place for the navigation and the settings buttons.
+import { pageHref, useTranslations } from '../i18n/index.js';
 
 interface Props { locale: string; slug: string }
 const { locale, slug } = Astro.props;
@@ -26,14 +26,6 @@ const LINKS = [
             ? <a class="is-active" aria-current="page" href={pageHref(link[0], locale, slug)}>{t(link[1])}</a>
             : <a href={pageHref(link[0], locale, slug)}>{t(link[1])}</a>)}
         <a href="https://mobile.battletank.online/">{t('MOBILE VERSION')}</a>
-        {isLocalized(slug) && <details class="lang-menu" data-lang-menu>
-          <summary aria-label={t('Language')}><span data-lang-current>{locale.toUpperCase()}</span></summary>
-          <div class="lang-menu-list">
-            {LOCALES.map((lang) => (
-              <a href={twinHref(slug, locale, lang)} hreflang={HTML_LANG[lang] ?? lang} lang={HTML_LANG[lang] ?? lang} aria-current={lang === locale ? 'true' : undefined}><b>{lang.toUpperCase()}</b> {LANGUAGE_NAMES[lang]}</a>
-            ))}
-          </div>
-        </details>}
         <button type="button" class="footer-settings-btn" data-action="open-medals" aria-label={t('Medal Case')}><span aria-hidden="true">🎖️</span> {t('MEDAL CASE')}</button>
         <button type="button" class="footer-settings-btn" data-action="open-settings" aria-label={t('Settings')}><span aria-hidden="true">⚙</span> {t('SETTINGS')}</button>
       </nav>

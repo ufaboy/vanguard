@@ -33,7 +33,7 @@ function switchPageLocale(locale) {
   location.reload();
 }
 
-/** Closes the footer language menus (`<details data-lang-menu>`) on an outside click or Escape. */
+/** Closes the language menus (`<details data-lang-menu>`) on an outside click or Escape. */
 function bindLanguageMenus() {
   if (typeof document === 'undefined' || document.documentElement.dataset.langMenuBound === '1') return;
   document.documentElement.dataset.langMenuBound = '1';

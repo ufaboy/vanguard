@@ -12,7 +12,8 @@ pnpm run dev             # Astro dev server with live reload for page editing (p
 
 - `src/layouts/PageLayout.astro`: head (meta, canonical, hreflang, Open Graph, Twitter, JSON-LD), import map,
   footer and the page's own script from `public/src/pages/`.
-- `src/components/SiteFooter.astro`: footer navigation and the language menu (localized pages only).
+- `src/components/LanguageMenu.astro`: top-right language switcher (localized pages only).
+- `src/components/SiteFooter.astro`: footer navigation and settings/medal buttons.
 - `src/i18n/index.js`: `LOCALIZED_SLUGS`, `t()` over `i18n/pages/<locale>.mjs` (a missing key fails the
   build), `localHref` / `pageHref` for relative links, `localizeJsonLd` for structured data.
 - `src/pages/[...locale]/<slug>.astro`: one source per page. Extra locales are `es`, `pt-BR` (`/pt-br/`),

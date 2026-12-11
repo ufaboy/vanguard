@@ -5,6 +5,7 @@
  * Pages pass English text; the layout translates it for `locale`.
  */
 import Analytics from '../components/Analytics.astro';
+import LanguageMenu from '../components/LanguageMenu.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import {
   DEFAULT_LOCALE, HTML_LANG, LOCALES, OG_LOCALES, assetHref, isLocalized, localizeJsonLd, pageUrl, useTranslations,
@@ -88,6 +89,7 @@ const ldBlocks = jsonLd.map((block) => JSON.stringify(rawMeta ? block : localize
   <body data-page={bodyPage} class="text-slate-100 scrollable-page">
     <div id="root"><Fragment set:html="<!-- prerender:start -->" />
       <main class="menu-page">
+        <LanguageMenu locale={locale} slug={slug} />
         <div class={contentClass}>
           <slot />
         </div>
