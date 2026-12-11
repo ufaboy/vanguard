@@ -27,6 +27,7 @@ import {
   SURVIVAL_CONFIG,
   buildSurvivalWaveSpec,
   canLaunchSurvivalHelicopterRaid,
+  getSurvivalWaveClearBonus,
 } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
@@ -179,12 +180,7 @@ export class SurvivalDirector {
       e.spawnEnemy();
     }
 
-    if (isEarlyCall) {
-      e.setStatusBanner(
-        t('WAVE {wave}: {title} (+${EARLY_CALL_BONUS} EARLY CALL BONUS)', { wave: spec.wave, title: t(spec.title), EARLY_CALL_BONUS: SURVIVAL_CONFIG.EARLY_CALL_BONUS }),
-        3.6
-      );
-    } else if (spec.isBossWave) {
+    if (spec.isBossWave) {
       sound.playBossAlarm();
       e.setStatusBanner(
         t('⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!', { wave: spec.wave, bossName: spec.bossName }),
@@ -209,15 +205,20 @@ export class SurvivalDirector {
       e.survivalState.wave
     );
     const reward = spec?.waveRewardCredits || 300;
+    const clearBonus =
+      (e.survivalState.waveTimer || 0) > 0
+        ? getSurvivalWaveClearBonus(e.survivalState.wave)
+        : 0;
+    const totalReward = reward + clearBonus;
     if (e.addBattleCredits) {
-      e.addBattleCredits(reward);
+      e.addBattleCredits(totalReward);
     } else {
       if (e.playerSave) {
-        e.playerSave.credits = (e.playerSave.credits || 0) + reward;
+        e.playerSave.credits = (e.playerSave.credits || 0) + totalReward;
       }
-      e.creditsEarnedThisMission = (e.creditsEarnedThisMission || 0) + reward;
+      e.creditsEarnedThisMission = (e.creditsEarnedThisMission || 0) + totalReward;
     }
-    e.survivalState.lastWaveReward = reward;
+    e.survivalState.lastWaveReward = totalReward;
 
     if (spec?.isBossWave && e.baseAlive) {
       e.setBasePerimeterMaterial(TileType.CONCRETE);
@@ -233,10 +234,20 @@ export class SurvivalDirector {
     // Load and warm the next wave's tank models while the field is quiet.
     this.preloadWave(e.survivalState.wave + 1);
     sound.playPowerUp();
+    const waveTimerSec = Math.ceil(e.survivalState.waveTimer || 0);
     e.setStatusBanner(
-      t('WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})', { wave: e.survivalState.wave, reward, waveTimer: Math.ceil(
-        e.survivalState.waveTimer || 0
-      ), EARLY_CALL_BONUS: SURVIVAL_CONFIG.EARLY_CALL_BONUS }),
+      clearBonus > 0
+        ? t('WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)', {
+            wave: e.survivalState.wave,
+            reward,
+            clearBonus,
+            waveTimer: waveTimerSec,
+          })
+        : t('WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)', {
+            wave: e.survivalState.wave,
+            reward,
+            waveTimer: waveTimerSec,
+          }),
       4.5
     );
     e.emitHudUpdate();
@@ -283,15 +294,6 @@ export class SurvivalDirector {
       (e.survivalState.phase !== 'intermission' && e.enemiesRemainingToSpawn > 0)
     ) {
       return false;
-    }
-    const bonus = SURVIVAL_CONFIG.EARLY_CALL_BONUS;
-    if (e.addBattleCredits) {
-      e.addBattleCredits(bonus);
-    } else {
-      if (e.playerSave) {
-        e.playerSave.credits = (e.playerSave.credits || 0) + bonus;
-      }
-      e.creditsEarnedThisMission = (e.creditsEarnedThisMission || 0) + bonus;
     }
     e.survivalState.earlyWaveCalls = (e.survivalState.earlyWaveCalls || 0) + 1;
     sound.playPowerUp();

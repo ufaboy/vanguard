@@ -64,6 +64,8 @@ export default {
   "⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!": "⚠ BOSS-WELLE {wave}: {bossName} & ESKORTE IM ANMARSCH!",
   "WAVE {wave}: {title} ({totalHostiles} HOSTILES)": "WELLE {wave}: {title} ({totalHostiles} FEINDE)",
   "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})": "WELLE {wave} GESCHAFFT! +${reward} CREDITS · NÄCHSTE WELLE IN {waveTimer}s ([N] JETZT RUFEN +${EARLY_CALL_BONUS})",
+  "WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "WELLE {wave} GESCHAFFT! +${reward} (+${clearBonus} RÄUM-BONUS) · NÄCHSTE WELLE IN {waveTimer}s ([N] JETZT RUFEN)",
+  "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "WELLE {wave} GESCHAFFT! +${reward} CREDITS · NÄCHSTE WELLE IN {waveTimer}s ([N] JETZT RUFEN)",
   "PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!": "PARIS 20:00 GEHALTEN! EVAKUIEREN ODER IN DER VERLÄNGERUNG WEITERKÄMPFEN!",
   "OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!": "VERLÄNGERUNG GESTARTET! HALTE PARIS FÜR EINEN NEUEN REKORD!",
   "{label} · {gateLabel} IN 6s": "{label} · {gateLabel} IN 6s",

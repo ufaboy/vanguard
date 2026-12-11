@@ -49,7 +49,8 @@ export const SURVIVAL_CONFIG = Object.freeze({
   HELICOPTER_RAID_INTERVAL_SEC: 180.0,
   HELICOPTER_RAID_BOSS_GUARD_SEC: 10.0, // a due raid is skipped when a boss wave starts within this time
   INTERMISSION_SEC: 15.0,
-  EARLY_CALL_BONUS: 400,
+  WAVE_CLEAR_BONUS_BASE: 500,
+  WAVE_CLEAR_BONUS_STEP: 75,
   WAVE_BASE_REWARD: 400,
   WAVE_STEP_REWARD: 75,
   BOSS_WAVE_BONUS: 600,
@@ -327,6 +328,12 @@ function escalationWaveSize(wave) {
 
 const SURVIVAL_WAVE_EDGES = Object.freeze(['north', 'east', 'south', 'west']);
 
+/** Returns the fast-clear bonus for defeating a Survival wave before the next wave timer expires. */
+export function getSurvivalWaveClearBonus(waveNumber = 1) {
+  const wave = Math.max(1, Math.floor(waveNumber));
+  return SURVIVAL_CONFIG.WAVE_CLEAR_BONUS_BASE + wave * SURVIVAL_CONFIG.WAVE_CLEAR_BONUS_STEP;
+}
+
 /** Returns the clockwise cardinal border edge for a 1-based Survival wave. */
 export function getSurvivalWaveEdge(waveNumber = 1) {
   const wave = Math.max(1, Math.floor(waveNumber));
@@ -524,7 +531,7 @@ export function buildSurvivalHudSnapshot(
     nextWaveCountdown: waveTimer,
     intermissionTimer: Math.max(0, survivalState.intermissionTimer || waveTimer),
     intermissionDuration: survivalState.intermissionDuration || SURVIVAL_CONFIG.INTERMISSION_SEC,
-    earlyCallBonus: SURVIVAL_CONFIG.EARLY_CALL_BONUS,
+    waveClearBonus: getSurvivalWaveClearBonus(survivalState.wave),
     elapsedSec,
     bossesDefeated: survivalState.bossesDefeated || 0,
     hostilesRemaining: activeEnemiesCount + enemiesRemaining + bossPending,

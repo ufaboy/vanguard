@@ -2,17 +2,19 @@ import { GameStatus } from '../game/types.js';
 import { setHidden, setHtml } from './dom-helpers.js';
 import { t } from '../i18n/index.js';
 
-function renderContractProgressRingSvg(ratio, strokeColor = '#38bdf8', label = '') {
+function renderContractProgressRingSvg(ratio, strokeColor = '#38bdf8', label = '', size = 34) {
   const clamped = Math.max(0, Math.min(1, ratio || 0));
-  const r = 13;
+  const cx = size / 2;
+  const r = cx - 4;
   const c = 2 * Math.PI * r;
   const offset = c * (1 - clamped);
+  const fontSize = size >= 40 ? 11.5 : 8.5;
   return `
-    <svg width="34" height="34" viewBox="0 0 34 34" class="shrink-0">
-      <circle cx="17" cy="17" r="${r}" fill="#020617" stroke="#1e293b" stroke-width="3.2" />
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="shrink-0">
+      <circle cx="${cx}" cy="${cx}" r="${r}" fill="#020617" stroke="#1e293b" stroke-width="3.2" />
       <circle
-        cx="17"
-        cy="17"
+        cx="${cx}"
+        cy="${cx}"
         r="${r}"
         fill="none"
         stroke="${strokeColor}"
@@ -20,9 +22,9 @@ function renderContractProgressRingSvg(ratio, strokeColor = '#38bdf8', label = '
         stroke-linecap="round"
         stroke-dasharray="${c.toFixed(1)}"
         stroke-dashoffset="${offset.toFixed(1)}"
-        transform="rotate(-90 17 17)"
+        transform="rotate(-90 ${cx} ${cx})"
       />
-      <text x="17" y="20.5" text-anchor="middle" fill="#f8fafc" font-size="8.5" font-family="monospace" font-weight="bold">${label}</text>
+      <text x="${cx}" y="${(cx + fontSize * 0.4).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="${fontSize}" font-family="monospace" font-weight="bold">${label}</text>
     </svg>
   `;
 }
@@ -46,25 +48,36 @@ export function renderContractHud(hud) {
     const sv = hud.survival;
     setHidden(hudEl, false);
 
+    const nextWaveSec = Math.ceil(sv.waveTimer);
+    const urgentWaveTimer = nextWaveSec <= 10;
+    const nextWaveTimerBlock = (borderClass, valueClass) => `
+      <div class="ml-auto pl-3 border-l ${borderClass} text-right shrink-0">
+        <div class="text-[9px] uppercase tracking-wider opacity-80 leading-none mb-0.5">${t('NEXT WAVE')}</div>
+        <div class="text-lg font-extrabold leading-none tabular-nums ${urgentWaveTimer ? 'text-rose-300' : valueClass}">${nextWaveSec}s</div>
+      </div>
+    `;
+
     const phaseBadge =
       sv.phase === 'intermission'
-        ? `<div class="px-3 py-1.5 rounded border border-teal-400 bg-teal-950/90 text-teal-200 font-mono text-xs flex items-center gap-2 font-bold">
+        ? `<div class="px-3 py-1.5 rounded border border-teal-400 bg-teal-950/90 text-teal-200 font-mono text-xs flex items-center gap-2.5 font-bold">
              <span class="text-base leading-none">⏱</span>
              <div>
-               <div class="text-[11px]">${t('WAVE {wave} CLEARED · NEXT WAVE IN {sec}s', { wave: sv.wave, sec: Math.ceil(sv.waveTimer) })}</div>
+               <div class="text-[11px]">${t('WAVE {wave} CLEARED', { wave: sv.wave })}</div>
                <div class="text-[9px] text-teal-300">${t('REPAIR & UPGRADE AT FIELD GARAGE [G] OR CALL WAVE [N]')}</div>
              </div>
+             ${nextWaveTimerBlock('border-teal-400/40', 'text-teal-100')}
            </div>`
         : `<div class="px-3 py-1.5 rounded border ${
             sv.isBossWave
               ? 'border-red-400 bg-red-950/90 text-red-100'
               : 'border-amber-400/80 bg-slate-900/95 text-amber-200'
-          } font-mono text-xs flex items-center gap-2 font-bold">
+          } font-mono text-xs flex items-center gap-2.5 font-bold">
              <span class="text-base leading-none">${sv.isBossWave ? '⚠' : '⚔'}</span>
              <div>
                <div class="text-[11px]">${t('WAVE {n}', { n: sv.wave })} // ${t(sv.title)}</div>
-               <div class="text-[9px] opacity-85">${t('{left}/{total} HOSTILES · NEXT WAVE IN {sec}s · +${reward}', { left: sv.hostilesRemaining, total: sv.totalWaveHostiles, sec: Math.ceil(sv.waveTimer), reward: sv.waveRewardCredits })}</div>
+               <div class="text-[10px] opacity-85">${t('{left}/{total} HOSTILES · +${reward}', { left: sv.hostilesRemaining, total: sv.totalWaveHostiles, reward: sv.waveRewardCredits })}</div>
              </div>
+             ${nextWaveTimerBlock(sv.isBossWave ? 'border-red-400/40' : 'border-amber-400/30', sv.isBossWave ? 'text-red-100' : 'text-amber-200')}
            </div>`;
 
     const timerLabel = t('TIME');
@@ -106,7 +119,7 @@ export function renderContractHud(hud) {
         `
           <div class="flex flex-wrap items-center gap-2.5">
             <div class="bg-[#0B0F17]/95 border border-teal-400/80 px-3.5 py-2 rounded shadow-2xl flex items-center gap-2.5 font-mono text-xs text-teal-100">
-              ${renderContractProgressRingSvg(ratio, '#2dd4bf', `${Math.ceil(sv.waveTimer)}s`)}
+              ${renderContractProgressRingSvg(ratio, '#2dd4bf', `${nextWaveSec}s`, 44)}
               <div>
                 <div class="font-bold text-xs uppercase text-white">${t('NEXT: WAVE {n} ({edge}) — {title}', { n: sv.nextWaveNumber, edge: t(String(sv.nextWaveEdge || 'north').toUpperCase()), title: t(sv.nextWaveTitle) })}</div>
                 <div class="text-[10px] ${sv.nextWaveIsBoss ? 'text-red-300 font-bold' : 'text-teal-300'}">
@@ -119,7 +132,7 @@ export function renderContractHud(hud) {
               class="pointer-events-auto cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 border-2 border-amber-200 px-4 py-2.5 rounded shadow-2xl flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider"
             >
               <span class="px-2 py-0.5 rounded bg-slate-950 text-amber-300 text-xs">[N]</span>
-              <span>${t('CALL WAVE {n} NOW (+${bonus})', { n: sv.nextWaveNumber, bonus: sv.earlyCallBonus })}</span>
+              <span>${t('CALL WAVE {n} NOW', { n: sv.nextWaveNumber })}</span>
             </button>
           </div>
         `

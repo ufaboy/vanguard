@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.3",
+    "version": "5.7.3",
+    "label": "v5.7.3",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "SURVIVAL",
+    "title": "Survival Wave Clear Bonus & Larger Timer",
+    "paragraphs": [
+      "Moved the Survival bonus from pressing the early wave call button to clearing the current wave before the next wave timer expires, scaled to <code>$500 + $75 × wave</code>, while keeping <code>[N]</code> available to skip the intermission countdown.",
+      "Made the Survival next-wave countdown larger and easier to read in both the main HUD badge and the intermission action ring."
+    ]
+  },
+  {
     "id": "v5.7.2",
     "version": "5.7.2",
     "label": "v5.7.2",

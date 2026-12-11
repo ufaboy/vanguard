@@ -64,6 +64,8 @@ export default {
   "⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!": "⚠ 보스 웨이브 {wave}: {bossName} 및 호위대 접근 중!",
   "WAVE {wave}: {title} ({totalHostiles} HOSTILES)": "웨이브 {wave}: {title} (적군 {totalHostiles}기)",
   "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})": "웨이브 {wave} 소탕! +${reward} 크레딧 · 다음 웨이브까지 {waveTimer}초 ([N] 즉시 호출 +${EARLY_CALL_BONUS})",
+  "WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "웨이브 {wave} 소탕! +${reward} (+${clearBonus} 소탕 보너스) · 다음 웨이브까지 {waveTimer}초 ([N] 즉시 호출)",
+  "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "웨이브 {wave} 소탕! +${reward} 크레딧 · 다음 웨이브까지 {waveTimer}초 ([N] 즉시 호출)",
   "PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!": "파리 20:00 방어 성공! 철수하거나 연장전을 계속하십시오!",
   "OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!": "연장전 돌입! 새로운 생존 기록을 위해 파리를 사수하십시오!",
   "{label} · {gateLabel} IN 6s": "{label} · 6초 후 {gateLabel}",

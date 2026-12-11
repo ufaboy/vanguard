@@ -64,6 +64,8 @@ export default {
   "⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!": "⚠ VAGUE DE BOSS {wave} : {bossName} & ESCORTE EN APPROCHE !",
   "WAVE {wave}: {title} ({totalHostiles} HOSTILES)": "VAGUE {wave} : {title} ({totalHostiles} ENNEMIS)",
   "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})": "VAGUE {wave} TERMINÉE ! +${reward} CRÉDITS · PROCHAINE DANS {waveTimer}s ([N] APPELER +${EARLY_CALL_BONUS})",
+  "WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "VAGUE {wave} TERMINÉE ! +${reward} (+${clearBonus} BONUS NETTOYAGE) · PROCHAINE DANS {waveTimer}s ([N] APPELER)",
+  "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "VAGUE {wave} TERMINÉE ! +${reward} CRÉDITS · PROCHAINE DANS {waveTimer}s ([N] APPELER)",
   "PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!": "PARIS TENU 20:00 ! EXTRAYEZ OU CONTINUEZ EN PROLONGATION !",
   "OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!": "PROLONGATION LANCÉE ! TENEZ PARIS POUR UN NOUVEAU RECORD !",
   "{label} · {gateLabel} IN 6s": "{label} · {gateLabel} DANS 6s",

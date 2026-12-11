@@ -64,6 +64,8 @@ export default {
   "⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!": "⚠ OLEADA DE JEFE {wave}: ¡{bossName} Y SU ESCOLTA EN CAMINO!",
   "WAVE {wave}: {title} ({totalHostiles} HOSTILES)": "OLEADA {wave}: {title} ({totalHostiles} ENEMIGOS)",
   "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})": "¡OLEADA {wave} SUPERADA! +${reward} CRÉDITOS · SIGUIENTE OLEADA EN {waveTimer}s ([N] LLAMAR AHORA +${EARLY_CALL_BONUS})",
+  "WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "¡OLEADA {wave} SUPERADA! +${reward} (+${clearBonus} BONO DE LIMPIEZA) · SIGUIENTE OLEADA EN {waveTimer}s ([N] LLAMAR AHORA)",
+  "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "¡OLEADA {wave} SUPERADA! +${reward} CRÉDITOS · SIGUIENTE OLEADA EN {waveTimer}s ([N] LLAMAR AHORA)",
   "PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!": "¡PARÍS RESISTIÓ 20:00! ¡EXTRAE O CONTINÚA EN PRÓRROGA!",
   "OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!": "¡PRÓRROGA INICIADA! ¡RESISTE EN PARÍS PARA UN NUEVO RÉCORD!",
   "{label} · {gateLabel} IN 6s": "{label} · {gateLabel} EN 6s",

@@ -64,6 +64,8 @@ export default {
   "⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!": "⚠ FALA BOSSA {wave}: {bossName} I ESKORTA W DRODZE!",
   "WAVE {wave}: {title} ({totalHostiles} HOSTILES)": "FALA {wave}: {title} ({totalHostiles} WROGÓW)",
   "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})": "FALA {wave} ODPARTA! +${reward} KREDYTÓW · NASTĘPNA FALA ZA {waveTimer}s ([N] WEZWIJ TERAZ +${EARLY_CALL_BONUS})",
+  "WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "FALA {wave} ODPARTA! +${reward} (+${clearBonus} PREMIA ZA WYCZYSZCZENIE) · NASTĘPNA FALA ZA {waveTimer}s ([N] WEZWIJ TERAZ)",
+  "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "FALA {wave} ODPARTA! +${reward} KREDYTÓW · NASTĘPNA FALA ZA {waveTimer}s ([N] WEZWIJ TERAZ)",
   "PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!": "PARYŻ UTRZYMANY PRZEZ 20:00! EWAKUUJ SIĘ LUB KONTYNUUJ W DOGRYWCE!",
   "OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!": "DOGRYWKA ROZPOCZĘTA! BROŃ PARYŻA, ABY USTANOWIĆ NOWY REKORD PRZETRWANIA!",
   "{label} · {gateLabel} IN 6s": "{label} · {gateLabel} ZA 6s",

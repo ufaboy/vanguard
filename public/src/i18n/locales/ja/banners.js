@@ -64,6 +64,8 @@ export default {
   "⚠ BOSS WAVE {wave}: {bossName} & ESCORT INBOUND!": "⚠ ボスウェーブ {wave}：{bossName} ＆護衛接近中！",
   "WAVE {wave}: {title} ({totalHostiles} HOSTILES)": "ウェーブ {wave}：{title} (敵 {totalHostiles} 機)",
   "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW +${EARLY_CALL_BONUS})": "ウェーブ {wave} 制圧！ +${reward} クレジット · 次ウェーブまで {waveTimer}s ([N] 今すぐ要請 +${EARLY_CALL_BONUS})",
+  "WAVE {wave} CLEARED! +${reward} (+${clearBonus} CLEAR BONUS) · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "ウェーブ {wave} 制圧！ +${reward} (+${clearBonus} 撃破ボーナス) · 次ウェーブまで {waveTimer}s ([N] 今すぐ要請)",
+  "WAVE {wave} CLEARED! +${reward} CREDITS · NEXT WAVE IN {waveTimer}s ([N] CALL NOW)": "ウェーブ {wave} 制圧！ +${reward} クレジット · 次ウェーブまで {waveTimer}s ([N] 今すぐ要請)",
   "PARIS HELD FOR 20:00! EXTRACT OR CONTINUE IN OVERTIME!": "パリを 20:00 防衛！撤退するか延長戦を続行せよ！",
   "OVERTIME ENGAGED! HOLD PARIS FOR A NEW SURVIVAL RECORD!": "延長戦突入！パリを守り抜き新たな生存記録を樹立せよ！",
   "{label} · {gateLabel} IN 6s": "{label} · {gateLabel} まであと 6s",
