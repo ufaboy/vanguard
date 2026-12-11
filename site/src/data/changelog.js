@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.10",
+    "version": "5.7.10",
+    "label": "v5.7.10",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "GAMEPLAY",
+    "title": "Fix Paris Survivor & Sky Hammer Medals and Instant Medal Persistence",
+    "paragraphs": [
+      "Fixed <strong>Paris Survivor</strong> (<code>survival_veteran</code>) and Survival/Contract medal progression by persisting career medals, <code>medalProgress</code>, Service XP, and achievements to <code>campaignSaveRepo</code> instead of ephemeral mode saves.",
+      "Fixed <strong>Sky Hammer</strong> (<code>sky_hammer</code>) for AC-130 Gunship strikes by propagating <code>isAirSupport</code> and <code>airStrikeId</code> in <code>spawnProjectile()</code> and ground-impact <code>detonateExplosionAt()</code>.",
+      "Added live mid-battle medal evaluation (<code>createLiveMedalSession()</code>) so medals, tier-ups, and Service XP are saved immediately when earned (with an in-battle banner and no double-counting at debriefing), and removed the victory gate from <strong>Exploit the Gap</strong>."
+    ]
+  },
+  {
     "id": "v5.7.9",
     "version": "5.7.9",
     "label": "v5.7.9",

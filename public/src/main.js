@@ -55,10 +55,9 @@ import {
   updateCareerStats,
 } from './sim/index.js';
 import {
-  evaluateMissionMedals,
+  createLiveMedalSession,
   getRankProgress,
   isCampaignHardModeComplete,
-  recordMedalsAndRank,
 } from './sim/medals.js';
 import { getLocale, t } from './i18n/index.js';
 import { DEFAULT_DIFFICULTY, isHardModeDifficulty, normalizeDifficulty } from './game/difficulty.js';
@@ -329,6 +328,20 @@ function initApp() {
     },
   });
   const createEngine = (pregenerated) => {
+    const liveMedalSession = createLiveMedalSession();
+    const resolveCareerSaveContext = (snapshot) => {
+      const playerSave = snapshot.playerSave || engine?.playerSave;
+      const isNonCampaignMode =
+        snapshot.gameMode === 'survival' || snapshot.gameMode === 'contract';
+      const careerSave = isNonCampaignMode
+        ? (engine?.campaignSaveRepo?.loadPlayerSave?.() || playerSave)
+        : playerSave;
+      const careerSaveRepo = isNonCampaignMode
+        ? (engine?.campaignSaveRepo || engine?.saveRepo)
+        : engine?.saveRepo;
+      return { playerSave, isNonCampaignMode, careerSave, careerSaveRepo };
+    };
+
     engine = new TankGameEngine(mountEl, (snapshot, syncedUpgrades) => {
       const prevStatus = state.hud.status;
       const prevDefeatCinematics = Boolean(state.hud.defeatCinematicsActive);
@@ -336,6 +349,34 @@ function initApp() {
       state.hud = snapshot;
       if (syncedUpgrades) {
         state.upgrades = syncedUpgrades;
+      }
+      if (
+        snapshot.status === GameStatus.PLAYING &&
+        snapshot.medalTrackerState
+      ) {
+        const { careerSave, careerSaveRepo } = resolveCareerSaveContext(snapshot);
+        if (careerSave) {
+          const liveSync = liveMedalSession.sync(careerSave, {
+            trackerState: snapshot.medalTrackerState,
+            hud: snapshot,
+            upgrades: state.upgrades,
+            isSurvival: snapshot.gameMode === 'survival',
+            finalize: false,
+          });
+          if (liveSync.newlyEarned.length > 0) {
+            careerSaveRepo?.savePlayerSave(careerSave);
+            const first = liveSync.newlyEarned[0];
+            engine?.setStatusBanner?.(
+              t('MEDAL EARNED: {name} ({grade})', {
+                name: t(first.name),
+                grade: t(first.gradeLabel),
+              }),
+              3.2
+            );
+          } else if (liveSync.progressChanged) {
+            careerSaveRepo?.savePlayerSave(careerSave, { defer: true });
+          }
+        }
       }
       if (
         prevStatus !== snapshot.status &&
@@ -346,10 +387,11 @@ function initApp() {
           snapshot.shotsFired > 0
             ? Math.round((snapshot.shotsHit / snapshot.shotsFired) * 100)
             : 0;
-        const playerSave = snapshot.playerSave || engine?.playerSave;
+        const { isNonCampaignMode, careerSave, careerSaveRepo } =
+          resolveCareerSaveContext(snapshot);
         const isVictory = snapshot.status === GameStatus.VICTORY;
-        if (playerSave && snapshot.gameMode !== 'survival') {
-          updateCareerStats(playerSave, {
+        if (careerSave && snapshot.gameMode !== 'survival') {
+          updateCareerStats(careerSave, {
             kills: snapshot.kills,
             blocksDestroyed: snapshot.blocksDestroyed,
             isVictory,
@@ -359,8 +401,8 @@ function initApp() {
           hud: snapshot,
           currentSector,
           accuracy: acc,
-          unlockedMap: playerSave?.achievements || {},
-          playerSave,
+          unlockedMap: careerSave?.achievements || {},
+          playerSave: careerSave,
           upgrades: state.upgrades,
           totalCampaignMissions: CAMPAIGN_MISSIONS.length,
         });
@@ -376,34 +418,33 @@ function initApp() {
         const isCampaignMission = CAMPAIGN_MISSIONS.some((m) => m.id === currentSector?.mapId);
         const campaignHardModeComplete =
           isCampaignMission &&
-          isCampaignHardModeComplete(playerSave?.completedMissions, CAMPAIGN_MISSIONS);
+          isCampaignHardModeComplete(careerSave?.completedMissions, CAMPAIGN_MISSIONS);
 
-        const medalEval = evaluateMissionMedals({
+        const finalSync = liveMedalSession.sync(careerSave, {
           trackerState: snapshot.medalTrackerState,
           hud: snapshot,
           upgrades: state.upgrades,
           isVictory,
           isSurvival: snapshot.gameMode === 'survival',
-          existingMedals: playerSave?.medals || {},
-          existingProgress: playerSave?.medalProgress || {},
           hardMode: isHardModeRun,
           campaignHardModeComplete,
+          finalize: true,
         });
-        state.battleMedals = medalEval.earnedMedals;
-        state.battleServiceXp = medalEval;
-        if (playerSave) {
-          const rankRec = recordMedalsAndRank(playerSave, medalEval);
+        state.battleMedals = finalSync.evaluation?.earnedMedals || [];
+        state.battleServiceXp = finalSync.evaluation;
+        if (careerSave) {
+          const rankRec = finalSync.rankRec;
           state.rankSummary = {
-            ...getRankProgress(playerSave),
-            promoted: rankRec.promoted,
-            previousRank: rankRec.previousRank,
+            ...getRankProgress(careerSave),
+            promoted: Boolean(rankRec?.promoted),
+            previousRank: rankRec?.previousRank || null,
           };
         } else {
           state.rankSummary = null;
         }
-        if (playerSave) {
+        if (careerSave) {
           if (earned.length > 0) {
-            recordUnlockedAchievements(playerSave, earned);
+            recordUnlockedAchievements(careerSave, earned);
             for (const item of earned) {
               analyticsManager.trackEvent('achievement_unlocked', {
                 achievement_id: item.id || item.key || item.title,
@@ -412,11 +453,13 @@ function initApp() {
             }
           }
           if (totalBonusCredits > 0) {
-            playerSave.credits = (Number(playerSave.credits) || 0) + totalBonusCredits;
-            snapshot.credits = playerSave.credits;
-            engine?.syncCampaignCredits?.();
+            careerSave.credits = (Number(careerSave.credits) || 0) + totalBonusCredits;
+            if (!isNonCampaignMode) {
+              snapshot.credits = careerSave.credits;
+              engine?.syncCampaignCredits?.();
+            }
           }
-          engine?.saveRepo?.savePlayerSave(playerSave);
+          careerSaveRepo?.savePlayerSave(careerSave);
         }
         if (prevStatus === GameStatus.PLAYING) {
           state.adRewardClaimed = false;

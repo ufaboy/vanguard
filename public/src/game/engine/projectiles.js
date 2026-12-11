@@ -277,6 +277,8 @@ export class ProjectilesController {
       targetFlightY: opts.targetFlightY ?? startFlightY,
       flightDist: opts.flightDist || 0,
       canHitPlayer: Boolean(opts.canHitPlayer),
+      isAirSupport: Boolean(opts.isAirSupport),
+      airStrikeId: opts.airStrikeId ?? null,
       trainFaction: opts.trainFaction || null,
       weaponId,
       mesh,
@@ -886,7 +888,8 @@ export class ProjectilesController {
           null,
           false,
           p.penetration,
-          p.weaponId
+          p.weaponId,
+          p.airStrikeId ?? null
         );
         engine.removeProjectile(i);
         continue;

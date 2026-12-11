@@ -599,4 +599,5 @@ export default {
   "Reset all data": "Redefinir tudo",
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "Apaga todo o progresso da campanha, créditos, melhorias, recordes, medalhas e configurações neste dispositivo.",
   "Smoke capacity": "Capacidade de fumaça",
+  "MEDAL EARNED: {name} ({grade})": "MEDALHA CONQUISTADA: {name} ({grade})",
 };

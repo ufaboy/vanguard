@@ -524,4 +524,5 @@ export default {
   "Reset all data": "모든 데이터 초기화",
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "이 기기에 저장된 모든 캠페인 진행도, 크레딧, 업그레이드, 기록, 훈장 및 설정을 삭제합니다.",
   "Smoke capacity": "연막탄 용량",
+  "MEDAL EARNED: {name} ({grade})": "훈장 획득: {name} ({grade})",
 };

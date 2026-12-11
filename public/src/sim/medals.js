@@ -473,7 +473,7 @@ export const MEDAL_CATALOG = Object.freeze([
     grade: 'vanguard',
     category: N_('Bosses'),
     description: N_('Finish off BOSS_TITAN with a rear-aspect hit during its Overload phase (< 30% HP).'),
-    evaluate: ({ isVictory, tracker }) => isVictory && tracker.titanOverloadRearKill,
+    evaluate: ({ tracker }) => Boolean(tracker.titanOverloadRearKill),
   }),
   Object.freeze({
     id: 'david_vs_goliath',
@@ -511,6 +511,7 @@ export function createBattleMedalTracker() {
 
   function createEmptyTrackerState() {
     return {
+      battleId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       minesShot: 0,
       sapperKilledBeforeMining: 0,
       lastConcreteBreachAtMs: -Infinity,
@@ -700,54 +701,6 @@ export function isCampaignHardModeComplete(completedMissions = {}, campaignMissi
 }
 
 /**
- * Computes updated cumulative career progress for tiered medals without mutating existingProgress.
- */
-function computeNextMedalProgress(
-  existingProgress = {},
-  { tracker, hud, isVictory = false, hardMode = false, isSurvival = false } = {}
-) {
-  const prev = existingProgress && typeof existingProgress === 'object' ? existingProgress : {};
-  const tState = tracker || {};
-  const baseMaxHp = Number(hud?.baseMaxHp) || 0;
-  const baseHp = Number(hud?.baseHp) || 0;
-  const fullHqVictory = isVictory && baseMaxHp > 0 && baseHp >= baseMaxHp;
-  const survivalWavesCleared = isSurvival
-    ? Math.max(
-        0,
-        Number(hud?.survival?.recordSummary?.wavesCleared ?? hud?.survival?.wavesCleared ?? 0) || 0
-      )
-    : 0;
-
-  return {
-    totalKills: (Number(prev.totalKills) || 0) + (Number(tState.killsByClassTotal) || 0),
-    doubleKills: (Number(prev.doubleKills) || 0) + (Number(tState.doubleKills) || 0),
-    airSupportKills: (Number(prev.airSupportKills) || 0) + (Number(tState.airSupportKills) || 0),
-    minesAndSappers:
-      (Number(prev.minesAndSappers) || 0) +
-      (Number(tState.minesShot) || 0) +
-      (Number(tState.sapperKilledBeforeMining) || 0),
-    blocksDestroyed:
-      (Number(prev.blocksDestroyed) || 0) + (Number(hud?.blocksDestroyed) || 0),
-    flankHeavyKills:
-      (Number(prev.flankHeavyKills) || 0) + (Number(tState.flankHeavyKills) || 0),
-    counterBatteryKills:
-      (Number(prev.counterBatteryKills) || 0) + (Number(tState.counterBatteryKills) || 0),
-    ghostHunterKills:
-      (Number(prev.ghostHunterKills) || 0) + (Number(tState.ghostHunterKills) || 0),
-    longRangeKills: (Number(prev.longRangeKills) || 0) + (Number(tState.longRangeKills) || 0),
-    noDamageStreaks: (Number(prev.noDamageStreaks) || 0) + (Number(tState.noDamageStreaks) || 0),
-    forestAmbushKills:
-      (Number(prev.forestAmbushKills) || 0) + (Number(tState.forestAmbushKills) || 0),
-    fortressVictories: (Number(prev.fortressVictories) || 0) + (fullHqVictory ? 1 : 0),
-    hardModeVictories: (Number(prev.hardModeVictories) || 0) + (isVictory && hardMode ? 1 : 0),
-    bestSurvivalWaves: Math.max(Number(prev.bestSurvivalWaves) || 0, survivalWavesCleared),
-    armoredTrainUnitsDestroyed:
-      (Number(prev.armoredTrainUnitsDestroyed) || 0) +
-      (Number(tState.armoredTrainUnitsDestroyed) || 0),
-  };
-}
-
-/**
  * Resolves the current display & progression state of a medal (supports both single-grade and tiered medals).
  */
 export function getMedalCurrentState(medal, entry = null, medalProgress = {}) {
@@ -804,93 +757,9 @@ export function getMedalCurrentState(medal, entry = null, medalProgress = {}) {
   };
 }
 
-/**
- * Evaluates which medals were earned in the completed battle and calculates Service XP.
- */
-export function evaluateMissionMedals({
-  trackerState,
-  hud,
-  upgrades,
-  equippedModules = [],
-  isVictory = false,
-  isSurvival = false,
-  existingMedals = {},
-  existingProgress = {},
-  hardMode = false,
-  campaignHardModeComplete = false,
-} = {}) {
-  const tracker = trackerState || createBattleMedalTracker().snapshot();
-  const survivalMode = Boolean(isSurvival || hud?.gameMode === 'survival');
-  const nextProgress = computeNextMedalProgress(existingProgress, {
-    tracker,
-    hud: hud || {},
-    isVictory: Boolean(isVictory),
-    hardMode: Boolean(hardMode),
-    isSurvival: survivalMode,
-  });
-  const context = {
-    tracker,
-    hud: hud || {},
-    upgrades: upgrades || {},
-    equippedModules,
-    isVictory: Boolean(isVictory),
-    hardMode: Boolean(hardMode),
-    campaignHardModeComplete: Boolean(campaignHardModeComplete),
-  };
-
-  const earnedMedals = [];
-  for (const medal of MEDAL_CATALOG) {
-    if (Array.isArray(medal.tiers) && medal.tiers.length > 0) {
-      const prevState = getMedalCurrentState(medal, existingMedals?.[medal.id], existingProgress);
-      const nextState = getMedalCurrentState(medal, existingMedals?.[medal.id], nextProgress);
-      const prevOrder = prevState.achievedGrade ? MEDAL_GRADES[prevState.achievedGrade]?.order || 0 : 0;
-      const nextOrder = nextState.achievedGrade ? MEDAL_GRADES[nextState.achievedGrade]?.order || 0 : 0;
-      if (nextOrder > prevOrder && nextState.achievedGrade) {
-        const gradeMeta = MEDAL_GRADES[nextState.achievedGrade];
-        earnedMedals.push({
-          id: medal.id,
-          name: medal.name,
-          grade: nextState.achievedGrade,
-          previousGrade: prevState.achievedGrade || null,
-          tierUp: true,
-          gradeLabel: gradeMeta.label,
-          color: gradeMeta.color,
-          category: medal.category,
-          description: medal.description,
-          isNew: prevOrder === 0,
-          xpAwarded: gradeMeta.firstXp,
-          progress: nextState.progress,
-          nextThreshold: nextState.nextThreshold,
-        });
-      }
-      continue;
-    }
-
-    if (medal.evaluate(context)) {
-      const gradeMeta = MEDAL_GRADES[medal.grade];
-      const alreadyOwned = Boolean(existingMedals?.[medal.id]?.count > 0);
-      const xpAwarded = alreadyOwned ? gradeMeta.repeatXp : gradeMeta.firstXp;
-      earnedMedals.push({
-        id: medal.id,
-        name: medal.name,
-        grade: medal.grade,
-        tierUp: false,
-        gradeLabel: gradeMeta.label,
-        color: gradeMeta.color,
-        category: medal.category,
-        description: medal.description,
-        isNew: !alreadyOwned,
-        xpAwarded,
-      });
-    }
-  }
-
-  // Sort highest grade first for debriefing display
-  earnedMedals.sort((a, b) => MEDAL_GRADES[b.grade].order - MEDAL_GRADES[a.grade].order);
-
-  // Compute Combat Service XP
+function computeCombatXp(tracker, hud, isVictory) {
   let combatXp = 0;
-  for (const [enemyClass, count] of Object.entries(tracker.killsByClass || {})) {
+  for (const [enemyClass, count] of Object.entries(tracker?.killsByClass || {})) {
     combatXp += (KILL_XP_BY_CLASS[enemyClass] || 15) * count;
   }
   if (isVictory) {
@@ -901,16 +770,208 @@ export function evaluateMissionMedals({
       combatXp += 50;
     }
   }
+  return combatXp;
+}
 
-  const medalXp = earnedMedals.reduce((sum, m) => sum + m.xpAwarded, 0);
-  const totalXp = combatXp + medalXp;
+/**
+ * Tracks incremental medal & progress awards during a single battle so medals
+ * are persisted immediately when earned without double-counting at battle end.
+ */
+export function createLiveMedalSession() {
+  let battleId = null;
+  let finalized = false;
+  let syncedCounters = {};
+  let awardedSingleIds = new Set();
+  let earnedMedals = [];
+  let medalXpAwarded = 0;
+
+  function resetForBattle(nextBattleId) {
+    battleId = nextBattleId;
+    finalized = false;
+    syncedCounters = {};
+    awardedSingleIds = new Set();
+    earnedMedals = [];
+    medalXpAwarded = 0;
+  }
 
   return {
-    earnedMedals,
-    nextProgress,
-    combatXp,
-    medalXp,
-    totalXp,
+    /**
+     * Evaluates newly satisfied medals/progress for the current battle snapshot,
+     * mutates `careerSave` with only the new deltas, and returns what changed.
+     */
+    sync(careerSave, {
+      trackerState,
+      hud = {},
+      upgrades = {},
+      equippedModules = [],
+      isVictory = false,
+      isSurvival = false,
+      hardMode = false,
+      campaignHardModeComplete = false,
+      finalize = false,
+    } = {}) {
+      const tracker = trackerState || createBattleMedalTracker().snapshot();
+      const nextBattleId = tracker.battleId || 'default';
+      if (battleId !== nextBattleId) {
+        resetForBattle(nextBattleId);
+      }
+      if (finalized) {
+        return {
+          newlyEarned: [],
+          progressChanged: false,
+          rankRec: null,
+          evaluation: null,
+        };
+      }
+
+      const survivalMode = Boolean(isSurvival || hud?.gameMode === 'survival');
+      const baseMaxHp = Number(hud?.baseMaxHp) || 0;
+      const baseHp = Number(hud?.baseHp) || 0;
+      const fullHqVictory = Boolean(isVictory && baseMaxHp > 0 && baseHp >= baseMaxHp);
+      const survivalWavesCleared = survivalMode
+        ? Math.max(
+            0,
+            Number(hud?.survival?.recordSummary?.wavesCleared ?? hud?.survival?.wavesCleared ?? 0) || 0
+          )
+        : 0;
+
+      const currentCounters = {
+        totalKills: Number(tracker.killsByClassTotal) || 0,
+        doubleKills: Number(tracker.doubleKills) || 0,
+        airSupportKills: Number(tracker.airSupportKills) || 0,
+        minesAndSappers: (Number(tracker.minesShot) || 0) + (Number(tracker.sapperKilledBeforeMining) || 0),
+        blocksDestroyed: Number(hud?.blocksDestroyed) || 0,
+        flankHeavyKills: Number(tracker.flankHeavyKills) || 0,
+        counterBatteryKills: Number(tracker.counterBatteryKills) || 0,
+        ghostHunterKills: Number(tracker.ghostHunterKills) || 0,
+        longRangeKills: Number(tracker.longRangeKills) || 0,
+        noDamageStreaks: Number(tracker.noDamageStreaks) || 0,
+        forestAmbushKills: Number(tracker.forestAmbushKills) || 0,
+        fortressVictories: fullHqVictory ? 1 : 0,
+        hardModeVictories: isVictory && hardMode ? 1 : 0,
+        armoredTrainUnitsDestroyed: Number(tracker.armoredTrainUnitsDestroyed) || 0,
+      };
+
+      const prevProgress =
+        careerSave?.medalProgress && typeof careerSave.medalProgress === 'object'
+          ? careerSave.medalProgress
+          : {};
+      const nextProgress = { ...prevProgress };
+      let progressChanged = false;
+
+      for (const [key, currentVal] of Object.entries(currentCounters)) {
+        const prevSynced = Number(syncedCounters[key]) || 0;
+        const delta = Math.max(0, currentVal - prevSynced);
+        if (delta > 0) {
+          syncedCounters[key] = prevSynced + delta;
+          nextProgress[key] = (Number(nextProgress[key]) || 0) + delta;
+          progressChanged = true;
+        }
+      }
+
+      const prevBestWaves = Number(nextProgress.bestSurvivalWaves) || 0;
+      if (survivalWavesCleared > prevBestWaves) {
+        nextProgress.bestSurvivalWaves = survivalWavesCleared;
+        progressChanged = true;
+      }
+
+      const existingMedals = careerSave?.medals || {};
+      const context = {
+        tracker,
+        hud,
+        upgrades,
+        equippedModules,
+        isVictory: Boolean(isVictory),
+        hardMode: Boolean(hardMode),
+        campaignHardModeComplete: Boolean(campaignHardModeComplete),
+      };
+
+      const newlyEarned = [];
+      for (const medal of MEDAL_CATALOG) {
+        if (Array.isArray(medal.tiers) && medal.tiers.length > 0) {
+          const prevState = getMedalCurrentState(medal, existingMedals?.[medal.id], prevProgress);
+          const nextState = getMedalCurrentState(medal, existingMedals?.[medal.id], nextProgress);
+          const prevOrder = prevState.achievedGrade ? MEDAL_GRADES[prevState.achievedGrade]?.order || 0 : 0;
+          const nextOrder = nextState.achievedGrade ? MEDAL_GRADES[nextState.achievedGrade]?.order || 0 : 0;
+          if (nextOrder > prevOrder && nextState.achievedGrade) {
+            const gradeMeta = MEDAL_GRADES[nextState.achievedGrade];
+            newlyEarned.push({
+              id: medal.id,
+              name: medal.name,
+              grade: nextState.achievedGrade,
+              previousGrade: prevState.achievedGrade || null,
+              tierUp: true,
+              gradeLabel: gradeMeta.label,
+              color: gradeMeta.color,
+              category: medal.category,
+              description: medal.description,
+              isNew: prevOrder === 0,
+              xpAwarded: gradeMeta.firstXp,
+              progress: nextState.progress,
+              nextThreshold: nextState.nextThreshold,
+            });
+          }
+          continue;
+        }
+
+        if (!awardedSingleIds.has(medal.id) && medal.evaluate(context)) {
+          awardedSingleIds.add(medal.id);
+          const gradeMeta = MEDAL_GRADES[medal.grade];
+          const alreadyOwned = Boolean(existingMedals?.[medal.id]?.count > 0);
+          const xpAwarded = alreadyOwned ? gradeMeta.repeatXp : gradeMeta.firstXp;
+          newlyEarned.push({
+            id: medal.id,
+            name: medal.name,
+            grade: medal.grade,
+            tierUp: false,
+            gradeLabel: gradeMeta.label,
+            color: gradeMeta.color,
+            category: medal.category,
+            description: medal.description,
+            isNew: !alreadyOwned,
+            xpAwarded,
+          });
+        }
+      }
+
+      for (const m of newlyEarned) {
+        earnedMedals.push(m);
+        medalXpAwarded += Number(m.xpAwarded) || 0;
+      }
+
+      const combatXp = finalize ? computeCombatXp(tracker, hud, isVictory) : 0;
+      const newMedalXp = newlyEarned.reduce((sum, m) => sum + (Number(m.xpAwarded) || 0), 0);
+      const deltaTotalXp = combatXp + newMedalXp;
+
+      let rankRec = null;
+      if (careerSave && (newlyEarned.length > 0 || progressChanged || finalize)) {
+        rankRec = recordMedalsAndRank(careerSave, {
+          earnedMedals: newlyEarned,
+          nextProgress,
+          totalXp: deltaTotalXp,
+        });
+      }
+
+      if (finalize) {
+        finalized = true;
+        earnedMedals.sort((a, b) => MEDAL_GRADES[b.grade].order - MEDAL_GRADES[a.grade].order);
+      }
+
+      return {
+        newlyEarned,
+        progressChanged,
+        rankRec,
+        evaluation: finalize
+          ? {
+              earnedMedals: [...earnedMedals],
+              nextProgress,
+              combatXp,
+              medalXp: medalXpAwarded,
+              totalXp: combatXp + medalXpAwarded,
+            }
+          : null,
+      };
+    },
   };
 }
 
@@ -992,7 +1053,7 @@ export function getRankProgress(playerSave = {}) {
 /**
  * Persists newly earned medals and Service XP into playerSave.
  */
-export function recordMedalsAndRank(playerSave, evaluation) {
+function recordMedalsAndRank(playerSave, evaluation) {
   if (!playerSave || !evaluation) {
     return {
       previousRank: RANK_LADDER[0],

@@ -525,4 +525,5 @@ export default {
   "Reset all data": "全データをリセット",
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "この端末のすべてのキャンペーン進行、クレジット、強化、記録、勲章、設定を消去します。",
   "Smoke capacity": "発煙弾容量",
+  "MEDAL EARNED: {name} ({grade})": "勲章獲得: {name} ({grade})",
 };
