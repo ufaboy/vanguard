@@ -430,7 +430,6 @@ export const LAND_MINE = Object.freeze({
   DETECT_RADIUS_CELLS: 3, // Proximity radius in grid cells to detect hidden mines
   REVEAL_FADE_SEC: 0.25, // Smooth 3D fade-in duration when a mine is discovered
   ARM_SEC: 0.8, // Arming delay after deployment in seconds
-  LIFE_SEC: 45.0, // Active mine lifetime on the battlefield in seconds
 });
 
 export const TANK_HIT_RADIUS = Object.freeze({

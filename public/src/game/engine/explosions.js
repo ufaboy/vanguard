@@ -83,7 +83,6 @@ export class ExplosionsController {
       x,
       z,
       armTimer: opts.armTimer ?? LAND_MINE.ARM_SEC,
-      life: opts.life ?? LAND_MINE.LIFE_SEC,
       damage: opts.damage ?? LAND_MINE.DAMAGE,
       neutral: Boolean(opts.neutral),
       mapMine: Boolean(opts.mapMine),
@@ -112,7 +111,6 @@ export class ExplosionsController {
       const m = engine.mines[i];
       if (!m) continue;
       if (m.armTimer > 0) m.armTimer -= dt;
-      if (Number.isFinite(m.life)) m.life -= dt;
 
       if (!m.discovered) {
         const playerNear = Math.hypot(engine.playerX - m.x, engine.playerZ - m.z) <= detectRadius;
@@ -130,12 +128,6 @@ export class ExplosionsController {
           m.revealAlpha = Math.min(1, m.revealAlpha + dt / fadeSec);
           applyMineRevealAlpha(m, m.revealAlpha);
         }
-      }
-
-      if (m.life <= 0) {
-        engine.entityGroup.remove(m.mesh);
-        engine.mines.splice(i, 1);
-        continue;
       }
 
       if (m.armTimer <= 0) {

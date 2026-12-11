@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.8",
+    "version": "5.7.8",
+    "label": "v5.7.8",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "GAMEPLAY",
+    "title": "Persistent Land Mines Without Expiration Timer",
+    "paragraphs": [
+      "Removed the 45-second expiration timer (<code>LAND_MINE.LIFE_SEC</code>) from land mines so air-dropped, sapper, boss, and map mines remain active until detonated or the sector ends.",
+      "Cleaned up mine lifetime tracking in <code>ExplosionsController</code> and removed the redundant <code>life: Infinity</code> override for map mines in <code>sector-loader.js</code>."
+    ]
+  },
+  {
     "id": "v5.7.7",
     "version": "5.7.7",
     "label": "v5.7.7",

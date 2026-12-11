@@ -771,7 +771,6 @@ export class SectorLoaderController {
           neutral: true,
           mapMine: true,
           armTimer: 0,
-          life: Infinity,
           silent: true,
         });
       }
