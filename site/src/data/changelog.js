@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.4",
+    "version": "5.7.4",
+    "label": "v5.7.4",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "RADAR",
+    "title": "Extended Player Radar & Cover Penetration",
+    "paragraphs": [
+      "Increased player radar detection ranges across all five tiers (<code>R1</code>–<code>R5</code>) to <code>16</code>, <code>20</code>, <code>24</code>, <code>28</code>, and <code>32</code> cells, and boosted through-obstacle cover penetration on <code>R2</code>–<code>R5</code> to <code>3</code>, <code>6</code>, <code>9</code>, and <code>12</code> cells."
+    ]
+  },
+  {
     "id": "v5.7.3",
     "version": "5.7.3",
     "label": "v5.7.3",
