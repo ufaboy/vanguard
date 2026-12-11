@@ -457,31 +457,40 @@ export function renderBattlefieldHud({
       const rkActive = Boolean(hud.airRepairActive);
       const rkCd = Math.ceil(hud.airRepairCooldown || 0);
       const rkOnCd = !rkActive && rkCd > 0;
+      const rkNoHq = hud.baseAlive === false;
       const credits = hud.credits ?? 0;
       const rkDroneCost = AIR_SUPPORT.REPAIR.cost;
-      const rkCanDrone = rkCharges <= 0 && credits >= rkDroneCost;
-      const rkValue = rkActive
+      const rkCanDrone = !rkNoHq && rkCharges <= 0 && credits >= rkDroneCost;
+      const rkValue = rkNoHq
+        ? '—'
+        : rkActive
         ? t('FLY')
         : rkOnCd
         ? `${rkCd}s`
         : rkCharges > 0
         ? `${rkCharges}`
         : `$${rkDroneCost}`;
-      const rkStateClass = rkActive
+      const rkStateClass = rkNoHq
+        ? 'is-empty'
+        : rkActive
         ? 'is-channeling animate-pulse'
         : rkOnCd
         ? 'is-cooldown'
         : rkCharges > 0 || rkCanDrone
         ? 'tone-emerald is-ready'
         : 'is-empty';
-      const rkIconColor = rkActive
+      const rkIconColor = rkNoHq
+        ? '#64748b'
+        : rkActive
         ? '#5eead4'
         : rkOnCd
         ? '#fbbf24'
         : rkCharges > 0 || rkCanDrone
         ? '#34d399'
         : '#64748b';
-      const rkTitle = rkCharges > 0
+      const rkTitle = rkNoHq
+        ? t('Allied HQ destroyed — Repair Drone unavailable [Key 1]')
+        : rkCharges > 0
         ? t('Deploy Air Repair Drone ({charges} left) [Key 1]', { charges: rkCharges })
         : t('Call Emergency Air Repair Drone (${cost}) [Key 1]', { cost: rkDroneCost });
 

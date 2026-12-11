@@ -145,4 +145,6 @@ export default {
   "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 Nebelladung gekauft ({smokeCharges}/{maxSmoke}).",
   "Smoke charges refilled ({cur}/{max}) (-${cost})": "Nebelladungen aufgefüllt ({cur}/{max}) (-${cost})",
   "SMOKE RESUPPLY BLOCKED: {reason}": "NEBEL-NACHLADUNG BLOCKIERT: {reason}",
+  "NO ALLIED HQ — REPAIR DRONE UNAVAILABLE": "KEIN ALLIIERTES HQ — REPARATURDROHNE NICHT VERFÜGBAR",
+  "Allied HQ destroyed — Repair Drone unavailable [Key 1]": "Alliiertes HQ zerstört — Reparaturdrohne nicht verfügbar [Taste 1]",
 };

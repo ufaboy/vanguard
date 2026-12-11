@@ -145,4 +145,6 @@ export default {
   "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 carga de humo comprada ({smokeCharges}/{maxSmoke}).",
   "Smoke charges refilled ({cur}/{max}) (-${cost})": "Cargas de humo recargadas ({cur}/{max}) (-${cost})",
   "SMOKE RESUPPLY BLOCKED: {reason}": "REABASTECIMIENTO DE HUMO BLOQUEADO: {reason}",
+  "NO ALLIED HQ — REPAIR DRONE UNAVAILABLE": "SIN CG ALIADO — DRON DE REPARACIÓN NO DISPONIBLE",
+  "Allied HQ destroyed — Repair Drone unavailable [Key 1]": "CG aliado destruido — Dron de reparación no disponible [Tecla 1]",
 };

@@ -7,6 +7,7 @@ export const DRONE_CONFIGS = Object.freeze({
     scale: 0.75,
     approachSpeed: 22,
     departSpeed: 26,
+    takeoffAltitude: 2.2,
     approachAltitude: 7.5,
     hoverAltitude: 2.6,
     departClimbSpeed: 6,

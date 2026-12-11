@@ -7,6 +7,7 @@ import {
   getRankProgress,
   isAirStrikeVariantUnlocked,
 } from '../../sim/medals.js';
+import { SURVIVAL_CONFIG } from '../../sim/survival.js';
 import { AIR_ORDNANCE, CANNONS } from '../components/ordnance.js';
 import {
   AIR_SUPPORT,
@@ -303,6 +304,20 @@ export class AirSupportController {
     return (this.engine.airSupportMissions || []).some((m) => m.kind === 'REPAIR_DRONE');
   }
 
+  /** Returns the live Allied HQ world center `{ x, z }`, or `null` if no live HQ exists. */
+  getLivePlayerHqPos() {
+    const { engine } = this;
+    if (engine.baseAlive === false) return null;
+    if (engine.grid?.length && engine.getBaseLayout) {
+      const cells = engine.getBaseLayout()?.cells || [];
+      const hasBaseTile = cells.some(({ row, col }) => engine.grid[row]?.[col]?.type === TileType.BASE);
+      if (!hasBaseTile) return null;
+    }
+    const center = engine.sectorLoader?.getCommandBaseCenter?.();
+    if (!center || !Number.isFinite(center.x) || !Number.isFinite(center.z)) return null;
+    return { x: center.x, z: center.z };
+  }
+
   getAirDropCost() {
     const hq = this.engine.getHqBonuses?.();
     const shells = hq?.airdropShells ?? AIR_SUPPORT.AIRDROP.shells;
@@ -555,6 +570,11 @@ export class AirSupportController {
       engine.setStatusBanner(t('REPAIR DRONE ALREADY ACTIVE'), 2.0);
       return false;
     }
+    const hqPos = this.getLivePlayerHqPos();
+    if (!hqPos) {
+      engine.setStatusBanner(t('NO ALLIED HQ — REPAIR DRONE UNAVAILABLE'), 2.4);
+      return false;
+    }
     if ((engine.airRepairCooldown || 0) > 0) {
       engine.setStatusBanner(
         t('REPAIR DRONE ON COOLDOWN ({sec}s)', { sec: Math.ceil(engine.airRepairCooldown) }),
@@ -598,21 +618,22 @@ export class AirSupportController {
       this.spendCredits(cfg.cost);
     }
 
-    const launch = this.getAlliedSideLaunchPos(engine.playerX);
+    const takeoffY = droneCfg.takeoffAltitude ?? 2.2;
     const droneRig = this.createRepairDroneMesh();
     if (droneRig && engine.fxGroup) {
-      droneRig.position.set(launch.x, droneCfg.approachAltitude, launch.z);
+      droneRig.position.set(hqPos.x, takeoffY, hqPos.z);
       engine.fxGroup.add(droneRig);
     }
 
     engine.airSupportMissions ||= [];
     engine.airSupportMissions.push({
       kind: 'REPAIR_DRONE',
-      x: launch.x,
-      y: droneCfg.approachAltitude,
-      z: launch.z,
-      exitX: launch.x,
-      exitZ: launch.z,
+      x: hqPos.x,
+      y: takeoffY,
+      z: hqPos.z,
+      exitX: hqPos.x,
+      exitZ: hqPos.z,
+      fromHq: true,
       phase: 'approach',
       timer: 0,
       duration: durationSec,
@@ -903,7 +924,7 @@ export class AirSupportController {
       shells: hq?.airdropShells ?? cfg.shells,
       aps: 0,
       missiles: 0,
-      repairKits: 0,
+      repairKits: engine.survivalState ? SURVIVAL_CONFIG.AIR_DROP_REPAIR_KITS : (cfg.repairKits ?? 0),
       smoke: cfg.smoke ?? 1,
     });
   }
@@ -1024,7 +1045,8 @@ export class AirSupportController {
         const step = Math.min(dist, speed * dt);
         m.x += (dx / dist) * step;
         m.z += (dz / dist) * step;
-        m.y = THREE.MathUtils.lerp(m.y, 2.7, Math.min(1, dt * 4));
+        const targetY = m.fromHq && dist > 6 ? Math.max(droneCfg.hoverAltitude, 3.5) : droneCfg.hoverAltitude;
+        m.y = THREE.MathUtils.lerp(m.y, targetY, Math.min(1, dt * 4));
         if (m.mesh) {
           m.mesh.position.set(m.x, m.y, m.z);
           m.mesh.rotation.y = Math.atan2(dx, dz);
@@ -1064,6 +1086,18 @@ export class AirSupportController {
         }
         m.phase = 'depart';
         m.timer = 0;
+        if (m.fromHq) {
+          const liveHq = this.getLivePlayerHqPos();
+          if (liveHq) {
+            m.exitX = liveHq.x;
+            m.exitZ = liveHq.z;
+          } else {
+            m.fromHq = false;
+            const fallback = this.getAlliedSideLaunchPos(m.x);
+            m.exitX = fallback.x;
+            m.exitZ = fallback.z;
+          }
+        }
         engine.airRepairCooldown = AIR_SUPPORT.REPAIR.cooldownSec;
         engine.emitHudUpdate?.();
       }
@@ -1074,9 +1108,30 @@ export class AirSupportController {
     m.timer += dt;
     const dx = m.exitX - m.x;
     const dz = m.exitZ - m.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    m.x += (dx / dist) * droneCfg.departSpeed * dt;
-    m.z += (dz / dist) * droneCfg.departSpeed * dt;
+    const dist = Math.hypot(dx, dz);
+    if (m.fromHq) {
+      const takeoffY = droneCfg.takeoffAltitude ?? 2.2;
+      if (dist > 0.6) {
+        const step = Math.min(dist, droneCfg.departSpeed * dt);
+        m.x += (dx / dist) * step;
+        m.z += (dz / dist) * step;
+        const targetY = dist > 5 ? Math.max(droneCfg.hoverAltitude, 3.5) : takeoffY;
+        m.y = THREE.MathUtils.lerp(m.y, targetY, Math.min(1, dt * 5));
+        if (m.mesh) {
+          m.mesh.position.set(m.x, m.y, m.z);
+          m.mesh.rotation.y = Math.atan2(dx, dz);
+        }
+        return m.timer >= 12;
+      }
+      m.y = Math.max(takeoffY - 0.3, m.y - droneCfg.departClimbSpeed * dt);
+      if (m.mesh) {
+        m.mesh.position.set(m.x, m.y, m.z);
+      }
+      return m.y <= takeoffY || m.timer >= 12;
+    }
+    const safeDist = dist || 1;
+    m.x += (dx / safeDist) * droneCfg.departSpeed * dt;
+    m.z += (dz / safeDist) * droneCfg.departSpeed * dt;
     m.y += droneCfg.departClimbSpeed * dt;
     if (m.mesh) {
       m.mesh.position.set(m.x, m.y, m.z);

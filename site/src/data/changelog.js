@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.5",
+    "version": "5.7.5",
+    "label": "v5.7.5",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "AIR SUPPORT",
+    "title": "HQ Repair Drone Launch & Survival Air Drop Charges",
+    "paragraphs": [
+      "Updated the Air Repair Drone to launch from and return to the player's live Command HQ instead of spawning off-map, and blocked deployment when no live Allied HQ is present.",
+      "Updated player-called Supply Air Drops in Survival mode to also restore <code>+1</code> Repair Drone charge alongside shells and Smoke Screen charges."
+    ]
+  },
+  {
     "id": "v5.7.4",
     "version": "5.7.4",
     "label": "v5.7.4",

@@ -140,4 +140,6 @@ export default {
   "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 発煙弾チャージを購入しました（{smokeCharges}/{maxSmoke}）。",
   "Smoke charges refilled ({cur}/{max}) (-${cost})": "発煙弾チャージを補充（{cur}/{max}）（-${cost}）",
   "SMOKE RESUPPLY BLOCKED: {reason}": "発煙弾補給不可：{reason}",
+  "NO ALLIED HQ — REPAIR DRONE UNAVAILABLE": "味方司令部なし — 修理ドローン使用不可",
+  "Allied HQ destroyed — Repair Drone unavailable [Key 1]": "味方司令部が破壊されました — 修理ドローン使用不可 [キー 1]",
 };

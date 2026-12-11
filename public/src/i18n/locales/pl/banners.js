@@ -145,4 +145,6 @@ export default {
   "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "Kupiono +1 ładunek dymny ({smokeCharges}/{maxSmoke}).",
   "Smoke charges refilled ({cur}/{max}) (-${cost})": "Uzupełniono ładunki dymne ({cur}/{max}) (-${cost})",
   "SMOKE RESUPPLY BLOCKED: {reason}": "UZUPEŁNIENIE DYMU ZABLOKOWANE: {reason}",
+  "NO ALLIED HQ — REPAIR DRONE UNAVAILABLE": "BRAK SOJUSZNICZEGO HQ — DRON NAPRAWCZY NIEDOSTĘPNY",
+  "Allied HQ destroyed — Repair Drone unavailable [Key 1]": "Sojusznicze HQ zniszczone — Dron naprawczy niedostępny [Klawisz 1]",
 };

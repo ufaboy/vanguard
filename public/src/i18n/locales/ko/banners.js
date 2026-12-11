@@ -139,4 +139,6 @@ export default {
   "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 연막탄 충전량을 구매했습니다 ({smokeCharges}/{maxSmoke}).",
   "Smoke charges refilled ({cur}/{max}) (-${cost})": "연막탄 충전량 보충 ({cur}/{max}) (-${cost})",
   "SMOKE RESUPPLY BLOCKED: {reason}": "연막 보급 차단: {reason}",
+  "NO ALLIED HQ — REPAIR DRONE UNAVAILABLE": "아군 사령부 없음 — 수리 드론 사용 불가",
+  "Allied HQ destroyed — Repair Drone unavailable [Key 1]": "아군 사령부 파괴됨 — 수리 드론 사용 불가 [키 1]",
 };

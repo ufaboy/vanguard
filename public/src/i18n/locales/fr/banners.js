@@ -145,4 +145,6 @@ export default {
   "+1 smoke charge purchased ({smokeCharges}/{maxSmoke}).": "+1 charge fumigène achetée ({smokeCharges}/{maxSmoke}).",
   "Smoke charges refilled ({cur}/{max}) (-${cost})": "Charges fumigènes rechargées ({cur}/{max}) (-${cost})",
   "SMOKE RESUPPLY BLOCKED: {reason}": "RAVITAILLEMENT FUMIGÈNE BLOQUÉ : {reason}",
+  "NO ALLIED HQ — REPAIR DRONE UNAVAILABLE": "AUCUN QG ALLIÉ — DRONE DE RÉPARATION INDISPONIBLE",
+  "Allied HQ destroyed — Repair Drone unavailable [Key 1]": "QG allié détruit — Drone de réparation indisponible [Touche 1]",
 };
