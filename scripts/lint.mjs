@@ -4,6 +4,8 @@ import { spawnSync } from 'child_process';
 import { checkMissingMethods } from './lint-methods.mjs';
 import { checkDeadCode } from './lint-dead-code.mjs';
 import { checkModelCompression } from './lint-models.mjs';
+import { checkProjectRules } from './lint-rules.mjs';
+import { checkCatalogInvariants } from './lint-catalog.mjs';
 
 function getJsFiles(dir, extensions = ['.js']) {
   let results = [];
@@ -75,7 +77,25 @@ if (uncompressed.length > 0) {
   process.exit(1);
 }
 
+const ruleProblems = await checkProjectRules();
+for (const problem of ruleProblems) {
+  console.error(`${problem.file}${problem.line ? `:${problem.line}` : ''}  ${problem.message}`);
+}
+if (ruleProblems.length > 0) {
+  console.error(`Lint failed: ${ruleProblems.length} project rule violation(s).`);
+  process.exit(1);
+}
+
+const catalogProblems = await checkCatalogInvariants();
+for (const problem of catalogProblems) {
+  console.error(`${problem.file}  ${problem.message}`);
+}
+if (catalogProblems.length > 0) {
+  console.error(`Lint failed: ${catalogProblems.length} catalog invariant failure(s).`);
+  process.exit(1);
+}
+
 console.log(
-  `Lint passed: checked ${files.length} source files successfully (syntax + method calls + unused code + compressed models).`
+  `Lint passed: checked ${files.length} source files successfully (syntax + method calls + unused code + compressed models + project rules + catalog invariants).`
 );
 

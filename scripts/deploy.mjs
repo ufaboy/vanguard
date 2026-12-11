@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { publishAgentMarkdown } from './build-markdown.mjs';
 import { SITE_DIR, buildSite } from './site.mjs';
+import { CHANGELOG_ENTRIES } from '../site/src/data/changelog.js';
 
 function loadDotEnv(filePath) {
   if (!fs.existsSync(filePath)) return {};
@@ -40,6 +41,32 @@ if (!isPreview) {
   const gitStatus = spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8', env });
   if (gitStatus.status !== 0 || gitStatus.stdout.trim().length > 0) {
     console.error('Deploy aborted: working tree must be clean before deploying to production.');
+    process.exit(1);
+  }
+
+  const branchRes = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', env });
+  const branch = branchRes.status === 0 ? branchRes.stdout.trim() : '';
+  if (branch !== 'main') {
+    console.error(`Deploy aborted: production deploys must run from "main" (current branch: "${branch}").`);
+    process.exit(1);
+  }
+
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  const expectedTag = `v${version}`;
+  const tagsRes = spawnSync('git', ['tag', '--points-at', 'HEAD'], { encoding: 'utf8', env });
+  const tagsOnHead = tagsRes.status === 0 ? tagsRes.stdout.split(/\r?\n/).map((t) => t.trim()).filter(Boolean) : [];
+  const tagTypeRes = spawnSync('git', ['cat-file', '-t', expectedTag], { encoding: 'utf8', env });
+  const tagType = tagTypeRes.status === 0 ? tagTypeRes.stdout.trim() : '';
+  if (!tagsOnHead.includes(expectedTag) || tagType !== 'tag') {
+    console.error(
+      `Deploy aborted: HEAD must carry annotated tag ${expectedTag} before production deploy. Run \`pnpm run release\` first.`
+    );
+    process.exit(1);
+  }
+
+  const hasChangelog = CHANGELOG_ENTRIES.some((entry) => entry?.version === version);
+  if (!hasChangelog) {
+    console.error(`Deploy aborted: site/src/data/changelog.js has no entry for version ${version}.`);
     process.exit(1);
   }
 }

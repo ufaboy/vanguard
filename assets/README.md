@@ -41,6 +41,12 @@ them afterwards in world mode (all of them, or the files given):
 pnpm run optimize-models -- --world public/models/terrain/props.glb
 ```
 
+ATGM geometry lives in `assets/blender/common/missilekit.py` and is shared by
+`missiles/build_missiles.py` (flight models -> `public/models/missiles.glb`, via
+`bake_export.py` and `pnpm run optimize-models -- missiles`) and the player's turret pod in
+`player/build_player.py`. Motor plumes stay procedural FX in
+`public/src/game/effects/projectile-visuals.js`.
+
 See each script's docstring for its exact command line.
 
 ## Scripts behind their committed GLB

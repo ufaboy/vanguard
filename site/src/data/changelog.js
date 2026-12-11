@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.6",
+    "version": "5.7.6",
+    "label": "v5.7.6",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-11",
+    "tag": "TOOLING",
+    "title": "Automated Rule & Catalog Linting and Streamlined Agent Docs",
+    "paragraphs": [
+      "Moved enforceable engineering rules (i18n completeness, English-only source, zero-bundler/Astro checks, visual/terrain invariants, UTF-8/BOM safety, tracked assets, and catalog invariants) into <code>scripts/lint-rules.mjs</code> and <code>scripts/lint-catalog.mjs</code>.",
+      "Added <code>scripts/release.mjs</code> and production release guards in <code>scripts/deploy.mjs</code>, and split <code>AGENTS.md</code> into concise core rules with dedicated architecture and gameplay reference docs."
+    ]
+  },
+  {
     "id": "v5.7.5",
     "version": "5.7.5",
     "label": "v5.7.5",
