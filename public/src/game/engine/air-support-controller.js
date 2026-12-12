@@ -707,6 +707,7 @@ export class AirSupportController {
       vz: dirZ * bomberSpeed,
       life: flybySec,
       mesh: bomberMesh,
+      flybySound: sound.playJetFlyby({ startX: bomberStartX, startZ: bomberStartZ, dirX, dirZ, speed: bomberSpeed }),
     });
 
     return { dirX, dirZ, bomberSpeed, altitude, leadDist, bomberStartX, bomberStartZ };
@@ -829,6 +830,7 @@ export class AirSupportController {
       engine.airSupportMissions.push({
         kind: 'AC130',
         airStrikeId,
+        engineSound: sound.startAircraftLoop('turboprop_loop', { x: startX, z: startZ }, 0.6),
         phase: 'approach',
         x: targetX,
         z: targetZ,
@@ -956,6 +958,7 @@ export class AirSupportController {
           missions.splice(i, 1);
         }
       } else if (m.kind === 'AC130') {
+        sound.updateAircraftLoop(m.engineSound, { x: m.gunshipX, z: m.gunshipZ });
         if (this.updateAc130(m, dt, elapsed)) {
           this.disposeMissionVisuals(m);
           missions.splice(i, 1);
@@ -1767,6 +1770,10 @@ export class AirSupportController {
 
   disposeMissionVisuals(m) {
     const { engine } = this;
+    if (m.engineSound) {
+      sound.stopAircraftLoop(m.engineSound);
+      m.engineSound = null;
+    }
     if (m.mesh) {
       engine.fxGroup?.remove?.(m.mesh);
       disposeOwned(m.mesh);
@@ -1793,6 +1800,8 @@ export class AirSupportController {
     engine.airStrikeCooldown = 0;
     engine.airRepairCooldown = 0;
     for (const m of engine.airSupportMissions || []) {
+      // A bomber that simply leaves keeps its flyby tail; only teardown cuts it
+      sound.stopJetFlyby(m.flybySound);
       this.disposeMissionVisuals(m);
     }
     engine.airSupportMissions = [];

@@ -26,11 +26,16 @@ const AUDIO_ASSETS = {
   boss_alarm: 'audio/boss_alarm_sting.ogg',
   boss_intro: 'audio/boss_intro.ogg',
   helicopter_loop: 'audio/helicopter_rotor_loop.ogg',
+  turboprop_loop: 'audio/turboprop_engine_loop.ogg',
+  jet_flyby: 'audio/jet_flyby.ogg',
   flame: 'audio/flamethrower_burst.ogg',
   weld: 'audio/tank_repair_loop_small.ogg',
   engine_loop: 'audio/tank_moving_loop.ogg',
   building_collapse: 'audio/building_collapse.ogg',
 };
+
+// Seconds into jet_flyby.ogg where the aircraft passes overhead (loudest point)
+const JET_FLYBY_PEAK_SEC = 4.85;
 
 const PRIORITY_AUDIO_KEYS = Object.freeze([
   'cannon_std',
@@ -482,8 +487,8 @@ export class SoundManager {
     }
   }
 
-  // Distance gain and air-absorption cutoff for a helicopter rotor loop
-  helicopterMix(pos, baseVol) {
+  // Distance gain and air-absorption cutoff for an aircraft engine loop
+  aircraftMix(pos, baseVol) {
     const dist = this.getDistance(pos);
     return {
       vol: Math.max(0.02, baseVol * Math.pow(0.96, Math.max(0, dist - 6))),
@@ -491,13 +496,12 @@ export class SoundManager {
     };
   }
 
-  /** Starts the looping rotor sound of an active enemy attack helicopter. */
-  startHelicopterLoop(pos = null) {
+  /** Starts a looping engine sound (helicopter rotor, gunship turboprops) that follows an aircraft. */
+  startAircraftLoop(bufferKey, pos = null, baseVol = 0.55) {
     const ctx = this.ensureContext();
-    const buf = this.buffers?.helicopter_loop;
+    const buf = this.buffers?.[bufferKey];
     if (!ctx || !buf || !this._enabled) return null;
-    const baseVol = 0.55;
-    const { vol, cutoff } = this.helicopterMix(pos, baseVol);
+    const { vol, cutoff } = this.aircraftMix(pos, baseVol);
     const source = ctx.createBufferSource();
     source.buffer = buf;
     source.loop = true;
@@ -509,25 +513,25 @@ export class SoundManager {
     source.connect(filter);
     filter.connect(gainNode);
     gainNode.connect(this.compressor || ctx.destination);
-    // Random loop phase so several gunships never thump in lockstep
+    // Random loop phase so several aircraft never pulse in lockstep
     source.start(ctx.currentTime, Math.random() * buf.duration);
     return { source, filter, gainNode, baseVol };
   }
 
-  /** Updates helicopter rotor volume and muffling based on distance to the listener. */
-  updateHelicopterLoop(handle, pos) {
+  /** Updates an aircraft loop's volume and muffling based on distance to the listener. */
+  updateAircraftLoop(handle, pos) {
     if (!handle || !this.ctx || !handle.gainNode) return;
     if (this.paused || !this._enabled) {
       handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
       return;
     }
-    const { vol, cutoff } = this.helicopterMix(pos, handle.baseVol);
+    const { vol, cutoff } = this.aircraftMix(pos, handle.baseVol);
     handle.gainNode.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
     handle.filter?.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, 0.08);
   }
 
-  /** Stops the helicopter rotor loop when the gunship crashes or departs. */
-  stopHelicopterLoop(handle) {
+  /** Stops an aircraft loop when it crashes, departs or the sector ends. */
+  stopAircraftLoop(handle) {
     if (!handle || !this.ctx || !handle.source) return;
     try {
       handle.gainNode.gain.setValueAtTime(handle.gainNode.gain.value, this.ctx.currentTime);
@@ -536,6 +540,41 @@ export class SoundManager {
     } catch {
       try { handle.source.stop(); } catch {}
     }
+  }
+
+  /**
+   * Plays the jet flyby recording for an aircraft flying a straight line, offset so its loudest
+   * moment (JET_FLYBY_PEAK_SEC into the file) lands when the aircraft is closest to the listener.
+   */
+  playJetFlyby({ startX, startZ, dirX, dirZ, speed }) {
+    const ctx = this.ensureContext();
+    const buf = this.buffers?.jet_flyby;
+    if (!ctx || !buf || !speed) return null;
+    const relX = this.listenerX - startX;
+    const relZ = this.listenerZ - startZ;
+    const along = relX * dirX + relZ * dirZ;
+    const passDist = Math.abs(relX * dirZ - relZ * dirX);
+    const timeToPass = Math.max(0, along / speed);
+    const delay = timeToPass - JET_FLYBY_PEAK_SEC;
+    const vol = 0.8 * Math.max(0.25, Math.pow(0.96, Math.max(0, passDist - 6)));
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(vol, ctx.currentTime);
+    source.connect(gainNode);
+    gainNode.connect(this.compressor || ctx.destination);
+    if (delay >= 0) source.start(ctx.currentTime + delay);
+    else source.start(ctx.currentTime, Math.min(-delay, buf.duration - 0.05));
+    return { source, gainNode };
+  }
+
+  /** Cuts a playing flyby short (sector teardown). */
+  stopJetFlyby(handle) {
+    if (!handle || !this.ctx) return;
+    try {
+      handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      handle.source.stop(this.ctx.currentTime + 0.4);
+    } catch {}
   }
 
   /** Plays a rapid unguided rocket salvo launch cue. */

@@ -298,7 +298,7 @@ export class HelicopterController {
       heli.shadowMesh = null;
     }
     if (heli.soundHandle) {
-      sound.stopHelicopterLoop?.(heli.soundHandle);
+      sound.stopAircraftLoop?.(heli.soundHandle);
       heli.soundHandle = null;
     }
   }
@@ -416,7 +416,7 @@ export class HelicopterController {
       smokeTimer: 0,
       mesh,
       shadowMesh,
-      soundHandle: sound.startHelicopterLoop?.({ x: startX, z: startZ }) || null,
+      soundHandle: sound.startAircraftLoop?.('helicopter_loop', { x: startX, z: startZ }) || null,
     };
 
     engine.enemyHelicopters.push(heli);
@@ -820,7 +820,7 @@ export class HelicopterController {
       this.spinRotors(heli.mesh, dt);
       this.spinRotors(heli.shadowMesh, dt);
       if (heli.soundHandle) {
-        sound.updateHelicopterLoop?.(heli.soundHandle, { x: heli.x, z: heli.z });
+        sound.updateAircraftLoop?.(heli.soundHandle, { x: heli.x, z: heli.z });
       }
 
       if (heli.hullHitsRemaining < heli.hullHitsMax || heli.phase === 'crashing') {
