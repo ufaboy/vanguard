@@ -155,16 +155,8 @@
             </label>
             <div class="color-row">
               <label class="field">
-                <span>Tint</span>
-                <input id="env-tint" type="color" value="#d6e7a0" />
-              </label>
-              <label class="field">
                 <span>Fog</span>
                 <input id="env-fog" type="color" value="#18212a" />
-              </label>
-              <label class="field">
-                <span>Ground</span>
-                <input id="env-ground" type="color" value="#687478" />
               </label>
             </div>
           </section>
@@ -180,9 +172,9 @@
             <button id="btn-add-train" style="margin-top:6px;width:100%">+ Add Train Override</button>
           </section>
 
-          <section class="insp-section">
-            <h3>Decorations (<span id="deco-count">0</span>)</h3>
-            <div id="deco-list" class="item-list"></div>
+          <section class="insp-section" id="waves-section" hidden>
+            <h3 id="waves-title"></h3>
+            <div id="waves-panel"></div>
           </section>
         </aside>
       </div>

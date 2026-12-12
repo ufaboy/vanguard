@@ -824,7 +824,8 @@ export class EnemySpawnerController {
         engine.effectiveMaxConcurrentEnemies ?? sector.maxConcurrentEnemies,
         engine.effectiveSpawnIntervalSec ?? sector.spawnIntervalSec,
         (type, group) => engine.enemySpawner.spawnEncounterEnemy(type, group),
-        (label) => engine.setStatusBanner(t(label), 4)
+        // Workshop waves have no authored label; announce them by number instead.
+        (label, index) => engine.setStatusBanner(label ? t(label) : t('WAVE {n}', { n: index + 1 }), 4)
       );
       engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
       this.stepBossSequenceSpawning(sector);

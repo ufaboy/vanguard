@@ -1,7 +1,9 @@
 import { t } from '../../src/i18n/index.js';
 import { Workshop } from './workshop.js';
 import { cleanText } from './portable.js';
+import { emptyWaves, wavesFromMap } from './waves.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
+const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '../../src/game/terrains/world-objects.js';
 import { canPlaceOnSurface } from '../../src/game/terrains/layers.js';
@@ -194,7 +196,8 @@ class MapEditorApp {
     const select = $('map-select');
     for (const grp of groups) {
       const og = document.createElement('optgroup');
-      og.label = grp.group;
+      // In the Workshop editor catalog maps only open as templates, so say so in the group name.
+      og.label = this.workshop ? t(TEMPLATE_GROUPS[grp.group] || grp.group) : grp.group;
       for (const item of grp.items) {
         const opt = document.createElement('option');
         opt.value = item.url;
@@ -209,7 +212,8 @@ class MapEditorApp {
 
   _syncCatalogSelection() {
     const select = $('map-select');
-    select.value = this.catalogUrl;
+    const savedId = this.workshop?.selectedId;
+    select.value = savedId ? 'id:' + savedId : this.catalogUrl;
     if (select.selectedIndex < 0) select.value = '';
   }
 
@@ -346,13 +350,15 @@ class MapEditorApp {
   _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id, catalogUrl = '' } = {}) {
     if (this.dirty && !confirm(t('Discard unsaved changes?'))) return false;
     this.revision++;
+    // Workshop maps always use the public wave format; producer maps keep their own enemies block.
+    if (this.workshop) newState.waves = wavesFromMap(newState.raw) ?? emptyWaves();
     this.state = newState;
     this.currentFileName = fileName;
     this.currentMapRelPath = relPath;
     this.catalogUrl = catalogUrl;
-    this._syncCatalogSelection();
     if (this.workshop) this.workshop.reset(id);
     else $('btn-save').title = relPath || fileName;
+    this._syncCatalogSelection();
     if (resetHistory) this.history.clear();
     this.viewport.setState(this.state);
     this._syncInspector();
@@ -2351,10 +2357,9 @@ class MapEditorApp {
     $('meta-subtitle').value = this.state.meta.subtitle;
     $('meta-gamemode').value = this.state.meta.gameMode;
     $('env-theme').value = this.state.environment.theme;
-    $('env-tint').value = this.state.environment.tint;
     $('env-fog').value = this.state.environment.fogColor;
-    $('env-ground').value = this.state.environment.groundColor;
     this._syncLists();
+    this.workshop?.wavesPanel.render();
   }
 
   _syncLists() {
@@ -2519,76 +2524,6 @@ class MapEditorApp {
       row.appendChild(actions);
       lList.appendChild(row);
     });
-
-    const decos = this.state.decoration?.landmarks || [];
-    const paths = this.state.decoration?.paths || [];
-    const exclusions = this.state.decoration?.exclusions || [];
-    $('deco-count').textContent = String(decos.length + paths.length + exclusions.length);
-    const dList = $('deco-list');
-    dList.innerHTML = '';
-    decos.forEach((d, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.appendChild(document.createElement('span')).textContent = `[decal] ${d.kind} (${d.row}, ${d.col})${d.rotation ? ` ${d.rotation}°` : ''}`;
-      const actions = document.createElement('span');
-      const rotBtn = document.createElement('button');
-      rotBtn.textContent = '↻';
-      rotBtn.title = 'Rotate 90°';
-      rotBtn.onclick = () => {
-        const prev = this._snapshot();
-        const next = ((d.rotation || 0) + 90) % 360;
-        if (next) d.rotation = next;
-        else delete d.rotation;
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        decos.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      actions.appendChild(rotBtn);
-      actions.appendChild(del);
-      row.appendChild(actions);
-      dList.appendChild(row);
-    });
-    paths.forEach((p, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.appendChild(document.createElement('span')).textContent = `[path] ${p.surface}/${p.marking || 'none'} (${p.points?.length || 0}pt)`;
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        paths.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      row.appendChild(del);
-      dList.appendChild(row);
-    });
-    exclusions.forEach((ex, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.appendChild(document.createElement('span')).textContent = `[excl] [${(ex.bounds || []).join(',')}]`;
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        exclusions.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      row.appendChild(del);
-      dList.appendChild(row);
-    });
   }
 
   async _saveMap() {
@@ -2640,6 +2575,8 @@ class MapEditorApp {
       const opt = e.target.selectedOptions[0];
       this._syncCatalogSelection();
       if (!url) return;
+      // Saved Workshop maps share this list with the catalog templates.
+      if (url.startsWith('id:')) return this.workshop?.open(url.slice(3));
       await this._loadMapUrl(url, opt?.dataset?.filename || 'map.json');
     };
 
@@ -2725,9 +2662,7 @@ class MapEditorApp {
       };
     };
     bindEnv('env-theme', 'theme');
-    bindEnv('env-tint', 'tint');
     bindEnv('env-fog', 'fogColor');
-    bindEnv('env-ground', 'groundColor');
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {

@@ -214,14 +214,17 @@ export class Viewport3D {
 
   applyEnvironment(rebuildDeco = true) {
     if (!this.state) return;
-    const { fogColor, groundColor, tint } = this.state.environment;
+    const { fogColor, groundColor } = this.state.environment;
     this.scene.background = new THREE.Color(fogColor || '#18212a');
+    // The battlefield uses fogColor for its sky and distance fog. A thinner fog than the game's
+    // keeps the editor's zoomed-out overview readable while still showing the colour.
+    this.scene.fog = new THREE.FogExp2(fogColor || '#18212a', 0.006);
     if (!this.groundMat.map) {
       this.groundMat.color.set(groundColor || '#687478');
     } else {
       this.groundMat.color.set('#ffffff');
     }
-    this.dirLight.color.set(tint || '#fff6e5');
+    this.dirLight.color.set('#fff6e5');
     if (rebuildDeco) this.rebuildDecorations();
   }
 

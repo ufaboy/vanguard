@@ -2,12 +2,15 @@ import { t } from '../../src/i18n/index.js';
 import { isImported, library } from './storage.js';
 import { exportMap, importMap, MAX_BYTES, portableMap, shareUrl } from './portable.js';
 import { downloadJson, parseMapState, serializeMapState } from './map-io.js';
+import { templateWaves } from './waves.js';
+import { WavesPanel } from './waves-panel.js';
 
 const byId = id => document.getElementById(id);
 
 export class Workshop {
   constructor(editor) {
     this.editor = editor;
+    this.wavesPanel = new WavesPanel(editor);
     this.revision = 0;
     const bar = byId('workshop');
     const link = document.createElement('a');
@@ -21,13 +24,13 @@ export class Workshop {
       bar.append(button);
       return button;
     };
-    this.select = document.createElement('select');
-    this.select.onchange = () => {
-      const id = this.select.value;
-      this.select.value = this.selectedId;
-      if (id) this.open(id);
-    };
-    bar.append(this.select);
+    // Saved maps live in the main map list, above the catalog templates.
+    const mapSelect = byId('map-select');
+    mapSelect.title = t('Open a map');
+    this.group = document.createElement('optgroup');
+    this.group.label = t('My maps');
+    this.group.hidden = true;
+    mapSelect.firstElementChild.after(this.group);
     action(t('Share map'), () => this.share());
     action(t('Playtest'), async () => {
       if (await this.save()) location.assign('/battlefield.html?customMap=' + encodeURIComponent(this.id) + '&from=editor');
@@ -86,7 +89,6 @@ export class Workshop {
     clearTimeout(this.timer);
     this.revision++;
     this.selectedId = id || '';
-    this.select.value = this.selectedId;
     // Shared originals stay selected until the first save creates an independent draft.
     this.saved = !!id && !isImported(id);
     this.id = this.saved ? id : crypto.randomUUID();
@@ -120,11 +122,10 @@ export class Workshop {
   async refresh() {
     try {
       const rows = await library.list();
-      this.select.replaceChildren(new Option(t('My maps'), ''));
-      for (const row of rows) {
-        this.select.add(new Option(row.name + ' · ' + new Date(row.updated).toLocaleString(), row.id));
-      }
-      this.select.value = this.selectedId;
+      this.group.replaceChildren(...rows.map(row =>
+        new Option(row.name + ' · ' + new Date(row.updated).toLocaleString(), 'id:' + row.id)));
+      this.group.hidden = !rows.length;
+      this.editor._syncCatalogSelection();
     } catch {
       this.storageError();
     }
@@ -146,7 +147,9 @@ export class Workshop {
   }
 
   load(map, { id, catalogUrl } = {}) {
-    this.editor._loadState(parseMapState(portableMap(map)), { resetHistory: true, id, catalogUrl });
+    // Catalog maps are templates: their campaign waves are converted to the public format first.
+    const source = catalogUrl ? templateWaves(map) : map;
+    this.editor._loadState(parseMapState(portableMap(source)), { resetHistory: true, id, catalogUrl });
   }
 
   changed() {

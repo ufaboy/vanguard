@@ -4,6 +4,7 @@ import { computeBridgeLayout } from './bridge-layout.js';
 import { computeBuildingLayout } from './building-layout.js';
 import { packTerrain, formatMapJson } from './terrain-pack.js';
 import { GRID_SIZE } from './catalog.js';
+import { applyWaves } from './waves.js';
 
 const MAP_COLLECTIONS = [
   { label: 'Campaign', indexUrl: '/maps/campaign/index.json' },
@@ -201,6 +202,7 @@ export function serializeMapState(state) {
     props: state.props || [],
   });
 
+  if (state.waves) applyWaves(out, state.waves);
   return formatMapJson(out);
 }
 

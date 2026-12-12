@@ -1,5 +1,6 @@
 import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 import { LANDMARKS, PROPS, DECORATIONS, GRID_SIZE } from './catalog.js';
+import { portableEnemies } from './waves.js';
 
 export function createBlankMap() {
   return {
@@ -146,6 +147,7 @@ export function portableMap(input) {
     }
     map.terrain[key] = tuples;
   }
+  Object.assign(map, portableEnemies(input));
   if (input.trains) {
     check(Array.isArray(input.trains) && input.trains.length <= 16);
     map.trains = input.trains.map(train => {
