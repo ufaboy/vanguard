@@ -25,6 +25,7 @@ export const SURFACES = sortPalette([
   { tile: TileType.MUD, char: 'm', name: 'Mud', color: '#713f12' },
   { tile: TileType.GRASS, char: 'V', name: 'Grassland', color: '#16a34a' },
   { tile: TileType.PAVERS, char: 'P', name: 'Pavers', color: '#9ca3af' },
+  { tile: TileType.GRAVEL, char: 'g', name: 'Gravel', color: '#a8a29e' },
   { tile: TileType.STONE, char: '^', name: 'Rock', color: '#78716c' },
   { tile: TileType.SWAMP, char: 'M', name: 'Swamp', color: '#4d7c0f' },
   { tile: TileType.ROAD, char: 'R', name: 'Road', color: '#334155' },
