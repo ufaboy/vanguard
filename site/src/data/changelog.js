@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.7.13",
+    "version": "5.7.13",
+    "label": "v5.7.13",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "TOOLING",
+    "title": "Slimmer Agent Guide and Tracked Developer Docs",
+    "paragraphs": [
+      "Trimmed <code>AGENTS.md</code> to the rules most tasks need and moved release/versioning and 3D-model rules into <code>docs/release-workflow.md</code> and <code>docs/3d-models.md</code>.",
+      "The <code>docs/</code> folder is no longer ignored, so architecture, gameplay reference, and workflow guides now ship with the repository."
+    ]
+  },
+  {
     "id": "v5.7.11",
     "version": "5.7.11",
     "label": "v5.7.11",
