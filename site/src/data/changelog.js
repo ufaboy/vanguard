@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.9.1",
+    "version": "5.9.1",
+    "label": "v5.9.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "SITE",
+    "title": "Workshop Link in the Site Footer",
+    "paragraphs": [
+      "The site footer now links to the <em>Workshop</em>, next to the other game modes, on every page and in every language."
+    ]
+  },
+  {
     "id": "v5.9.0",
     "version": "5.9.0",
     "label": "v5.9.0",

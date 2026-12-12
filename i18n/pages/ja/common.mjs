@@ -12,6 +12,7 @@ export default {
   "CAMPAIGN": "キャンペーン",
   "SURVIVAL": "サバイバル",
   "CONTRACTS": "作戦契約",
+  "WORKSHOP": "ワークショップ",
   "HOW TO PLAY": "遊び方",
   "WALKTHROUGH": "攻略ガイド",
   "ENEMIES": "敵戦車",

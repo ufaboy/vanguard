@@ -12,6 +12,7 @@ export default {
   "CAMPAIGN": "캠페인",
   "SURVIVAL": "서바이벌",
   "CONTRACTS": "특수 임무",
+  "WORKSHOP": "창작마당",
   "HOW TO PLAY": "플레이 방법",
   "WALKTHROUGH": "공략 가이드",
   "ENEMIES": "적군 도감",
