@@ -705,7 +705,7 @@ export class EnemyCombatController {
   triggerEnemyArtilleryBarrage(e, target) {
     const { engine } = this;
     e.howitzerBarrages = (e.howitzerBarrages || 0) + 1;
-    sound.playCannonShot(true, 5, e);
+    sound.playHowitzerShot(e);
     notifyBrainFired(e.brain);
     const { x: tx, z: tz } = target;
     const muzzle = this.aimRigAtAndGetMuzzle(e, tx, tz);

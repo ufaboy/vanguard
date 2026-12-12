@@ -12,6 +12,7 @@
 const AUDIO_ASSETS = {
   cannon_std: 'audio/tank_cannon_shot.ogg',
   cannon_heavy: 'audio/heavy_howitzer_fire.ogg',
+  howitzer: 'audio/howitzer_heavy_shot.ogg',
   armor_hit: 'audio/shell_impact_explosion.ogg',
   dry_fire: 'audio/cannon_impact.ogg',
   brick_hit: 'audio/tank_masonry_projectile_impact.ogg',
@@ -309,6 +310,12 @@ export class SoundManager {
       pitchVariation: 0.06,
       pos,
     });
+  }
+
+  playHowitzerShot(pos = null) {
+    if (this.shouldThrottle('howitzer', 0.1)) return;
+    const key = this.buffers?.howitzer ? 'howitzer' : 'cannon_heavy';
+    this.playBuffer(key, { volume: 0.65, pitchVariation: 0.05, pos });
   }
 
   playExplosion(intensity = 1.0, pos = null) {
