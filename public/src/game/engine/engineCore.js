@@ -130,6 +130,10 @@ export class TankGameEngine {
     this.quality = QUALITY_PRESETS[options.quality] ? options.quality : 'high';
     this.fpsCap = options.fpsCap ?? 60;
     this.onHudUpdate = onHudUpdate;
+    // Gameplay events other systems can listen to without the game logic knowing about them
+    this.events = new EventTarget();
+    this.events.addEventListener('boss-approach', () => sound.playBossIntro());
+    this.events.addEventListener('boss-approach-cancelled', () => sound.stopBossIntro());
     this.scriptedMode = Boolean(options.scriptedMode);
     /** False (showcase): nothing is read from or written to localStorage / sessionStorage. */
     this.persistence = options.persistence !== false;
@@ -318,6 +322,7 @@ export class TankGameEngine {
     this.spawnPoolCursor = 0;
     this.spawnTimer = 0;
     this.bossSpawned = false;
+    this.bossApproach = null;
     this.statusBannerTimer = 0;
     this.statusMessage = null;
 

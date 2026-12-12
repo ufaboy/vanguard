@@ -104,6 +104,7 @@ export default {
   "[2] SMOKE: INSTALL MODULE IN GARAGE": "[2] 煙幕：ガレージでモジュールを搭載してください",
   "[3] RECON DRONE: INSTALL MODULE IN GARAGE": "[3] 偵察ドローン：ガレージでモジュールを搭載してください",
   "ENEMY ATTACK HELICOPTER INBOUND!": "敵攻撃ヘリ接近中！",
+  "WARNING: ENEMY BOSS APPROACHING — CONTACT IN {seconds}s": "警告：敵ボス接近中 — 接触まで{seconds}秒",
   "ENEMY GUNSHIP: APS INTERCEPTED ATGM ({apsCharges}/{apsMaxCharges})": "敵ガンシップ：APS が ATGM を迎撃 ({apsCharges}/{apsMaxCharges})",
   "ENEMY GUNSHIP DAMAGED — 1 MORE ATGM TO DOWN!": "敵ガンシップ損傷 — あと ATGM 1発で撃墜！",
   "ENEMY GUNSHIP SHOT DOWN! +{credits} CR": "敵ガンシップ撃墜！ +{credits} CR",

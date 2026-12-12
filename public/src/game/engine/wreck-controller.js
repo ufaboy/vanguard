@@ -273,7 +273,7 @@ export class WreckController {
     const { engine } = this;
     engine?.fx?.masonryHit?.(w.x, 0.45, w.z, { concrete: false, heavy: w.isBoss });
     engine?.spawnSparks?.(w.x, 0.4, w.z, 0xffaa44, w.isBoss ? 14 : 8);
-    sound.playBrickHit?.({ x: w.x, z: w.z });
+    sound.playObjectHit?.({ x: w.x, z: w.z });
   }
 
   /** Removes all active wrecks (called on sector clear/reset). */

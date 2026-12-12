@@ -10,22 +10,32 @@
 
 // High-fidelity author-provided audio assets (.ogg) mapped to internal sound buffers
 const AUDIO_ASSETS = {
-  cannon_std: 'audio/cannon_shot.ogg',
-  cannon_heavy: 'audio/heavy_howitzer_fire.ogg',
-  armor_hit: 'audio/cannon_impact.ogg',
-  brick_hit: 'audio/tank_masonry_projectile_impact.ogg',
-  aps_intercept: 'audio/tank_aps_countermunition_fire.ogg',
-  explosion_std: 'audio/atgm_impact_explosion.ogg',
-  explosion_large: 'audio/heavy_artillery_he_impact.ogg',
-  explosion_env: 'audio/environmental_explosion.ogg',
-  tank_destruction: 'audio/tank_destruction.ogg',
-  missile: 'audio/atgm_launch.ogg',
-  atgm_loop: 'audio/atgm_rocket_motor_loop.ogg',
-  boss_alarm: 'audio/tank_boss_entrance.ogg',
-  flame: 'audio/tank_flamethrower_fire.ogg',
+  cannon_std: 'audio/tank_cannon_shot.ogg',
+  cannon_heavy: 'audio/heavy_tank_shot.ogg',
+  howitzer: 'audio/howitzer_heavy_shot.ogg',
+  armor_hit: 'audio/shell_impact_explosion.ogg',
+  brick_hit: 'audio/brick_wall_impact.ogg',
+  object_hit: 'audio/object_impact.ogg',
+  aps_intercept: 'audio/aps_intercept_burst.ogg',
+  explosion_std: 'audio/distant_explosion.ogg',
+  explosion_large: 'audio/loud_explosion.ogg',
+  explosion_env: 'audio/loud_explosion.ogg',
+  tank_destruction: 'audio/tank_destruction_debris.ogg',
+  missile: 'audio/atgm_launch_whoosh.ogg',
+  atgm_loop: 'audio/atgm_motor_loop.ogg',
+  boss_alarm: 'audio/boss_alarm_sting.ogg',
+  boss_intro: 'audio/boss_intro.ogg',
+  helicopter_loop: 'audio/helicopter_rotor_loop.ogg',
+  turboprop_loop: 'audio/turboprop_engine_loop.ogg',
+  jet_flyby: 'audio/jet_flyby.ogg',
+  flame: 'audio/flamethrower_burst.ogg',
   weld: 'audio/tank_repair_loop_small.ogg',
-  engine_loop: 'audio/tank_heavy_diesel_idle_loop_compact.ogg',
+  engine_loop: 'audio/tank_moving_loop.ogg',
+  building_collapse: 'audio/building_collapse.ogg',
 };
+
+// Seconds into jet_flyby.ogg where the aircraft passes overhead (loudest point)
+const JET_FLYBY_PEAK_SEC = 4.85;
 
 const PRIORITY_AUDIO_KEYS = Object.freeze([
   'cannon_std',
@@ -59,6 +69,7 @@ export class SoundManager {
     this.engineGain = null;
     this.engineFilter = null;
     this.engineActive = false;
+    this.bossIntroSource = null;
     this._unlocked = false;
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -292,9 +303,36 @@ export class SoundManager {
     source.start(ctx.currentTime);
   }
 
+  /** Synthesizes the dry mechanical click of an empty breech (out of ammo). */
   playDryFire() {
     if (this.shouldThrottle('dry_fire', 0.15)) return;
-    this.playBuffer('armor_hit', { volume: 0.35, pitchVariation: 0.15 });
+    const ctx = this.ensureContext();
+    if (!ctx || typeof ctx.createBuffer !== 'function') return;
+    try {
+      const t = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.06);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      // Two short metallic ticks: the trigger, then the striker hitting nothing
+      for (let i = 0; i < len; i++) {
+        const tt = i / ctx.sampleRate;
+        const tick1 = Math.exp(-tt / 0.003);
+        const tick2 = tt > 0.028 ? 0.7 * Math.exp(-(tt - 0.028) / 0.004) : 0;
+        data[i] = (Math.random() * 2 - 1) * (tick1 + tick2);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.setValueAtTime(2600 * (0.92 + Math.random() * 0.16), t);
+      band.Q.setValueAtTime(3, t);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.9, t);
+      src.connect(band);
+      band.connect(gain);
+      gain.connect(this.compressor || ctx.destination);
+      src.start(t);
+    } catch {}
   }
 
   playCannonShot(isHeavy = false, caliber = 1, pos = null) {
@@ -306,6 +344,12 @@ export class SoundManager {
       pitchVariation: 0.06,
       pos,
     });
+  }
+
+  playHowitzerShot(pos = null) {
+    if (this.shouldThrottle('howitzer', 0.1)) return;
+    const key = this.buffers?.howitzer ? 'howitzer' : 'cannon_heavy';
+    this.playBuffer(key, { volume: 0.65, pitchVariation: 0.05, pos });
   }
 
   playExplosion(intensity = 1.0, pos = null) {
@@ -342,10 +386,11 @@ export class SoundManager {
     this.playBuffer('armor_hit', { volume: 0.45, pitchVariation: 0.06, pos });
   }
 
-  playSteelHit(pos = null) {
-    if (this.shouldThrottle('steel_hit', 0.035)) return;
-    const key = this.buffers?.steel_hit ? 'steel_hit' : 'armor_hit';
-    this.playBuffer(key, { volume: 0.35, pitchVariation: 0.08, pos });
+  // Default shell impact for vehicles' armour ricochets and objects without a dedicated sound
+  playObjectHit(pos = null) {
+    if (this.shouldThrottle('object_hit', 0.035)) return;
+    const key = this.buffers?.object_hit ? 'object_hit' : 'armor_hit';
+    this.playBuffer(key, { volume: 0.45, pitchVariation: 0.1, pos });
   }
 
   playApsIntercept(pos = null) {
@@ -354,10 +399,17 @@ export class SoundManager {
     this.playBuffer(key, { volume: 0.58, pitchVariation: 0.05, pos });
   }
 
+  // Shell impact on masonry: brick walls, concrete, houses, landmarks and structures
   playBrickHit(pos = null) {
     if (this.shouldThrottle('brick_hit', 0.05)) return;
     const key = this.buffers?.brick_hit ? 'brick_hit' : 'armor_hit';
     this.playBuffer(key, { volume: 0.40, pitchVariation: 0.08, pos });
+  }
+
+  playBuildingCollapse(pos = null) {
+    if (this.shouldThrottle('building_collapse', 0.15)) return;
+    const key = this.buffers?.building_collapse ? 'building_collapse' : 'brick_hit';
+    this.playBuffer(key, { volume: 0.6, pitchVariation: 0.08, pos });
   }
 
   playMissileLaunch(pos = null) {
@@ -435,58 +487,94 @@ export class SoundManager {
     }
   }
 
-  /** Starts a synthesized pulsing rotor thump loop for an active enemy attack helicopter. */
-  startHelicopterLoop(pos = null) {
-    const ctx = this.ensureContext();
-    if (!ctx || !this._enabled) return null;
-    try {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(24, ctx.currentTime);
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(160, ctx.currentTime);
-
-      const gainNode = ctx.createGain();
-      const dist = this.getDistance(pos);
-      const vol = this.paused ? 0 : Math.max(0.02, 0.16 * Math.pow(0.96, Math.max(0, dist - 6)));
-      gainNode.gain.setValueAtTime(vol, ctx.currentTime);
-
-      osc.connect(filter);
-      filter.connect(gainNode);
-      gainNode.connect(this.compressor || ctx.destination);
-      osc.start(ctx.currentTime);
-      return { osc, filter, gainNode, baseVol: 0.16 };
-    } catch {
-      return null;
-    }
+  // Distance gain and air-absorption cutoff for an aircraft engine loop
+  aircraftMix(pos, baseVol) {
+    const dist = this.getDistance(pos);
+    return {
+      vol: Math.max(0.02, baseVol * Math.pow(0.96, Math.max(0, dist - 6))),
+      cutoff: Math.max(1500, 16000 * Math.pow(0.94, Math.max(0, dist - 6))),
+    };
   }
 
-  /** Updates helicopter rotor volume based on distance to the listener. */
-  updateHelicopterLoop(handle, pos) {
+  /** Starts a looping engine sound (helicopter rotor, gunship turboprops) that follows an aircraft. */
+  startAircraftLoop(bufferKey, pos = null, baseVol = 0.55) {
+    const ctx = this.ensureContext();
+    const buf = this.buffers?.[bufferKey];
+    if (!ctx || !buf || !this._enabled) return null;
+    const { vol, cutoff } = this.aircraftMix(pos, baseVol);
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, ctx.currentTime);
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(this.paused ? 0 : vol, ctx.currentTime);
+    source.connect(filter);
+    filter.connect(gainNode);
+    gainNode.connect(this.compressor || ctx.destination);
+    // Random loop phase so several aircraft never pulse in lockstep
+    source.start(ctx.currentTime, Math.random() * buf.duration);
+    return { source, filter, gainNode, baseVol };
+  }
+
+  /** Updates an aircraft loop's volume and muffling based on distance to the listener. */
+  updateAircraftLoop(handle, pos) {
     if (!handle || !this.ctx || !handle.gainNode) return;
     if (this.paused || !this._enabled) {
       handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
       return;
     }
-    const dist = this.getDistance(pos);
-    const vol = Math.max(0.015, (handle.baseVol || 0.16) * Math.pow(0.96, Math.max(0, dist - 6)));
+    const { vol, cutoff } = this.aircraftMix(pos, handle.baseVol);
     handle.gainNode.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+    handle.filter?.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, 0.08);
   }
 
-  /** Stops the helicopter rotor loop when the gunship crashes or departs. */
-  stopHelicopterLoop(handle) {
-    if (!handle || !this.ctx || !handle.osc) return;
+  /** Stops an aircraft loop when it crashes, departs or the sector ends. */
+  stopAircraftLoop(handle) {
+    if (!handle || !this.ctx || !handle.source) return;
     try {
-      if (handle.gainNode) {
-        handle.gainNode.gain.setValueAtTime(handle.gainNode.gain.value, this.ctx.currentTime);
-        handle.gainNode.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.08);
-      }
-      handle.osc.stop(this.ctx.currentTime + 0.08);
+      handle.gainNode.gain.setValueAtTime(handle.gainNode.gain.value, this.ctx.currentTime);
+      handle.gainNode.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.15);
+      handle.source.stop(this.ctx.currentTime + 0.15);
     } catch {
-      try { handle.osc.stop(); } catch {}
+      try { handle.source.stop(); } catch {}
     }
+  }
+
+  /**
+   * Plays the jet flyby recording for an aircraft flying a straight line, offset so its loudest
+   * moment (JET_FLYBY_PEAK_SEC into the file) lands when the aircraft is closest to the listener.
+   */
+  playJetFlyby({ startX, startZ, dirX, dirZ, speed }) {
+    const ctx = this.ensureContext();
+    const buf = this.buffers?.jet_flyby;
+    if (!ctx || !buf || !speed) return null;
+    const relX = this.listenerX - startX;
+    const relZ = this.listenerZ - startZ;
+    const along = relX * dirX + relZ * dirZ;
+    const passDist = Math.abs(relX * dirZ - relZ * dirX);
+    const timeToPass = Math.max(0, along / speed);
+    const delay = timeToPass - JET_FLYBY_PEAK_SEC;
+    const vol = 0.8 * Math.max(0.25, Math.pow(0.96, Math.max(0, passDist - 6)));
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(vol, ctx.currentTime);
+    source.connect(gainNode);
+    gainNode.connect(this.compressor || ctx.destination);
+    if (delay >= 0) source.start(ctx.currentTime + delay);
+    else source.start(ctx.currentTime, Math.min(-delay, buf.duration - 0.05));
+    return { source, gainNode };
+  }
+
+  /** Cuts a playing flyby short (sector teardown). */
+  stopJetFlyby(handle) {
+    if (!handle || !this.ctx) return;
+    try {
+      handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      handle.source.stop(this.ctx.currentTime + 0.4);
+    } catch {}
   }
 
   /** Plays a rapid unguided rocket salvo launch cue. */
@@ -494,7 +582,7 @@ export class SoundManager {
     this.playMissileLaunch(pos);
   }
 
-  // Starts or ensures the continuous player tank diesel engine loop
+  // Starts or ensures the continuous player tank engine-and-tracks loop (silent until the tank drives)
   startEngineLoop() {
     this.engineActive = true;
     const ctx = this.ensureContext();
@@ -507,7 +595,7 @@ export class SoundManager {
     this.engineSource.loop = true;
 
     this.engineGain = ctx.createGain();
-    this.engineGain.gain.setValueAtTime(0.22, ctx.currentTime);
+    this.engineGain.gain.setValueAtTime(0, ctx.currentTime);
 
     this.engineFilter = ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
@@ -520,7 +608,7 @@ export class SoundManager {
     this.engineSource.start(ctx.currentTime);
   }
 
-  // Modulates the player tank diesel sound: idle rumble when stationary, rising revs & volume when driving
+  // Modulates the player tank movement sound: silent when stationary, rising volume & revs when driving
   updateEngineLoop(speedRatio = 0, paused = false) {
     if (!this.engineGain || !this.ctx) return;
     if (paused || this.paused || !this._enabled) {
@@ -528,12 +616,12 @@ export class SoundManager {
       return;
     }
     const clampedRatio = Math.min(1.0, Math.max(0, speedRatio));
-    const targetVol = 0.20 + clampedRatio * 0.18;
-    const targetRate = 0.90 + clampedRatio * 0.35;
+    const targetVol = clampedRatio * 0.22;
+    const targetRate = 0.85 + clampedRatio * 0.25;
 
-    this.engineGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.08);
+    this.engineGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.12);
     if (this.engineSource && this.engineSource.playbackRate) {
-      this.engineSource.playbackRate.setTargetAtTime(targetRate, this.ctx.currentTime, 0.08);
+      this.engineSource.playbackRate.setTargetAtTime(targetRate, this.ctx.currentTime, 0.12);
     }
   }
 
@@ -637,6 +725,35 @@ export class SoundManager {
     } catch {
       // Ignore Web Audio errors in headless/test environments.
     }
+  }
+
+  // Boss approach music (10 s): played on the 'boss-approach' gameplay event, peaks as the boss enters
+  playBossIntro() {
+    const ctx = this.ensureContext();
+    const buf = this.buffers?.boss_intro;
+    if (!ctx || !buf) return;
+    this.stopBossIntro();
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(0.85, ctx.currentTime);
+    source.connect(gainNode);
+    gainNode.connect(this.compressor || ctx.destination);
+    source.onended = () => {
+      if (this.bossIntroSource?.source === source) this.bossIntroSource = null;
+    };
+    source.start(ctx.currentTime);
+    this.bossIntroSource = { source, gainNode };
+  }
+
+  stopBossIntro() {
+    const handle = this.bossIntroSource;
+    this.bossIntroSource = null;
+    if (!handle || !this.ctx) return;
+    try {
+      handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+      handle.source.stop(this.ctx.currentTime + 0.5);
+    } catch {}
   }
 
   playBossAlarm(pos = null) {

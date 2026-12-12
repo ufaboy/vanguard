@@ -1067,6 +1067,7 @@ export class SectorLoaderController {
     engine.bossSpawned = false;
     engine.bossSequenceStarted = false;
     engine.bossStageIndex = 0;
+    engine.enemySpawner.cancelBossApproach();
     const maxConcurrent = resolveMaxConcurrent(sector.maxConcurrentEnemies ?? 8, difficulty);
     engine.effectiveMaxConcurrentEnemies = maxConcurrent;
     engine.effectiveSpawnIntervalSec = scaleSpawnInterval(sector.spawnIntervalSec ?? 2.6, difficulty);
