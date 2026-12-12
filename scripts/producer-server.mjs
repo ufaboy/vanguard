@@ -34,6 +34,13 @@ const MIME_TYPES = {
   '.wav': 'audio/wav',
 };
 
+function isLocalWrite(req) {
+  const host = req.headers.host;
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
+    && req.headers.origin === 'http://' + host
+    && req.headers['content-type']?.split(';')[0] === 'application/json';
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -67,6 +74,11 @@ const server = http.createServer(async (req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
 
     if (req.method === 'POST' && urlPath === '/api/save-map') {
+      if (!isLocalWrite(req)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
       const raw = await readBody(req);
       const { relPath, fileName, jsonText } = JSON.parse(raw);
       if (typeof jsonText !== 'string' || jsonText.length < 2) {
@@ -94,7 +106,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const decoded = decodeURIComponent(urlPath);
+    const decoded = decodeURIComponent(urlPath).replace(
+      /^\/(editor|vendor|models|audio|src|images|maps)(?=\/|$)/, '/public/$1'
+    );
     let filePath = path.resolve(ROOT, decoded.replace(/^\/+/, ''));
     if (!filePath.startsWith(ROOT)) {
       res.writeHead(403);
@@ -113,7 +127,10 @@ const server = http.createServer(async (req, res) => {
     }
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-    res.end(req.method === 'HEAD' ? undefined : data);
+    const body = filePath === path.join(ROOT, 'public/editor/index.html')
+      ? data.toString('utf8').replace('<body>', '<body data-producer data-save-url="/api/save-map">')
+      : data;
+    res.end(req.method === 'HEAD' ? undefined : body);
   } catch (err) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: false, error: err?.message || String(err) }));

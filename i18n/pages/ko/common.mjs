@@ -4,6 +4,8 @@
  * `pnpm run build:site` fails on any text that still needs a translation.
  */
 export default {
+  "Workshop": "창작마당",
+  "Create & Play": "만들고 플레이하기",
   // Shared: footer and settings buttons
   "Footer navigation": "바닥글 탐색",
   "HOME": "홈",

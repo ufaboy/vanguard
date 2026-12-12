@@ -1,9 +1,11 @@
+import { t } from '../../src/i18n/index.js';
+import { Workshop } from './workshop.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
-import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '/public/src/game/terrains/world-objects.js';
-import { canPlaceOnSurface } from '/public/src/game/terrains/layers.js';
-import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
-import { validateRailroadLayout } from '/public/src/game/terrains/rail-rules.js';
+import { TileType } from '../../src/game/terrains/surfaces.js';
+import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '../../src/game/terrains/world-objects.js';
+import { canPlaceOnSurface } from '../../src/game/terrains/layers.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
+import { validateRailroadLayout } from '../../src/game/terrains/rail-rules.js';
 import {
   DECORATIONS,
   LANDMARKS,
@@ -18,7 +20,7 @@ import {
   downloadJson,
   fetchMapCatalog,
   parseMapState,
-  saveJsonWithPicker,
+  saveProjectMap,
   serializeMapState,
 } from './map-io.js';
 import { Viewport3D } from './viewport3d.js';
@@ -119,7 +121,7 @@ class MapEditorApp {
   constructor() {
     this.history = new HistoryStack(50);
     this.state = parseMapState(createBlankMap());
-    this.fileHandle = null;
+    this.revision = 0;
     this.currentFileName = 'custom-map.json';
     this.currentMapRelPath = null;
     this.dirty = false;
@@ -150,20 +152,24 @@ class MapEditorApp {
     });
 
     this._bindUI();
+    if (!document.body.hasAttribute('data-producer')) this.workshop = new Workshop(this);
     this._renderPalette();
     this._loadState(this.state, { resetHistory: true, fileName: 'custom-map.json' });
     this._loadCatalog();
-    this._loadMapFromQuery();
+    if (this.workshop) this.workshop.start();
+    else this._loadMapFromQuery();
   }
 
   /** Loads a map JSON served by the editor's static server (catalog entry or `?map=` path). */
   async _loadMapUrl(url, fileName) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      const relPath = url.replace(/^\//, '');
-      this._loadState(parseMapState(json), { resetHistory: true, fileName, relPath });
+      const catalogUrl = url.replace(/^\/public\/maps\//, '/maps/');
+      if (this.workshop) return this.workshop.load(json, { catalogUrl });
+      const relPath = url.replace(/^\//, '').replace(/^maps\//, 'public/maps/');
+      if (!this._loadState(parseMapState(json), { resetHistory: true, fileName, relPath, catalogUrl })) return;
       this._toast(`Loaded ${fileName}`);
     } catch (err) {
       this._toast(`Failed to load map: ${err.message}`);
@@ -193,6 +199,13 @@ class MapEditorApp {
       }
       select.appendChild(og);
     }
+    this._syncCatalogSelection();
+  }
+
+  _syncCatalogSelection() {
+    const select = $('map-select');
+    select.value = this.catalogUrl;
+    if (select.selectedIndex < 0) select.value = '';
   }
 
   _snapshot() {
@@ -325,20 +338,30 @@ class MapEditorApp {
     this._updateUndoRedoButtons();
   }
 
-  _loadState(newState, { resetHistory = false, fileName = 'map.json', handle = null, relPath = null } = {}) {
+  _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id, catalogUrl = '' } = {}) {
+    if (this.dirty && !confirm(t('Discard unsaved changes?'))) return false;
+    this.revision++;
     this.state = newState;
     this.currentFileName = fileName;
     this.currentMapRelPath = relPath;
-    this.fileHandle = handle;
+    this.catalogUrl = catalogUrl;
+    this._syncCatalogSelection();
+    if (this.workshop) this.workshop.reset(id);
+    else $('btn-save').title = relPath || fileName;
     if (resetHistory) this.history.clear();
     this.viewport.setState(this.state);
     this._syncInspector();
     this._setDirty(false);
     this._updateUndoRedoButtons();
+    return true;
   }
 
   _setDirty(val) {
     this.dirty = val;
+    if (val) {
+      this.revision++;
+      this.workshop?.changed();
+    }
     $('dirty-indicator').classList.toggle('hidden', !val);
   }
 
@@ -2464,7 +2487,7 @@ class MapEditorApp {
     this.state.landmarks3d.forEach((l, idx) => {
       const row = document.createElement('div');
       row.className = 'list-row';
-      row.innerHTML = `<span>${l.kind} (${l.row}, ${l.col})${l.rotation ? ` ${l.rotation}°` : ''}</span>`;
+      row.appendChild(document.createElement('span')).textContent = `${l.kind} (${l.row}, ${l.col})${l.rotation ? ` ${l.rotation}°` : ''}`;
       const actions = document.createElement('span');
       const rotBtn = document.createElement('button');
       rotBtn.textContent = '↻';
@@ -2500,7 +2523,7 @@ class MapEditorApp {
     decos.forEach((d, idx) => {
       const row = document.createElement('div');
       row.className = 'list-row';
-      row.innerHTML = `<span>[decal] ${d.kind} (${d.row}, ${d.col})${d.rotation ? ` ${d.rotation}°` : ''}</span>`;
+      row.appendChild(document.createElement('span')).textContent = `[decal] ${d.kind} (${d.row}, ${d.col})${d.rotation ? ` ${d.rotation}°` : ''}`;
       const actions = document.createElement('span');
       const rotBtn = document.createElement('button');
       rotBtn.textContent = '↻';
@@ -2531,7 +2554,7 @@ class MapEditorApp {
     paths.forEach((p, idx) => {
       const row = document.createElement('div');
       row.className = 'list-row';
-      row.innerHTML = `<span>[path] ${p.surface}/${p.marking || 'none'} (${p.points?.length || 0}pt)</span>`;
+      row.appendChild(document.createElement('span')).textContent = `[path] ${p.surface}/${p.marking || 'none'} (${p.points?.length || 0}pt)`;
       const del = document.createElement('button');
       del.textContent = '×';
       del.onclick = () => {
@@ -2547,7 +2570,7 @@ class MapEditorApp {
     exclusions.forEach((ex, idx) => {
       const row = document.createElement('div');
       row.className = 'list-row';
-      row.innerHTML = `<span>[excl] [${(ex.bounds || []).join(',')}]</span>`;
+      row.appendChild(document.createElement('span')).textContent = `[excl] [${(ex.bounds || []).join(',')}]`;
       const del = document.createElement('button');
       del.textContent = '×';
       del.onclick = () => {
@@ -2563,33 +2586,18 @@ class MapEditorApp {
   }
 
   async _saveMap() {
+    if (this.workshop) return this.workshop.save();
+    const revision = this.revision;
+    const fileName = this.currentFileName;
     try {
-      const jsonText = serializeMapState(this.state);
-      const res = await saveJsonWithPicker(
-        jsonText,
-        this.currentFileName,
-        this.fileHandle,
-        this.currentMapRelPath
-      );
-      if (res.handle) this.fileHandle = res.handle;
+      await saveProjectMap(serializeMapState(this.state), fileName, this.currentMapRelPath);
+      if (revision !== this.revision) return;
       this._setDirty(false);
-      if (res.fallbackError) {
-        this._toast(`Direct save failed (${res.fallbackError}); downloaded ${this.currentFileName}`);
-      } else {
-        const railCheck = validateRailroadLayout(this.state);
-        if (!railCheck.ok) {
-          console.warn('Railroad validation warnings:', railCheck.issues);
-          this._toast(
-            `Saved ${this.currentFileName} (⚠ ${railCheck.issues.length} railroad warning(s): ${railCheck.issues[0].message})`
-          );
-        } else {
-          this._toast(res.method === 'fs' ? `Saved ${this.currentFileName}` : `Downloaded ${this.currentFileName}`);
-        }
-      }
-    } catch (err) {
-      if (err?.name !== 'AbortError') {
-        this._toast(`Save failed: ${err.message}`);
-      }
+      const railCheck = validateRailroadLayout(this.state);
+      if (!railCheck.ok) console.warn('Railroad validation warnings:', railCheck.issues);
+      this._toast(t('Map saved') + ' · ' + fileName + (railCheck.ok ? '' : ' ⚠ ' + railCheck.issues.length));
+    } catch (error) {
+      this._toast('Save failed: ' + error.message);
     }
   }
 
@@ -2623,17 +2631,17 @@ class MapEditorApp {
     // Map loading
     $('map-select').onchange = async (e) => {
       const url = e.target.value;
-      if (!url) return;
       const opt = e.target.selectedOptions[0];
+      this._syncCatalogSelection();
+      if (!url) return;
       await this._loadMapUrl(url, opt?.dataset?.filename || 'map.json');
     };
 
     $('btn-new').onclick = () => {
-      this._loadState(parseMapState(createBlankMap()), {
+      if (!this._loadState(parseMapState(createBlankMap()), {
         resetHistory: true,
         fileName: 'custom-map.json',
-      });
-      $('map-select').value = '';
+      })) return;
       this._toast('Created new blank 40×40 map');
     };
 

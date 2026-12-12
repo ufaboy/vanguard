@@ -1,17 +1,17 @@
 /** Three.js 3D Isometric / Top-Down Map Editor Viewport. */
 import * as THREE from 'three';
-import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
-import { ModelFactory, computeRoadCellMasks } from '/public/src/game/render/models.js';
-import { landmarkFootprintCenter } from '/public/src/game/terrains/landmarks.js';
-import { worldObjectFootprintCenter } from '/public/src/game/terrains/world-objects.js';
+import { TileType } from '../../src/game/terrains/surfaces.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
+import { ModelFactory, computeRoadCellMasks } from '../../src/game/render/models.js';
+import { landmarkFootprintCenter } from '../../src/game/terrains/landmarks.js';
+import { worldObjectFootprintCenter } from '../../src/game/terrains/world-objects.js';
 import { computeBuildingLayout } from './building-layout.js';
 import { computeBridgeLayout } from './bridge-layout.js';
-import { BUILDING_MAX_HP } from '/public/src/game/terrains/building-models.js';
-import { normalizeDecoration } from '/public/src/game/render/decoration.js';
-import { createUrbanGroundTexture } from '/public/src/game/terrains/urban-ground.js';
-import { applyGroundSurfaceFinish } from '/public/src/game/terrains/ground-finish.js';
-import { createGroundSplatAtlas, GroundSplatMap } from '/public/src/game/terrains/ground-splat.js';
+import { BUILDING_MAX_HP } from '../../src/game/terrains/building-models.js';
+import { normalizeDecoration } from '../../src/game/render/decoration.js';
+import { createUrbanGroundTexture } from '../../src/game/terrains/urban-ground.js';
+import { applyGroundSurfaceFinish } from '../../src/game/terrains/ground-finish.js';
+import { createGroundSplatAtlas, GroundSplatMap } from '../../src/game/terrains/ground-splat.js';
 import { GRID_SIZE, TILE_SIZE } from './catalog.js';
 
 export function gridToWorld(row, col, size = GRID_SIZE) {

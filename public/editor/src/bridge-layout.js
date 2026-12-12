@@ -4,7 +4,7 @@
  * Pure JS (no Three.js dependency) so it runs identically in the editor and Node scripts.
  */
 
-import { TileType } from '../../public/src/game/terrains/surfaces.js';
+import { TileType } from '../../src/game/terrains/surfaces.js';
 
 /**
  * Partitions TileType.BRIDGE cells into maximal non-overlapping rectangles and infers

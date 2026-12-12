@@ -411,3 +411,8 @@ input[type="color"] {
   color: var(--danger);
   border-color: rgba(239, 68, 68, 0.4);
 }
+
+#workshop { display: contents; }
+#workshop a { color: #5eead4; margin-inline: 6px; }
+#workshop select { max-width: 180px; }
+#toolbar .tb-group { flex-wrap: wrap; }

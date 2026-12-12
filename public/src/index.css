@@ -749,7 +749,7 @@ body[data-page="contract"] .menu-page {
   bottom: 22px;
   z-index: 6;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -795,6 +795,11 @@ body[data-page="contract"] .menu-page {
 .armored-mode-plate.is-contracts {
   --plate-accent: #f97316;
   --plate-accent-glow: rgba(249, 115, 22, 0.24);
+}
+
+.armored-mode-plate.is-workshop {
+  --plate-accent: #5eead4;
+  --plate-accent-glow: rgba(94, 234, 212, 0.2);
 }
 
 .armored-mode-plate:hover {

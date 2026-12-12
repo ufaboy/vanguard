@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-locale="auto">
   <head>
+    <base href="/" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Map Editor (Dev) — BATTLE TANK</title>
+    <title>Map Editor — BATTLE TANK</title>
     <link rel="stylesheet" href="/editor/editor.css" />
     <script type="importmap">
       {
         "imports": {
-          "three": "/public/vendor/three/build/three.module.js",
-          "three/addons/": "/public/vendor/three/examples/jsm/"
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
         }
       }
     </script>
@@ -25,9 +26,10 @@
           </select>
           <button id="btn-new" title="New blank 40x40 map">New</button>
           <button id="btn-import" title="Import local JSON file">Import</button>
-          <input id="file-input" type="file" accept=".json,application/json" hidden />
+          <input id="file-input" type="file" accept=".btmap,.json,application/json" hidden />
           <button id="btn-save" class="primary" title="Save JSON (Ctrl+S)">Save</button>
           <button id="btn-export" title="Download JSON copy">Export</button>
+          <span id="workshop"></span>
           <span id="dirty-indicator" class="dirty-dot hidden" title="Unsaved changes">●</span>
         </div>
 

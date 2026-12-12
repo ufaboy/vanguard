@@ -6,8 +6,8 @@
  * - Iteration 2 (styles 8..11): 4 industrial / warehouse / office styles per tier
  */
 
-import { describeRoofCell } from '../../public/src/game/terrains/house-roofs.js';
-import { TileType } from '../../public/src/game/terrains/surfaces.js';
+import { describeRoofCell } from '../../src/game/terrains/house-roofs.js';
+import { TileType } from '../../src/game/terrains/surfaces.js';
 
 const BUILDING_KINDS = Object.freeze({
   [TileType.HOUSE_1]: 'house1',

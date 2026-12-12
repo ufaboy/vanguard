@@ -15,22 +15,8 @@ import { getSharedGltfLoader } from '../render/gltf-loader.js';
 import { autoDisposeOwned, disposeOwned, markOwned } from '../render/dispose.js';
 import { applyPropMicroFinish } from '../render/prop-finish.js';
 
-const ALL = (cols, rows) => {
-  const cells = [];
-  for (let dr = 0; dr < rows; dr++) for (let dc = 0; dc < cols; dc++) cells.push([dr, dc]);
-  return cells;
-};
-
-export const WORLD_OBJECT_SPECS = Object.freeze({
-  port_crane: Object.freeze({ cols: 3, rows: 1, blocked: [[0, 0], [0, 2]], height: 10.5, hp: 35, archetype: 'collapse', label: 'Port Gantry Crane' }),
-  lighthouse: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 9.4, hp: 35, archetype: 'topple', fallLength: 4, label: 'Coastal Lighthouse' }),
-  windmill: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 7.2, hp: 25, archetype: 'topple', fallLength: 3, label: 'Windmill' }),
-  field_radar: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 6.0, hp: 25, archetype: 'topple', fallLength: 3, label: 'Field Radar Tower' }),
-  smokestack: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 9.8, hp: 35, archetype: 'topple', fallLength: 4, label: 'Industrial Smokestack' }),
-  pumpjack: Object.freeze({ cols: 2, rows: 1, blocked: [[0, 0], [0, 1]], height: 3.2, hp: 10, archetype: 'oil_blast', label: 'Oil Pumpjack' }),
-  city_fountain: Object.freeze({ cols: 2, rows: 2, blocked: ALL(2, 2), height: 2.8, hp: 30, archetype: 'water_burst', label: 'City Fountain' }),
-  obelisk_monument: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 6.7, hp: 30, archetype: 'topple', fallLength: 3, label: 'Obelisk Monument' }),
-});
+import { WORLD_OBJECT_SPECS } from './scenery-catalog.js';
+export { WORLD_OBJECT_SPECS };
 
 const WORLD_OBJECT_KINDS = Object.freeze(Object.keys(WORLD_OBJECT_SPECS));
 

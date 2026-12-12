@@ -12,6 +12,7 @@ const modes = [
   ['campaign', 'is-campaign', '01', 'Campaign', '38 Missions · 4 Bosses'],
   ['survival', 'is-survival', '02', 'Survival', 'Endless Waves'],
   ['contracts', 'is-contracts', '03', 'Contracts', 'Special Ops'],
+  ['workshop', 'is-workshop', '04', 'Workshop', 'Create & Play'],
 ];
 const briefing = [
   ['how-to-play', 'Tactical Terrain & Base Defense', '1,600-tile 40×40 arenas with destructible 4-block brick walls, 16 HP concrete, stealth forests, water, ice, and your Command Base HQ.', 'Read Field Manual →'],
@@ -165,7 +166,7 @@ const faqPage = {
 
     <nav class="command-modes-deck" aria-label={t('Operational Modes')}>
       {modes.map(([slug, cls, index, title, sub]) => (
-        <a class={`armored-mode-plate ${cls}`} href={href(slug)}>
+        <a class={`armored-mode-plate ${cls}`} href={slug === 'workshop' ? '/workshop/?lang=' + locale : href(slug)}>
           <span class="plate-index">{index}</span>
           <span class="plate-content">
             <strong>{t(title)}</strong>
