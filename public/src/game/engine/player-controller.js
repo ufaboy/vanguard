@@ -1544,7 +1544,7 @@ export class PlayerController {
           st.rotVy *= 0.45;
           st.rotVz *= 0.45;
           st.bounces = 1;
-          sound.playSteelHit?.({ x: impactX, z: impactZ });
+          sound.playObjectHit?.({ x: impactX, z: impactZ });
           engine.screenShake = Math.max(engine.screenShake || 0, 0.42);
           engine.spawnSparks?.(impactX, 0.25, impactZ, 0xffaa33, 14);
           engine.fx?.scorch?.(impactX, impactZ, 0.95);
@@ -1554,7 +1554,7 @@ export class PlayerController {
           st.turretVx = 0;
           st.turretVz = 0;
           st.turretSettled = true;
-          sound.playSteelHit?.({ x: impactX, z: impactZ });
+          sound.playObjectHit?.({ x: impactX, z: impactZ });
           engine.spawnSparks?.(impactX, 0.2, impactZ, 0xff8822, 8);
         }
       }

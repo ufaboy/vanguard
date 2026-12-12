@@ -104,6 +104,7 @@ export default {
   "[2] SMOKE: INSTALL MODULE IN GARAGE": "[2] 연막탄: 차고에서 모듈을 장착하십시오",
   "[3] RECON DRONE: INSTALL MODULE IN GARAGE": "[3] 정찰 드론: 차고에서 모듈을 장착하십시오",
   "ENEMY ATTACK HELICOPTER INBOUND!": "적 공격 헬기 접근 중!",
+  "WARNING: ENEMY BOSS APPROACHING — CONTACT IN {seconds}s": "경고: 적 보스 접근 중 — {seconds}초 후 접촉",
   "ENEMY GUNSHIP: APS INTERCEPTED ATGM ({apsCharges}/{apsMaxCharges})": "적 건십: APS가 ATGM 요격 ({apsCharges}/{apsMaxCharges})",
   "ENEMY GUNSHIP DAMAGED — 1 MORE ATGM TO DOWN!": "적 건십 피격 — ATGM 1발 추가 명중 시 격추!",
   "ENEMY GUNSHIP SHOT DOWN! +{credits} CR": "적 건십 격추! +{credits} 크레딧",

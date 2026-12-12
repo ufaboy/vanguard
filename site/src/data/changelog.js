@@ -15,6 +15,22 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.8.0",
+    "version": "5.8.0",
+    "label": "v5.8.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-12",
+    "tag": "AUDIO",
+    "title": "New Combat Sounds and Boss Approach Warning",
+    "paragraphs": [
+      "Most battlefield audio has been replaced with new recordings: cannon and heavy cannon shots, a dedicated howitzer blast, ATGM launch and in-flight motor, flamethrower, armour and masonry impacts, explosions, tank destruction with debris, and a new building collapse sound when houses and walls come down.",
+      "Your tank now has an engine-and-tracks sound that stays silent at a standstill and rises with speed. Attack helicopters, the strategic bomber and the AC-130 gunship have their own engine and flyby sounds; the bomber's flyby peaks right as it passes over you.",
+      "Objects without a dedicated sound — crates, rolling stock, containers, water towers, hedgehogs — share a new generic impact, and armour ricochets no longer sound like explosions. The APS intercept and the out-of-ammo click are new as well.",
+      "Bosses no longer appear out of nowhere: a 9-second <em>boss approaching</em> countdown warns you first, backed by new boss intro music that peaks as the boss enters."
+    ]
+  },
+  {
     "id": "v5.7.13",
     "version": "5.7.13",
     "label": "v5.7.13",

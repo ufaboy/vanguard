@@ -15,6 +15,7 @@ import { analyticsManager } from '../../app/analyticsManager.js';
 import { findBorderIngressCell } from '../campaign-navigation.js';
 import {
   ARTILLERY,
+  BOSS_APPROACH,
   BOSS_APS,
   TANK_HIT_RADIUS,
   computeTankStats,
@@ -358,7 +359,60 @@ export class EnemySpawnerController {
     });
   }
 
+  /**
+   * Boss approach phase: when a boss is due, warn the player with a countdown and let the boss
+   * enter BOSS_APPROACH.WARNING_SEC later. Listeners (e.g. audio) hear 'boss-approach' events;
+   * further requests are ignored while an approach is running.
+   */
+  beginBossApproach(spawnFn) {
+    const { engine } = this;
+    if (engine.bossApproach) return;
+    const seconds = BOSS_APPROACH.WARNING_SEC;
+    engine.bossApproach = { timer: seconds, spawnFn, shownSec: null };
+    engine.events?.dispatchEvent(new CustomEvent('boss-approach', { detail: { seconds } }));
+    this.showBossApproachCountdown();
+  }
+
+  showBossApproachCountdown() {
+    const { engine } = this;
+    const sec = Math.ceil(engine.bossApproach.timer);
+    if (sec === engine.bossApproach.shownSec) return;
+    engine.bossApproach.shownSec = sec;
+    engine.setStatusBanner(t('WARNING: ENEMY BOSS APPROACHING — CONTACT IN {seconds}s', { seconds: sec }), 1.2);
+  }
+
+  /** Counts the approach down in game time (it freezes while the game is paused). */
+  tickBossApproach(dt) {
+    const { engine } = this;
+    if (!engine.bossApproach) return;
+    engine.bossApproach.timer -= dt;
+    if (engine.bossApproach.timer > 0) {
+      this.showBossApproachCountdown();
+      return;
+    }
+    const { spawnFn } = engine.bossApproach;
+    engine.bossApproach = null;
+    spawnFn();
+  }
+
+  /** Drops a running approach (sector reset, new survival wave). */
+  cancelBossApproach() {
+    const { engine } = this;
+    if (!engine.bossApproach) return;
+    engine.bossApproach = null;
+    engine.events?.dispatchEvent(new CustomEvent('boss-approach-cancelled'));
+  }
+
   spawnBossStage(stageIndex) {
+    const { engine } = this;
+    const sector = SECTORS[engine.currentSectorIndex];
+    const sequence = sector?.bossSequence;
+    if (!Array.isArray(sequence) || !sequence[stageIndex]) return false;
+    this.beginBossApproach(() => this.spawnBossStageNow(stageIndex));
+    return true;
+  }
+
+  spawnBossStageNow(stageIndex) {
     const { engine } = this;
     const sector = SECTORS[engine.currentSectorIndex];
     const sequence = sector?.bossSequence;
@@ -393,6 +447,12 @@ export class EnemySpawnerController {
   spawnSectorBoss(overrideBossClass = null, overrideBossName = null) {
     const { engine } = this;
     if (engine.bossSequenceStarted || engine.bossSpawned) return;
+    this.beginBossApproach(() => this.spawnSectorBossNow(overrideBossClass, overrideBossName));
+  }
+
+  spawnSectorBossNow(overrideBossClass = null, overrideBossName = null) {
+    const { engine } = this;
+    if (engine.bossSequenceStarted || engine.bossSpawned) return;
 
     const sector = SECTORS[engine.currentSectorIndex];
     if (
@@ -401,7 +461,7 @@ export class EnemySpawnerController {
       !overrideBossClass &&
       !engine.survivalState
     ) {
-      engine.enemySpawner.spawnBossStage(0);
+      this.spawnBossStageNow(0);
       return;
     }
 
@@ -689,6 +749,7 @@ export class EnemySpawnerController {
   }
 
   updateSpawnerLogic(dt) {
+    this.tickBossApproach(dt);
     const { engine } = this;
     if (engine.scriptedMode) {
       return;

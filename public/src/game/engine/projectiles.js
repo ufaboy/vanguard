@@ -1175,7 +1175,7 @@ export class ProjectilesController {
         if (!unit.alive) {
           if (p.isMissile) engine.detonateMissile(p);
           engine.fx?.armorHit?.(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316 });
-          sound.playSteelHit?.({ x: p.x, z: p.z });
+          sound.playObjectHit?.({ x: p.x, z: p.z });
           engine.removeProjectile(i);
           continue;
         }
@@ -1290,7 +1290,7 @@ export class ProjectilesController {
               !p.isMissile &&
               (outcome === 'panel_stopped' || outcome === 'stopped_by_panel')
             ) {
-              sound.playSteelHit({ x: p.x, z: p.z });
+              sound.playObjectHit({ x: p.x, z: p.z });
               engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 10);
               engine.setStatusBanner(
                 t('{name}: STOPPED BY DREADNOUGHT CITADEL PANEL ({aspectStr})', { name: t(enemy.name).toUpperCase(), aspectStr: t(aspectStr.toUpperCase()) }),
@@ -1302,7 +1302,7 @@ export class ProjectilesController {
               outcome === 'ricochet' &&
               angleDeg >= 78
             ) {
-              sound.playSteelHit({ x: p.x, z: p.z });
+              sound.playObjectHit({ x: p.x, z: p.z });
               engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 10);
               engine.setStatusBanner(
                 t('{name}: RICOCHET ({angleDeg}°)', { name: t(enemy.name).toUpperCase(), angleDeg: angleDeg.toFixed(0) }),
@@ -1410,7 +1410,7 @@ export class ProjectilesController {
             outcome === 'panel_stopped' ||
             outcome === 'stopped_by_panel'
           ) {
-            sound.playSteelHit({ x: p.x, z: p.z });
+            sound.playObjectHit({ x: p.x, z: p.z });
             engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 9);
             if (subTarget && modDmg > 0) {
               applySubsystemDamage(engine.subsystems, subTarget, modDmg * 0.45);
