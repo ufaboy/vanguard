@@ -3,8 +3,8 @@
  * of tuples and formats map JSON cleanly with single-line tuples/short structures.
  */
 
-import { TileType } from '../../public/src/game/terrains/surfaces.js';
-import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../public/src/game/terrains/terrain-format.js';
+import { TileType } from '../../src/game/terrains/surfaces.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
 
 const TILE_TO_SURFACE_NAME = new Map([
   [TileType.ROAD, 'road'],

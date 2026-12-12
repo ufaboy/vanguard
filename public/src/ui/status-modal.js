@@ -4,7 +4,7 @@ import { SECTORS, isContractMap } from '../game/levels.js';
 import { GameStatus } from '../game/types.js';
 import { buildBattleSharePayload, buildSocialShareLinks, getPartCatalogEntry } from '../sim/index.js';
 import { formatSurvivalDuration } from './contract-hud.js';
-import { setHidden, setHtml } from './dom-helpers.js';
+import { escapeHtml, setHidden, setHtml } from './dom-helpers.js';
 import { t } from '../i18n/index.js';
 import { getNewlyUnlockedAirSupport } from '../sim/medals.js';
 import { updateBattlefieldLoader } from './battlefield-loader.js';
@@ -165,6 +165,33 @@ function renderBattleShareBar(state, hud, currentSector, accuracy) {
   `;
 }
 
+function customReturnLabel(battle) {
+  return battle.fromEditor ? t('Map Editor') : t('Workshop');
+}
+
+function renderCustomResult(battle, hud, sector, accuracy) {
+  const victory = hud.status === GameStatus.VICTORY;
+  return `
+    <div class="battle-modal-card">
+      <div class="${victory ? 'text-emerald-400' : 'text-red-400'} font-mono text-xs uppercase tracking-wider mb-1">
+        ${victory ? t('Victory') : t('Defeat')}
+      </div>
+      <h2 class="text-2xl font-bold uppercase text-white mb-4">${escapeHtml(sector.name || t('Untitled map'))}</h2>
+      <div class="grid grid-cols-2 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
+        <div><span class="battle-stat-label">${t('KILLS')}</span>${hud.kills}</div>
+        <div><span class="battle-stat-label">${t('ACCURACY')}</span>${accuracy}%</div>
+      </div>
+      <div class="battle-modal-actions">
+        <button class="battle-btn-primary" data-action="start-sector" data-sector="${hud.sectorId}">
+          ${RIVETS_HTML}${ICON_TANK}<span>${t('RESTART SECTOR')}</span>${ICON_CHEVRONS}
+        </button>
+        <button class="battle-btn-secondary" data-action="abort-mission">
+          ${RIVETS_HTML}<span>${customReturnLabel(battle)}</span>
+        </button>
+      </div>
+    </div>`;
+}
+
 function renderPausedModal(state, hud, currentSector) {
   const isSurvival = hud.gameMode === 'survival' || currentSector.gameMode === 'survival';
   const diffCfg = getDifficultyConfig(hud.difficulty || state.difficulty, Boolean(state.hardMode));
@@ -205,7 +232,7 @@ function renderPausedModal(state, hud, currentSector) {
           data-action="${isSurvival ? 'return-survival' : 'abort-mission'}"
           class="w-full bg-red-950 hover:bg-red-700 text-red-200 border border-red-600/60 font-mono py-2.5 px-5 rounded uppercase tracking-wider text-xs cursor-pointer"
         >
-          ⏎ ${isSurvival ? t('END SURVIVAL RUN (SAVE RECORD)') : t('MAIN MENU (KEEP COLLECTED LOOT)')}
+          ⏎ ${state.customBattle ? customReturnLabel(state.customBattle) : isSurvival ? t('END SURVIVAL RUN (SAVE RECORD)') : t('MAIN MENU (KEEP COLLECTED LOOT)')}
         </button>
       </div>
     </div>
@@ -459,6 +486,8 @@ export function renderStatusModal({ statusModal, state, hud, currentSector, accu
     updateBattlefieldLoader(statusModal, state.loader, state.upgrades);
   } else if (hud.status === GameStatus.PAUSED) {
     setHtml(statusModal, renderPausedModal(state, hud, currentSector));
+  } else if (state.customBattle && (hud.status === GameStatus.VICTORY || hud.status === GameStatus.GAME_OVER)) {
+    setHtml(statusModal, renderCustomResult(state.customBattle, hud, currentSector, accuracy));
   } else if (hud.status === GameStatus.VICTORY) {
     setHtml(statusModal, renderVictoryModal(state, hud, currentSector, accuracy));
   } else if (hud.status === GameStatus.GAME_OVER) {

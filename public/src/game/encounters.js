@@ -17,7 +17,9 @@ function readyForNextGroup(state, dt, liveCount, next) {
       return false;
     }
     state.recovery += dt;
-    return state.recovery >= state.nextWave.delaySec;
+    // A wave may set its own pause (Workshop maps); otherwise the map-wide delay applies.
+    const delay = Number.isFinite(next.delaySec) ? next.delaySec : state.nextWave.delaySec;
+    return state.recovery >= delay;
   }
   if (liveCount <= 1 || (state.elapsed >= 30 && liveCount <= 3)) {
     state.recovery += dt;
@@ -46,7 +48,7 @@ export function updateEncounters(state, dt, liveCount, maxConcurrent, spawnInter
     // A "cleared" wave already waited its delay, so its first tank rolls in right away.
     state.spawnTimer = state.nextWave?.when === 'cleared' ? 0 : 1.75;
     group = next;
-    announce(group.label);
+    announce(group.label, state.index);
     return;
   }
   if (liveCount >= maxConcurrent) return;

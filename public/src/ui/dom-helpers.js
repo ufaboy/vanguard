@@ -29,3 +29,11 @@ export function syncPool(layer, tag, count) {
   while (layer.childElementCount > count) layer.lastElementChild.remove();
   return layer.children;
 }
+
+export function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

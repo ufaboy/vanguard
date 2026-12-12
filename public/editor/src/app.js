@@ -1,9 +1,14 @@
+import { t } from '../../src/i18n/index.js';
+import { Workshop } from './workshop.js';
+import { cleanText } from './portable.js';
+import { emptyWaves, wavesFromMap } from './waves.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
-import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '/public/src/game/terrains/world-objects.js';
-import { canPlaceOnSurface } from '/public/src/game/terrains/layers.js';
-import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
-import { validateRailroadLayout } from '/public/src/game/terrains/rail-rules.js';
+const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
+import { TileType } from '../../src/game/terrains/surfaces.js';
+import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '../../src/game/terrains/world-objects.js';
+import { canPlaceOnSurface } from '../../src/game/terrains/layers.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
+import { validateRailroadLayout } from '../../src/game/terrains/rail-rules.js';
 import {
   DECORATIONS,
   LANDMARKS,
@@ -18,7 +23,7 @@ import {
   downloadJson,
   fetchMapCatalog,
   parseMapState,
-  saveJsonWithPicker,
+  saveProjectMap,
   serializeMapState,
 } from './map-io.js';
 import { Viewport3D } from './viewport3d.js';
@@ -119,7 +124,7 @@ class MapEditorApp {
   constructor() {
     this.history = new HistoryStack(50);
     this.state = parseMapState(createBlankMap());
-    this.fileHandle = null;
+    this.revision = 0;
     this.currentFileName = 'custom-map.json';
     this.currentMapRelPath = null;
     this.dirty = false;
@@ -149,21 +154,29 @@ class MapEditorApp {
       onEyedropperCell: (cell) => this._pickFromCell(cell),
     });
 
+    $('meta-title').textContent = t('Map details');
+    $('name-label').textContent = t('Map name');
+    $('description-label').textContent = t('Description');
+    $('inspector').prepend($('meta-title').parentElement);
     this._bindUI();
+    if (!document.body.hasAttribute('data-producer')) this.workshop = new Workshop(this);
     this._renderPalette();
     this._loadState(this.state, { resetHistory: true, fileName: 'custom-map.json' });
     this._loadCatalog();
-    this._loadMapFromQuery();
+    if (this.workshop) this.workshop.start();
+    else this._loadMapFromQuery();
   }
 
   /** Loads a map JSON served by the editor's static server (catalog entry or `?map=` path). */
   async _loadMapUrl(url, fileName) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      const relPath = url.replace(/^\//, '');
-      this._loadState(parseMapState(json), { resetHistory: true, fileName, relPath });
+      const catalogUrl = url.replace(/^\/public\/maps\//, '/maps/');
+      if (this.workshop) return this.workshop.load(json, { catalogUrl });
+      const relPath = url.replace(/^\//, '').replace(/^maps\//, 'public/maps/');
+      if (!this._loadState(parseMapState(json), { resetHistory: true, fileName, relPath, catalogUrl })) return;
       this._toast(`Loaded ${fileName}`);
     } catch (err) {
       this._toast(`Failed to load map: ${err.message}`);
@@ -183,7 +196,8 @@ class MapEditorApp {
     const select = $('map-select');
     for (const grp of groups) {
       const og = document.createElement('optgroup');
-      og.label = grp.group;
+      // In the Workshop editor catalog maps only open as templates, so say so in the group name.
+      og.label = this.workshop ? t(TEMPLATE_GROUPS[grp.group] || grp.group) : grp.group;
       for (const item of grp.items) {
         const opt = document.createElement('option');
         opt.value = item.url;
@@ -193,6 +207,14 @@ class MapEditorApp {
       }
       select.appendChild(og);
     }
+    this._syncCatalogSelection();
+  }
+
+  _syncCatalogSelection() {
+    const select = $('map-select');
+    const savedId = this.workshop?.selectedId;
+    select.value = savedId ? 'id:' + savedId : this.catalogUrl;
+    if (select.selectedIndex < 0) select.value = '';
   }
 
   _snapshot() {
@@ -325,20 +347,32 @@ class MapEditorApp {
     this._updateUndoRedoButtons();
   }
 
-  _loadState(newState, { resetHistory = false, fileName = 'map.json', handle = null, relPath = null } = {}) {
+  _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id, catalogUrl = '' } = {}) {
+    if (this.dirty && !confirm(t('Discard unsaved changes?'))) return false;
+    this.revision++;
+    // Workshop maps always use the public wave format; producer maps keep their own enemies block.
+    if (this.workshop) newState.waves = wavesFromMap(newState.raw) ?? emptyWaves();
     this.state = newState;
     this.currentFileName = fileName;
     this.currentMapRelPath = relPath;
-    this.fileHandle = handle;
+    this.catalogUrl = catalogUrl;
+    if (this.workshop) this.workshop.reset(id);
+    else $('btn-save').title = relPath || fileName;
+    this._syncCatalogSelection();
     if (resetHistory) this.history.clear();
     this.viewport.setState(this.state);
     this._syncInspector();
     this._setDirty(false);
     this._updateUndoRedoButtons();
+    return true;
   }
 
   _setDirty(val) {
     this.dirty = val;
+    if (val) {
+      this.revision++;
+      this.workshop?.changed();
+    }
     $('dirty-indicator').classList.toggle('hidden', !val);
   }
 
@@ -2243,7 +2277,8 @@ class MapEditorApp {
         txt.style.width = '140px';
         txt.onchange = () => {
           const prev = this._snapshot();
-          p.item.text = txt.value.slice(0, 40) || 'SECTOR';
+          txt.value = cleanText(txt.value).slice(0, 40);
+          p.item.text = txt.value || 'SECTOR';
           this.viewport.rebuildDecorations();
           this._syncLists();
           this._commitSnapshot(prev);
@@ -2269,6 +2304,7 @@ class MapEditorApp {
     if (this.activeTool === 'move' && this.moveDrag && cell) {
       this._moveCarriedTo(cell);
     }
+    $('cell-overlay').hidden = !cell;
     if (!cell) {
       $('status-coords').textContent = 'Row: —, Col: —';
       $('info-coords').textContent = '—';
@@ -2322,10 +2358,9 @@ class MapEditorApp {
     $('meta-subtitle').value = this.state.meta.subtitle;
     $('meta-gamemode').value = this.state.meta.gameMode;
     $('env-theme').value = this.state.environment.theme;
-    $('env-tint').value = this.state.environment.tint;
     $('env-fog').value = this.state.environment.fogColor;
-    $('env-ground').value = this.state.environment.groundColor;
     this._syncLists();
+    this.workshop?.wavesPanel.render();
   }
 
   _syncLists() {
@@ -2464,7 +2499,7 @@ class MapEditorApp {
     this.state.landmarks3d.forEach((l, idx) => {
       const row = document.createElement('div');
       row.className = 'list-row';
-      row.innerHTML = `<span>${l.kind} (${l.row}, ${l.col})${l.rotation ? ` ${l.rotation}°` : ''}</span>`;
+      row.appendChild(document.createElement('span')).textContent = `${l.kind} (${l.row}, ${l.col})${l.rotation ? ` ${l.rotation}°` : ''}`;
       const actions = document.createElement('span');
       const rotBtn = document.createElement('button');
       rotBtn.textContent = '↻';
@@ -2490,106 +2525,21 @@ class MapEditorApp {
       row.appendChild(actions);
       lList.appendChild(row);
     });
-
-    const decos = this.state.decoration?.landmarks || [];
-    const paths = this.state.decoration?.paths || [];
-    const exclusions = this.state.decoration?.exclusions || [];
-    $('deco-count').textContent = String(decos.length + paths.length + exclusions.length);
-    const dList = $('deco-list');
-    dList.innerHTML = '';
-    decos.forEach((d, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.innerHTML = `<span>[decal] ${d.kind} (${d.row}, ${d.col})${d.rotation ? ` ${d.rotation}°` : ''}</span>`;
-      const actions = document.createElement('span');
-      const rotBtn = document.createElement('button');
-      rotBtn.textContent = '↻';
-      rotBtn.title = 'Rotate 90°';
-      rotBtn.onclick = () => {
-        const prev = this._snapshot();
-        const next = ((d.rotation || 0) + 90) % 360;
-        if (next) d.rotation = next;
-        else delete d.rotation;
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        decos.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      actions.appendChild(rotBtn);
-      actions.appendChild(del);
-      row.appendChild(actions);
-      dList.appendChild(row);
-    });
-    paths.forEach((p, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.innerHTML = `<span>[path] ${p.surface}/${p.marking || 'none'} (${p.points?.length || 0}pt)</span>`;
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        paths.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      row.appendChild(del);
-      dList.appendChild(row);
-    });
-    exclusions.forEach((ex, idx) => {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.innerHTML = `<span>[excl] [${(ex.bounds || []).join(',')}]</span>`;
-      const del = document.createElement('button');
-      del.textContent = '×';
-      del.onclick = () => {
-        const prev = this._snapshot();
-        exclusions.splice(idx, 1);
-        this.viewport.rebuildDecorations();
-        this._syncLists();
-        this._commitSnapshot(prev);
-      };
-      row.appendChild(del);
-      dList.appendChild(row);
-    });
   }
 
   async _saveMap() {
+    if (this.workshop) return this.workshop.save();
+    const revision = this.revision;
+    const fileName = this.currentFileName;
     try {
-      const jsonText = serializeMapState(this.state);
-      const res = await saveJsonWithPicker(
-        jsonText,
-        this.currentFileName,
-        this.fileHandle,
-        this.currentMapRelPath
-      );
-      if (res.handle) this.fileHandle = res.handle;
+      await saveProjectMap(serializeMapState(this.state), fileName, this.currentMapRelPath);
+      if (revision !== this.revision) return;
       this._setDirty(false);
-      if (res.fallbackError) {
-        this._toast(`Direct save failed (${res.fallbackError}); downloaded ${this.currentFileName}`);
-      } else {
-        const railCheck = validateRailroadLayout(this.state);
-        if (!railCheck.ok) {
-          console.warn('Railroad validation warnings:', railCheck.issues);
-          this._toast(
-            `Saved ${this.currentFileName} (⚠ ${railCheck.issues.length} railroad warning(s): ${railCheck.issues[0].message})`
-          );
-        } else {
-          this._toast(res.method === 'fs' ? `Saved ${this.currentFileName}` : `Downloaded ${this.currentFileName}`);
-        }
-      }
-    } catch (err) {
-      if (err?.name !== 'AbortError') {
-        this._toast(`Save failed: ${err.message}`);
-      }
+      const railCheck = validateRailroadLayout(this.state);
+      if (!railCheck.ok) console.warn('Railroad validation warnings:', railCheck.issues);
+      this._toast(t('Map saved') + ' · ' + fileName + (railCheck.ok ? '' : ' ⚠ ' + railCheck.issues.length));
+    } catch (error) {
+      this._toast(t('Save failed: {error}', { error: error.message }));
     }
   }
 
@@ -2623,17 +2573,19 @@ class MapEditorApp {
     // Map loading
     $('map-select').onchange = async (e) => {
       const url = e.target.value;
-      if (!url) return;
       const opt = e.target.selectedOptions[0];
+      this._syncCatalogSelection();
+      if (!url) return;
+      // Saved Workshop maps share this list with the catalog templates.
+      if (url.startsWith('id:')) return this.workshop?.open(url.slice(3));
       await this._loadMapUrl(url, opt?.dataset?.filename || 'map.json');
     };
 
     $('btn-new').onclick = () => {
-      this._loadState(parseMapState(createBlankMap()), {
+      if (!this._loadState(parseMapState(createBlankMap()), {
         resetHistory: true,
         fileName: 'custom-map.json',
-      });
-      $('map-select').value = '';
+      })) return;
       this._toast('Created new blank 40×40 map');
     };
 
@@ -2692,6 +2644,7 @@ class MapEditorApp {
     const bindMeta = (id, key) => {
       $(id).onchange = (e) => {
         const prev = this._snapshot();
+        if (key !== 'gameMode') e.target.value = cleanText(e.target.value);
         this.state.meta[key] = e.target.value;
         this._commitSnapshot(prev);
       };
@@ -2710,9 +2663,7 @@ class MapEditorApp {
       };
     };
     bindEnv('env-theme', 'theme');
-    bindEnv('env-tint', 'tint');
     bindEnv('env-fog', 'fogColor');
-    bindEnv('env-ground', 'groundColor');
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {

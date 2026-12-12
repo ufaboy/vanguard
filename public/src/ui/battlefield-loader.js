@@ -6,7 +6,7 @@ import {
   resolveMapRules,
 } from '../game/types.js';
 import { N_, t } from '../i18n/index.js';
-import { setHtml } from './dom-helpers.js';
+import { escapeHtml, setHtml } from './dom-helpers.js';
 
 const LOADER_STAGES = Object.freeze([
   Object.freeze({ id: 'init', num: '01', label: N_('ENGINE'), pct: 18 }),
@@ -50,14 +50,6 @@ const STAGE_RADIO_LINES = Object.freeze({
 });
 
 const ROMAN_TIERS = Object.freeze(['I', 'II', 'III', 'IV', 'V']);
-
-function escapeHtml(text) {
-  return String(text ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function tierLabel(level) {
   const idx = Math.max(0, Math.min(4, (Number(level) || 1) - 1));
@@ -134,7 +126,7 @@ function getSectorIntel(sector) {
       bossLabel: null,
     };
   }
-  const modeLabel =
+  const modeLabel = sector.isCustomMap ? t('Workshop') :
     sector.gameMode === 'survival'
       ? t('SURVIVAL')
       : isContractMap(sector)
@@ -160,7 +152,7 @@ function getSectorIntel(sector) {
   }
 
   return {
-    title: sector.name ? t(sector.name) : t('DEPLOYING UNIT'),
+    title: sector.isCustomMap ? sector.name || t('Untitled map') : sector.name ? t(sector.name) : t('DEPLOYING UNIT'),
     modeLabel,
     enemies,
     bossLabel,

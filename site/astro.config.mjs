@@ -16,6 +16,7 @@ export default defineConfig({
         name: 'battlefield-clean-url-dev',
         configureServer(server) {
           server.middlewares.use((req, _res, next) => {
+            if (req.url) req.url = req.url.replace(/^\/(editor|workshop)\/?(?=\?|$)/, '/$1/index.html');
             if (req.url && /^\/battlefield(?:\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/battlefield/, '/battlefield.html');
             }

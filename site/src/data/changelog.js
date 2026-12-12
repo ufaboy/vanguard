@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.9.0",
+    "version": "5.9.0",
+    "label": "v5.9.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-12",
+    "tag": "WORKSHOP",
+    "title": "Workshop: Create, Share and Play Custom Maps",
+    "paragraphs": [
+      "The main menu has a new <em>Workshop</em>: a library of your own maps with previews, kept in your browser. Create a map in the editor, then play it straight from the library without touching your campaign progress.",
+      "Share maps as a link or a <em>.btmap</em> file. Opening a shared link adds the map to your library, and opening it again reuses the saved copy instead of making a duplicate.",
+      "The map editor now opens on its own page with a floating cell inspector and an enemy waves panel. Custom battles currently use extermination rules."
+    ]
+  },
+  {
     "id": "v5.8.1",
     "version": "5.8.1",
     "label": "v5.8.1",

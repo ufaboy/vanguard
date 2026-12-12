@@ -28,7 +28,7 @@ A 3D isometric tactical tank assault game inspired by *Battle City*, built with 
 ├── site/                # Astro sources of the static pages (layout, footer, pages, i18n helpers)
 ├── i18n/pages/          # Translations of the static pages
 ├── codex/               # Standalone 3D Codex studio (pnpm run producer -> http://localhost:3001/codex/)
-├── editor/              # Dev-only 3D map editor (pnpm run producer -> http://localhost:3001/editor/)
+├── public/editor/       # Standalone 3D editor with a browser-local map library
 ├── showcase/            # Dev-only promo reel (pnpm run producer -> http://localhost:3001/showcase/)
 ├── tests/               # Node.js test runner suites (node --test)
 ├── scripts/             # Linter, Three.js vendor sync, GLB optimizer, itch.io packager, Cloudflare Pages deploy
@@ -51,6 +51,12 @@ A 3D isometric tactical tank assault game inspired by *Battle City*, built with 
    pnpm start
    ```
 3. Open [http://localhost:3000](http://localhost:3000) in your browser.
+   [Workshop](http://localhost:3000/workshop/) lists saved maps. Shared links import a local copy on first visit. Editing a shared map creates a separate draft.
+
+   In both `pnpm dev` and the static build, [Map Editor](http://localhost:3000/editor/) opens campaign, contract and survival maps as templates. Save and autosave write only to IndexedDB. Export creates a local file.
+
+   Only `pnpm run producer` enables editing the original maps. Select a map from the catalog and use Save or Ctrl+S to update its JSON in `public/maps/`. Source maps never autosave.
+
 4. *(Optional)* Serve the repository root for the dev tools:
    ```bash
    pnpm run producer

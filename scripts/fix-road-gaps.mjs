@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TileType } from '../public/src/game/terrains/surfaces.js';
 import { unpackTerrain } from '../public/src/game/terrains/terrain-format.js';
-import { packTerrain, formatMapJson } from '../editor/src/terrain-pack.js';
+import { packTerrain, formatMapJson } from '../public/editor/src/terrain-pack.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAP_DIRS = [

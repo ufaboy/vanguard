@@ -921,7 +921,10 @@ export class SectorLoaderController {
     const isCargoContract = sector.gameMode === 'contract';
     const isSurvivalSector = sector.gameMode === 'survival';
     const isIsolatedSector = isSurvivalSector || isContractSector;
-    if (isSurvivalSector) {
+    if (engine.customBattle) {
+      engine.profileSave.resetToStockTank();
+      engine.playerSave.credits = 0;
+    } else if (isSurvivalSector) {
       engine.setProfileMode('survival', { resetTank: startPlaying });
     } else if (isContractSector) {
       engine.setProfileMode('contract', { resetTank: startPlaying });
@@ -990,7 +993,8 @@ export class SectorLoaderController {
       subtitle: sector.subtitle,
       completionReward: sector.completionReward,
     };
-    engine.activeMissionRun = {
+    // Victory, defeat and abort all require a mission run to settle rewards.
+    engine.activeMissionRun = engine.customBattle ? null : {
       runId: `run_${Date.now()}_${engine.currentSectorIndex}`,
       missionId: authoredMission.id,
       isContract: isCargoContract,
