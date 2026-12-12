@@ -9,16 +9,16 @@ import { isTilePassable } from '../../../../public/src/game/terrains/layers.js';
 import { landmarkBlockedCells } from '../../../../public/src/game/terrains/landmarks.js';
 import { worldObjectBlockedCells } from '../../../../public/src/game/terrains/world-objects.js';
 import { unpackTerrain } from '../../../../public/src/game/terrains/terrain-format.js';
-import { packTerrain } from '../../../../editor/src/terrain-pack.js';
-import { computeBridgeLayout } from '../../../../editor/src/bridge-layout.js';
-import { computeBuildingLayout } from '../../../../editor/src/building-layout.js';
+import { packTerrain } from '../../../../public/editor/src/terrain-pack.js';
+import { computeBridgeLayout } from '../../../../public/editor/src/bridge-layout.js';
+import { computeBuildingLayout } from '../../../../public/editor/src/building-layout.js';
 
 /** Draft `surfaceLayout` tokens (same letters as the map editor). */
 export const SURFACE_TOKENS = Object.freeze({
   '.': TileType.GROUND, G: TileType.GROUND, _: TileType.GROUND, ' ': TileType.GROUND,
   R: TileType.ROAD, P: TileType.PAVERS, g: TileType.GRAVEL, V: TileType.GRASS,
   S: TileType.SAND, N: TileType.SAND, '*': TileType.SNOW, m: TileType.MUD, '^': TileType.STONE,
-  M: TileType.SWAMP, t: TileType.TRENCH, I: TileType.ICE, L: TileType.OIL_SLICK, W: TileType.WATER,
+  M: TileType.SWAMP, t: TileType.TRENCH, I: TileType.ICE, L: TileType.OIL_SLICK, W: TileType.DEEP_WATER,
   '#': TileType.RAIL,
 });
 
@@ -38,7 +38,7 @@ const EFFECTIVE_SURFACE = new Map([
   [TileType.EMPTY, '.'], [TileType.GROUND, '.'], [TileType.ROAD, 'R'], [TileType.PAVERS, 'p'],
   [TileType.GRAVEL, 'g'], [TileType.GRASS, 'V'], [TileType.SAND, 'S'], [TileType.SNOW, '*'], [TileType.MUD, 'm'],
   [TileType.STONE, '^'], [TileType.SWAMP, 'M'], [TileType.TRENCH, 't'], [TileType.ICE, 'I'],
-  [TileType.OIL_SLICK, 'L'], [TileType.WATER, 'W'], [TileType.RAIL, 'r'],
+  [TileType.OIL_SLICK, 'L'], [TileType.DEEP_WATER, 'W'], [TileType.RAIL, 'r'],
 ]);
 const EFFECTIVE_OBJECT = new Map([
   [TileType.BRICK, 'B'], [TileType.CONCRETE, 'C'], [TileType.FOREST, 'F'], [TileType.HEDGEHOG, 'X'],
@@ -128,8 +128,8 @@ export function cellInfo(map) {
       blocksSight: Boolean(cfg?.blocksLineOfSight),
       destructible: Boolean(cfg?.destructible) && !landmark,
       forest: object === TileType.FOREST,
-      water: surface === TileType.WATER && object == null,
-      empty: object == null && !landmark && surface !== TileType.WATER,
+      water: surface === TileType.DEEP_WATER && object == null,
+      empty: object == null && !landmark && surface !== TileType.DEEP_WATER,
     };
   }));
 }

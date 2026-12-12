@@ -509,7 +509,8 @@ export function renderNorthUpSensorMinimap(hud) {
   });
 
   if (mm.contract) {
-    if (hud.contract?.containers?.length) {
+    const scenario = hud.contract?.scenario;
+    if (scenario || hud.contract?.containers?.length) {
       const pad = hud.contract.deliveryPad;
       const padPos = toRadar(pad.centerX, pad.centerZ);
       const padW = ((pad.maxX - pad.minX) / RADAR_RANGE) * RADAR_RADIUS;
@@ -532,10 +533,14 @@ export function renderNorthUpSensorMinimap(hud) {
           return mark;
         })
         .join('');
-      setHtml(
-        mm.contract,
-        `<rect x="${(padPos.x - padW / 2).toFixed(1)}" y="${(padPos.y - padH / 2).toFixed(1)}" width="${padW.toFixed(1)}" height="${padH.toFixed(1)}" transform="rotate(${fmt(camRotDeg)} ${padPos.x.toFixed(1)} ${padPos.y.toFixed(1)})" fill="#10b981" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />${cargoMarks}`
-      );
+      const marks = (scenario?.marks || []).map(mark => {
+        const p = toRadar(mark.x,mark.z);
+        return `<text x="${fmt(p.x)}" y="${fmt(p.y)}" text-anchor="middle" font-size="8" font-weight="bold" stroke="#101626" stroke-width="2" paint-order="stroke" fill="${mark.danger ? '#ff6868' : '#ffdf78'}">${mark.label}</text>`;
+      }).join('');
+      const angle = scenario?.bearing;
+      const pulse = angle == null ? '' : `<circle cx="${R_CENTER}" cy="${R_CENTER}" r="${RADAR_RADIUS-4}" stroke="#fde047" fill="none" stroke-width="5" stroke-dasharray="32 1000" transform="rotate(${angle*180/Math.PI+camRotDeg-16} ${R_CENTER} ${R_CENTER})"/>`;
+      const zone = scenario?.kind === 'rail' ? '' : `<rect x="${(padPos.x - padW / 2).toFixed(1)}" y="${(padPos.y - padH / 2).toFixed(1)}" width="${padW.toFixed(1)}" height="${padH.toFixed(1)}" transform="rotate(${fmt(camRotDeg)} ${padPos.x.toFixed(1)} ${padPos.y.toFixed(1)})" fill="#10b981" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />${cargoMarks}`;
+      setHtml(mm.contract, zone + marks + pulse);
     } else {
       setHtml(mm.contract, '');
     }

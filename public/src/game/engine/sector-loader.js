@@ -61,6 +61,9 @@ export function getSectorEnemyClasses(sector) {
     ...(sector.enemyPool || []),
     ...(sector.fixedSpawns || []).map((sp) => sp.enemyClass),
   ]);
+  if (sector.contractId === 'contract-italian-job') classes.add(EnemyClass.BOSS_MAMMOTH);
+  if (sector.contractId === 'contract-the-flood') classes.add(EnemyClass.BOSS_HYDRA);
+  if (sector.contractId === 'contract-black-box') classes.add(EnemyClass.ARMOR);
   if (sector.rules?.spawnSectorBossOnClear) {
     const bosses = [
       ...(sector.bossClass ? [sector.bossClass] : []),
@@ -189,7 +192,7 @@ export class SectorLoaderController {
     const sector = SECTORS[engine.currentSectorIndex];
 
     engine.scene.background = new THREE.Color(sector.fogColor);
-    engine.scene.fog = new THREE.FogExp2(sector.fogColor, 0.012);
+    engine.scene.fog = new THREE.FogExp2(sector.fogColor, sector.contract?.sites ? 0.02 : 0.012);
     engine.setEnvironmentTint(sector.fogColor);
     const lowQuality = engine.isSoftwareGl || engine.quality === 'low';
     engine.urbanGroundTexture?.dispose();
@@ -1082,6 +1085,7 @@ export class SectorLoaderController {
 
     engine.encounterState = null;
     engine.contractState = null;
+    engine.contractDirector.scenario = null;
     engine.survivalState = null;
     engine.contractCargoMeshes = null;
     engine.contractPadMesh = null;
@@ -1109,8 +1113,11 @@ export class SectorLoaderController {
         gridToWorld: (r, c) => this.gridToWorld(r, c),
         difficulty,
       });
-      engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(engine.contractState.deliveryPad);
-      engine.mapGroup.add(engine.contractPadMesh);
+      if (engine.contractState.kind !== 'rail') {
+        engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(engine.contractState.deliveryPad);
+        engine.mapGroup.add(engine.contractPadMesh);
+      }
+      if (engine.activeMissionRun && layout.scenario) engine.activeMissionRun.cargoTotal = layout.containers.length;
       if (layout.barge) {
         engine.mapGroup.add(engine.modelFactory.createCargoBargeMesh(layout.barge, (r, c) => this.gridToWorld(r, c)));
       }
@@ -1118,12 +1125,16 @@ export class SectorLoaderController {
       for (const c of engine.contractState.containers) {
         const mesh = engine.modelFactory.createTowContainerMesh(c.code);
         mesh.position.set(c.x, 0, c.z);
+        mesh.visible = engine.contractState.kind !== 'vault';
         engine.entityGroup.add(mesh);
         engine.contractCargoMeshes.set(c.id, mesh);
       }
       engine.contractTowCable = engine.modelFactory.createTowCableMesh();
       engine.entityGroup.add(engine.contractTowCable);
 
+      if (layout.scenario) {
+        engine.contractDirector.setupScenario();
+      }
       // Admit G0's first packet of 3 immediately at contract start
       stepContractScheduler(
         engine.contractState,
@@ -1183,8 +1194,8 @@ export class SectorLoaderController {
       engine.syncAudioPauseState();
       sound.startEngineLoop();
       engine.setStatusBanner(
-        `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
-        3.2
+        sector.contract?.waves ? t(sector.objective) : `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
+        sector.contract?.waves ? 7 : 3.2
       );
     } else {
       engine.status = GameStatus.MENU;

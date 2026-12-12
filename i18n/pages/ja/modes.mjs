@@ -2,6 +2,18 @@
  * Japanese translations for mode pages: campaign, survival, contracts.
  */
 export default {
+  "The Italian Job": "イタリアの大仕事",
+  "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.": "マンモスを金庫に誘導しよう。金塊を岸壁まで牽引し、1箱以上を確保して脱出する。",
+  "08 · Turin": "08 · トリノ",
+  "Dead Man’s Train": "死者の列車",
+  "Protect the train until the brakes are repaired. Keep SW-3 off the station spur.": "ブレーキの修理が終わるまで列車を護衛しよう。SW-3を駅方面に切り替えさせないこと。",
+  "09 · Brig": "09 · ブリーク",
+  "The Flood": "大洪水",
+  "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "物資を3個以上堤防まで牽引しよう。ポンプと水門で道路の水を抜ける。",
+  "10 · Netherlands": "10 · オランダ",
+  "Black Box": "ブラックボックス",
+  "Follow the beacon or intercept the carrier. Recover the recorder and return to the southern landing zone.": "ビーコンを追うか輸送車を阻止しよう。記録装置を回収して南の着陸地点に戻る。",
+  "11 · Finnskogen": "11 · フィンスコーゲン",
   // Survival
   "Tank Survival: Endless Waves in Paris — BATTLE TANK": "戦車サバイバル：パリ無限ウェーブ防衛戦 — BATTLE TANK",
   "Free tank survival game in your browser: survive 20 minutes of armored waves in 3D Paris, then hold out against endless waves and Sector Bosses.": "ブラウザで遊べる無料戦車サバイバルゲーム：3Dのパリで20分間の機甲ウェーブを生き延び、その後も無限ウェーブとセクターボスに立ち向かえ。",

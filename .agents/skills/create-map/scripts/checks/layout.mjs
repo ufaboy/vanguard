@@ -1,5 +1,6 @@
 // Layout hygiene: road stubs, objects cutting roads, decoration on solid tiles, railroad rules.
 import fs from 'node:fs';
+import { TileType } from '../../../../../public/src/game/terrains/surfaces.js';
 import { effectiveLayout, cellInfo, toTerrainMap } from '../layered-layout.mjs';
 import { unpackTerrain } from '../../../../../public/src/game/terrains/terrain-format.js';
 import { validateRailroadLayout } from '../../../../../public/src/game/terrains/rail-rules.js';
@@ -59,6 +60,31 @@ export function auditMap(filePath) {
   const solidAt = (r, c) => r >= 0 && c >= 0 && r < info.length && c < info[r].length && !info[r][c].passable;
   const N = layout.length;
   const issues = [];
+  const warnings = [];
+  const terrain = unpackTerrain(toTerrainMap(map).terrain, N);
+  const road = (r, c) => info[r]?.[c]?.surface === TileType.ROAD;
+  const checkRoad = (r, c, kind) => {
+    if (road(r, c)) issues.push({ type: 'road_object', message: `${kind} on ROAD at (${r},${c})` });
+  };
+
+  // Inspect the underlying surface even when a passable object hides the road token.
+  const wide = [];
+  for (const [r, row] of info.entries()) {
+    for (const [c, cell] of row.entries()) {
+      if (!road(r, c)) continue;
+      if (cell.object != null || cell.landmark) checkRoad(r, c, cell.landmark ? 'Landmark' : layout[r][c]);
+      if ([-1, 0, 1].every(dr => [-1, 0, 1].every(dc => road(r + dr, c + dc)))) {
+        wide.push(`(${r},${c})`);
+      }
+    }
+  }
+  if (wide.length) {
+    warnings.push(`[road_width] Review 3×3 ROAD patches centered at ${wide.join(', ')}. Only the user may create three-cell-wide roads.`);
+  }
+  for (const key of ['props', 'mines', 'mineSigns', 'powerups', 'fixedObjects']) {
+    for (const item of terrain[key]) checkRoad(item.row, item.col, item.kind || key);
+  }
+
   const breachCells = new Set();
   for (const b of map.design?.breaches || []) {
     for (const c of b.cells || []) breachCells.add(`${c.row},${c.col}`);
@@ -181,13 +207,12 @@ export function auditMap(filePath) {
     }
   }
 
-  const shipped = toTerrainMap(map);
-  if (shipped.terrain && !Array.isArray(shipped.terrain)) {
-    const railCheck = validateRailroadLayout(unpackTerrain(shipped.terrain, map.gridSize || 40));
+  {
+    const railCheck = validateRailroadLayout(terrain);
     for (const iss of railCheck.issues) {
       issues.push({ type: iss.code, message: iss.message });
     }
   }
 
-  return { mapId: map.mapId, name: map.name, issues };
+  return { mapId: map.mapId, name: map.name, issues, warnings };
 }

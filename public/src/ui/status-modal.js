@@ -248,15 +248,15 @@ function renderVictoryModal(state, hud, currentSector, accuracy) {
           ${t('CONTRACT COMPLETE // PAYOUT SETTLEMENT')}
         </div>
         <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-4">
-          ${t('{name} — ALL CARGO ON THE BARGE ({n}/3)', { name: t(currentSector.name).toUpperCase(), n: s?.deliveredCount ?? 3 })}
+          ${s?.medal ? ['', '🥉 ', '🥈 ', '🥇 '][s.medal] + t(currentSector.name) : t('{name} — ALL CARGO ON THE BARGE ({n}/3)', { name: t(currentSector.name).toUpperCase(), n: s?.deliveredCount ?? 3 })}
         </h2>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
-          <div>
-            <span class="battle-stat-label">${t('CARGO')} (${s?.deliveredCount ?? 0}/3)</span>
+          <div ${s?.cargoTotal === 0 ? 'hidden' : ''}>
+            <span class="battle-stat-label">${t('CARGO')} (${s?.deliveredCount ?? 0}/${s?.cargoTotal ?? 3})</span>
             <span class="text-lg font-bold text-sky-300 tabular-nums">+$ ${s?.cargoCreditsSecured ?? 0}</span>
           </div>
-          <div>
+          <div ${s?.medal ? 'hidden' : ''}>
             <span class="battle-stat-label">${t('MANIFEST')}</span>
             <span class="text-lg font-bold text-amber-300 tabular-nums">+$ ${s?.manifestBonus ?? 0}</span>
           </div>
@@ -408,7 +408,7 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
 
   const isContract = hud.gameMode === 'contract' || currentSector.gameMode === 'contract';
   const isContractRun = isContract || isContractMap(currentSector);
-  const defeatReason =
+  const defeatReason = hud.contract?.failure ? t(hud.contract.failure) :
     currentSector?.defeatOnBaseLoss && !hud.baseAlive
       ? t('DEFENSE OBJECTIVE LOST')
       : t('PLAYER TANK DESTROYED IN ACTION');
@@ -419,24 +419,24 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
         ${defeatReason} // ${t('DEFEAT')}
       </div>
       <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-2">
-        ${isContract ? t('CONTRACT FAILED — DELIVERED CARGO PRESERVED') : t('MISSION FAILED — PRE-BATTLE BALANCE RESTORED')}
+        ${isContract && !currentSector.contract?.containers?.length ? t(currentSector.name) : isContract ? t('CONTRACT FAILED — DELIVERED CARGO PRESERVED') : t('MISSION FAILED — PRE-BATTLE BALANCE RESTORED')}
       </h2>
       <p class="text-xs font-mono text-slate-400 mb-4">
         ${
-          isContract
+          isContract && !currentSector.contract?.containers?.length ? t(currentSector.objective || currentSector.subtitle) : isContract
             ? t('Delivered cargo (+${amount}) preserved · Pre-battle balance &amp; loadout restored.', { amount: s?.cargoCreditsSecured ?? 0 })
             : t('Loadout &amp; pre-battle credits restored · In-battle earnings and purchases reverted.')
         }
       </p>
 
       <div class="grid grid-cols-3 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
-        <div>
+        <div ${isContract && !currentSector.contract?.containers?.length ? 'hidden' : ''}>
           <span class="battle-stat-label">${isContract ? t('CARGO CREDITS') : t('CREDITS')}</span>
           <span class="text-lg font-bold text-emerald-400 tabular-nums">+$ ${isContract ? (s?.cargoCreditsSecured ?? 0) : (s?.creditsGained ?? 0)}</span>
         </div>
-        <div>
+        <div ${isContract && !currentSector.contract?.containers?.length ? 'hidden' : ''}>
           <span class="battle-stat-label">${isContract ? t('CARGO') : t('LOST DROPS')}</span>
-          <span class="text-lg font-bold ${isContract ? 'text-sky-300' : 'text-red-400'} tabular-nums">${isContract ? `${s?.deliveredCount ?? 0} / 3` : (s?.lostCount ?? 0)}</span>
+          <span class="text-lg font-bold ${isContract ? 'text-sky-300' : 'text-red-400'} tabular-nums">${isContract ? `${s?.deliveredCount ?? 0} / ${s?.cargoTotal ?? currentSector.contract?.containers?.length ?? 3}` : (s?.lostCount ?? 0)}</span>
         </div>
         <div>
           <span class="battle-stat-label">${t('KILLS')}</span>

@@ -1,5 +1,6 @@
 /** Survival wave director and Contract mission director (recon, towing, barge delivery). */
 
+import { ContractScenario } from './contract-scenario.js';
 import { ENEMY_VISIBILITY, HYDRA, INFERNO, MAMMOTH, TITAN } from '../constants.js';
 import { EnemyClass, GameStatus, TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
@@ -308,6 +309,10 @@ export class ContractDirector {
     this.engine = engine;
   }
 
+  setupScenario() {
+    this.scenario = new ContractScenario(this.engine);
+  }
+
   /** Spawns a contract unit at its gate (or a neighbouring gate column) on the north edge. */
   spawnEnemy(enemyClass, assignment, group) {
     const e = this.engine;
@@ -319,9 +324,9 @@ export class ContractDirector {
     for (const gate of [...new Set(gates)]) {
       for (const dc of [0, -1, 1]) {
         const col = gate.col + dc;
-        const cell = e.grid[0]?.[col];
+        const cell = e.grid[gate.row]?.[col];
         if (!cell || !isTilePassable(cell.type)) continue;
-        const borderPos = e.gridToWorld(0, col);
+        const borderPos = e.gridToWorld(gate.row, col);
         if (Math.hypot(e.playerX - borderPos.x, e.playerZ - borderPos.z) < 10.0) continue;
         if (e.enemies.some((enemy) => Math.hypot(enemy.x - borderPos.x, enemy.z - borderPos.z) < 2.3)) continue;
         const entryRow = Math.min(GRID_SIZE - 1, gate.row + 3);
@@ -333,7 +338,8 @@ export class ContractDirector {
           spawned.campaignPatrolRoute = assignment?.patrolRoute || [{ row: entryRow, col }];
           spawned.contractHomeZone = assignment?.homeZone || null;
           spawned.contractAssignment = assignment || null;
-          if (
+          if (state.kind) this.scenario.assign(spawned);
+          else if (
             group?.id === 'G0' &&
             enemyClass === EnemyClass.ENGINEER &&
             !state.manifest.harborMasterSpawned
@@ -368,6 +374,7 @@ export class ContractDirector {
   interactObjective() {
     const e = this.engine;
     if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
+    if (e.contractState.kind && this.scenario.interact()) return true;
     const res = interactContainer(e.contractState, {
       x: e.playerX,
       z: e.playerZ,
@@ -391,6 +398,7 @@ export class ContractDirector {
   scan() {
     const e = this.engine;
     if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
+    if (e.contractState.kind) return false;
     const res = fireScanPulse(e.contractState, e.playerX, e.playerZ);
     if (!res.fired) {
       e.setStatusBanner(t('SCANNER RECHARGING — {sec}s', { sec: Math.ceil(res.cooldown) }), 1.6);
@@ -532,6 +540,7 @@ export class ContractDirector {
     if (!state) return;
     e.contractElapsed = (e.contractElapsed || 0) + dt;
 
+    if (state.kind && this.scenario.update(dt)) return;
     const droneRevealed = revealContainersWhere(state, (x, z) => Boolean(e.isPointRevealedByReconDrone?.(x, z)));
     if (droneRevealed.length) {
       this.announceReveals(droneRevealed);
@@ -551,7 +560,7 @@ export class ContractDirector {
     if (events.hooked) {
       sound.playCargoLoad();
       e.setStatusBanner(
-        events.triggeredGroup === 'G1'
+        state.kind ? t(state.name) + ' · ' + t('TOWING') : events.triggeredGroup === 'G1'
           ? t('CONTAINER {code} HOOKED — REAL CARGO! TOW IT TO THE BARGE · HUNTERS ALERTED', { code: events.hooked.code })
           : t('CONTAINER {code} HOOKED — TOW IT TO THE BARGE', { code: events.hooked.code }),
         3.4
@@ -573,7 +582,9 @@ export class ContractDirector {
       sound.playCargoDeliver();
       const payout = commitContractCargoDelivery(e.playerSave, e.activeMissionRun, events.delivered.id);
       if (payout.paid) this.creditPayout(payout.amount);
-      if (!events.completed) {
+      if (state.kind) {
+        e.setStatusBanner(t(state.name) + ' · ' + state.deliveredCount + '/' + state.containers.length + '  +$' + payout.amount, 2);
+      } else if (!events.completed) {
         e.setStatusBanner(
           t('CARGO {code} LOADED ON THE BARGE (+\${amount}) — {done}/{total}', {
             code: events.delivered.code,
@@ -618,7 +629,7 @@ export class ContractDirector {
     for (const c of state.containers) {
       const mesh = e.contractCargoMeshes?.get(c.id);
       if (!mesh) continue;
-      const visible = c.status !== CARGO_STATUS.DELIVERED && c.status !== CARGO_STATUS.DESTROYED;
+      const visible = (state.kind !== 'vault' || state.breached) && c.status !== CARGO_STATUS.DELIVERED && c.status !== CARGO_STATUS.DESTROYED;
       mesh.visible = visible;
       if (!visible) continue;
       mesh.position.set(c.x, 0, c.z);

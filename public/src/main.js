@@ -396,6 +396,11 @@ function initApp() {
         const { isNonCampaignMode, careerSave, careerSaveRepo } =
           resolveCareerSaveContext(snapshot);
         const isVictory = snapshot.status === GameStatus.VICTORY;
+        if (careerSave && isVictory && snapshot.lastSettlementSummary?.medal) {
+          careerSave.contractMedals ||= {};
+          const id = currentSector.mapId;
+          careerSave.contractMedals[id] = Math.max(careerSave.contractMedals[id] || 0, snapshot.lastSettlementSummary.medal);
+        }
         if (careerSave && snapshot.gameMode !== 'survival') {
           updateCareerStats(careerSave, {
             kills: snapshot.kills,

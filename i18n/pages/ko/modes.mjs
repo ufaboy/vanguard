@@ -2,6 +2,18 @@
  * Korean translations for mode pages: campaign, survival, contracts.
  */
 export default {
+  "The Italian Job": "이탈리아 작전",
+  "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.": "매머드를 금고로 유인하세요. 금괴를 부두로 견인하고 한 상자 이상 확보해 탈출하세요.",
+  "08 · Turin": "08 · 토리노",
+  "Dead Man’s Train": "죽음의 열차",
+  "Protect the train until the brakes are repaired. Keep SW-3 off the station spur.": "브레이크 수리가 끝날 때까지 열차를 지키세요. SW-3가 역 방향으로 바뀌지 않게 하세요.",
+  "09 · Brig": "09 · 브리크",
+  "The Flood": "대홍수",
+  "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "화물 세 개 이상을 제방까지 견인하세요. 펌프와 수문으로 도로의 물을 빼세요.",
+  "10 · Netherlands": "10 · 네덜란드",
+  "Black Box": "블랙박스",
+  "Follow the beacon or intercept the carrier. Recover the recorder and return to the southern landing zone.": "신호를 따라가거나 수송차를 차단하세요. 기록 장치를 회수해 남쪽 착륙장으로 돌아오세요.",
+  "11 · Finnskogen": "11 · 핀스코겐",
   // Survival
   "Tank Survival: Endless Waves in Paris — BATTLE TANK": "탱크 서바이벌: 파리 무한 웨이브 — BATTLE TANK",
   "Free tank survival game in your browser: survive 20 minutes of armored waves in 3D Paris, then hold out against endless waves and Sector Bosses.": "브라우저 무료 탱크 서바이벌 게임: 3D 파리에서 20분간 기갑 웨이브를 버텨낸 뒤 끝없는 웨이브와 섹터 보스에 맞서세요.",

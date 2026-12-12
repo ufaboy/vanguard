@@ -8,7 +8,7 @@
     "version": 1,
     "seed": 100003,
     "theme": "urban",
-    "paths": [{"id":"service-road","points":[[10,5],[10,20]],"width":3,"surface":"asphalt","marking":"dashed"}],
+    "paths": [{"id":"service-road","points":[[10,5],[10,20]],"width":2,"surface":"asphalt","marking":"dashed"}],
     "landmarks": [{"id":"crossing","kind":"crosswalk","row":10,"col":15,"size":3,"rotation":90}],
     "exclusions": [{"id":"clear-turn","bounds":[9,18,11,20]}]
   }
@@ -55,7 +55,7 @@ Choose texture size/chunking from the actual camera and renderer limits, not an 
 - Place vegetation in cracks, edges, and neglected corners. Keep active routes calmer than their surroundings.
 - Mix clusters and untouched areas instead of uniform random noise. Keep the `seed` stable so changing one landmark does not reshuffle the whole map.
 - Reserve distinctive high-contrast marks for landmarks and gameplay feedback. Test at normal play zoom, not only close-up.
-- A decorative road through a destructible barrier may be intentional pre-destruction road continuity; do not auto-delete it merely because a wall currently crosses it. Do clip irrelevant clutter from solid obstacles and exclusion zones.
+- Keep decorative roads clear of objects too. Clip road paint at obstacles and exclusion zones.
 
 ## Theme examples
 

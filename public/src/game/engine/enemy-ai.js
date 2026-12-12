@@ -503,6 +503,11 @@ export class EnemyAiController {
    */
   updateEnemyMovement(e, dt, elapsed, situation) {
     const engine = this.engine;
+    if (e.contractGoal) {
+      if (e.contractPlan?.goal !== e.contractGoal) e.contractPlan = { goal: e.contractGoal };
+      this.followMovePlan(e, e.contractPlan, dt);
+      return;
+    }
     const action = selectAction(e.actions, ACTION_KIND.MOVE, (a) => engine.enemyAi.isMoveActionAvailable(e, a, situation));
     let plan = e.movePlan;
     if (!action) {

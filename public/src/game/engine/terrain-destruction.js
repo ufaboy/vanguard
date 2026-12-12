@@ -156,7 +156,7 @@ export class TerrainDestructionController {
    */
   convertCellToSand(cell) {
     const { engine } = this;
-    if (!cell) return;
+    if (!cell || cell.vaultDoor) return;
     syncCellType(cell);
     if (cell.surface === TileType.ASH && cell.object == null) return;
     if (SAND_PROOF_OBJECTS.has(cell.object) || cell.railWreck) return;
@@ -376,6 +376,8 @@ export class TerrainDestructionController {
   /** `fromPlayer`: only crates the player breaks yield loot; enemy fire just destroys their contents. */
   damageTileCell(cell, dmg, hitX, hitZ, fromPlayer = false) {
     const { engine } = this;
+    if (cell.vaultDoor) return;
+    if (cell.bankWing && dmg > 0) engine.contractState.bankDamaged = true;
     // The concrete under a live turret is its barbette; only the turret itself takes damage.
     if (cell.defenseTurret?.alive) return;
     // A burnt rolling-stock hulk is permanent cover: hits only spark off it.
@@ -485,7 +487,8 @@ export class TerrainDestructionController {
 
   destroyTileCell(cell) {
     const { engine } = this;
-    if (!cell || cell.type === TileType.EMPTY || cell.railWreck) return;
+    if (!cell || cell.vaultDoor || cell.type === TileType.EMPTY || cell.railWreck) return;
+    if (cell.bankWing) engine.contractState.bankDamaged = true;
     if (cell.type === TileType.BARREL) {
       engine.explodeBarrel(cell, true);
       return;

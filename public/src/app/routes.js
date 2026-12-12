@@ -28,7 +28,7 @@ const LOCALE_DIR = /^\/(es|pt-br|de|fr|ja|ko|pl)(\/|$)/;
 const ROOT_ONLY_PAGES = new Set(['battlefield', 'changelog']);
 
 /** Contract ids that legacy URLs (`#/contract/<id>`) may name; they open the battlefield directly. */
-export const CONTRACT_IDS = Object.freeze(['contract-last-cargo']);
+export const CONTRACT_IDS = Object.freeze(['contract-last-cargo', 'contract-vltava-rail-escort', 'contract-italian-job', 'contract-dead-mans-train', 'contract-the-flood', 'contract-black-box']);
 
 /** Default survival arena map id. */
 export const SURVIVAL_MAP_ID = 'survival-paris-last-stand';

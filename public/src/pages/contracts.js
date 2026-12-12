@@ -34,10 +34,11 @@ if (root) {
     const warmContract = () => preloadBattlefieldAssets(getContractAssets(id));
     link.addEventListener('pointerenter', warmContract, { once: true });
     link.addEventListener('focusin', warmContract, { once: true });
-    if (!completedMissions[id]) return;
+    const medal = playerSave?.contractMedals?.[id];
+    if (!completedMissions[id] && !medal) return;
     link.classList.add('is-done');
     const tag = link.querySelector('[data-contract-tag]');
-    if (tag) tag.textContent = t('✓ Completed');
+    if (tag) tag.textContent = (medal ? ['', '🥉 ', '🥈 ', '🥇 '][medal] : '') + t('✓ Completed');
   });
   document.querySelectorAll('[data-contract-done]').forEach((note) => {
     note.hidden = !completedMissions[note.getAttribute('data-contract-done')];

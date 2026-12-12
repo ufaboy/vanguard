@@ -59,7 +59,11 @@ export class Viewport3D {
     this.modelFactory.onBrickModelsReady = () => this.rebuildAll();
     this.modelFactory.onConcreteModelsReady = () => this.rebuildAll();
     this.modelFactory.onBuildingModelsReady = () => this.rebuildAll();
-    this.modelFactory.onTacticalModelsReady = () => this.rebuildAll();
+    // Map loading can finish before the tree, prop, HQ and train templates.
+    const { propModelsPromise, hqModelsPromise, tacticalModelsPromise } = this.modelFactory;
+    Promise.all([propModelsPromise, hqModelsPromise, tacticalModelsPromise]).then(() => {
+      if (this.state) this.rebuildAll();
+    });
 
     // Scene layers
     const arenaSpan = GRID_SIZE * TILE_SIZE;

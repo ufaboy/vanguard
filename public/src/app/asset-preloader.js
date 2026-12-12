@@ -99,11 +99,11 @@ const MAP_JSON_ASSETS = Object.freeze({
   'campaign-36': './maps/campaign/mission-36-barcelona-gothic-sagrada.json',
   'campaign-37': './maps/campaign/mission-37-barcelona-montjuic.json',
   'campaign-38': './maps/campaign/mission-38-barcelona-port.json',
-  'contract-remagen-bridgehead': './maps/contracts/remagen-bridgehead.json',
-  'contract-brussels': './maps/contracts/brussels.json',
-  'contract-versailles': './maps/contracts/versailles.json',
-  'contract-brandenburg-gate': './maps/contracts/brandenburg-gate.json',
   'contract-vltava-rail-escort': './maps/contracts/vltava-rail-escort.json',
+  'contract-italian-job': './maps/contracts/italian-job.json',
+  'contract-dead-mans-train': './maps/contracts/dead-mans-train.json',
+  'contract-the-flood': './maps/contracts/the-flood.json',
+  'contract-black-box': './maps/contracts/black-box.json',
   'contract-last-cargo': './maps/contracts/last-cargo.json',
   'survival-paris-last-stand': './maps/survival/paris-last-stand.json',
 });
@@ -184,6 +184,10 @@ const CAMPAIGN_LANDMARK_PACKS = Object.freeze({
 
 /** Contract IDs mapped to their enemy rosters and 3D landmark packs. */
 const CONTRACT_ASSETS = Object.freeze({
+  'contract-italian-job': Object.freeze({ enemies: Object.freeze(["SCOUT","STANDARD","ARMOR","HOVER","JAMMER","STRIKER","HOWITZER","BOSS_MAMMOTH"]), landmarkPacks: Object.freeze([]) }),
+  'contract-dead-mans-train': Object.freeze({ enemies: Object.freeze(["SCOUT","ENGINEER","STANDARD","HOWITZER","ARMOR","STRIKER","HOVER","SAPPER"]), landmarkPacks: Object.freeze([]) }),
+  'contract-the-flood': Object.freeze({ enemies: Object.freeze(["STANDARD","SCOUT","SAPPER","HOVER","BOSS_HYDRA"]), landmarkPacks: Object.freeze([]) }),
+  'contract-black-box': Object.freeze({ enemies: Object.freeze(["SCOUT","JAMMER","STEALTH","HOVER","ARMOR"]), landmarkPacks: Object.freeze([]) }),
   'contract-last-cargo': Object.freeze({
     enemies: Object.freeze([
       'ARMOR',
@@ -199,40 +203,6 @@ const CONTRACT_ASSETS = Object.freeze({
   }),
   'contract-vltava-rail-escort': Object.freeze({
     enemies: Object.freeze(['ENGINEER', 'HOVER', 'HOWITZER', 'SCOUT', 'STANDARD']),
-    landmarkPacks: Object.freeze([]),
-  }),
-  'contract-brandenburg-gate': Object.freeze({
-    enemies: Object.freeze(['ARMOR', 'SCOUT', 'STANDARD', 'STRIKER']),
-    landmarkPacks: Object.freeze(['berlin']),
-  }),
-  'contract-versailles': Object.freeze({
-    enemies: Object.freeze([
-      'FLAMETHROWER',
-      'JAMMER',
-      'KAMIKAZE',
-      'SAPPER',
-      'SCOUT',
-      'STANDARD',
-      'STEALTH',
-    ]),
-    landmarkPacks: Object.freeze(['versailles']),
-  }),
-  'contract-brussels': Object.freeze({
-    enemies: Object.freeze(['ARMOR', 'HOWITZER', 'SCOUT', 'STANDARD']),
-    landmarkPacks: Object.freeze(['brussels']),
-    turrets: Object.freeze(['CANNON', 'HOWITZER']),
-  }),
-  'contract-remagen-bridgehead': Object.freeze({
-    enemies: Object.freeze([
-      'ARMOR',
-      'ENGINEER',
-      'HOVER',
-      'HOWITZER',
-      'SAPPER',
-      'SCOUT',
-      'STANDARD',
-      'STRIKER',
-    ]),
     landmarkPacks: Object.freeze([]),
   }),
 });

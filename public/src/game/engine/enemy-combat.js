@@ -667,7 +667,7 @@ export class EnemyCombatController {
   }
 
   /** Enemy missile; `homing` missiles steer toward the player after launch. */
-  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true) {
+  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true, mammothSalvo = false) {
     const { engine } = this;
     const mesh = createMissileVisual('enemy', 1.0);
     mesh.position.set(x, 0.9, z);
@@ -696,6 +696,7 @@ export class EnemyCombatController {
       isHeavy: true,
       isMissile: true,
       isHoming: homing,
+      mammothSalvo,
       soundHandle,
       mesh,
     });
@@ -780,7 +781,7 @@ export class EnemyCombatController {
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
       const start = engine.traceMuzzle(e.x, e.z, dx, dz, 1.8, false);
-      engine.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing);
+      this.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing, e.enemyClass === EnemyClass.BOSS_MAMMOTH);
     }
     sound.playMissileLaunch(e);
     engine.setStatusBanner(t('{name}: HOMING ATGM SALVO INBOUND', { name: t(e.name).toUpperCase() }), 1.6);

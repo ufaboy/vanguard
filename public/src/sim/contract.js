@@ -138,7 +138,13 @@ export const LAST_CARGO_CONTRACT = Object.freeze({
   groups: LAST_CARGO_GROUPS,
 });
 
-export const CONTRACTS_CATALOG = Object.freeze([LAST_CARGO_CONTRACT]);
+export const CONTRACTS_CATALOG = Object.freeze([
+  LAST_CARGO_CONTRACT,
+  { id: 'contract-italian-job', name: N_('The Italian Job'), code: 'CONTRACT-08', kind: 'vault' },
+  { id: 'contract-dead-mans-train', name: N_('Dead Man’s Train'), code: 'CONTRACT-09', kind: 'rail' },
+  { id: 'contract-the-flood', name: N_('The Flood'), code: 'CONTRACT-10', kind: 'flood' },
+  { id: 'contract-black-box', name: N_('Black Box'), code: 'CONTRACT-11', kind: 'beacon' },
+]);
 
 const CONTAINER_CODES = 'ABCDEFGHJK';
 
@@ -192,7 +198,7 @@ export function normalizeContractLayout(rawContract, mapId = 'contract') {
       realWeight: Number(spot.realWeight ?? 1),
     };
   });
-  if (containers.length <= CONTRACT_TUNING.REAL_CONTAINERS) {
+  if (!rawContract.waves && containers.length <= CONTRACT_TUNING.REAL_CONTAINERS) {
     throw new Error(`${mapId}: contract needs more than ${CONTRACT_TUNING.REAL_CONTAINERS} container spots`);
   }
   const pad = rawContract.deliveryPad;
@@ -204,6 +210,7 @@ export function normalizeContractLayout(rawContract, mapId = 'contract') {
     throw new Error(`${mapId}: contract.intercepts needs at least one cell`);
   }
   return Object.freeze({
+    scenario: rawContract.waves ? rawContract : null,
     containers: Object.freeze(containers.map(Object.freeze)),
     deliveryPad: Object.freeze({ ...pad }),
     barge: rawContract.barge ? Object.freeze({ ...rawContract.barge }) : null,
@@ -246,7 +253,15 @@ export function createContractState({
   difficulty = DEFAULT_DIFFICULTY,
 }) {
   const normalizedDifficulty = normalizeDifficulty(difficulty);
-  const groupsCatalog = scaleContractGroupsCatalog(contractDef.groups, normalizedDifficulty);
+  const scenario = layout.scenario;
+  const groups = scenario ? Object.fromEntries(scenario.waves.map((wave, i) => [
+    'G' + i, {
+      id: 'G' + i, label: contractDef.name,
+      assignment: 'bridge_intercept',
+      packets: [wave.map(key => EnemyClass[key])],
+    },
+  ])) : contractDef.groups;
+  const groupsCatalog = scaleContractGroupsCatalog(groups, normalizedDifficulty);
   const totalBudget = computeContractTotalBudget(groupsCatalog);
   const maxLiveEnemies = resolveMaxConcurrent(
     CONTRACT_TUNING.MAX_LIVE_ENEMIES,
@@ -271,8 +286,8 @@ export function createContractState({
       x: pos.x,
       z: pos.z,
       heading: 0,
-      isReal: realIdx.has(idx),
-      intel: CARGO_INTEL.UNKNOWN,
+      isReal: Boolean(scenario) || realIdx.has(idx),
+      intel: scenario ? CARGO_INTEL.REAL : CARGO_INTEL.UNKNOWN,
       status: CARGO_STATUS.AVAILABLE,
       progress: 0,
     };
@@ -285,6 +300,8 @@ export function createContractState({
 
   const state = {
     contractId: contractDef.id,
+    kind: contractDef.kind,
+    scenario,
     name: contractDef.name,
     code: contractDef.code,
     groupsCatalog,
@@ -339,14 +356,14 @@ function realRemaining(state) {
   return state.containers.filter((c) => c.isReal && c.status !== CARGO_STATUS.DELIVERED).length;
 }
 
-function isOnDeliveryPad(state, x, z) {
+export function isOnDeliveryPad(state, x, z) {
   const pad = state?.deliveryPad;
   return Boolean(pad && x >= pad.minX && x <= pad.maxX && z >= pad.minZ && z <= pad.maxZ);
 }
 
 /** Nearest hookable container within hook range, or null. */
 function findHookableContainer(state, x, z) {
-  if (!state || state.towedId) return null;
+  if (!state || state.towedId || (state.kind === 'vault' && !state.breached)) return null;
   const maxDist = CONTRACT_TUNING.HOOK_RANGE_CELLS * TILE_SIZE;
   let best = null;
   let bestDist = Infinity;
@@ -540,7 +557,7 @@ export function stepContract(state, dt, { playerX, playerZ, isMoving }) {
           state.trail.length = 0;
           state.strain.length = 0;
           events.hooked = hooking;
-          if (queueContractGroup(state, 'G1', hooking)) events.triggeredGroup = 'G1';
+          if (!state.kind && queueContractGroup(state, 'G1', hooking)) events.triggeredGroup = 'G1';
         } else {
           hooking.status = CARGO_STATUS.DESTROYED;
           revealContainer(hooking);
@@ -570,10 +587,12 @@ export function stepContract(state, dt, { playerX, playerZ, isMoving }) {
         state.deliveredCount++;
         state.scheduler.postDeliveryPause = CONTRACT_TUNING.POST_DELIVERY_PAUSE_SEC;
         events.delivered = towed;
-        if (realRemaining(state) === 0) {
+        if (state.kind === 'vault') {
+          queueContractGroup(state, 'G' + (state.deliveredCount + 2), towed);
+        } else if (!state.kind && realRemaining(state) === 0) {
           state.completed = true;
           events.completed = true;
-        } else {
+        } else if (!state.kind) {
           const groupId = state.deliveredCount === 1 ? 'G2' : 'G3';
           if (queueContractGroup(state, groupId, towed)) events.triggeredGroup = groupId;
         }
@@ -602,7 +621,7 @@ function nearestGate(state, cell) {
 }
 
 /** Queues an enemy group. Non-repeatable groups queue at most once. Returns true when queued. */
-function queueContractGroup(state, groupId, contextContainer = null, { repeatable = false } = {}) {
+export function queueContractGroup(state, groupId, contextContainer = null, { repeatable = false } = {}) {
   const sched = state.scheduler;
   const def = state.groupsCatalog[groupId];
   if (!def) return false;
@@ -657,7 +676,7 @@ function buildUnitAssignment(state, group, unitType, unitIndex) {
 
   // bridge_intercept: spread units over the crossings between the yards and the barge.
   const cross = intercepts[(unitIndex + (group.id === 'G3' ? 1 : 0)) % intercepts.length];
-  const gate = nearestGate(state, cross);
+  const gate = group.id === 'G0' ? gates[unitIndex % gates.length] : nearestGate(state, cross);
   const route = [entry(gate), { ...cross }];
   return { gateId: gate.id, patrolRoute: route, homeZone: cellZone(cross) };
 }
@@ -771,7 +790,9 @@ export function settleContractMission({ playerSave, missionRun, outcome = 'victo
   if (missionRun.rewardsCommitted && missionRun.lastSettlement) return missionRun.lastSettlement;
 
   const cargoCreditsSecured = missionRun.contractCargoCredits || 0;
-  const completionBonus = outcome === 'victory' ? CONTRACT_PAYOUTS.COMPLETION : 0;
+  const multiplier = missionRun.contractId === 'contract-italian-job'
+    ? [1, 1, 1.25, 1.5][missionRun.contractMedal || 0] : 1;
+  const completionBonus = outcome === 'victory' ? CONTRACT_PAYOUTS.COMPLETION * multiplier : 0;
   const hardModeBonus = 0;
   const settlementAddition = completionBonus;
   playerSave.credits = (playerSave.credits || 0) + settlementAddition;
@@ -791,7 +812,9 @@ export function settleContractMission({ playerSave, missionRun, outcome = 'victo
     creditsGained: totalObjectiveCredits,
     settlementAddition,
     totalObjectiveCredits,
-    lostCount: Math.max(0, CONTRACT_TUNING.REAL_CONTAINERS - deliveredCount),
+    medal: missionRun.contractMedal,
+    cargoTotal: missionRun.cargoTotal ?? CONTRACT_TUNING.REAL_CONTAINERS,
+    lostCount: Math.max(0, (missionRun.cargoTotal ?? CONTRACT_TUNING.REAL_CONTAINERS) - deliveredCount),
   };
   missionRun.lastSettlement = summary;
   return summary;
@@ -808,10 +831,12 @@ export function buildContractHudSnapshot(state, playerX, playerZ) {
   const realKnown = state.containers.filter((c) => c.intel === CARGO_INTEL.REAL).length;
   return {
     contractId: state.contractId,
+    scenario: state.telemetry,
+    failure: state.failure,
     name: state.name,
     code: state.code,
     deliveredCount: state.deliveredCount,
-    requiredDeliveries: CONTRACT_TUNING.REAL_CONTAINERS,
+    requiredDeliveries: state.kind ? state.containers.length : CONTRACT_TUNING.REAL_CONTAINERS,
     realKnown,
     onDeliveryPad: isOnDeliveryPad(state, playerX, playerZ),
     towing: towed ? { id: towed.id, code: towed.code, deliverProgress: state.deliverProgress, deliverDuration: CONTRACT_TUNING.DELIVER_SEC } : null,
@@ -825,7 +850,7 @@ export function buildContractHudSnapshot(state, playerX, playerZ) {
     manifestRecovered: state.manifest.recovered,
     stunned: state.stunTimer > 0,
     deliveryPad: { ...state.deliveryPad },
-    containers: state.containers.map((c) => ({
+    containers: (state.kind === 'vault' && !state.breached ? [] : state.containers).map((c) => ({
       id: c.id,
       code: c.code,
       x: c.x,

@@ -17,13 +17,12 @@ const MAP_COLLECTIONS = [
   {
     label: 'Contracts',
     staticFiles: [
-      'maps/contracts/blackout-protocol.json',
+      'maps/contracts/italian-job.json',
+      'maps/contracts/dead-mans-train.json',
+      'maps/contracts/the-flood.json',
+      'maps/contracts/black-box.json',
       'maps/contracts/last-cargo.json',
       'maps/contracts/vltava-rail-escort.json',
-      'maps/contracts/brandenburg-gate.json',
-      'maps/contracts/versailles.json',
-      'maps/contracts/brussels.json',
-      'maps/contracts/remagen-bridgehead.json',
     ],
   },
 ];

@@ -527,6 +527,12 @@ export class ProjectilesController {
   detonateMissile(p) {
     const { engine } = this;
     if (!p.isMissile) return;
+    if (p.mammothSalvo && engine.contractState?.kind === 'vault') {
+      const door = engine.gridToWorld(16,19);
+      if (Math.hypot(Math.max(0,Math.abs(door.x-p.x)-2),door.z-p.z) <= 2.5) {
+        engine.contractDirector.scenario.hitDoor(p);
+      }
+    }
     const [dirX, dirZ] = this.missileDir(p);
     const scale = p.fromPlayer ? 0.85 : 0.75;
     if (engine.fx?.missileImpact) {
@@ -1077,7 +1083,8 @@ export class ProjectilesController {
             ? 4
             : 1;
           const entry = wallEntryPoint(engine, cell, p);
-          engine.damageTileCell(cell, concreteDmg, entry.x, entry.z);
+          if (cell.vaultDoor && !p.mammothSalvo) engine.contractDirector.scenario.hitDoor(p);
+          else engine.damageTileCell(cell, concreteDmg, entry.x, entry.z);
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {

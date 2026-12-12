@@ -2,6 +2,18 @@
  * Polish translations for mode pages: campaign, survival, contracts.
  */
 export default {
+  "The Italian Job": "Włoska robota",
+  "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.": "Zwab Mammotha pod skarbiec. Odholuj złoto na nabrzeże i ewakuuj co najmniej jedną skrzynię.",
+  "08 · Turin": "08 · Turyn",
+  "Dead Man’s Train": "Pociąg śmierci",
+  "Protect the train until the brakes are repaired. Keep SW-3 off the station spur.": "Chroń pociąg do naprawy hamulców. Pilnuj, by SW-3 nie skierowała go na stację.",
+  "09 · Brig": "09 · Brig",
+  "The Flood": "Powódź",
+  "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "Odholuj co najmniej trzy ładunki na wał. Osuszaj ulice pompami i śluzami.",
+  "10 · Netherlands": "10 · Holandia",
+  "Black Box": "Czarna skrzynka",
+  "Follow the beacon or intercept the carrier. Recover the recorder and return to the southern landing zone.": "Śledź sygnał lub przechwyć transporter. Odzyskaj rejestrator i wróć na południowe lądowisko.",
+  "11 · Finnskogen": "11 · Finnskogen",
   // Survival
   "Tank Survival: Endless Waves in Paris — BATTLE TANK": "Przetrwanie czołgów: Nieskończone fale w Paryżu — BATTLE TANK",
   "Free tank survival game in your browser: survive 20 minutes of armored waves in 3D Paris, then hold out against endless waves and Sector Bosses.": "Darmowa gra o przetrwaniu czołgiem w przeglądarce: przetrwaj 20 minut fal pancernych w Paryżu 3D, a następnie odpieraj nieskończone fale i Bossów Sektora.",

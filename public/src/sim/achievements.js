@@ -36,7 +36,7 @@ const ACHIEVEMENT_DEFS = Object.freeze([
     icon: '📦',
     rarity: 'epic',
     rewardCredits: 250,
-    matches: (ctx) => ctx.isVictory && ctx.isContract && ctx.deliveredCount >= 3,
+    matches: (ctx) => ctx.isVictory && ctx.isContract && ctx.cargoTotal > 0 && ctx.deliveredCount >= ctx.cargoTotal,
   },
   {
     id: 'contract_extracted',
@@ -45,7 +45,7 @@ const ACHIEVEMENT_DEFS = Object.freeze([
     icon: '💼',
     rarity: 'common',
     rewardCredits: 100,
-    matches: (ctx) => ctx.isVictory && ctx.isContract && ctx.deliveredCount < 3,
+    matches: (ctx) => ctx.isVictory && ctx.isContract && (!ctx.cargoTotal || ctx.deliveredCount < ctx.cargoTotal),
   },
   {
     id: 'deadeye',
@@ -247,6 +247,7 @@ function buildEvalContext({
     kills: Number(hud?.kills) || 0,
     blocksDestroyed: Number(hud?.blocksDestroyed) || 0,
     hpRatio: hp / maxHp,
+    cargoTotal: s.cargoTotal ?? 3,
     deliveredCount: Number(s.deliveredCount) || 0,
     autoCollectedCount: Number(s.autoCollectedCount) || 0,
     wavesCleared: Number(rec?.wavesCleared ?? sv.wavesCleared) || 0,
@@ -470,17 +471,21 @@ export function buildBattleSharePayload({
     headline = t('SURVIVAL RUN in {sector}: Wave {wave} ({cleared} cleared)', { sector: sectorName, wave: waveReached, cleared: wavesCleared });
   } else if (isContract) {
     const delivered = hud?.lastSettlementSummary?.deliveredCount ?? 0;
+    const total = hud?.lastSettlementSummary?.cargoTotal ?? hud?.contract?.requiredDeliveries ?? 3;
     path = pageUrl('contracts', {
       c: encodeShareToken({
         m: 'k',
         id: missionId || 'contract-last-cargo',
         r: isVictory ? 1 : 0,
-        g: delivered,
+        g: total ? delivered : undefined,
+        total,
         k: kills,
         ach: achIds,
       }),
     });
-    headline = isVictory
+    headline = total !== 3
+      ? [isVictory ? t('CONTRACT EXTRACTED') : t('DEFEAT'), sectorName, total ? delivered + '/' + total : ''].filter(Boolean).join(' · ')
+      : isVictory
       ? t('CONTRACT EXTRACTED — {sector} ({delivered}/3 cargo)', { sector: sectorName, delivered })
       : t('CONTRACT REPORT — {sector} ({delivered}/3 cargo)', { sector: sectorName, delivered });
   }
@@ -569,8 +574,9 @@ export function parseBattleShareChallenge(searchString = '', pageHint = '') {
     ];
     parts.push(data.r ? 'Extracted' : 'Failed run');
     if (Number.isFinite(cargoNum) && cargoNum >= 0) {
-      parts.push(`${cargoNum}/3 cargo`);
-      metrics.push({ label: 'CARGO', value: `${cargoNum} / 3`, tone: 'sky' });
+      const total = Number(data.total) || 3;
+      parts.push(`${cargoNum}/${total} ${t('CARGO')}`);
+      metrics.push({ label: 'CARGO', value: `${cargoNum} / ${total}`, tone: 'sky' });
     }
     if (Number.isFinite(killsNum) && killsNum >= 0) {
       parts.push(`${killsNum} kills`);

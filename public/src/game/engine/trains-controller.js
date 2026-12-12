@@ -14,6 +14,8 @@ import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { t } from '../../i18n/index.js';
 
+import { buildContractTrack } from './contract-rail.js';
+
 function cellCenterWorld(r, c) {
   const half = (GRID_SIZE * TILE_SIZE) / 2;
   return {
@@ -97,7 +99,7 @@ export class TrainController {
    */
   prepareTracks(sector) {
     this.clear();
-    this.tracks = extractRailTracks({
+    this.tracks = sector.contract?.routes ? [buildContractTrack(sector.contract, [])] : extractRailTracks({
       surfaceGrid: sector.surfaceGrid,
       objectGrid: sector.objectGrid,
       railCurves: sector.railCurves || [],
@@ -556,6 +558,7 @@ export class TrainController {
       if (train.locomotiveAlive && !empStunned) this._checkHornWarning(train);
       this._checkTankCollisions(train, empStunned);
       if (train.isArmored) {
+        if (train.inTunnel) continue;
         if (empStunned) {
           if (Math.random() < 0.16) {
             const live = train.units.filter((u) => u.alive);
@@ -840,7 +843,7 @@ export class TrainController {
     let best = null;
     let bestDist = maxRange;
     for (const train of this.trains) {
-      if (train.offscreen || train.destroyed || train.faction !== TRAIN_FACTIONS.ALLY) continue;
+      if (train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ALLY) continue;
       for (const unit of train.units) {
         if (!unit.alive) continue;
         const d = Math.hypot(unit.x - x, unit.z - z);
@@ -1016,7 +1019,7 @@ export class TrainController {
 
   /** Applies shell/missile/splash damage to a train unit and triggers modular or full wreck on 0 HP. */
   damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0, options = {}) {
-    if (!unit.alive || train.destroyed) return;
+    if (!unit.alive || train.destroyed || train.inTunnel) return;
     const fromPlayer = Boolean(options?.fromPlayer);
     const rawAmount = Number(amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
