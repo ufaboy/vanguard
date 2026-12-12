@@ -17,14 +17,16 @@ const AUDIO_ASSETS = {
   dry_fire: 'audio/cannon_impact.ogg',
   brick_hit: 'audio/brick_wall_impact.ogg',
   object_hit: 'audio/object_impact.ogg',
-  aps_intercept: 'audio/tank_aps_countermunition_fire.ogg',
+  aps_intercept: 'audio/aps_intercept_burst.ogg',
   explosion_std: 'audio/distant_explosion.ogg',
   explosion_large: 'audio/loud_explosion.ogg',
-  explosion_env: 'audio/environmental_explosion.ogg',
+  explosion_env: 'audio/loud_explosion.ogg',
   tank_destruction: 'audio/tank_destruction_debris.ogg',
   missile: 'audio/atgm_launch_whoosh.ogg',
   atgm_loop: 'audio/atgm_motor_loop.ogg',
-  boss_alarm: 'audio/tank_boss_entrance.ogg',
+  boss_alarm: 'audio/boss_alarm_sting.ogg',
+  boss_intro: 'audio/boss_intro.ogg',
+  helicopter_loop: 'audio/helicopter_rotor_loop.ogg',
   flame: 'audio/flamethrower_burst.ogg',
   weld: 'audio/tank_repair_loop_small.ogg',
   engine_loop: 'audio/tank_moving_loop.ogg',
@@ -63,6 +65,7 @@ export class SoundManager {
     this.engineGain = null;
     this.engineFilter = null;
     this.engineActive = false;
+    this.bossIntroSource = null;
     this._unlocked = false;
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -454,57 +457,59 @@ export class SoundManager {
     }
   }
 
-  /** Starts a synthesized pulsing rotor thump loop for an active enemy attack helicopter. */
-  startHelicopterLoop(pos = null) {
-    const ctx = this.ensureContext();
-    if (!ctx || !this._enabled) return null;
-    try {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(24, ctx.currentTime);
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(160, ctx.currentTime);
-
-      const gainNode = ctx.createGain();
-      const dist = this.getDistance(pos);
-      const vol = this.paused ? 0 : Math.max(0.02, 0.16 * Math.pow(0.96, Math.max(0, dist - 6)));
-      gainNode.gain.setValueAtTime(vol, ctx.currentTime);
-
-      osc.connect(filter);
-      filter.connect(gainNode);
-      gainNode.connect(this.compressor || ctx.destination);
-      osc.start(ctx.currentTime);
-      return { osc, filter, gainNode, baseVol: 0.16 };
-    } catch {
-      return null;
-    }
+  // Distance gain and air-absorption cutoff for a helicopter rotor loop
+  helicopterMix(pos, baseVol) {
+    const dist = this.getDistance(pos);
+    return {
+      vol: Math.max(0.02, baseVol * Math.pow(0.96, Math.max(0, dist - 6))),
+      cutoff: Math.max(1500, 16000 * Math.pow(0.94, Math.max(0, dist - 6))),
+    };
   }
 
-  /** Updates helicopter rotor volume based on distance to the listener. */
+  /** Starts the looping rotor sound of an active enemy attack helicopter. */
+  startHelicopterLoop(pos = null) {
+    const ctx = this.ensureContext();
+    const buf = this.buffers?.helicopter_loop;
+    if (!ctx || !buf || !this._enabled) return null;
+    const baseVol = 0.55;
+    const { vol, cutoff } = this.helicopterMix(pos, baseVol);
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, ctx.currentTime);
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(this.paused ? 0 : vol, ctx.currentTime);
+    source.connect(filter);
+    filter.connect(gainNode);
+    gainNode.connect(this.compressor || ctx.destination);
+    // Random loop phase so several gunships never thump in lockstep
+    source.start(ctx.currentTime, Math.random() * buf.duration);
+    return { source, filter, gainNode, baseVol };
+  }
+
+  /** Updates helicopter rotor volume and muffling based on distance to the listener. */
   updateHelicopterLoop(handle, pos) {
     if (!handle || !this.ctx || !handle.gainNode) return;
     if (this.paused || !this._enabled) {
       handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
       return;
     }
-    const dist = this.getDistance(pos);
-    const vol = Math.max(0.015, (handle.baseVol || 0.16) * Math.pow(0.96, Math.max(0, dist - 6)));
+    const { vol, cutoff } = this.helicopterMix(pos, handle.baseVol);
     handle.gainNode.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+    handle.filter?.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, 0.08);
   }
 
   /** Stops the helicopter rotor loop when the gunship crashes or departs. */
   stopHelicopterLoop(handle) {
-    if (!handle || !this.ctx || !handle.osc) return;
+    if (!handle || !this.ctx || !handle.source) return;
     try {
-      if (handle.gainNode) {
-        handle.gainNode.gain.setValueAtTime(handle.gainNode.gain.value, this.ctx.currentTime);
-        handle.gainNode.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.08);
-      }
-      handle.osc.stop(this.ctx.currentTime + 0.08);
+      handle.gainNode.gain.setValueAtTime(handle.gainNode.gain.value, this.ctx.currentTime);
+      handle.gainNode.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.15);
+      handle.source.stop(this.ctx.currentTime + 0.15);
     } catch {
-      try { handle.osc.stop(); } catch {}
+      try { handle.source.stop(); } catch {}
     }
   }
 
@@ -656,6 +661,35 @@ export class SoundManager {
     } catch {
       // Ignore Web Audio errors in headless/test environments.
     }
+  }
+
+  // Boss approach music (10 s): played on the 'boss-approach' gameplay event, peaks as the boss enters
+  playBossIntro() {
+    const ctx = this.ensureContext();
+    const buf = this.buffers?.boss_intro;
+    if (!ctx || !buf) return;
+    this.stopBossIntro();
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(0.85, ctx.currentTime);
+    source.connect(gainNode);
+    gainNode.connect(this.compressor || ctx.destination);
+    source.onended = () => {
+      if (this.bossIntroSource?.source === source) this.bossIntroSource = null;
+    };
+    source.start(ctx.currentTime);
+    this.bossIntroSource = { source, gainNode };
+  }
+
+  stopBossIntro() {
+    const handle = this.bossIntroSource;
+    this.bossIntroSource = null;
+    if (!handle || !this.ctx) return;
+    try {
+      handle.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+      handle.source.stop(this.ctx.currentTime + 0.5);
+    } catch {}
   }
 
   playBossAlarm(pos = null) {

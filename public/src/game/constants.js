@@ -454,6 +454,10 @@ export const TANK_HIT_RADIUS = Object.freeze({
   bossTitan: 1.65, // Sector 03 Boss Supreme Dreadnought super-heavy hull radius
 });
 
+export const BOSS_APPROACH = Object.freeze({
+  WARNING_SEC: 9, // Countdown between a boss being triggered and it entering the map
+});
+
 export const BOSS_APS = Object.freeze({
   MAX_CHARGES: 3, // Onboard boss APS charges that intercept incoming player ATGMs
   RECHARGE_SEC: 8.0, // Seconds to regenerate one spent boss APS charge

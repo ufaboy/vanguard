@@ -172,6 +172,7 @@ export class SurvivalDirector {
     e.enemiesRemainingToSpawn = e.enemySpawnQueue.length;
     e.bossSpawned = false;
     e.bossSequenceStarted = false;
+    e.enemySpawner.cancelBossApproach();
     e.spawnTimer = 0.7;
     e.squadDirector = createSquadDirector({ maxAttackers: spec.maxAttackers });
 
