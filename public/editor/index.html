@@ -89,6 +89,17 @@
         <!-- 3D Viewport -->
         <main id="viewport-wrap">
           <div id="viewport"></div>
+          <!-- Hovered-cell readout: floats over the map without taking layout space. -->
+          <div id="cell-overlay" hidden>
+            <div id="cell-info" class="kv-grid">
+              <span class="k">Coords</span><span id="info-coords">—</span>
+              <span class="k">Surface</span><span id="info-surface">—</span>
+              <span class="k">Object</span><span id="info-object">—</span>
+              <span class="k">Rotation</span><span id="info-rotation">—</span>
+              <span class="k">Deco</span><span id="info-deco">—</span>
+              <span class="k">Extra</span><span id="info-extra">—</span>
+            </div>
+          </div>
           <div id="toast" class="toast hidden"></div>
         </main>
 
@@ -98,18 +109,6 @@
             <h3>Selected Element</h3>
             <div id="sel-title" class="sel-title">—</div>
             <div id="sel-controls" class="sel-controls"></div>
-          </section>
-
-          <section class="insp-section">
-            <h3>Cell Inspector</h3>
-            <div id="cell-info" class="kv-grid">
-              <span class="k">Coords</span><span id="info-coords">—</span>
-              <span class="k">Surface</span><span id="info-surface">—</span>
-              <span class="k">Object</span><span id="info-object">—</span>
-              <span class="k">Rotation</span><span id="info-rotation">—</span>
-              <span class="k">Deco</span><span id="info-deco">—</span>
-              <span class="k">Extra</span><span id="info-extra">—</span>
-            </div>
           </section>
 
           <section class="insp-section">

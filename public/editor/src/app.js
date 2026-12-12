@@ -2304,6 +2304,7 @@ class MapEditorApp {
     if (this.activeTool === 'move' && this.moveDrag && cell) {
       this._moveCarriedTo(cell);
     }
+    $('cell-overlay').hidden = !cell;
     if (!cell) {
       $('status-coords').textContent = 'Row: —, Col: —';
       $('info-coords').textContent = '—';

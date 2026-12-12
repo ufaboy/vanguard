@@ -262,6 +262,23 @@ textarea {
   pointer-events: none;
 }
 
+#cell-overlay {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 8px 10px;
+  background: rgb(17 24 39 / 0.92);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+#cell-overlay[hidden] {
+  display: none;
+}
+
 /* Inspector */
 .insp-section {
   border-bottom: 1px solid var(--border);
