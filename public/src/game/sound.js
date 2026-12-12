@@ -577,7 +577,7 @@ export class SoundManager {
       return;
     }
     const clampedRatio = Math.min(1.0, Math.max(0, speedRatio));
-    const targetVol = clampedRatio * 0.38;
+    const targetVol = clampedRatio * 0.22;
     const targetRate = 0.85 + clampedRatio * 0.25;
 
     this.engineGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.12);
