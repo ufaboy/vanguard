@@ -43,10 +43,10 @@ const TERRAIN_MODEL_ASSETS = Object.freeze([
 
 const PRIORITY_AUDIO_ASSETS = Object.freeze([
   './audio/tank_cannon_shot.ogg',
-  './audio/heavy_howitzer_fire.ogg',
+  './audio/heavy_tank_shot.ogg',
   './audio/shell_impact_explosion.ogg',
   './audio/tank_masonry_projectile_impact.ogg',
-  './audio/atgm_impact_explosion.ogg',
+  './audio/distant_explosion.ogg',
   './audio/loud_explosion.ogg',
   './audio/tank_destruction_debris.ogg',
   './audio/atgm_launch_whoosh.ogg',

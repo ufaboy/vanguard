@@ -11,13 +11,13 @@
 // High-fidelity author-provided audio assets (.ogg) mapped to internal sound buffers
 const AUDIO_ASSETS = {
   cannon_std: 'audio/tank_cannon_shot.ogg',
-  cannon_heavy: 'audio/heavy_howitzer_fire.ogg',
+  cannon_heavy: 'audio/heavy_tank_shot.ogg',
   howitzer: 'audio/howitzer_heavy_shot.ogg',
   armor_hit: 'audio/shell_impact_explosion.ogg',
   dry_fire: 'audio/cannon_impact.ogg',
   brick_hit: 'audio/tank_masonry_projectile_impact.ogg',
   aps_intercept: 'audio/tank_aps_countermunition_fire.ogg',
-  explosion_std: 'audio/atgm_impact_explosion.ogg',
+  explosion_std: 'audio/distant_explosion.ogg',
   explosion_large: 'audio/loud_explosion.ogg',
   explosion_env: 'audio/environmental_explosion.ogg',
   tank_destruction: 'audio/tank_destruction_debris.ogg',
