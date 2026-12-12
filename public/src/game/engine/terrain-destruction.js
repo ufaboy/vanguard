@@ -518,6 +518,7 @@ export class TerrainDestructionController {
     const wasBoxes = cell.type === TileType.BOXES;
     const wasConcrete = cell.type === TileType.CONCRETE;
     const wasForest = cell.type === TileType.FOREST;
+    const wasBrick = cell.type === TileType.BRICK;
     const wasRailCar = cell.type === TileType.RAIL_CAR || cell.type === TileType.LOCOMOTIVE;
     if (wasConcrete) {
       engine.medalTracker?.recordConcreteDestroyed();
@@ -560,6 +561,7 @@ export class TerrainDestructionController {
     }
     engine.blocksDestroyed++;
     if (buildingInfo?.kind === 'house1') this.refreshRoofCaps(cell);
+    if (buildingInfo || wasConcrete || wasBrick) sound.playBuildingCollapse({ x, z });
 
     engine.fx.blockDestroyed(
       x,

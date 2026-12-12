@@ -10,21 +10,22 @@
 
 // High-fidelity author-provided audio assets (.ogg) mapped to internal sound buffers
 const AUDIO_ASSETS = {
-  cannon_std: 'audio/cannon_shot.ogg',
+  cannon_std: 'audio/tank_cannon_shot.ogg',
   cannon_heavy: 'audio/heavy_howitzer_fire.ogg',
   armor_hit: 'audio/cannon_impact.ogg',
   brick_hit: 'audio/tank_masonry_projectile_impact.ogg',
   aps_intercept: 'audio/tank_aps_countermunition_fire.ogg',
   explosion_std: 'audio/atgm_impact_explosion.ogg',
-  explosion_large: 'audio/heavy_artillery_he_impact.ogg',
+  explosion_large: 'audio/loud_explosion.ogg',
   explosion_env: 'audio/environmental_explosion.ogg',
-  tank_destruction: 'audio/tank_destruction.ogg',
-  missile: 'audio/atgm_launch.ogg',
-  atgm_loop: 'audio/atgm_rocket_motor_loop.ogg',
+  tank_destruction: 'audio/tank_destruction_debris.ogg',
+  missile: 'audio/atgm_launch_whoosh.ogg',
+  atgm_loop: 'audio/atgm_motor_loop.ogg',
   boss_alarm: 'audio/tank_boss_entrance.ogg',
-  flame: 'audio/tank_flamethrower_fire.ogg',
+  flame: 'audio/flamethrower_burst.ogg',
   weld: 'audio/tank_repair_loop_small.ogg',
-  engine_loop: 'audio/tank_heavy_diesel_idle_loop_compact.ogg',
+  engine_loop: 'audio/tank_moving_loop.ogg',
+  building_collapse: 'audio/building_collapse.ogg',
 };
 
 const PRIORITY_AUDIO_KEYS = Object.freeze([
@@ -360,6 +361,12 @@ export class SoundManager {
     this.playBuffer(key, { volume: 0.40, pitchVariation: 0.08, pos });
   }
 
+  playBuildingCollapse(pos = null) {
+    if (this.shouldThrottle('building_collapse', 0.15)) return;
+    const key = this.buffers?.building_collapse ? 'building_collapse' : 'brick_hit';
+    this.playBuffer(key, { volume: 0.6, pitchVariation: 0.08, pos });
+  }
+
   playMissileLaunch(pos = null) {
     if (this.shouldThrottle('missile', 0.08)) return;
     this.playBuffer('missile', { volume: 0.60, pitchVariation: 0.05, pos });
@@ -494,7 +501,7 @@ export class SoundManager {
     this.playMissileLaunch(pos);
   }
 
-  // Starts or ensures the continuous player tank diesel engine loop
+  // Starts or ensures the continuous player tank engine-and-tracks loop (silent until the tank drives)
   startEngineLoop() {
     this.engineActive = true;
     const ctx = this.ensureContext();
@@ -507,7 +514,7 @@ export class SoundManager {
     this.engineSource.loop = true;
 
     this.engineGain = ctx.createGain();
-    this.engineGain.gain.setValueAtTime(0.22, ctx.currentTime);
+    this.engineGain.gain.setValueAtTime(0, ctx.currentTime);
 
     this.engineFilter = ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
@@ -520,7 +527,7 @@ export class SoundManager {
     this.engineSource.start(ctx.currentTime);
   }
 
-  // Modulates the player tank diesel sound: idle rumble when stationary, rising revs & volume when driving
+  // Modulates the player tank movement sound: silent when stationary, rising volume & revs when driving
   updateEngineLoop(speedRatio = 0, paused = false) {
     if (!this.engineGain || !this.ctx) return;
     if (paused || this.paused || !this._enabled) {
@@ -528,12 +535,12 @@ export class SoundManager {
       return;
     }
     const clampedRatio = Math.min(1.0, Math.max(0, speedRatio));
-    const targetVol = 0.20 + clampedRatio * 0.18;
-    const targetRate = 0.90 + clampedRatio * 0.35;
+    const targetVol = clampedRatio * 0.38;
+    const targetRate = 0.85 + clampedRatio * 0.25;
 
-    this.engineGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.08);
+    this.engineGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.12);
     if (this.engineSource && this.engineSource.playbackRate) {
-      this.engineSource.playbackRate.setTargetAtTime(targetRate, this.ctx.currentTime, 0.08);
+      this.engineSource.playbackRate.setTargetAtTime(targetRate, this.ctx.currentTime, 0.12);
     }
   }
 
