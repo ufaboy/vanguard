@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.9.2",
+    "version": "5.9.2",
+    "label": "v5.9.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "TERRAIN",
+    "title": "Road Junctions Beside Level Crossings",
+    "paragraphs": [
+      "A road junction right next to a railroad crossing no longer rounds its corner as if the road turned there: the road that continues across the tracks now counts as connected, so the junction draws as a proper T. Fixed on every map with such crossings and in the map editor's 3D view."
+    ]
+  },
+  {
     "id": "v5.9.1",
     "version": "5.9.1",
     "label": "v5.9.1",

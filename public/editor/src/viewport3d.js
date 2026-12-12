@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
-import { ModelFactory, computeRoadCellMasks } from '../../src/game/render/models.js';
+import { ModelFactory, computeRoadCellMasks, withRailCrossings } from '../../src/game/render/models.js';
 import { landmarkFootprintCenter } from '../../src/game/terrains/landmarks.js';
 import { worldObjectFootprintCenter } from '../../src/game/terrains/world-objects.js';
 import { computeBuildingLayout } from './building-layout.js';
@@ -526,8 +526,10 @@ export class Viewport3D {
   refreshRoadNeighbors(r, c) {
     if (!this.state) return;
     const size = this.state.size;
-    for (let dr = -2; dr <= 2; dr++) {
-      for (let dc = -2; dc <= 2; dc++) {
+    // Road shapes read cells up to two away, and level crossings look further along the
+    // road on the far side of the track.
+    for (let dr = -4; dr <= 4; dr++) {
+      for (let dc = -4; dc <= 4; dc++) {
         if (dr === 0 && dc === 0) continue;
         const nr = r + dr;
         const nc = c + dc;
@@ -591,10 +593,13 @@ export class Viewport3D {
     // Surface mesh
     let sMesh = null;
     if (surface === TileType.ROAD && this.modelFactory.createRoadBlock) {
-      const isRoad = (rr, cc) => {
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) return false;
-        return this.state.surfaceGrid[rr][cc] === TileType.ROAD || this.state.objectGrid[rr][cc] === TileType.BRIDGE;
-      };
+      const inGrid = (rr, cc) => rr >= 0 && rr < size && cc >= 0 && cc < size;
+      const isRoad = withRailCrossings(
+        (rr, cc) =>
+          inGrid(rr, cc) &&
+          (this.state.surfaceGrid[rr][cc] === TileType.ROAD || this.state.objectGrid[rr][cc] === TileType.BRIDGE),
+        (rr, cc) => inGrid(rr, cc) && this.state.surfaceGrid[rr][cc] === TileType.RAIL
+      );
       const { roadMask, doubleLaneMask, cornerType } = computeRoadCellMasks(isRoad, r, c, size);
       sMesh = this.modelFactory.createRoadBlock(x, z, roadMask, doubleLaneMask, cornerType);
     } else if (surface === TileType.DEEP_WATER) {
