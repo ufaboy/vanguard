@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.8.1",
+    "version": "5.8.1",
+    "label": "v5.8.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "AUDIO",
+    "title": "Quieter Player Tank Driving Sound",
+    "paragraphs": [
+      "The engine-and-tracks sound of your tank is now about 50% quieter so it no longer drowns out combat audio."
+    ]
+  },
+  {
     "id": "v5.8.0",
     "version": "5.8.0",
     "label": "v5.8.0",
