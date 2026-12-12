@@ -166,9 +166,10 @@ class MapEditorApp {
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      if (this.workshop) return this.workshop.load(json);
+      const catalogUrl = url.replace(/^\/public\/maps\//, '/maps/');
+      if (this.workshop) return this.workshop.load(json, { catalogUrl });
       const relPath = url.replace(/^\//, '').replace(/^maps\//, 'public/maps/');
-      this._loadState(parseMapState(json), { resetHistory: true, fileName, relPath });
+      if (!this._loadState(parseMapState(json), { resetHistory: true, fileName, relPath, catalogUrl })) return;
       this._toast(`Loaded ${fileName}`);
     } catch (err) {
       this._toast(`Failed to load map: ${err.message}`);
@@ -198,6 +199,13 @@ class MapEditorApp {
       }
       select.appendChild(og);
     }
+    this._syncCatalogSelection();
+  }
+
+  _syncCatalogSelection() {
+    const select = $('map-select');
+    select.value = this.catalogUrl;
+    if (select.selectedIndex < 0) select.value = '';
   }
 
   _snapshot() {
@@ -330,12 +338,14 @@ class MapEditorApp {
     this._updateUndoRedoButtons();
   }
 
-  _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id } = {}) {
-    if (this.dirty && !confirm(t('Discard unsaved changes?'))) return;
+  _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id, catalogUrl = '' } = {}) {
+    if (this.dirty && !confirm(t('Discard unsaved changes?'))) return false;
     this.revision++;
     this.state = newState;
     this.currentFileName = fileName;
     this.currentMapRelPath = relPath;
+    this.catalogUrl = catalogUrl;
+    this._syncCatalogSelection();
     if (this.workshop) this.workshop.reset(id);
     else $('btn-save').title = relPath || fileName;
     if (resetHistory) this.history.clear();
@@ -343,6 +353,7 @@ class MapEditorApp {
     this._syncInspector();
     this._setDirty(false);
     this._updateUndoRedoButtons();
+    return true;
   }
 
   _setDirty(val) {
@@ -2620,17 +2631,17 @@ class MapEditorApp {
     // Map loading
     $('map-select').onchange = async (e) => {
       const url = e.target.value;
-      if (!url) return;
       const opt = e.target.selectedOptions[0];
+      this._syncCatalogSelection();
+      if (!url) return;
       await this._loadMapUrl(url, opt?.dataset?.filename || 'map.json');
     };
 
     $('btn-new').onclick = () => {
-      this._loadState(parseMapState(createBlankMap()), {
+      if (!this._loadState(parseMapState(createBlankMap()), {
         resetHistory: true,
         fileName: 'custom-map.json',
-      });
-      $('map-select').value = '';
+      })) return;
       this._toast('Created new blank 40×40 map');
     };
 
