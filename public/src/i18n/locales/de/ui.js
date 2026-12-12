@@ -33,6 +33,7 @@ export default {
   "Cannot share this map. Try exporting it.": "Teilen fehlgeschlagen. Versuche den Export.",
   "Save failed: {error}": "Speichern fehlgeschlagen: {error}",
   "Too many \"{kind}\" items on this map (max {max}).": "Zu viele „{kind}“-Elemente auf dieser Karte (max. {max}).",
+  "Could not start the battle.": "Der Kampf konnte nicht gestartet werden.",
   "Discard unsaved changes?": "Ungespeicherte Änderungen verwerfen?",
   "Victory": "Sieg",
   "Defeat": "Niederlage",

@@ -33,6 +33,7 @@ export default {
   "Cannot share this map. Try exporting it.": "共有できません。エクスポートしてください。",
   "Save failed: {error}": "保存に失敗しました: {error}",
   "Too many \"{kind}\" items on this map (max {max}).": "このマップの「{kind}」が多すぎます（最大 {max}）。",
+  "Could not start the battle.": "戦闘を開始できませんでした。",
   "Discard unsaved changes?": "未保存の変更を破棄しますか？",
   "Victory": "勝利",
   "Defeat": "敗北",

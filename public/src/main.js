@@ -956,7 +956,9 @@ if (battleParams.has('customMap')) {
     state.customBattle = await loadCustomBattle(battleParams);
   } catch (error) {
     console.error(error);
-    location.replace('/workshop/?id=' + encodeURIComponent(battleParams.get('customMap')));
+    // Go back where the battle was started from; the page there explains the failure.
+    const origin = battleParams.get('from') === 'editor' ? '/editor/' : '/workshop/';
+    location.replace(origin + '?id=' + encodeURIComponent(battleParams.get('customMap')) + '&battleError=1');
   }
 }
 if (!battleParams.has('customMap') || state.customBattle) initApp();

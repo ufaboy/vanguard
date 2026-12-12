@@ -33,6 +33,7 @@ export default {
   "Cannot share this map. Try exporting it.": "공유할 수 없습니다. 내보내기를 시도하세요.",
   "Save failed: {error}": "저장 실패: {error}",
   "Too many \"{kind}\" items on this map (max {max}).": "이 맵에 \"{kind}\" 항목이 너무 많습니다 (최대 {max}).",
+  "Could not start the battle.": "전투를 시작할 수 없습니다.",
   "Discard unsaved changes?": "저장하지 않은 변경 사항을 버릴까요?",
   "Victory": "승리",
   "Defeat": "패배",

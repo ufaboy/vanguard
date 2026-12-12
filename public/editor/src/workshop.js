@@ -94,13 +94,15 @@ export class Workshop {
   }
 
   async start() {
-    const id = new URLSearchParams(location.search).get('id');
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id');
     const hash = location.hash;
     if (!hash && !id) return;
     if (hash.startsWith('#map=')) return location.replace('/workshop/' + hash);
     if (id) {
       window.history.replaceState(null, '', location.pathname);
-      return this.open(id);
+      await this.open(id);
+      if (params.has('battleError')) this.editor._toast(t('Could not start the battle.'));
     }
   }
 
