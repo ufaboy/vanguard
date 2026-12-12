@@ -30,7 +30,7 @@ import { BUILDING_MAX_HP } from '../terrains/building-models.js';
 import { landmarkFootprintCenter } from '../terrains/landmarks.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells, worldObjectFootprintCenter } from '../terrains/world-objects.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
-import { computeRoadCellMasks } from '../render/models.js';
+import { computeRoadCellMasks, withRailCrossings } from '../render/models.js';
 import { createAmbientBirds } from '../render/ambient-birds.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { updateMountainPerimeterQuality } from '../terrains/mountains.js';
@@ -353,12 +353,15 @@ export class SectorLoaderController {
 
         // Render flat surface layer underneath any placed object
         if (surface === TileType.ROAD && engine.modelFactory.createRoadBlock) {
-          const isRoad = (rr, cc) => {
-            if (rr < 0 || rr >= GRID_SIZE || cc < 0 || cc >= GRID_SIZE) return false;
-            const s = sector.surfaceGrid?.[rr]?.[cc] ?? sector.grid[rr][cc];
-            const o = sector.objectGrid?.[rr]?.[cc] ?? sector.grid[rr][cc];
-            return s === TileType.ROAD || o === TileType.BRIDGE;
-          };
+          const inGrid = (rr, cc) => rr >= 0 && rr < GRID_SIZE && cc >= 0 && cc < GRID_SIZE;
+          const surfaceAt = (rr, cc) => sector.surfaceGrid?.[rr]?.[cc] ?? sector.grid[rr][cc];
+          const isRoad = withRailCrossings(
+            (rr, cc) =>
+              inGrid(rr, cc) &&
+              (surfaceAt(rr, cc) === TileType.ROAD ||
+                (sector.objectGrid?.[rr]?.[cc] ?? sector.grid[rr][cc]) === TileType.BRIDGE),
+            (rr, cc) => inGrid(rr, cc) && surfaceAt(rr, cc) === TileType.RAIL
+          );
           const { roadMask, doubleLaneMask, cornerType } = computeRoadCellMasks(isRoad, r, c, GRID_SIZE);
           surfaceMesh = engine.modelFactory.createRoadBlock(x, z, roadMask, doubleLaneMask, cornerType);
           engine.mapGroup.add(surfaceMesh);
@@ -921,7 +924,10 @@ export class SectorLoaderController {
     const isCargoContract = sector.gameMode === 'contract';
     const isSurvivalSector = sector.gameMode === 'survival';
     const isIsolatedSector = isSurvivalSector || isContractSector;
-    if (isSurvivalSector) {
+    if (engine.customBattle) {
+      engine.profileSave.resetToStockTank();
+      engine.playerSave.credits = 0;
+    } else if (isSurvivalSector) {
       engine.setProfileMode('survival', { resetTank: startPlaying });
     } else if (isContractSector) {
       engine.setProfileMode('contract', { resetTank: startPlaying });
@@ -990,7 +996,8 @@ export class SectorLoaderController {
       subtitle: sector.subtitle,
       completionReward: sector.completionReward,
     };
-    engine.activeMissionRun = {
+    // Victory, defeat and abort all require a mission run to settle rewards.
+    engine.activeMissionRun = engine.customBattle ? null : {
       runId: `run_${Date.now()}_${engine.currentSectorIndex}`,
       missionId: authoredMission.id,
       isContract: isCargoContract,

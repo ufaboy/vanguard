@@ -15,6 +15,76 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v5.9.2",
+    "version": "5.9.2",
+    "label": "v5.9.2",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "TERRAIN",
+    "title": "Road Junctions Beside Level Crossings",
+    "paragraphs": [
+      "A road junction right next to a railroad crossing no longer rounds its corner as if the road turned there: the road that continues across the tracks now counts as connected, so the junction draws as a proper T. Fixed on every map with such crossings and in the map editor's 3D view."
+    ]
+  },
+  {
+    "id": "v5.9.1",
+    "version": "5.9.1",
+    "label": "v5.9.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "SITE",
+    "title": "Workshop Link in the Site Footer",
+    "paragraphs": [
+      "The site footer now links to the <em>Workshop</em>, next to the other game modes, on every page and in every language."
+    ]
+  },
+  {
+    "id": "v5.9.0",
+    "version": "5.9.0",
+    "label": "v5.9.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-12",
+    "tag": "WORKSHOP",
+    "title": "Workshop: Create, Share and Play Custom Maps",
+    "paragraphs": [
+      "The main menu has a new <em>Workshop</em>: a library of your own maps with previews, kept in your browser. Create a map in the editor, then play it straight from the library without touching your campaign progress.",
+      "Share maps as a link or a <em>.btmap</em> file. Opening a shared link adds the map to your library, and opening it again reuses the saved copy instead of making a duplicate.",
+      "The map editor now opens on its own page with a floating cell inspector and an enemy waves panel. Custom battles currently use extermination rules."
+    ]
+  },
+  {
+    "id": "v5.8.1",
+    "version": "5.8.1",
+    "label": "v5.8.1",
+    "series": "5",
+    "kind": "patch",
+    "date": "2026-12-12",
+    "tag": "AUDIO",
+    "title": "Quieter Player Tank Driving Sound",
+    "paragraphs": [
+      "The engine-and-tracks sound of your tank is now about 50% quieter so it no longer drowns out combat audio."
+    ]
+  },
+  {
+    "id": "v5.8.0",
+    "version": "5.8.0",
+    "label": "v5.8.0",
+    "series": "5",
+    "kind": "feature",
+    "date": "2026-12-12",
+    "tag": "AUDIO",
+    "title": "New Combat Sounds and Boss Approach Warning",
+    "paragraphs": [
+      "Most battlefield audio has been replaced with new recordings: cannon and heavy cannon shots, a dedicated howitzer blast, ATGM launch and in-flight motor, flamethrower, armour and masonry impacts, explosions, tank destruction with debris, and a new building collapse sound when houses and walls come down.",
+      "Your tank now has an engine-and-tracks sound that stays silent at a standstill and rises with speed. Attack helicopters, the strategic bomber and the AC-130 gunship have their own engine and flyby sounds; the bomber's flyby peaks right as it passes over you.",
+      "Objects without a dedicated sound — crates, rolling stock, containers, water towers, hedgehogs — share a new generic impact, and armour ricochets no longer sound like explosions. The APS intercept and the out-of-ammo click are new as well.",
+      "Bosses no longer appear out of nowhere: a 9-second <em>boss approaching</em> countdown warns you first, backed by new boss intro music that peaks as the boss enters."
+    ]
+  },
+  {
     "id": "v5.7.13",
     "version": "5.7.13",
     "label": "v5.7.13",

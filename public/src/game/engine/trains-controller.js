@@ -1068,7 +1068,7 @@ export class TrainController {
 
     if (fromPlayer && train.faction === TRAIN_FACTIONS.ENEMY) {
       const bounty = Number(destroyedUnit.cfg?.creditReward) || 0;
-      if (bounty > 0) {
+      if (!engine.customBattle && bounty > 0) {
         if (engine.addBattleCredits) {
           engine.addBattleCredits(bounty);
         } else if (engine.playerSave) {

@@ -4,12 +4,15 @@
  * `pnpm run build:site` fails on any text that still needs a translation.
  */
 export default {
+  "Workshop": "ワークショップ",
+  "Create & Play": "作って遊ぶ",
   // Shared: footer and settings buttons
   "Footer navigation": "フッターナビゲーション",
   "HOME": "ホーム",
   "CAMPAIGN": "キャンペーン",
   "SURVIVAL": "サバイバル",
   "CONTRACTS": "作戦契約",
+  "WORKSHOP": "ワークショップ",
   "HOW TO PLAY": "遊び方",
   "WALKTHROUGH": "攻略ガイド",
   "ENEMIES": "敵戦車",

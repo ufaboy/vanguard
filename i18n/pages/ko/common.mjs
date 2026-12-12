@@ -4,12 +4,15 @@
  * `pnpm run build:site` fails on any text that still needs a translation.
  */
 export default {
+  "Workshop": "창작마당",
+  "Create & Play": "만들고 플레이하기",
   // Shared: footer and settings buttons
   "Footer navigation": "바닥글 탐색",
   "HOME": "홈",
   "CAMPAIGN": "캠페인",
   "SURVIVAL": "서바이벌",
   "CONTRACTS": "특수 임무",
+  "WORKSHOP": "창작마당",
   "HOW TO PLAY": "플레이 방법",
   "WALKTHROUGH": "공략 가이드",
   "ENEMIES": "적군 도감",

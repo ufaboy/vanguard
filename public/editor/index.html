@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-locale="auto">
   <head>
+    <base href="/" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Map Editor (Dev) — BATTLE TANK</title>
+    <title>Map Editor — BATTLE TANK</title>
     <link rel="stylesheet" href="/editor/editor.css" />
     <script type="importmap">
       {
         "imports": {
-          "three": "/public/vendor/three/build/three.module.js",
-          "three/addons/": "/public/vendor/three/examples/jsm/"
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
         }
       }
     </script>
@@ -25,9 +26,10 @@
           </select>
           <button id="btn-new" title="New blank 40x40 map">New</button>
           <button id="btn-import" title="Import local JSON file">Import</button>
-          <input id="file-input" type="file" accept=".json,application/json" hidden />
+          <input id="file-input" type="file" accept=".btmap,.json,application/json" hidden />
           <button id="btn-save" class="primary" title="Save JSON (Ctrl+S)">Save</button>
           <button id="btn-export" title="Download JSON copy">Export</button>
+          <span id="workshop"></span>
           <span id="dirty-indicator" class="dirty-dot hidden" title="Unsaved changes">●</span>
         </div>
 
@@ -87,6 +89,17 @@
         <!-- 3D Viewport -->
         <main id="viewport-wrap">
           <div id="viewport"></div>
+          <!-- Hovered-cell readout: floats over the map without taking layout space. -->
+          <div id="cell-overlay" hidden>
+            <div id="cell-info" class="kv-grid">
+              <span class="k">Coords</span><span id="info-coords">—</span>
+              <span class="k">Surface</span><span id="info-surface">—</span>
+              <span class="k">Object</span><span id="info-object">—</span>
+              <span class="k">Rotation</span><span id="info-rotation">—</span>
+              <span class="k">Deco</span><span id="info-deco">—</span>
+              <span class="k">Extra</span><span id="info-extra">—</span>
+            </div>
+          </div>
           <div id="toast" class="toast hidden"></div>
         </main>
 
@@ -99,30 +112,19 @@
           </section>
 
           <section class="insp-section">
-            <h3>Cell Inspector</h3>
-            <div id="cell-info" class="kv-grid">
-              <span class="k">Coords</span><span id="info-coords">—</span>
-              <span class="k">Surface</span><span id="info-surface">—</span>
-              <span class="k">Object</span><span id="info-object">—</span>
-              <span class="k">Rotation</span><span id="info-rotation">—</span>
-              <span class="k">Deco</span><span id="info-deco">—</span>
-              <span class="k">Extra</span><span id="info-extra">—</span>
-            </div>
-          </section>
-
-          <section class="insp-section">
-            <h3>Map Metadata</h3>
+            <h3 id="meta-title">Map Metadata</h3>
             <label class="field">
-              <span>Name</span>
+              <span id="name-label">Name</span>
               <input id="meta-name" type="text" />
+            </label>
+
+            <label class="field">
+              <span id="description-label">Subtitle</span>
+              <textarea id="meta-subtitle" rows="3"></textarea>
             </label>
             <label class="field">
               <span>Code</span>
               <input id="meta-code" type="text" />
-            </label>
-            <label class="field">
-              <span>Subtitle</span>
-              <textarea id="meta-subtitle" rows="2"></textarea>
             </label>
             <label class="field">
               <span>Game Mode</span>
@@ -152,16 +154,8 @@
             </label>
             <div class="color-row">
               <label class="field">
-                <span>Tint</span>
-                <input id="env-tint" type="color" value="#d6e7a0" />
-              </label>
-              <label class="field">
                 <span>Fog</span>
                 <input id="env-fog" type="color" value="#18212a" />
-              </label>
-              <label class="field">
-                <span>Ground</span>
-                <input id="env-ground" type="color" value="#687478" />
               </label>
             </div>
           </section>
@@ -177,9 +171,9 @@
             <button id="btn-add-train" style="margin-top:6px;width:100%">+ Add Train Override</button>
           </section>
 
-          <section class="insp-section">
-            <h3>Decorations (<span id="deco-count">0</span>)</h3>
-            <div id="deco-list" class="item-list"></div>
+          <section class="insp-section" id="waves-section" hidden>
+            <h3 id="waves-title"></h3>
+            <div id="waves-panel"></div>
           </section>
         </aside>
       </div>

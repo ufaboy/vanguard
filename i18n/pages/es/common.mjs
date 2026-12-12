@@ -4,12 +4,15 @@
  * `pnpm run build:site` fails on any text that still needs a translation.
  */
 export default {
+  "Workshop": "Taller",
+  "Create & Play": "Crea y juega",
   // Shared: footer and settings buttons
   "Footer navigation": "Navegación del pie de página",
   "HOME": "INICIO",
   "CAMPAIGN": "CAMPAÑA",
   "SURVIVAL": "SUPERVIVENCIA",
   "CONTRACTS": "CONTRATOS",
+  "WORKSHOP": "TALLER",
   "HOW TO PLAY": "CÓMO JUGAR",
   "WALKTHROUGH": "GUÍA",
   "ENEMIES": "ENEMIGOS",

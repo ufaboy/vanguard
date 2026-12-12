@@ -106,49 +106,7 @@ export const LANDMARK_SPECS = Object.freeze({
 
 const packOf = (kind) => LANDMARK_SPECS[kind]?.pack || 'paris';
 
-/** Kinds that may be authored in a map's `landmarks3d` list. */
-export const PLACEABLE_LANDMARKS = Object.freeze([
-  'EIFFEL_TOWER',
-  'ARC_DE_TRIOMPHE',
-  'NOTRE_DAME',
-  'LOUVRE_PYRAMID',
-  'SACRE_COEUR',
-  'CONCORDE_OBELISK',
-  'BRANDENBURG_GATE',
-  'VICTORY_COLUMN',
-  'VERSAILLES_PALACE',
-  'LATONA_FOUNTAIN',
-  'APOLLO_FOUNTAIN',
-  'ATOMIUM',
-  'CINQUANTENAIRE_ARCH',
-  'BRUSSELS_TOWN_HALL',
-  'MANNEKEN_PIS',
-  'COLOSSEUM',
-  'ARCH_OF_CONSTANTINE',
-  'FORUM_COLUMNS',
-  'HOFBURG_PALACE',
-  'ST_STEPHENS_CATHEDRAL',
-  'MICHAELERTRAKT',
-  'BURGTOR',
-  'HELDENPLATZ_STATUE',
-  'AMSTERDAM_CANAL_HOUSES',
-  'WESTERKERK',
-  'SAGRADA_FAMILIA',
-  'BARCELONA_CATHEDRAL',
-  'MONTJUIC_CASTLE',
-  'COLUMBUS_MONUMENT',
-  'W_HOTEL_BARCELONA',
-  'NEUSCHWANSTEIN',
-  'HOHENSALZBURG',
-  'MONTSERRAT_MONASTERY',
-  'MILAN_DUOMO',
-  'VERONA_ARENA',
-  'PANTHEON',
-  'REICHSTAG_DOME',
-  'FRAUENKIRCHE',
-  'ZOLLVEREIN_TOWER',
-  'ERASMUS_BRIDGE',
-]);
+export { PLACEABLE_LANDMARKS } from './scenery-catalog.js';
 
 function normalizeQuarterTurns(rotation = 0) {
   return ((Math.round((Number(rotation) || 0) / 90) % 4) + 4) % 4;

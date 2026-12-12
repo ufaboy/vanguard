@@ -270,7 +270,7 @@ export class DefenseTurretsController {
     }
     engine.emitHudUpdate();
     sound.playExplosionLarge();
-    engine.setStatusBanner(t('{name} DESTROYED! +300 CREDITS', { name: t(turret.name).toUpperCase() }), 2.5);
+    if (!engine.customBattle) engine.setStatusBanner(t('{name} DESTROYED! +300 CREDITS', { name: t(turret.name).toUpperCase() }), 2.5);
   }
 
   /** A destroyed turret leaves passable sand where its concrete barbette stood. */

@@ -1,17 +1,17 @@
 /** Three.js 3D Isometric / Top-Down Map Editor Viewport. */
 import * as THREE from 'three';
-import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '/public/src/game/terrains/terrain-format.js';
-import { ModelFactory, computeRoadCellMasks } from '/public/src/game/render/models.js';
-import { landmarkFootprintCenter } from '/public/src/game/terrains/landmarks.js';
-import { worldObjectFootprintCenter } from '/public/src/game/terrains/world-objects.js';
+import { TileType } from '../../src/game/terrains/surfaces.js';
+import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
+import { ModelFactory, computeRoadCellMasks, withRailCrossings } from '../../src/game/render/models.js';
+import { landmarkFootprintCenter } from '../../src/game/terrains/landmarks.js';
+import { worldObjectFootprintCenter } from '../../src/game/terrains/world-objects.js';
 import { computeBuildingLayout } from './building-layout.js';
 import { computeBridgeLayout } from './bridge-layout.js';
-import { BUILDING_MAX_HP } from '/public/src/game/terrains/building-models.js';
-import { normalizeDecoration } from '/public/src/game/render/decoration.js';
-import { createUrbanGroundTexture } from '/public/src/game/terrains/urban-ground.js';
-import { applyGroundSurfaceFinish } from '/public/src/game/terrains/ground-finish.js';
-import { createGroundSplatAtlas, GroundSplatMap } from '/public/src/game/terrains/ground-splat.js';
+import { BUILDING_MAX_HP } from '../../src/game/terrains/building-models.js';
+import { normalizeDecoration } from '../../src/game/render/decoration.js';
+import { createUrbanGroundTexture } from '../../src/game/terrains/urban-ground.js';
+import { applyGroundSurfaceFinish } from '../../src/game/terrains/ground-finish.js';
+import { createGroundSplatAtlas, GroundSplatMap } from '../../src/game/terrains/ground-splat.js';
 import { GRID_SIZE, TILE_SIZE } from './catalog.js';
 
 export function gridToWorld(row, col, size = GRID_SIZE) {
@@ -214,14 +214,17 @@ export class Viewport3D {
 
   applyEnvironment(rebuildDeco = true) {
     if (!this.state) return;
-    const { fogColor, groundColor, tint } = this.state.environment;
+    const { fogColor, groundColor } = this.state.environment;
     this.scene.background = new THREE.Color(fogColor || '#18212a');
+    // The battlefield uses fogColor for its sky and distance fog. A thinner fog than the game's
+    // keeps the editor's zoomed-out overview readable while still showing the colour.
+    this.scene.fog = new THREE.FogExp2(fogColor || '#18212a', 0.006);
     if (!this.groundMat.map) {
       this.groundMat.color.set(groundColor || '#687478');
     } else {
       this.groundMat.color.set('#ffffff');
     }
-    this.dirLight.color.set(tint || '#fff6e5');
+    this.dirLight.color.set('#fff6e5');
     if (rebuildDeco) this.rebuildDecorations();
   }
 
@@ -523,8 +526,10 @@ export class Viewport3D {
   refreshRoadNeighbors(r, c) {
     if (!this.state) return;
     const size = this.state.size;
-    for (let dr = -2; dr <= 2; dr++) {
-      for (let dc = -2; dc <= 2; dc++) {
+    // Road shapes read cells up to two away, and level crossings look further along the
+    // road on the far side of the track.
+    for (let dr = -4; dr <= 4; dr++) {
+      for (let dc = -4; dc <= 4; dc++) {
         if (dr === 0 && dc === 0) continue;
         const nr = r + dr;
         const nc = c + dc;
@@ -588,10 +593,13 @@ export class Viewport3D {
     // Surface mesh
     let sMesh = null;
     if (surface === TileType.ROAD && this.modelFactory.createRoadBlock) {
-      const isRoad = (rr, cc) => {
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) return false;
-        return this.state.surfaceGrid[rr][cc] === TileType.ROAD || this.state.objectGrid[rr][cc] === TileType.BRIDGE;
-      };
+      const inGrid = (rr, cc) => rr >= 0 && rr < size && cc >= 0 && cc < size;
+      const isRoad = withRailCrossings(
+        (rr, cc) =>
+          inGrid(rr, cc) &&
+          (this.state.surfaceGrid[rr][cc] === TileType.ROAD || this.state.objectGrid[rr][cc] === TileType.BRIDGE),
+        (rr, cc) => inGrid(rr, cc) && this.state.surfaceGrid[rr][cc] === TileType.RAIL
+      );
       const { roadMask, doubleLaneMask, cornerType } = computeRoadCellMasks(isRoad, r, c, size);
       sMesh = this.modelFactory.createRoadBlock(x, z, roadMask, doubleLaneMask, cornerType);
     } else if (surface === TileType.DEEP_WATER) {

@@ -398,6 +398,35 @@ function getTankGltfLoader(renderer) {
   return getSharedGltfLoader(renderer);
 }
 
+/** Longest run of parallel tracks a road may cross and still join up on the far side. */
+const MAX_CROSSING_TRACKS = 3;
+
+/**
+ * Wraps a road test so level crossings count as road: a rail cell joins the road network when
+ * the road runs straight into the track from both sides along the same row or column (the road
+ * cell next to the track and the one behind it, on each side). Junctions beside a crossing then
+ * keep the arm that continues over the track instead of rounding into a turn.
+ * @param {(r: number, c: number) => boolean} isRoadCell road or road bridge (false off the grid)
+ * @param {(r: number, c: number) => boolean} isRailCell rail surface (false off the grid)
+ * @returns {(r: number, c: number) => boolean}
+ */
+export function withRailCrossings(isRoadCell, isRailCell) {
+  const roadArmBeyond = (r, c, dr, dc) => {
+    let rr = r;
+    let cc = c;
+    for (let i = 0; i < MAX_CROSSING_TRACKS && isRailCell(rr, cc); i++) {
+      rr += dr;
+      cc += dc;
+    }
+    return isRoadCell(rr, cc) && isRoadCell(rr + dr, cc + dc);
+  };
+  return (r, c) =>
+    isRoadCell(r, c) ||
+    (isRailCell(r, c) &&
+      ((roadArmBeyond(r, c, -1, 0) && roadArmBeyond(r, c, 1, 0)) ||
+        (roadArmBeyond(r, c, 0, -1) && roadArmBeyond(r, c, 0, 1))));
+}
+
 /**
  * Computes road connectivity, 2-lane divider mask, and corner rounding type for a road cell.
  * @param {(r: number, c: number) => boolean} isRoad
