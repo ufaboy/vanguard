@@ -20,5 +20,4 @@ node_modules/
 build/
 dist/
 coverage/
-docs/
 site/.astro/
