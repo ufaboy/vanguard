@@ -12,7 +12,8 @@
 const AUDIO_ASSETS = {
   cannon_std: 'audio/tank_cannon_shot.ogg',
   cannon_heavy: 'audio/heavy_howitzer_fire.ogg',
-  armor_hit: 'audio/cannon_impact.ogg',
+  armor_hit: 'audio/shell_impact_explosion.ogg',
+  dry_fire: 'audio/cannon_impact.ogg',
   brick_hit: 'audio/tank_masonry_projectile_impact.ogg',
   aps_intercept: 'audio/tank_aps_countermunition_fire.ogg',
   explosion_std: 'audio/atgm_impact_explosion.ogg',
@@ -295,7 +296,8 @@ export class SoundManager {
 
   playDryFire() {
     if (this.shouldThrottle('dry_fire', 0.15)) return;
-    this.playBuffer('armor_hit', { volume: 0.35, pitchVariation: 0.15 });
+    const key = this.buffers?.dry_fire ? 'dry_fire' : 'armor_hit';
+    this.playBuffer(key, { volume: 0.35, pitchVariation: 0.15 });
   }
 
   playCannonShot(isHeavy = false, caliber = 1, pos = null) {
