@@ -445,6 +445,10 @@ export function setupDelegatedEvents(
       }
       case 'abort-mission':
         engine?.abortMission();
+        if (state.customBattle) {
+          location.href = state.customBattle.returnUrl;
+          break;
+        }
         if (document.body?.dataset?.page && document.body.dataset.page !== 'home') {
           location.href = pageUrl('index');
           break;
@@ -554,7 +558,7 @@ export function setupDelegatedEvents(
         break;
       }
       case 'watch-rewarded-ad':
-        if (state.adRewardClaimed || adManager.isShowingAd) break;
+        if (state.customBattle || state.adRewardClaimed || adManager.isShowingAd) break;
         adManager
           .showRewarded({
             name: 'battle-bonus-credits',

@@ -135,8 +135,9 @@ export class TankGameEngine {
     this.events.addEventListener('boss-approach', () => sound.playBossIntro());
     this.events.addEventListener('boss-approach-cancelled', () => sound.stopBossIntro());
     this.scriptedMode = Boolean(options.scriptedMode);
-    /** False (showcase): nothing is read from or written to localStorage / sessionStorage. */
-    this.persistence = options.persistence !== false;
+    // Custom battles never open career or session storage, even on restart.
+    this.customBattle = Boolean(options.customBattle);
+    this.persistence = !this.customBattle && options.persistence !== false;
     /** Scenario safety net (showcase): damage never takes the player below this share of max HP; 0 = off. */
     this.playerHpFloorRatio = 0;
     /** Scenario override (showcase): rank id used instead of the saved rank, e.g. to unlock every air strike. */
@@ -330,7 +331,7 @@ export class TankGameEngine {
     this.blocksDestroyed = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.medalTracker = createBattleMedalTracker();
+    this.medalTracker = this.customBattle ? null : createBattleMedalTracker();
     this.hudSyncAccumulator = 0;
 
     this.profileSave.loadSavedProgress();
@@ -1176,7 +1177,7 @@ export class TankGameEngine {
 
   isSegmentInSmoke(x0, z0, x1, z1) { return this.playerController.isSegmentInSmoke(x0, z0, x1, z1); }
 
-  setGarageOpen(open) { return this.garageOps.setOpen(open); }
+  setGarageOpen(open) { return this.customBattle && open ? false : this.garageOps.setOpen(open); }
 
   preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
@@ -1308,7 +1309,8 @@ export class TankGameEngine {
     if (
       !Number.isInteger(index) ||
       !targetSector ||
-      (!isContractMap(targetSector) &&
+      Boolean(targetSector.isCustomMap) !== this.customBattle ||
+      (!this.customBattle && !isContractMap(targetSector) &&
         targetSector.gameMode !== 'survival' &&
         !isCampaignMissionUnlocked(targetSector.mapId, this.playerSave.completedMissions))
     ) {
@@ -1325,7 +1327,7 @@ export class TankGameEngine {
     this.blocksDestroyed = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.medalTracker = createBattleMedalTracker();
+    this.medalTracker = this.customBattle ? null : createBattleMedalTracker();
     this.loadSector(this.currentSectorIndex, true);
   }
 
@@ -1353,6 +1355,7 @@ export class TankGameEngine {
 
   /** Grants bonus credits (e.g. from voluntary rewarded ads) and persists to save. */
   grantCredits(amount) {
+    if (this.customBattle) return 0;
     return this.profileSave.grantCredits(amount);
   }
 
@@ -1381,6 +1384,7 @@ export class TankGameEngine {
 
   /** Adds earned battle credits to temporaryCredits without touching persistent credits until victory. */
   addBattleCredits(amount) {
+    if (this.customBattle) return 0;
     const delta = Math.max(0, Math.floor(Number(amount) || 0));
     if (!delta) return 0;
     this.temporaryCredits = Math.max(0, Math.floor(this.temporaryCredits ?? 0)) + delta;
@@ -2083,7 +2087,7 @@ export class TankGameEngine {
     }
     this.syncCampaignCredits();
     this.setStatusBanner(
-      t(bannerText || this.activeMapRules?.victoryBanner || 'SECTOR SECURED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
+      this.customBattle ? t('Victory') : t(bannerText || this.activeMapRules?.victoryBanner || 'SECTOR SECURED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
       5.0
     );
     this.saveProgress();

@@ -1,5 +1,10 @@
 /** Japanese (ja): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Map details": "マップの詳細",
+  "Map name": "マップ名",
+  "Description": "説明",
+  "Save changes": "変更を保存",
+  "Save a copy": "コピーを保存",
   "Map Editor": "マップエディター",
   "My maps": "マイマップ",
   "Share map": "マップを共有",
@@ -26,6 +31,8 @@ export default {
   "Map saved": "マップを保存しました",
   "Link copied": "リンクをコピーしました",
   "Cannot share this map. Try exporting it.": "共有できません。エクスポートしてください。",
+  "Save failed: {error}": "保存に失敗しました: {error}",
+  "Too many \"{kind}\" items on this map (max {max}).": "このマップの「{kind}」が多すぎます（最大 {max}）。",
   "Discard unsaved changes?": "未保存の変更を破棄しますか？",
   "Victory": "勝利",
   "Defeat": "敗北",

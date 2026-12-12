@@ -54,6 +54,13 @@ function cell({ row, col }) {
   return { row: coordinate(row), col: coordinate(col) };
 }
 
+const UNSAFE_TEXT = /[<>\u0000-\u001f]/g;
+
+/** Removes the characters `portableMap` refuses in names and labels. */
+export function cleanText(value) {
+  return String(value ?? '').replace(UNSAFE_TEXT, '');
+}
+
 function label(value, max) {
   check(typeof value === 'string' && value.length <= max && !/[<>\u0000-\u001f]/.test(value));
   return value;
@@ -129,7 +136,10 @@ export function portableMap(input) {
   let budget = GRID_SIZE ** 2 * 4;
   for (const [key, tuples] of Object.entries(input.terrain)) {
     check(groups.has(key) || points.has(key) || kinds.has(key));
-    check(Array.isArray(tuples) && tuples.length <= (kinds.has(key) || points.has(key) ? 256 : 1600));
+    check(Array.isArray(tuples));
+    const max = kinds.has(key) || points.has(key) ? 256 : 1600;
+    // The editor does not cap every placement list, so name the list that overflowed.
+    if (tuples.length > max) throw Object.assign(new Error('Invalid map'), { limit: { kind: key, max } });
     for (const tuple of tuples) {
       budget -= checkTuple(key, tuple);
       check(budget >= 0);

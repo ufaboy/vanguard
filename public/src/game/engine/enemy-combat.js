@@ -954,7 +954,7 @@ export class EnemyCombatController {
         engine.syncCampaignCredits();
         engine.saveRepo.savePlayerSave(engine.playerSave);
       }
-      engine.setStatusBanner(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 1.8);
+      if (!engine.customBattle) engine.setStatusBanner(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 1.8);
       if (enemy.isBoss) {
         analyticsManager.trackEvent('boss_defeated', {
           boss_id: enemy.enemyClass,

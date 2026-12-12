@@ -190,7 +190,8 @@ function setLoaderStage(stage, sectorIndex = undefined) {
   }
 }
 
-state.upgrades = loadUpgrades();
+const battleParams = new URLSearchParams(location.search);
+if (!battleParams.has('customMap')) state.upgrades = loadUpgrades();
 
 const initialPrefs = loadPreferences();
 state.soundEnabled = initialPrefs.soundEnabled;
@@ -328,7 +329,7 @@ function initApp() {
     },
   });
   const createEngine = (pregenerated) => {
-    const liveMedalSession = createLiveMedalSession();
+    const liveMedalSession = state.customBattle ? null : createLiveMedalSession();
     const resolveCareerSaveContext = (snapshot) => {
       const playerSave = snapshot.playerSave || engine?.playerSave;
       const isNonCampaignMode =
@@ -350,6 +351,11 @@ function initApp() {
       if (syncedUpgrades) {
         state.upgrades = syncedUpgrades;
       }
+      const statusChanged = prevStatus !== snapshot.status ||
+        prevDefeatCinematics !== Boolean(snapshot.defeatCinematicsActive) ||
+        prevVictoryCinematics !== Boolean(snapshot.victoryCinematicsActive);
+      // Custom games share the HUD but never enter the career or reward pipeline.
+      if (state.customBattle) return renderUI(statusChanged);
       if (
         snapshot.status === GameStatus.PLAYING &&
         snapshot.medalTrackerState
@@ -513,12 +519,11 @@ function initApp() {
         state.rankSummary = null;
         state.shareFeedback = '';
       }
-      renderUI(
-        prevStatus !== snapshot.status ||
-          prevDefeatCinematics !== Boolean(snapshot.defeatCinematicsActive) ||
-          prevVictoryCinematics !== Boolean(snapshot.victoryCinematicsActive)
-      );
-    }, { quality: state.graphicsQuality, fpsCap: state.fpsCap, pregenerated, deferInitialLoad: true });
+      renderUI(statusChanged);
+    }, {
+      quality: state.graphicsQuality, fpsCap: state.fpsCap, pregenerated, deferInitialLoad: true,
+      customBattle: Boolean(state.customBattle),
+    });
     engine.applyUpgrades(state.upgrades);
     engine.setCameraPreset(state.cameraPreset);
     engine.setMissileFpvEnabled(state.missileFpvEnabled);
@@ -564,7 +569,7 @@ function initApp() {
 
     if (state.hud.status === GameStatus.MENU && !state.showUpgradeDrawer) {
       if (e.code === 'Escape' && document.body?.dataset?.page && document.body.dataset.page !== 'home') {
-        location.href = pageUrl('index');
+        location.href = state.customBattle?.returnUrl || pageUrl('index');
       }
       return;
     }
@@ -659,6 +664,7 @@ function battlefieldUrlForSector(sector) {
 }
 
 function resolveBattlefieldTarget() {
+  if (state.customBattle) return state.customBattle;
   const completedMissions =
     state.hud?.playerSave?.completedMissions || loadPlayerSave()?.completedMissions || {};
   return resolveBattlefieldMission(location.search, {
@@ -753,7 +759,9 @@ async function startSector(sectorIndex) {
   if (startingSector) return;
   if (!Number.isInteger(sectorIndex) || !SECTORS[sectorIndex]) return;
   const targetSector = SECTORS[sectorIndex];
+  if (state.customBattle && sectorIndex !== state.customBattle.index) return;
   if (
+    !targetSector.isCustomMap &&
     !isContractMap(targetSector) &&
     targetSector.gameMode !== 'survival' &&
     !isCampaignMissionUnlocked(targetSector.mapId, state.hud.playerSave?.completedMissions)
@@ -762,7 +770,7 @@ async function startSector(sectorIndex) {
   }
   startingSector = true;
   try {
-    if (state.hud.status !== GameStatus.MENU) {
+    if (!state.customBattle && state.hud.status !== GameStatus.MENU) {
       await adManager.onLevelTransition({
         fromSectorId: state.hud.sectorId,
         toSectorId: sectorIndex,
@@ -770,7 +778,7 @@ async function startSector(sectorIndex) {
     }
     if (isContractMap(targetSector)) {
       state.selectedContract = targetSector.contractId || targetSector.mapId;
-    } else if (targetSector.gameMode !== 'survival') {
+    } else if (!state.customBattle && targetSector.gameMode !== 'survival') {
       state.selectedCampaignMission = targetSector.mapId;
     }
     sound.playPowerUp();
@@ -792,7 +800,7 @@ async function startSector(sectorIndex) {
     const preloadDeferredModels = () => {
       engine?.airSupportController?.preloadGlbModels?.();
       engine?.reconDroneController?.preloadGlbModel?.();
-      engine?.preloadGarageStage?.();
+      if (!state.customBattle) engine?.preloadGarageStage?.();
     };
     if (typeof requestIdleCallback === 'function') {
       requestIdleCallback(preloadDeferredModels, { timeout: 3500 });
@@ -800,23 +808,23 @@ async function startSector(sectorIndex) {
       setTimeout(preloadDeferredModels, 2500);
     }
     missionStartedAt = performance.now();
-    syncCampaignProgressProperty();
+    if (!state.customBattle) syncCampaignProgressProperty();
     if (!gameReadyTracked && document.body?.dataset?.page === 'battlefield') {
       // First playable frame after opening the battlefield: time since navigation start.
       gameReadyTracked = true;
       analyticsManager.trackEvent('game_ready', {
         load_ms: Math.round(missionStartedAt),
-        mode: targetSector.gameMode,
+        mode: state.customBattle ? 'custom' : targetSector.gameMode,
         quality: state.graphicsQuality,
         is_software_gl: Boolean(engine?.isSoftwareGl),
       });
     }
     analyticsManager.trackEvent('mission_start', {
-      mode: targetSector.gameMode,
+      mode: state.customBattle ? 'custom' : targetSector.gameMode,
       sector_id: sectorIndex,
       map_id: targetSector.mapId,
     });
-    if (document.body?.dataset?.page === 'battlefield') {
+    if (!state.customBattle && document.body?.dataset?.page === 'battlefield') {
       // Compare resolved URLs: battlefieldUrlForSector returns a relative "./battlefield?..." path.
       // GA records the page view on its own (initial load and history changes), so none is sent here.
       const target = new URL(battlefieldUrlForSector(targetSector), location.href);
@@ -942,4 +950,13 @@ function renderUI(forceModals = false) {
   renderStatusModal({ statusModal, state, hud, currentSector, accuracy });
 }
 
-initApp();
+if (battleParams.has('customMap')) {
+  try {
+    const { loadCustomBattle } = await import('./app/custom-battle.js');
+    state.customBattle = await loadCustomBattle(battleParams);
+  } catch (error) {
+    console.error(error);
+    location.replace('/workshop/?id=' + encodeURIComponent(battleParams.get('customMap')));
+  }
+}
+if (!battleParams.has('customMap') || state.customBattle) initApp();

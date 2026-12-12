@@ -166,7 +166,7 @@ const faqPage = {
 
     <nav class="command-modes-deck" aria-label={t('Operational Modes')}>
       {modes.map(([slug, cls, index, title, sub]) => (
-        <a class={`armored-mode-plate ${cls}`} href={slug === 'workshop' ? '/workshop/?lang=' + locale : href(slug)}>
+        <a class={`armored-mode-plate ${cls}`} href={slug === 'workshop' ? '/workshop/' : href(slug)}>
           <span class="plate-index">{index}</span>
           <span class="plate-content">
             <strong>{t(title)}</strong>

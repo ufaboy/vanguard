@@ -22,6 +22,15 @@ byId('play').textContent = '▶  ' + t('Play');
 byId('share').textContent = t('Share map');
 byId('delete').textContent = t('Delete map');
 
+// A stored record that no longer passes validation is a map problem, not a storage failure.
+function validMap(map) {
+  try {
+    return portableMap(map);
+  } catch {
+    return null;
+  }
+}
+
 function notice(text = '', error = false) {
   const region = byId('notice');
   region.hidden = !text;
@@ -43,7 +52,7 @@ function display(record) {
   }
   if (!record) return;
   const query = '?id=' + encodeURIComponent(record.id);
-  byId('play').href = '/editor/play.html' + query + '&workshop=1';
+  byId('play').href = '/battlefield.html?customMap=' + encodeURIComponent(record.id);
   byId('edit').href = '/editor/' + query;
   byId('edit').textContent = shared ? t('Edit a copy') : t('Map Editor');
 }
@@ -99,8 +108,9 @@ async function load(id, file) {
     if (!failed && (id || rows.length)) {
       const record = await library.get(id || rows[0].id);
       if (token !== generation) return;
-      if (record) {
-        display({ ...record, map: portableMap(record.map) });
+      const map = record && validMap(record.map);
+      if (map) {
+        display({ ...record, map });
         list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
       } else {
         failed = true;

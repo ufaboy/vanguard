@@ -5,44 +5,68 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>BATTLE TANK</title>
+    <link rel="stylesheet" href="/src/index.css">
     <link rel="stylesheet" href="/workshop/workshop.css">
     <script type="module" src="/workshop/workshop.js"></script>
   </head>
-  <body>
-    <header>
-      <a id="home" href="/"></a>
-      <strong>BATTLE <span>TANK</span></strong>
-    </header>
-    <main>
-      <div class="heading">
-        <h1></h1>
-        <input type="file" id="file" accept=".btmap,.json,application/json" hidden>
-        <button id="import"></button>
-        <a class="button primary" id="create" href="/editor/"></a>
-      </div>
-      <div id="notice" role="status" hidden></div>
-      <div class="layout">
-        <section class="library">
-          <h2><span id="label"></span><output id="count">0</output></h2>
-          <nav id="list"></nav>
-          <p id="empty" hidden></p>
-        </section>
-        <section class="detail">
-          <div class="chart">
-            <canvas width="640" height="640"></canvas>
-          </div>
-          <div class="info">
-            <small id="kind"></small>
-            <h2 id="name"></h2>
-            <p id="description"></p>
+  <body class="scrollable-page">
+    <main class="menu-page">
+      <div class="menu-content workshop-content mode-page">
+        <a id="home" class="menu-kicker" href="/"></a>
+        <h1 class="campaign-page-title"></h1>
+        <header class="campaign-nav">
+          <h2><span id="label"></span> <output id="count">0</output></h2>
+          <input type="file" id="file" accept=".btmap,.json,application/json" hidden>
+          <button class="menu-secondary" id="import"></button>
+          <a class="menu-primary" id="create" href="/editor/"></a>
+        </header>
+        <div class="campaign-goal-banner" id="notice" role="status" hidden></div>
+        <div class="campaign-workspace">
+          <section class="library">
+            <nav id="list" aria-labelledby="label"></nav>
+            <p id="empty" hidden></p>
+          </section>
+          <section class="campaign-briefing-panel">
+            <div><span class="campaign-goal-badge" id="kind"></span></div>
+            <h2 class="campaign-brief-title" id="name"></h2>
+            <p id="intro" class="campaign-brief-text"></p>
+            <form id="details" hidden>
+              <label for="map-name"></label>
+              <input id="map-name" maxlength="100" required>
+              <label for="description"></label>
+              <textarea id="description" maxlength="256" rows="4"></textarea>
+              <div class="save-row">
+                <button class="menu-primary" id="save" disabled></button>
+                <button class="menu-secondary" type="reset" id="cancel" hidden>↶</button>
+              </div>
+            </form>
             <div id="actions" hidden>
-              <a id="play" class="button primary"></a>
-              <a id="edit" class="button"></a>
-              <button id="share"></button>
-              <button id="delete"></button>
+              <a id="edit" class="menu-secondary"></a>
+              <button id="share" class="menu-secondary"></button>
+              <button id="delete" class="menu-secondary"></button>
             </div>
-          </div>
-        </section>
+          </section>
+          <section class="campaign-recon-panel">
+            <div class="campaign-recon-square">
+              <canvas class="campaign-recon-img" width="640" height="640"></canvas>
+              <div class="campaign-recon-hud" aria-hidden="true">
+                <span class="recon-hud-corner is-tl"></span>
+                <span class="recon-hud-corner is-tr"></span>
+                <span class="recon-hud-corner is-bl"></span>
+                <span class="recon-hud-corner is-br"></span>
+                <div class="recon-hud-top"><span class="recon-hud-pill">40 × 40</span></div>
+              </div>
+            </div>
+            <a id="play" class="brief-start-btn" hidden>
+              <span class="start-content">
+                <svg class="start-tank-icon" viewBox="0 0 48 22" fill="currentColor" aria-hidden="true">
+                  <path d="M18 4h11l2 4h14v2.5H31l1.5 3.5H13l3-6h2V4zm-8 10h28l4 4H6l4-4zm2 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                </svg>
+                <span class="start-text"></span>
+              </span>
+            </a>
+          </section>
+        </div>
       </div>
     </main>
   </body>

@@ -1,5 +1,10 @@
 /** Brazilian Portuguese (pt-BR): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Map details": "Detalhes do mapa",
+  "Map name": "Nome do mapa",
+  "Description": "Descrição",
+  "Save changes": "Salvar alterações",
+  "Save a copy": "Salvar uma cópia",
   "Map Editor": "Editor de mapas",
   "My maps": "Meus mapas",
   "Share map": "Compartilhar mapa",
@@ -26,6 +31,8 @@ export default {
   "Map saved": "Mapa salvo",
   "Link copied": "Link copiado",
   "Cannot share this map. Try exporting it.": "Não foi possível compartilhar o mapa. Tente exportá-lo.",
+  "Save failed: {error}": "Falha ao salvar: {error}",
+  "Too many \"{kind}\" items on this map (max {max}).": "Itens \"{kind}\" demais neste mapa (máx. {max}).",
   "Discard unsaved changes?": "Descartar alterações não salvas?",
   "Victory": "Vitória",
   "Defeat": "Derrota",

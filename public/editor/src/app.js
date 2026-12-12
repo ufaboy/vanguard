@@ -1,5 +1,6 @@
 import { t } from '../../src/i18n/index.js';
 import { Workshop } from './workshop.js';
+import { cleanText } from './portable.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '../../src/game/terrains/world-objects.js';
@@ -151,6 +152,10 @@ class MapEditorApp {
       onEyedropperCell: (cell) => this._pickFromCell(cell),
     });
 
+    $('meta-title').textContent = t('Map details');
+    $('name-label').textContent = t('Map name');
+    $('description-label').textContent = t('Description');
+    $('inspector').prepend($('meta-title').parentElement);
     this._bindUI();
     if (!document.body.hasAttribute('data-producer')) this.workshop = new Workshop(this);
     this._renderPalette();
@@ -2266,7 +2271,8 @@ class MapEditorApp {
         txt.style.width = '140px';
         txt.onchange = () => {
           const prev = this._snapshot();
-          p.item.text = txt.value.slice(0, 40) || 'SECTOR';
+          txt.value = cleanText(txt.value).slice(0, 40);
+          p.item.text = txt.value || 'SECTOR';
           this.viewport.rebuildDecorations();
           this._syncLists();
           this._commitSnapshot(prev);
@@ -2597,7 +2603,7 @@ class MapEditorApp {
       if (!railCheck.ok) console.warn('Railroad validation warnings:', railCheck.issues);
       this._toast(t('Map saved') + ' · ' + fileName + (railCheck.ok ? '' : ' ⚠ ' + railCheck.issues.length));
     } catch (error) {
-      this._toast('Save failed: ' + error.message);
+      this._toast(t('Save failed: {error}', { error: error.message }));
     }
   }
 
@@ -2700,6 +2706,7 @@ class MapEditorApp {
     const bindMeta = (id, key) => {
       $(id).onchange = (e) => {
         const prev = this._snapshot();
+        if (key !== 'gameMode') e.target.value = cleanText(e.target.value);
         this.state.meta[key] = e.target.value;
         this._commitSnapshot(prev);
       };

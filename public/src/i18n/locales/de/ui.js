@@ -1,5 +1,10 @@
 /** German (de): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Map details": "Kartendetails",
+  "Map name": "Kartenname",
+  "Description": "Beschreibung",
+  "Save changes": "Änderungen speichern",
+  "Save a copy": "Kopie speichern",
   "Map Editor": "Karteneditor",
   "My maps": "Meine Karten",
   "Share map": "Karte teilen",
@@ -26,6 +31,8 @@ export default {
   "Map saved": "Karte gespeichert",
   "Link copied": "Link kopiert",
   "Cannot share this map. Try exporting it.": "Teilen fehlgeschlagen. Versuche den Export.",
+  "Save failed: {error}": "Speichern fehlgeschlagen: {error}",
+  "Too many \"{kind}\" items on this map (max {max}).": "Zu viele „{kind}“-Elemente auf dieser Karte (max. {max}).",
   "Discard unsaved changes?": "Ungespeicherte Änderungen verwerfen?",
   "Victory": "Sieg",
   "Defeat": "Niederlage",

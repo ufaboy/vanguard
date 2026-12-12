@@ -30,7 +30,7 @@ export class Workshop {
     bar.append(this.select);
     action(t('Share map'), () => this.share());
     action(t('Playtest'), async () => {
-      if (await this.save()) location.assign('/editor/play.html?id=' + this.id);
+      if (await this.save()) location.assign('/battlefield.html?customMap=' + encodeURIComponent(this.id) + '&from=editor');
     });
     this.remove = action(t('Delete map'), async () => {
       if (!this.saved || !confirm(t('Delete this saved map?'))) return;
@@ -57,8 +57,8 @@ export class Workshop {
     byId('btn-export').onclick = () => {
       try {
         downloadJson(exportMap(this.snapshot()), 'map.btmap');
-      } catch {
-        this.invalid();
+      } catch (error) {
+        this.invalid(error);
       }
     };
     byId('file-input').onchange = async event => {
@@ -68,8 +68,8 @@ export class Workshop {
       try {
         if (file.size > MAX_BYTES) return this.invalid();
         this.load(importMap(await file.text()));
-      } catch {
-        this.invalid();
+      } catch (error) {
+        this.invalid(error);
       }
     };
     window.addEventListener('beforeunload', event => {
@@ -104,8 +104,11 @@ export class Workshop {
     }
   }
 
-  invalid() {
-    this.editor._toast(t('Invalid or unsupported map'));
+  invalid(error) {
+    const limit = error?.limit;
+    this.editor._toast(limit
+      ? t('Too many "{kind}" items on this map (max {max}).', limit)
+      : t('Invalid or unsupported map'));
   }
 
   storageError() {
@@ -126,12 +129,17 @@ export class Workshop {
   }
 
   async open(id) {
+    let record;
     try {
-      const record = await library.get(id);
-      if (!record) return this.invalid();
-      this.load(record.map, { id });
+      record = await library.get(id);
     } catch {
-      this.storageError();
+      return this.storageError();
+    }
+    if (!record) return this.invalid();
+    try {
+      this.load(record.map, { id });
+    } catch (error) {
+      this.invalid(error);
     }
   }
 
@@ -155,8 +163,8 @@ export class Workshop {
     let map;
     try {
       map = this.snapshot();
-    } catch {
-      this.invalid();
+    } catch (error) {
+      this.invalid(error);
       return false;
     }
     try {

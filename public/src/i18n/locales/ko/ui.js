@@ -1,5 +1,10 @@
 /** Korean (ko): HUD, garage, menus, modals, air support, HQ, settings and labels. */
 export default {
+  "Map details": "지도 정보",
+  "Map name": "지도 이름",
+  "Description": "설명",
+  "Save changes": "변경 사항 저장",
+  "Save a copy": "사본 저장",
   "Map Editor": "맵 편집기",
   "My maps": "내 맵",
   "Share map": "맵 공유",
@@ -26,6 +31,8 @@ export default {
   "Map saved": "맵 저장됨",
   "Link copied": "링크 복사됨",
   "Cannot share this map. Try exporting it.": "공유할 수 없습니다. 내보내기를 시도하세요.",
+  "Save failed: {error}": "저장 실패: {error}",
+  "Too many \"{kind}\" items on this map (max {max}).": "이 맵에 \"{kind}\" 항목이 너무 많습니다 (최대 {max}).",
   "Discard unsaved changes?": "저장하지 않은 변경 사항을 버릴까요?",
   "Victory": "승리",
   "Defeat": "패배",

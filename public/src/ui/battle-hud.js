@@ -3,7 +3,7 @@ import { isAirStrikeVariantUnlocked } from '../sim/medals.js';
 import { renderPowerUpBadgeSvg } from '../game/icons.js';
 import { GameStatus } from '../game/types.js';
 import { formatNumber, t } from '../i18n/index.js';
-import { setHidden, setHtml } from './dom-helpers.js';
+import { escapeHtml, setHidden, setHtml } from './dom-helpers.js';
 import { renderTankSilhouette } from './tank-silhouette.js';
 
 export function renderBattlefieldHud({
@@ -60,7 +60,9 @@ export function renderBattlefieldHud({
         currentSector.gameMode !== 'contract' &&
         currentSector.gameMode !== 'survival' &&
         !currentSector.contractId;
-      const sectorTitle = isCampaignSector
+      const sectorTitle = currentSector.isCustomMap
+        ? escapeHtml(currentSector.name || t('Untitled map'))
+        : isCampaignSector
         ? t('MISSION {n}', { n: String(currentSector.id).padStart(2, '0') })
         : `${t(currentSector.code)} · ${t(currentSector.name)}`;
 
@@ -76,10 +78,10 @@ export function renderBattlefieldHud({
             <div class="hud-sector-val text-emerald-400">${remainingHostiles}<small>/${totalHostiles}</small></div>
             <div class="hud-sector-bar" aria-hidden="true"><span class="bg-emerald-400" style="width:${hostilesPct.toFixed(1)}%"></span></div>
           </div>
-          <div class="hud-sector-stat">
+          ${state.customBattle ? '' : `<div class="hud-sector-stat">
             <span class="hud-label">${t('CREDITS')}</span>
             <div class="hud-sector-val text-emerald-400">$${creditsFormatted}</div>
-          </div>
+          </div>`}
           ${enemyCitadelHtml}
         </div>
       </div>
@@ -407,6 +409,7 @@ export function renderBattlefieldHud({
   // 5b. Prominent Garage Entry Prompt
   if (garagePrompt) {
     const showGaragePrompt =
+      !state.customBattle &&
       Boolean(hud.inBaseRepairZone) &&
       !state.showUpgradeDrawer &&
       (hud.status === GameStatus.PLAYING || hud.status === GameStatus.BOSS_INTRO);
@@ -847,7 +850,7 @@ export function renderBattlefieldHud({
               </div>
             </button>
 
-            <button
+            ${state.customBattle ? '' : `<button
               data-action="air-support-select"
               data-air-type="AIRDROP"
               ${canDrop ? '' : 'disabled'}
@@ -861,7 +864,7 @@ export function renderBattlefieldHud({
               <div class="hud-mod-val-row">
                 <span class="hud-mod-val">$${dropCost}</span>
               </div>
-            </button>
+            </button>`}
           </div>
         </div>
       `);

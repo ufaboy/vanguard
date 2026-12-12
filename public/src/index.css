@@ -7542,13 +7542,22 @@ body.scrollable-page {
   overflow-wrap: anywhere;
 }
 
-/* Compact, centered layout for standalone guide & info pages */
-body.scrollable-page .menu-page > .menu-content:not(.command-home-content) {
+/* Compact, centered layout for standalone guide & info pages. One :not() list keeps the
+   specificity low enough for the campaign override further down. */
+body.scrollable-page .menu-page > .menu-content:not(.command-home-content, .mode-page) {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
   padding: 32px 28px 52px;
   box-sizing: border-box;
+}
+
+/* Mode pages (Survival, Contracts, Workshop) use the full width. Only text blocks inside
+   them keep a reading width. */
+.menu-content.mode-page,
+.mode-page .sv-hero-body,
+.mode-page .sv-sections {
+  max-width: none;
 }
 
 body.scrollable-page .menu-content:not(.command-home-content) .menu-lead {
@@ -8794,7 +8803,7 @@ body[data-page="changelog"] .menu-page > .menu-content {
 
 .difficulty-picker-summary {
   margin: 7px 0 0;
-  font-size: 0.78rem;
+  font-size: 1.25rem;
   line-height: 1.35;
   color: #94a3b8;
 }
