@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-locale="auto">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>BATTLE TANK</title>
+    <link rel="stylesheet" href="/workshop/workshop.css">
+    <script type="module" src="/workshop/workshop.js"></script>
+  </head>
+  <body>
+    <header>
+      <a id="home" href="/"></a>
+      <strong>BATTLE <span>TANK</span></strong>
+    </header>
+    <main>
+      <div class="heading">
+        <h1></h1>
+        <input type="file" id="file" accept=".btmap,.json,application/json" hidden>
+        <button id="import"></button>
+        <a class="button primary" id="create" href="/editor/"></a>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <div class="layout">
+        <section class="library">
+          <h2><span id="label"></span><output id="count">0</output></h2>
+          <nav id="list"></nav>
+          <p id="empty" hidden></p>
+        </section>
+        <section class="detail">
+          <div class="chart">
+            <canvas width="640" height="640"></canvas>
+          </div>
+          <div class="info">
+            <small id="kind"></small>
+            <h2 id="name"></h2>
+            <p id="description"></p>
+            <div id="actions" hidden>
+              <a id="play" class="button primary"></a>
+              <a id="edit" class="button"></a>
+              <button id="share"></button>
+              <button id="delete"></button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

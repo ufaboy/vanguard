@@ -22,9 +22,9 @@ import { fileURLToPath } from 'node:url';
 import { TileType } from '../public/src/game/terrains/surfaces.js';
 import { canPlaceOnSurface } from '../public/src/game/terrains/layers.js';
 import { unpackTerrain } from '../public/src/game/terrains/terrain-format.js';
-import { computeBridgeLayout } from '../editor/src/bridge-layout.js';
-import { computeBuildingLayout } from '../editor/src/building-layout.js';
-import { packTerrain, formatMapJson } from '../editor/src/terrain-pack.js';
+import { computeBridgeLayout } from '../public/editor/src/bridge-layout.js';
+import { computeBuildingLayout } from '../public/editor/src/building-layout.js';
+import { packTerrain, formatMapJson } from '../public/editor/src/terrain-pack.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAP_DIRS = [

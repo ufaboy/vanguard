@@ -1,13 +1,12 @@
-/** Map JSON loading, parsing, serialization, and File System Access / download saving. */
-import { TileType } from '/public/src/game/terrains/surfaces.js';
-import { unpackTerrain } from '/public/src/game/terrains/terrain-format.js';
+/** Map JSON loading, parsing, serialization, and development server and download saving. */
+import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { computeBridgeLayout } from './bridge-layout.js';
 import { computeBuildingLayout } from './building-layout.js';
 import { packTerrain, formatMapJson } from './terrain-pack.js';
 import { GRID_SIZE } from './catalog.js';
 
 const MAP_COLLECTIONS = [
-  { label: 'Campaign', indexUrl: '/public/maps/campaign/index.json' },
+  { label: 'Campaign', indexUrl: '/maps/campaign/index.json' },
   {
     label: 'Survival',
     staticFiles: [
@@ -19,6 +18,11 @@ const MAP_COLLECTIONS = [
     staticFiles: [
       'maps/contracts/blackout-protocol.json',
       'maps/contracts/last-cargo.json',
+      'maps/contracts/vltava-rail-escort.json',
+      'maps/contracts/brandenburg-gate.json',
+      'maps/contracts/versailles.json',
+      'maps/contracts/brussels.json',
+      'maps/contracts/remagen-bridgehead.json',
     ],
   },
 ];
@@ -36,7 +40,7 @@ export async function fetchMapCatalog() {
       }
       const items = relPaths.map((relPath) => {
         const clean = relPath.replace(/^\.\//, '');
-        const url = `/public/${clean}`;
+        const url = `/${clean}`;
         const fileName = clean.split('/').pop();
         return { label: fileName.replace(/\.json$/, ''), url, fileName };
       });
@@ -48,28 +52,7 @@ export async function fetchMapCatalog() {
   return groups;
 }
 
-export function createBlankMap() {
-  return {
-    id: 999,
-    mapId: 'custom-map',
-    code: 'CUSTOM // 40×40',
-    name: 'Untitled Sector',
-    subtitle: 'Custom tactical sector.',
-    gameMode: 'extermination',
-    gridSize: GRID_SIZE,
-    tileSize: 2,
-    baseCell: { row: 39, col: 19 },
-    playerSpawnCell: { row: 35, col: 19 },
-    environment: {
-      theme: 'urban',
-      tint: '#d6e7a0',
-      fogColor: '#18212a',
-      groundColor: '#687478',
-    },
-    defaultSurface: 'asphalt',
-    terrain: {},
-  };
-}
+export { createBlankMap } from './portable.js';
 
 export function parseMapState(rawJson) {
   const size = rawJson.gridSize || GRID_SIZE;
@@ -221,127 +204,16 @@ export function serializeMapState(state) {
   return formatMapJson(out);
 }
 
-let cachedMapsDirHandle = null;
-
-async function resolveDirForMap(rootDir, relPath, fileName) {
-  const parts = String(relPath || '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .filter(Boolean);
-  // Find folder like campaign / contracts / survival just before fileName
-  const idx = parts.lastIndexOf(fileName);
-  const subdir = idx > 0 ? parts[idx - 1] : null;
-  if (subdir && rootDir.name !== subdir && ['campaign', 'contracts', 'survival'].includes(subdir)) {
-    try {
-      return await rootDir.getDirectoryHandle(subdir, { create: false });
-    } catch {
-      return rootDir;
-    }
-  }
-  return rootDir;
-}
-
-export async function saveJsonWithPicker(
-  jsonText,
-  suggestedName,
-  existingHandle = null,
-  relPath = null
-) {
-  if (!jsonText || jsonText.length < 2) {
-    throw new Error('Serialized map JSON is empty');
-  }
-
-  // Try local producer server endpoint first (direct disk write into public/maps/)
-  try {
-    const resp = await fetch('/api/save-map', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ relPath, fileName: suggestedName, jsonText }),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data?.ok) {
-        return { handle: null, method: 'server', savedPath: data.path };
-      }
-    }
-  } catch {
-    // Not running on producer-server.mjs; fall back to browser FS / download
-  }
-
-  if (!window.showSaveFilePicker && !window.showDirectoryPicker) {
-    downloadJson(jsonText, suggestedName);
-    return { handle: null, method: 'download' };
-  }
-
-  const writeToHandle = async (targetHandle) => {
-    const writable = await targetHandle.createWritable();
-    try {
-      await writable.write(jsonText);
-      await writable.close();
-    } catch (err) {
-      await writable.abort?.().catch(() => {});
-      throw err;
-    }
-  };
-
-  const ensureWritePerm = async (h) => {
-    if (!h?.queryPermission) return true;
-    let perm = await h.queryPermission({ mode: 'readwrite' });
-    if (perm !== 'granted' && h.requestPermission) {
-      perm = await h.requestPermission({ mode: 'readwrite' });
-    }
-    return perm === 'granted';
-  };
-
-  let handle = existingHandle;
-  if (handle && (await ensureWritePerm(handle))) {
-    try {
-      await writeToHandle(handle);
-      return { handle, method: 'fs' };
-    } catch (err) {
-      if (err?.name !== 'InvalidStateError' && err?.name !== 'NotFoundError') {
-        console.error('Direct FS save failed:', err);
-        downloadJson(jsonText, suggestedName);
-        return { handle: null, method: 'download', fallbackError: err?.message || String(err) };
-      }
-      handle = null;
-    }
-  }
-
-  if (window.showDirectoryPicker) {
-    if (!cachedMapsDirHandle || !(await ensureWritePerm(cachedMapsDirHandle))) {
-      cachedMapsDirHandle = await window.showDirectoryPicker({
-        id: 'vanguard-maps',
-        mode: 'readwrite',
-      });
-    }
-    try {
-      const targetDir = await resolveDirForMap(cachedMapsDirHandle, relPath, suggestedName);
-      handle = await targetDir.getFileHandle(suggestedName, { create: true });
-      await writeToHandle(handle);
-      return { handle, method: 'fs' };
-    } catch (err) {
-      if (err?.name === 'AbortError') throw err;
-      console.error('Direct FS save failed:', err);
-      downloadJson(jsonText, suggestedName);
-      return { handle: null, method: 'download', fallbackError: err?.message || String(err) };
-    }
-  }
-
-  handle = await window.showSaveFilePicker({
-    id: 'vanguard-maps',
-    suggestedName,
-    types: [{ description: 'JSON Map File', accept: { 'application/json': ['.json'] } }],
+// Only the producer server injects a write endpoint into the editor document.
+export async function saveProjectMap(jsonText, fileName, relPath) {
+  const endpoint = document.body.dataset.saveUrl;
+  if (!endpoint) throw new Error('Missing development server');
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ relPath, fileName, jsonText }),
   });
-
-  try {
-    await writeToHandle(handle);
-    return { handle, method: 'fs' };
-  } catch (err) {
-    console.error('Direct FS save failed:', err);
-    downloadJson(jsonText, suggestedName);
-    return { handle: null, method: 'download', fallbackError: err?.message || String(err) };
-  }
+  if (!response.ok || !(await response.json()).ok) throw new Error('HTTP ' + response.status);
 }
 
 export function downloadJson(jsonText, fileName) {

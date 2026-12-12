@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-locale="auto">
+  <head>
+    <base href="/">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BATTLE TANK</title>
+    <link rel="stylesheet" href="/editor/editor.css">
+    <script type="importmap">
+      {"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}
+    </script>
+  </head>
+  <body id="app">
+    <header id="toolbar">
+      <button id="back"></button>
+      <button id="restart">↻</button>
+      <strong id="name"></strong>
+      <output id="status">…</output>
+    </header>
+    <main id="battle" style="position:relative;flex:1;min-height:0;overflow:hidden"></main>
+    <script type="module" src="/editor/src/play.js"></script>
+  </body>
+</html>
