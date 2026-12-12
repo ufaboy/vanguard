@@ -476,7 +476,7 @@ export class ContractDirector {
       return true;
     }
     e.fx.armorHit(p.x, 0.7, p.z, { scale: 0.8 });
-    sound.playSteelHit({ x: p.x, z: p.z });
+    sound.playObjectHit({ x: p.x, z: p.z });
     if (addCableStrain(e.contractState, p.damage || 0, e.contractElapsed || 0, e.playerMaxHp)) {
       this.snapCable(t('TOW CABLE SNAPPED UNDER FIRE'));
     }
@@ -488,7 +488,7 @@ export class ContractDirector {
     const e = this.engine;
     const dropped = releaseTowedContainer(e.contractState);
     if (!dropped) return;
-    sound.playSteelHit({ x: dropped.x, z: dropped.z });
+    sound.playObjectHit({ x: dropped.x, z: dropped.z });
     e.spawnSparks(dropped.x, 0.8, dropped.z, 0xfbbf24, 18);
     e.screenShake = Math.max(e.screenShake, 0.5);
     for (const enemy of e.enemies) {

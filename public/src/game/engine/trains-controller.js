@@ -777,7 +777,7 @@ export class TrainController {
           if (dmg <= 0 || train.faction === TRAIN_FACTIONS.ALLY) return;
           engine.damagePlayer(dmg, { zone: 'hull', aspect: 'side' }, 'TRAIN_RAM');
           engine.fx?.armorHit?.(engine.playerX, 0.85, engine.playerZ, { scale: 1.1, colorHex: 0xf97316 });
-          sound.playSteelHit?.({ x: unit.x, z: unit.z });
+          sound.playObjectHit?.({ x: unit.x, z: unit.z });
         });
       }
       for (const enemy of engine.enemies || []) {
@@ -798,7 +798,7 @@ export class TrainController {
             enemy.hp -= dmg;
           }
           engine.fx?.armorHit?.(enemy.x, 0.85, enemy.z, { scale: 1.0, colorHex: 0xf97316 });
-          sound.playSteelHit?.({ x: unit.x, z: unit.z });
+          sound.playObjectHit?.({ x: unit.x, z: unit.z });
         });
       }
     }
@@ -880,7 +880,7 @@ export class TrainController {
         if (Math.hypot(p.x - unit.x, p.z - unit.z) <= radius) {
           unit.apsCharges -= cost;
           engine.fx?.apsIntercept?.(p.x, p.flightY ?? 0.9, p.z, unit.x, unit.z);
-          sound.playSteelHit?.({ x: p.x, z: p.z });
+          sound.playObjectHit?.({ x: p.x, z: p.z });
           return true;
         }
       }
@@ -1025,7 +1025,7 @@ export class TrainController {
       : rawAmount;
     unit.hp = Math.max(0, unit.hp - effAmount);
     const engine = this.engine;
-    sound.playSteelHit?.({ x: hitX, z: hitZ });
+    sound.playObjectHit?.({ x: hitX, z: hitZ });
     engine.fx?.armorHit?.(hitX, 0.85, hitZ, { scale: 1.0, colorHex: 0xf97316 });
 
     if (train.isArmored) {

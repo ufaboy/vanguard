@@ -808,7 +808,7 @@ export class EnemyCombatController {
         if (cell.type !== TileType.BOXES) continue;
         const pos = engine.gridToWorld(cell.row, cell.col);
         engine.destroyTileCell(cell);
-        sound.playBrickHit({ x: pos.x, z: pos.z });
+        sound.playObjectHit({ x: pos.x, z: pos.z });
         crushed = true;
       }
     }
@@ -867,7 +867,7 @@ export class EnemyCombatController {
       }
     }
     if (crushed) {
-      sound.playSteelHit({ x, z });
+      sound.playObjectHit({ x, z });
       engine.screenShake = Math.max(engine.screenShake || 0, 0.16);
     }
     return crushed;
@@ -878,7 +878,7 @@ export class EnemyCombatController {
     if (!enemy) return;
     if (enemy.hp <= DURABILITY.ZERO_HP && !engine.enemies.includes(enemy)) return;
     if (enemy.isBoss && enemy.phaseShieldTimer > 0) {
-      sound.playSteelHit({ x: enemy.x, z: enemy.z });
+      sound.playObjectHit({ x: enemy.x, z: enemy.z });
       engine.spawnSparks?.(enemy.x, 1.0, enemy.z, 0x38bdf8, 8);
       return;
     }

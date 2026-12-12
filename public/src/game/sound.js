@@ -15,7 +15,8 @@ const AUDIO_ASSETS = {
   howitzer: 'audio/howitzer_heavy_shot.ogg',
   armor_hit: 'audio/shell_impact_explosion.ogg',
   dry_fire: 'audio/cannon_impact.ogg',
-  brick_hit: 'audio/tank_masonry_projectile_impact.ogg',
+  brick_hit: 'audio/brick_wall_impact.ogg',
+  object_hit: 'audio/object_impact.ogg',
   aps_intercept: 'audio/tank_aps_countermunition_fire.ogg',
   explosion_std: 'audio/distant_explosion.ogg',
   explosion_large: 'audio/loud_explosion.ogg',
@@ -352,10 +353,11 @@ export class SoundManager {
     this.playBuffer('armor_hit', { volume: 0.45, pitchVariation: 0.06, pos });
   }
 
-  playSteelHit(pos = null) {
-    if (this.shouldThrottle('steel_hit', 0.035)) return;
-    const key = this.buffers?.steel_hit ? 'steel_hit' : 'armor_hit';
-    this.playBuffer(key, { volume: 0.35, pitchVariation: 0.08, pos });
+  // Default shell impact for vehicles' armour ricochets and objects without a dedicated sound
+  playObjectHit(pos = null) {
+    if (this.shouldThrottle('object_hit', 0.035)) return;
+    const key = this.buffers?.object_hit ? 'object_hit' : 'armor_hit';
+    this.playBuffer(key, { volume: 0.45, pitchVariation: 0.1, pos });
   }
 
   playApsIntercept(pos = null) {
@@ -364,6 +366,7 @@ export class SoundManager {
     this.playBuffer(key, { volume: 0.58, pitchVariation: 0.05, pos });
   }
 
+  // Shell impact on masonry: brick walls, concrete, houses, landmarks and structures
   playBrickHit(pos = null) {
     if (this.shouldThrottle('brick_hit', 0.05)) return;
     const key = this.buffers?.brick_hit ? 'brick_hit' : 'armor_hit';
