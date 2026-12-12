@@ -20,6 +20,12 @@
 
 - Dynamic calculation of **Total Mass**, **Engine Power-to-Weight Ratio**, **Move Speed**, **Armor Reduction (%)**, **Armor Penetration (%)**, and **Effective Damage**:
   $$\text{EffectiveArmor} = \text{Armor} \times \left(1 - \frac{\text{Penetration}}{100}\right), \quad \text{FinalDamage} = \text{Damage} \times \left(1 - \frac{\text{EffectiveArmor}}{100}\right)$$
+- **Stat assembly** (`computeTankStats(loadout, base)` is the only place final stats are computed):
+  1. **HP** = `base.hp` + `hpBonus` of every component and module.
+  2. **Mass** = `base.mass` + component masses + module masses; **speed** follows only total mass and engine power (no chassis / frame speed multipliers).
+  3. **Armour always works per side**: `base.armor[side]` + armour component (`armorByAspect` or uniform `reductionPct`) + module `armorBonusByAspect`, capped at `DURABILITY.MAX_ARMOR`. Shell hits and blast splash use the hit side; `stats.armor` is the weakest side.
+  4. **Damage, penetration, and reload** come from the cannon alone.
+  5. **Sight and radio** come from the base; modules may add `sightBonus` / `radioBonus`.
 - Player Tier-1 durability comes from the player base hull (`tankBase` in `public/src/game/vehicles/tanks.js`); Tier-1 components add no `hpBonus`.
 - Low-HP penalty: below the low-HP threshold (`DURABILITY` in `constants.js`), movement speed is reduced and the hull emits damage sparks.
 

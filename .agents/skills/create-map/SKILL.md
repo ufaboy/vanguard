@@ -5,7 +5,7 @@ description: Create a new BATTLE TANK (Vanguard) battlefield map JSON from a the
 
 # Create Map
 
-Turn a theme into one complete, playable 40×40 map JSON that reads as a real place from the game camera. The output is **only the map file**: do not register it in a campaign / survival / contract index, add i18n entries, or wire it into progression. (Integration notes for later live in `docs/map-integration.md` when that file exists locally.)
+Turn a theme into one complete, playable 40×40 map JSON that reads as a real place from the game camera. The output is **only the map file**: do not register it in a campaign / survival / contract index, add i18n entries, or wire it into progression. (Integration notes for later live in `docs/map-integration.md`.)
 
 Follow the repository's AGENTS.md. Treat current code as the runtime contract; documentation and old maps may be stale.
 
