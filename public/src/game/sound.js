@@ -14,7 +14,6 @@ const AUDIO_ASSETS = {
   cannon_heavy: 'audio/heavy_tank_shot.ogg',
   howitzer: 'audio/howitzer_heavy_shot.ogg',
   armor_hit: 'audio/shell_impact_explosion.ogg',
-  dry_fire: 'audio/cannon_impact.ogg',
   brick_hit: 'audio/brick_wall_impact.ogg',
   object_hit: 'audio/object_impact.ogg',
   aps_intercept: 'audio/aps_intercept_burst.ogg',
@@ -299,10 +298,36 @@ export class SoundManager {
     source.start(ctx.currentTime);
   }
 
+  /** Synthesizes the dry mechanical click of an empty breech (out of ammo). */
   playDryFire() {
     if (this.shouldThrottle('dry_fire', 0.15)) return;
-    const key = this.buffers?.dry_fire ? 'dry_fire' : 'armor_hit';
-    this.playBuffer(key, { volume: 0.35, pitchVariation: 0.15 });
+    const ctx = this.ensureContext();
+    if (!ctx || typeof ctx.createBuffer !== 'function') return;
+    try {
+      const t = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.06);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      // Two short metallic ticks: the trigger, then the striker hitting nothing
+      for (let i = 0; i < len; i++) {
+        const tt = i / ctx.sampleRate;
+        const tick1 = Math.exp(-tt / 0.003);
+        const tick2 = tt > 0.028 ? 0.7 * Math.exp(-(tt - 0.028) / 0.004) : 0;
+        data[i] = (Math.random() * 2 - 1) * (tick1 + tick2);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.setValueAtTime(2600 * (0.92 + Math.random() * 0.16), t);
+      band.Q.setValueAtTime(3, t);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.9, t);
+      src.connect(band);
+      band.connect(gain);
+      gain.connect(this.compressor || ctx.destination);
+      src.start(t);
+    } catch {}
   }
 
   playCannonShot(isHeavy = false, caliber = 1, pos = null) {
