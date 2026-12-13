@@ -6,7 +6,7 @@
  * - id: anchor slug ("v4.36.2")
  * - version: SemVer string or null
  * - label: short badge shown in the timeline rail ("v4.36.2")
- * - series: major series bucket ("5" | "4" | "3" | "2" | "1")
+ * - series: major series bucket ("6" | "5" | "4" | "3" | "2" | "1")
  * - kind: "major" | "feature" | "patch"
  * - date: ISO YYYY-MM-DD release date or null
  * - tag: uppercase area label
@@ -14,6 +14,22 @@
  * - paragraphs: array of HTML paragraph strings (supports <code>, <em>, <a>)
  */
 export const CHANGELOG_ENTRIES = [
+  {
+    "id": "v6.0.0",
+    "version": "6.0.0",
+    "label": "v6.0.0",
+    "series": "6",
+    "kind": "major",
+    "date": "2026-12-13",
+    "tag": "CONTRACTS",
+    "title": "Four New Contracts, Ships and a Redesigned Contracts Page",
+    "paragraphs": [
+      "Four new contracts, each on its own map: <em>The Italian Job</em> (lure the Mammoth into cracking a bank vault, then tow the gold to the quay), <em>Dead Man’s Train</em> (escort a brakeless train and throw the rail switches), <em>The Flood</em> (tow assets to the dike while the water rises and keep the pumps and sluices running) and <em>Black Box</em> (track a crashed recorder by its signal before the enemy carrier escapes with it). <em>Last Cargo</em> and <em>Vltava Rail Escort</em> stay; five unused contract maps were retired.",
+      "The Contracts page is now a tactical workspace with each operation's briefing, objective and progress.",
+      "Barges and corvettes are now real 3D vessels. The map editor places them on water, and contract cargo is loaded onto a barge.",
+      "Every mode now runs on a new scenario system that keeps each mode's rules out of the game engine. The last enemy now explodes in the victory shot instead of staying on the field, and the contract hostile counter includes bosses and the enemy carrier. The editor palette has Gravel again."
+    ]
+  },
   {
     "id": "v5.9.2",
     "version": "5.9.2",
