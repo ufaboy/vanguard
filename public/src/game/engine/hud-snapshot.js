@@ -200,7 +200,8 @@ export function buildHudSnapshot(engine) {
     baseHp: Math.ceil(engine.baseHp ?? (engine.baseAlive ? 1 : 0)),
     baseMaxHp: engine.baseMaxHp || 1,
     baseAutoRepairRate: 0,
-    gameMode: engine.activeMapRules?.gameMode || sector.gameMode || 'extermination',
+    // Contracts may use another map mode for encounters, such as extermination.
+    gameMode: engine.profileMode === 'contract' ? 'contract' : engine.activeMapRules?.gameMode || sector.gameMode || 'extermination',
     difficulty: engine.activeMissionDifficulty || engine.difficulty || 'normal',
     mapModeName: engine.activeMapRules?.name || N_('Total Extermination'),
     mapObjectiveLabel:

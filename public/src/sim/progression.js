@@ -88,7 +88,6 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
     medal,
     autoCollectedCount: 0,
     lostCount: 0,
-    settledByProgression: true,
     // Contract results screen, share card, achievements and medals read these fields.
     ...(missionRun.isContract ? {
       isContract: true,

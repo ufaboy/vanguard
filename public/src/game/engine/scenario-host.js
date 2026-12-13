@@ -9,20 +9,11 @@
  * objects it creates live in the engine's entity and map groups, which the sector load clears.
  */
 import * as THREE from 'three';
-import { N_, t } from '../../i18n/index.js';
+import { t } from '../../i18n/index.js';
 import { payObjective } from '../../sim/progression.js';
-import {
-  addContractCargo,
-  addContractGroup,
-  createRuntimeContractState,
-  destroyContainer,
-  GROUP_ASSIGNMENTS,
-  isOnDeliveryPad,
-  queueContractGroup,
-  revealNearestReal,
-  setContractPad,
-} from '../../sim/contract.js';
-import { hasJammerModule, isPointWithinJammerRadius, JAMMER_ECM } from '../../sim/jammer.js';
+import { isPointWithinJammerRadius, JAMMER_ECM } from '../../sim/jammer.js';
+import { EnemyHandle, MarkerHandle, TrainHandle, ZoneHandle } from './scenario-handles.js';
+import { ScenarioContracts } from './scenario-contracts.js';
 import { SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { isTilePassable, setCellSurface } from '../terrains/layers.js';
@@ -31,15 +22,8 @@ import { buildContractTrack } from './rail-routes.js';
 
 /** Missile blasts within this distance (world units) of an indestructible zone hit it. */
 const ZONE_BLAST_RADIUS = 2.5;
-/** [F] reaches a control within this distance (world units). */
-const CONTROL_REACH = 3.4;
-const CONTROL_COLORS = { idle: 0x37ffad, active: 0x26bcff, danger: 0xff3030 };
 const SURFACE_KINDS = { swamp: TileType.SWAMP, deep_water: TileType.DEEP_WATER };
-const MARKED_ENEMY_KINDS = new Set(['harbor-master', 'carrier']);
 const TREAD_PRINTS = 160;
-
-// First key wins: later EnemyClass entries are aliases (MINE_LAYER = SAPPER, HEAVY = ARMOR, …).
-const ENEMY_TYPE_BY_CLASS = new Map(Object.entries(EnemyClass).reverse().map(([key, value]) => [value, key]));
 const SURFACE_NAMES = new Map(Object.entries(TileType).map(([key, value]) => [value, key.toLowerCase()]));
 
 const SOUNDS = {
@@ -53,180 +37,12 @@ const SOUNDS = {
   'train-horn': (at) => sound.playTrainHorn(at || {}),
 };
 
-/** Scenario-facing view of one enemy. Reads are live; the engine object stays private. */
-class EnemyHandle {
-  #host;
-  #enemy;
-
-  constructor(host, enemy) {
-    this.#host = host;
-    this.#enemy = enemy;
-  }
-
-  get alive() { return this.#enemy.hp > 0 && this.#host.engine.enemies.includes(this.#enemy); }
-  get x() { return this.#enemy.x; }
-  get z() { return this.#enemy.z; }
-  get hp() { return this.#enemy.hp; }
-  get maxHp() { return this.#enemy.maxHp; }
-  get boss() { return Boolean(this.#enemy.isBoss); }
-  get enraged() { return Boolean(this.#enemy.mammothEnraged); }
-  get type() { return ENEMY_TYPE_BY_CLASS.get(this.#enemy.enemyClass) ?? null; }
-  get jammer() { return hasJammerModule(this.#enemy); }
-
-  /** Sends the enemy to a cell or control; `null` hands it back to its default AI. */
-  setGoal(target) {
-    const e = this.#enemy;
-    if (!target) {
-      e.contractGoal = null;
-      return;
-    }
-    // Keep the goal object while it is unchanged: the AI replans when the object changes.
-    if (e.contractGoal?.row === target.row && e.contractGoal?.col === target.col) return;
-    e.contractGoal = { row: target.row, col: target.col };
-  }
-
-  setArmed(armed) {
-    this.#enemy.armed = Boolean(armed);
-  }
-
-  /** Attaches a role marker model (once). */
-  mark(kind) {
-    if (!MARKED_ENEMY_KINDS.has(kind)) throw new TypeError(`enemy.mark(): unknown marker "${kind}"`);
-    const e = this.#enemy;
-    if (e.scenarioMarker) return;
-    e.scenarioMarker = this.#host.engine.modelFactory.createHarborMasterMarker();
-    e.rig?.root?.add(e.scenarioMarker);
-  }
-
-  /** Leaves tread marks on the ground while it drives. */
-  leaveTracks(on) {
-    if (on) this.#host.trackedEnemies.add(this.#enemy);
-    else this.#host.trackedEnemies.delete(this.#enemy);
-  }
-}
-
-class ZoneHandle {
-  #host;
-  #zone;
-
-  constructor(host, zone) {
-    this.#host = host;
-    this.#zone = zone;
-  }
-
-  get id() { return this.#zone.id; }
-  get size() { return this.#zone.cells.length; }
-
-  /** Cracked visuals on every cell: `fraction` of damage taken, 0 (intact) to 1. */
-  showDamage(fraction) {
-    if (this.#zone.removed) return;
-    const { engine } = this.#host;
-    const f = Math.min(1, Math.max(0, fraction));
-    for (const cell of this.#zone.cells) {
-      if (!cell.mesh) continue;
-      engine.modelFactory.updateConcreteBlockDamage(cell.mesh, cell.maxHp * (1 - f), cell.maxHp);
-      engine.tileBatcher.markDirty(cell.mesh);
-    }
-  }
-
-  /** Untags the cells and destroys them (also an indestructible zone). */
-  destroy() {
-    if (this.#zone.removed) return;
-    this.#host.untagZone(this.#zone);
-    for (const cell of this.#zone.cells) this.#host.engine.destroyTileCell(cell);
-  }
-}
-
-/** An interaction point: pump, sluice, rail switch. */
-class ControlHandle {
-  #control;
-
-  constructor(control) {
-    this.#control = control;
-  }
-
-  get x() { return this.#control.x; }
-  get z() { return this.#control.z; }
-  get row() { return this.#control.row; }
-  get col() { return this.#control.col; }
-  get label() { return this.#control.label; }
-
-  /** Lamp colour by state, and an optional heading (radians) for switch arrows. */
-  setLook({ state = 'idle', heading = null } = {}) {
-    const color = CONTROL_COLORS[state];
-    if (color === undefined) throw new TypeError(`control.setLook(): unknown state "${state}"`);
-    const control = this.#control;
-    control.mark.danger = state === 'danger';
-    control.lamp.material.color.setHex(color);
-    if (heading !== null) control.lamp.rotation.y = heading;
-  }
-}
-
-class MarkerHandle {
-  #mesh;
-
-  constructor(mesh) {
-    this.#mesh = mesh;
-  }
-
-  moveTo(point, height = 0) {
-    this.#mesh.position.set(point.x, height, point.z);
-  }
-
-  show(visible) {
-    this.#mesh.visible = Boolean(visible);
-  }
-}
-
-/** The contract train (first train of the map), on the switchable track of `rail.track()`. */
-class TrainHandle {
-  #host;
-  #train;
-
-  constructor(host, train) {
-    this.#host = host;
-    this.#train = train;
-  }
-
-  get #loco() { return this.#train.units[0]; }
-  get alive() { return Boolean(this.#train.locomotiveAlive); }
-  get x() { return this.#loco.x; }
-  get z() { return this.#loco.z; }
-  get hp() { return this.#loco.hp; }
-  get maxHp() { return this.#loco.maxHp; }
-  get headDist() { return this.#train.headDist; }
-  get length() { return this.#train.totalTrainLength; }
-  get trackLength() { return this.#train.track.totalLength; }
-  get junctions() { return this.#train.track.junctions; }
-  get speed() { return this.#train.speed; }
-
-  /** Rebuilds the track ahead: `choices[i]` true takes branch i at junction i. */
-  setRoute(choices) {
-    this.#train.track = buildContractTrack(this.#host.railLayout, choices.map(Boolean));
-  }
-
-  setSpeed(speed) {
-    this.#train.speed = Math.max(0, Number(speed) || 0);
-  }
-
-  heal(amount) {
-    const loco = this.#loco;
-    loco.hp = Math.min(loco.maxHp, loco.hp + Math.max(0, amount));
-  }
-
-  /** Sheltered (in a tunnel): enemies neither target nor hit the train. */
-  setSheltered(sheltered) {
-    this.#train.inTunnel = Boolean(sheltered);
-  }
-}
-
 export class ScenarioHost {
   constructor(engine) {
     this.engine = engine;
     this.handles = new WeakMap();
     this.pose = this.createPose();
-    this.cargoView = { delivered: 0, total: 0, towing: false };
-    this.containerView = { id: '', code: '', x: 0, z: 0, status: '' };
+    this.contracts = new ScenarioContracts(this);
     this.reset();
   }
 
@@ -234,8 +50,7 @@ export class ScenarioHost {
   reset() {
     this.zones = [];
     this.cellZones = new Map();
-    this.telemetry = { lines: [], marks: [], action: null, bearing: null, cargoRows: true };
-    this.controls = [];
+    this.contracts.reset();
     this.trackedEnemies = new Set();
     this.treadPrints = new WeakMap();
     this.treads = null;
@@ -581,230 +396,6 @@ export class ScenarioHost {
     return this.treads;
   }
 
-  // ---- Contract state: enemy groups, pad, cargo, controls ----
-
-  /** The attempt's contract state, created on first use with the map's gates. */
-  contract() {
-    const engine = this.engine;
-    if (engine.contractState) return engine.contractState;
-    const sector = SECTORS[engine.currentSectorIndex];
-    const gates = (sector.entrances || []).map((entrance, idx) => ({
-      id: entrance.id || `gate-${idx}`,
-      row: entrance.row ?? 0,
-      col: entrance.col,
-      label: entrance.label || 'NORTH GATE',
-    }));
-    engine.contractState = createRuntimeContractState({
-      id: engine.activeScenario.id,
-      name: engine.activeScenario.title,
-      gates,
-      difficulty: engine.activeMissionDifficulty,
-    });
-    return engine.contractState;
-  }
-
-  setupGroups({ intercepts } = {}) {
-    if (!Array.isArray(intercepts) || !intercepts.length) throw new TypeError('groups.setup(): intercepts needs at least one cell');
-    for (const c of intercepts) this.gridCell(c, 'groups.setup()');
-    this.contract().intercepts = Object.freeze(intercepts.map((c) => Object.freeze({ row: c.row, col: c.col })));
-  }
-
-  defineGroup(id, { units, label, assignment = 'bridge_intercept' }) {
-    if (!Array.isArray(units) || !units.length) throw new TypeError(`groups.define(${id}): units must be a non-empty array`);
-    for (const key of units) {
-      if (!(key in EnemyClass)) throw new TypeError(`groups.define(${id}): unknown enemy type "${key}"`);
-    }
-    if (!GROUP_ASSIGNMENTS.includes(assignment)) throw new TypeError(`groups.define(${id}): unknown assignment "${assignment}"`);
-    addContractGroup(this.contract(), id, units, label, assignment);
-  }
-
-  queueGroup(id, { near = null, repeatable = false } = {}) {
-    const state = this.contract();
-    const def = state.groupsCatalog[id];
-    if (!def) throw new Error(`groups.queue(): unknown group "${id}"`);
-    if (!state.intercepts.length && (def.assignment === 'bridge_intercept' || def.assignment === 'tow_hunt')) {
-      throw new Error(`groups.queue(${id}): call groups.setup({ intercepts }) first`);
-    }
-    if (def.assignment === 'yard_patrol' && !state.containers.length) {
-      throw new Error(`groups.queue(${id}): 'yard_patrol' needs cargo.start() first`);
-    }
-    return queueContractGroup(state, id, near ? { x: near.x, z: near.z } : null, { repeatable: Boolean(repeatable) });
-  }
-
-  setLiveCap(n) {
-    this.contract().scheduler.maxLiveEnemies = Math.max(0, Math.floor(n));
-  }
-
-  setPad(rect, { visible = true } = {}) {
-    const engine = this.engine;
-    const state = this.contract();
-    if (state.deliveryPad) throw new Error('pad.set(): the pad is already set');
-    setContractPad(state, rect, (r, c) => engine.gridToWorld(r, c));
-    state.padVisible = Boolean(visible);
-    if (state.padVisible) {
-      engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(state.deliveryPad);
-      engine.mapGroup.add(engine.contractPadMesh);
-    }
-  }
-
-  playerOnPad() {
-    const engine = this.engine;
-    return isOnDeliveryPad(engine.contractState, engine.playerX, engine.playerZ);
-  }
-
-  startCargo({ containers, barge = null, hidden = false, extractAfter, decoys = null }) {
-    const engine = this.engine;
-    const state = this.contract();
-    if (state.containers.length) throw new Error('cargo.start(): cargo already started');
-    if (!state.deliveryPad) throw new Error('cargo.start(): call pad.set() first');
-    addContractCargo(state, containers, {
-      real: decoys ? decoys.real : null,
-      gridToWorld: (r, c) => engine.gridToWorld(r, c),
-    });
-    state.cargoHidden = Boolean(hidden);
-    state.extractAfter = Number.isInteger(extractAfter) ? extractAfter : decoys ? Infinity : containers.length;
-    engine.cargoServices.buildCargoScene(barge);
-    if (engine.activeMissionRun) engine.activeMissionRun.cargoTotal = state.requiredDeliveries;
-  }
-
-  requireCargo(call) {
-    const state = this.engine.contractState;
-    if (!state?.containers.length) throw new Error(`${call}: call cargo.start() first`);
-    return state;
-  }
-
-  revealCargo() {
-    this.requireCargo('cargo.reveal()').cargoHidden = false;
-  }
-
-  strainCargo(amount) {
-    this.requireCargo('cargo.strain()');
-    this.engine.cargoServices.onPlayerDamaged(amount);
-  }
-
-  cargoStatus() {
-    const state = this.requireCargo('cargo.status()');
-    const view = this.cargoView;
-    view.delivered = state.deliveredCount;
-    view.total = state.requiredDeliveries;
-    view.towing = Boolean(state.towedId);
-    return view;
-  }
-
-  eachCargo(fn) {
-    const view = this.containerView;
-    for (const c of this.requireCargo('cargo.each()').containers) {
-      view.id = c.id;
-      view.code = c.code;
-      view.x = c.x;
-      view.z = c.z;
-      view.status = c.status;
-      fn(view);
-    }
-  }
-
-  destroyCargo(id) {
-    return destroyContainer(this.requireCargo('cargo.destroy()'), String(id));
-  }
-
-  revealRealCargo() {
-    return revealNearestReal(this.requireCargo('cargo.revealReal()'))?.code ?? null;
-  }
-
-  canExtract(state) {
-    return state.containers.length > 0 && state.deliveredCount >= state.extractAfter;
-  }
-
-  addControl(cell, { label, model = 'beacon' } = {}) {
-    if (model !== 'beacon' && model !== 'switch') throw new TypeError(`controls.add(): unknown model "${model}"`);
-    this.gridCell(cell, 'controls.add()');
-    this.contract();
-    const pos = this.point(cell);
-    const geometry = model === 'switch'
-      ? new THREE.ConeGeometry(0.52, 1.5, 4).rotateX(Math.PI / 2)
-      : new THREE.OctahedronGeometry(0.65);
-    const lamp = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: CONTROL_COLORS.idle }));
-    lamp.position.set(pos.x, 1.8, pos.z);
-    this.engine.entityGroup.add(lamp);
-    const text = String(label ?? '');
-    const control = { row: cell.row, col: cell.col, x: pos.x, z: pos.z, label: text, lamp, mark: { x: pos.x, z: pos.z, label: text, danger: false } };
-    control.handle = new ControlHandle(control);
-    this.controls.push(control);
-    return control.handle;
-  }
-
-  /** [F] on a runtime attempt: extract, then a control in reach, then cargo, then the scenario. */
-  interact() {
-    const engine = this.engine;
-    const state = engine.contractState;
-    const director = engine.cargoServices;
-    const busy = state.towedId || state.hookingId;
-    if (!busy && this.canExtract(state) && isOnDeliveryPad(state, engine.playerX, engine.playerZ)) {
-      if (!director.isPlayerMoving()) {
-        this.emit('cargo:extract', { delivered: state.deliveredCount, total: state.requiredDeliveries });
-      }
-      return;
-    }
-    if (!busy) {
-      const control = this.controls.find((c) => Math.hypot(c.x - engine.playerX, c.z - engine.playerZ) <= CONTROL_REACH);
-      if (control) {
-        this.emit('control:use', { control: control.handle });
-        return;
-      }
-    }
-    if (state.containers.length) {
-      // Hidden cargo swallows the key: there is nothing to hook yet.
-      if (!state.cargoHidden) director.interactCargo();
-      return;
-    }
-    this.emit('player:interact', {});
-  }
-
-  /** Per-step contract panel: the scenario's telemetry plus controls, extraction line and prompt. */
-  composeTelemetry() {
-    const engine = this.engine;
-    const state = engine.contractState;
-    if (engine.status !== GameStatus.PLAYING) return;
-    const { lines, marks, action, bearing, cargoRows } = this.telemetry;
-    const extract = this.canExtract(state);
-    const ready = extract && isOnDeliveryPad(state, engine.playerX, engine.playerZ) && !engine.cargoServices.isPlayerMoving();
-    state.telemetry = {
-      kind: 'runtime',
-      lines: extract ? [...lines, [N_('Extract'), '✓']] : lines,
-      marks: this.controls.length ? [...marks, ...this.controls.map((c) => c.mark)] : marks,
-      bearing,
-      cargoRows,
-      action: state.towedId || state.hookingId ? null : ready ? N_('Extract') : action,
-    };
-  }
-
-  cargoHooked(container) {
-    this.emit('cargo:hooked', { id: container.id, code: container.code });
-  }
-
-  cargoTrap(container) {
-    this.emit('cargo:trap', { id: container.id, code: container.code });
-  }
-
-  cargoRevealed(revealed) {
-    this.emit('cargo:revealed', {
-      real: revealed.filter((c) => c.isReal).map((c) => c.code),
-      decoys: revealed.filter((c) => !c.isReal).map((c) => c.code),
-    });
-  }
-
-  cargoDelivered(container) {
-    const state = this.engine.contractState;
-    this.emit('cargo:delivered', {
-      id: container.id, code: container.code, x: container.x, z: container.z,
-      delivered: state.deliveredCount, total: state.requiredDeliveries,
-    });
-  }
-
-  cargoSnapped() {
-    this.emit('cargo:snapped', {});
-  }
-
   // ---- Rail ----
 
   get ships() { return this.engine.shipController; }
@@ -975,10 +566,6 @@ export class ScenarioHost {
       for (const [key, value] of Object.entries(params)) shown[key] = typeof value === 'string' ? t(value) : value;
     }
     this.engine.setStatusBanner(t(text, shown), seconds);
-  }
-
-  setTelemetry({ lines = [], marks = [], action = null, bearing = null, cargoRows = true } = {}) {
-    this.telemetry = { lines, marks, action, bearing, cargoRows: cargoRows !== false };
   }
 
   playSound(name, at = null) {

@@ -519,7 +519,7 @@ export class TankGameEngine {
     const keptScale = this.resolutionScale ?? 1;
     this.resetDynamicResolution();
     this.resolutionScale = keptScale;
-    this.profileSave.startSector(sectorIdx);
+    return this.startMission(sectorIdx);
   }
 
   /**
@@ -529,19 +529,17 @@ export class TankGameEngine {
    * first combat frame compiles the whole map synchronously (seconds on ANGLE / D3D).
    */
   async startSectorWarm(sectorIdx, { onStage } = {}) {
-    if (this.isSoftwareGl) {
-      onStage?.('sector');
-      this.startSector(sectorIdx);
-      onStage?.('ready');
-      return;
-    }
     this.isWarmingUp = true;
     try {
       onStage?.('sector');
-      this.startSector(sectorIdx);
-      onStage?.('shaders');
-      await this.prewarmScene();
+      if (!await this.startSector(sectorIdx)) return false;
+      if (!this.isSoftwareGl) {
+        onStage?.('shaders');
+        await this.prewarmScene();
+      }
+      if (this.isDisposed || this.status !== GameStatus.PLAYING) return false;
       onStage?.('ready');
+      return true;
     } finally {
       this.isWarmingUp = false;
       this.emitHudUpdate();
@@ -1114,7 +1112,7 @@ export class TankGameEngine {
   }
 
   loadSector(sectorIdx, startPlaying = true) {
-    this.sectorLoader.loadSector(sectorIdx, startPlaying);
+    return this.sectorLoader.loadSector(sectorIdx, startPlaying);
   }
 
   clearGroup(group) {
@@ -1306,7 +1304,7 @@ export class TankGameEngine {
       (scenario?.category === 'campaign' &&
         !isCampaignMissionUnlocked(targetSector.mapId, this.playerSave.completedMissions))
     ) {
-      return;
+      return false;
     }
     if (this.status === GameStatus.GAME_OVER || this.wasDefeated) {
       this.restoreAllComponents();
@@ -1320,7 +1318,7 @@ export class TankGameEngine {
     this.shotsFired = 0;
     this.shotsHit = 0;
     this.medalTracker = scenario?.profile === 'workshop' ? null : createBattleMedalTracker();
-    this.loadSector(this.currentSectorIndex, true);
+    return this.loadSector(this.currentSectorIndex, true);
   }
 
   syncAudioPauseState() {

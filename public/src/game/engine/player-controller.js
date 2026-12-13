@@ -753,6 +753,43 @@ export class PlayerController {
       engine.playerVx *= 0.65;
       engine.playerVz *= 0.65;
     }
+    const tryCornerSlide = (axis, blockedCoord, delta) => {
+      const targetCoord = engine.physics?.findCornerSlideTarget?.(
+        axis === 'x' ? blockedCoord : engine.playerX,
+        axis === 'z' ? blockedCoord : engine.playerZ,
+        radius,
+        canCrossWater,
+        axis
+      );
+      if (targetCoord == null) return false;
+      const curPerp = axis === 'x' ? engine.playerZ : engine.playerX;
+      const diff = targetCoord - curPerp;
+      if (Math.abs(diff) <= 1e-4) return false;
+      const slideStep = Math.min(Math.abs(diff), Math.max(Math.abs(delta), 2.5 * dt));
+      const nudgedPerp = curPerp + Math.sign(diff) * slideStep;
+      const testX = axis === 'x' ? engine.playerX : nudgedPerp;
+      const testZ = axis === 'z' ? engine.playerZ : nudgedPerp;
+      const wreckPerp = engine.wreckController?.resolveTankInteraction?.(testX, testZ, radius, {
+        mass: playerMass,
+        hasDozer: playerHasDozer,
+        isBoss: false,
+        curX: engine.playerX,
+        curZ: engine.playerZ,
+      });
+      if (wreckPerp?.blocked || engine.checkTankWallCollision(testX, testZ, radius, canCrossWater)) {
+        return false;
+      }
+      if (axis === 'x') engine.playerZ = nudgedPerp;
+      else engine.playerX = nudgedPerp;
+      const finalX = axis === 'x' ? blockedCoord : engine.playerX;
+      const finalZ = axis === 'z' ? blockedCoord : engine.playerZ;
+      if (!engine.checkTankWallCollision(finalX, finalZ, radius, canCrossWater)) {
+        if (axis === 'x') engine.playerX = blockedCoord;
+        else engine.playerZ = blockedCoord;
+      }
+      return true;
+    };
+
     if (
       !wreckX?.blocked &&
       !engine.checkTankWallCollision(
@@ -763,7 +800,7 @@ export class PlayerController {
       )
     ) {
       engine.playerX = nextX;
-    } else {
+    } else if (wreckX?.blocked || !tryCornerSlide('x', nextX, engine.playerVx * dt)) {
       engine.playerVx = 0;
     }
 
@@ -798,7 +835,7 @@ export class PlayerController {
       )
     ) {
       engine.playerZ = nextZ;
-    } else {
+    } else if (wreckZ?.blocked || !tryCornerSlide('z', nextZ, engine.playerVz * dt)) {
       engine.playerVz = 0;
     }
 
@@ -1356,8 +1393,8 @@ export class PlayerController {
       engine.terrainDestruction?.igniteOilAt?.(engine.playerX, engine.playerZ, 1.8);
       engine.rollbackBattlePurchases?.();
       engine.restoreAllComponents();
-      engine.settleMissionDefeat();
       engine.endScenarioOnPlayerDestroyed();
+      engine.settleMissionDefeat();
       engine.setStatusBanner?.(t('CATASTROPHIC AMMO COOK-OFF — TANK DESTROYED!'), 3.2);
       engine.emitHudUpdate();
     }

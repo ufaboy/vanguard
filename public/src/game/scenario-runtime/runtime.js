@@ -156,7 +156,9 @@ export class ScenarioRuntime {
       attempt.fail(error, 'setup');
       return;
     }
-    if (attempt.status === 'setup' && attempt === this.attempt) attempt.status = 'running';
+    if (attempt.status !== 'setup' || attempt !== this.attempt) return;
+    attempt.status = 'running';
+    return attempt;
   }
 
   /** Advances the live attempt by one simulation step; the engine calls it only while playing. */

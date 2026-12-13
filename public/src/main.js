@@ -398,12 +398,6 @@ function initApp() {
         const { isNonCampaignMode, careerSave, careerSaveRepo } =
           resolveCareerSaveContext(snapshot);
         const isVictory = snapshot.status === GameStatus.VICTORY;
-        const settledByProgression = Boolean(snapshot.lastSettlementSummary?.settledByProgression);
-        if (careerSave && isVictory && snapshot.lastSettlementSummary?.medal && !settledByProgression) {
-          careerSave.contractMedals ||= {};
-          const id = currentSector.mapId;
-          careerSave.contractMedals[id] = Math.max(careerSave.contractMedals[id] || 0, snapshot.lastSettlementSummary.medal);
-        }
         if (careerSave && snapshot.gameMode !== 'survival') {
           updateCareerStats(careerSave, {
             kills: snapshot.kills,
@@ -808,9 +802,10 @@ async function startSector(sectorIndex) {
     }
     setLoaderStage('assets', sectorIndex);
     await engine?.waitForSectorModels?.(sectorIndex);
-    await engine?.startSectorWarm(sectorIndex, {
+    const started = await engine?.startSectorWarm(sectorIndex, {
       onStage: (stage) => setLoaderStage(stage, sectorIndex),
     });
+    if (!started) return;
     // Battle map is running: warm models that are needed only later, when the browser is idle
     const preloadDeferredModels = () => {
       engine?.airSupportController?.preloadGlbModels?.();
@@ -829,13 +824,13 @@ async function startSector(sectorIndex) {
       gameReadyTracked = true;
       analyticsManager.trackEvent('game_ready', {
         load_ms: Math.round(missionStartedAt),
-        mode: state.customBattle ? 'custom' : targetSector.gameMode,
+        mode: state.customBattle ? 'custom' : state.hud.gameMode,
         quality: state.graphicsQuality,
         is_software_gl: Boolean(engine?.isSoftwareGl),
       });
     }
     analyticsManager.trackEvent('mission_start', {
-      mode: state.customBattle ? 'custom' : targetSector.gameMode,
+      mode: state.customBattle ? 'custom' : state.hud.gameMode,
       sector_id: sectorIndex,
       map_id: targetSector.mapId,
     });

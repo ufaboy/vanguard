@@ -199,10 +199,6 @@ export class ProfileSaveController {
     engine.emitHudUpdate();
   }
 
-  startSector(sectorIdx) {
-    this.engine.startMission(sectorIdx);
-  }
-
   grantCredits(amount) {
     const { engine } = this;
     const delta = Math.max(0, Math.floor(Number(amount) || 0));

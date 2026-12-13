@@ -6,7 +6,7 @@
  *   field garage in the centre is invulnerable (map mode) and rearms fully (manifest rules).
  * - A wave every 70 s from a rotating edge (north, east, south, west). A due wave waits while a
  *   boss is alive or more than 8 enemies are active. [N] calls the next wave early during the
- *   intermission, or once the current wave has finished spawning.
+ *   intermission, or after all regular units spawn and any required boss is defeated.
  * - Hand-made waves 1-13 and 15; from wave 14 a boss every 5 waves (Mammoth, Hydra, Cerberus,
  *   Supreme Dreadnought) with an escort that grows by 3 per full boss cycle; generated waves after
  *   wave 15 grow by one tank per wave. The wave service scales rosters, spawn interval and live
@@ -121,17 +121,29 @@ export default defineScenario({
       intermissionDuration: 15,
       requested: null,
       bossesDefeated: 0,
-      earlyCalls: 0,
+      bossPending: false,
+      recordSecond: 0,
       nextRaid: RAID_FIRST_SEC,
       panelTick: -1,
     });
 
     const waveTimer = () => Math.max(0, state.timerEnd - ctx.time.now());
 
+    // Kills and clears can happen after the panel refresh in the same simulation step.
+    const reportStats = () => ctx.stats.set({
+      wave: state.wave,
+      wavesCleared: state.wavesCleared,
+      timeSec: ctx.time.now(),
+      bossesDefeated: state.bossesDefeated,
+    });
+
     const request = (number) => {
+      // The required boss is outside the regular spawn queue, even during its approach.
+      if (state.requested || state.bossPending) return false;
       const plan = planWave(number);
       state.requested = plan;
       ctx.waves.start({ ...plan, liveCap: LIVE_CAP });
+      return true;
     };
 
     ctx.events.on('wave:started', ({ number, hostiles }) => {
@@ -144,6 +156,7 @@ export default defineScenario({
       Object.assign(state, {
         wave: number,
         plan,
+        bossPending: Boolean(plan.boss),
         next: planWave(number + 1),
         hostiles,
         cleared: false,
@@ -151,6 +164,7 @@ export default defineScenario({
         timerEnd: ctx.time.now() + WAVE_SEC,
         requested: null,
       });
+      reportStats();
       // Wave 1 keeps the mission header the loader shows.
       if (number === 1) return;
       if (plan.boss) {
@@ -168,6 +182,7 @@ export default defineScenario({
       const bonus = timeLeft > 0 ? clearBonus(number) : 0;
       state.cleared = true;
       state.wavesCleared = Math.max(state.wavesCleared, number);
+      reportStats();
       ctx.economy.grant(plan.reward + bonus);
       if (plan.boss) ctx.world.reinforceBase('concrete');
       for (let i = 0; i < (plan.boss ? DROPS.bossWave : DROPS.wave); i++) {
@@ -183,15 +198,16 @@ export default defineScenario({
     });
 
     ctx.events.on('enemy:killed', ({ enemy }) => {
-      if (enemy.boss) state.bossesDefeated++;
+      if (!enemy.boss) return;
+      state.bossPending = false;
+      state.bossesDefeated++;
+      reportStats();
     });
 
     ctx.input.enable('call-wave');
     ctx.events.on('input:call-wave', () => {
-      if (state.requested || (state.phase !== 'intermission' && ctx.waves.status().toSpawn > 0)) return;
-      state.earlyCalls++;
-      ctx.audio.play('power-up');
-      request(state.wave + 1);
+      if (state.phase !== 'intermission' && ctx.waves.status().toSpawn > 0) return;
+      if (request(state.wave + 1)) ctx.audio.play('power-up');
     });
 
     const updatePanel = () => {
@@ -238,16 +254,21 @@ export default defineScenario({
         request(state.wave + 1);
       }
 
+      // Record time at the precision used by progression.
+      const second = Math.round(now);
+      if (second !== state.recordSecond) {
+        state.recordSecond = second;
+        reportStats();
+      }
       const tick = Math.floor(now / PANEL_STEP_SEC);
       if (tick !== state.panelTick) {
         state.panelTick = tick;
         updatePanel();
-        ctx.stats.set({ wave: state.wave, wavesCleared: state.wavesCleared, timeSec: now, bossesDefeated: state.bossesDefeated });
       }
     });
 
     request(1);
     updatePanel();
-    ctx.stats.set({ wave: 1, wavesCleared: 0, timeSec: 0, bossesDefeated: 0 });
+    reportStats();
   },
 });

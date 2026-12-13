@@ -217,55 +217,55 @@ export function createContext(attempt, scope) {
 
     groups: {
       setup(spec) {
-        if (live()) host.setupGroups(spec);
+        if (live()) host.contracts.setupGroups(spec);
       },
       define(id, spec) {
-        if (live()) host.defineGroup(id, spec);
+        if (live()) host.contracts.defineGroup(id, spec);
       },
       queue(id, options) {
-        return live() ? host.queueGroup(id, { near: options?.near ?? null, repeatable: options?.repeatable }) : false;
+        return live() ? host.contracts.queueGroup(id, { near: options?.near ?? null, repeatable: options?.repeatable }) : false;
       },
       setLiveCap(n) {
-        if (live()) host.setLiveCap(n);
+        if (live()) host.contracts.setLiveCap(n);
       },
     },
 
     pad: {
       set(rect, options) {
-        if (live()) host.setPad(rect, options);
+        if (live()) host.contracts.setPad(rect, options);
       },
       playerOn() {
-        return host.playerOnPad();
+        return host.contracts.playerOnPad();
       },
     },
 
     cargo: {
       start(spec) {
-        if (live()) host.startCargo(spec);
+        if (live()) host.contracts.startCargo(spec);
       },
       each(fn) {
-        if (live()) host.eachCargo(fn);
+        if (live()) host.contracts.eachCargo(fn);
       },
       destroy(id) {
-        return live() ? host.destroyCargo(id) : false;
+        return live() ? host.contracts.destroyCargo(id) : false;
       },
       revealReal() {
-        return live() ? host.revealRealCargo() : null;
+        return live() ? host.contracts.revealRealCargo() : null;
       },
       reveal() {
-        if (live()) host.revealCargo();
+        if (live()) host.contracts.revealCargo();
       },
       strain(amount) {
-        if (live()) host.strainCargo(amount);
+        if (live()) host.contracts.strainCargo(amount);
       },
       status() {
-        return host.cargoStatus();
+        return host.contracts.cargoStatus();
       },
     },
 
     controls: {
       add(cell, options) {
-        return live() ? host.addControl(cell, options) : null;
+        return live() ? host.contracts.addControl(cell, options) : null;
       },
     },
 
@@ -368,7 +368,7 @@ export function createContext(attempt, scope) {
         if (live()) host.setWavePanel(panel);
       },
       telemetry(panel) {
-        if (live()) host.setTelemetry(panel);
+        if (live()) host.contracts.setTelemetry(panel);
       },
       hostiles({ total } = {}) {
         if (!Number.isInteger(total) || total < 0) throw new TypeError('hud.hostiles(): total must be a non-negative integer');

@@ -170,7 +170,7 @@ export class SectorLoaderController {
     }
   }
 
-  loadSector(sectorIdx, startPlaying = true) {
+  async loadSector(sectorIdx, startPlaying = true) {
     const { engine } = this;
     if (engine.status === GameStatus.GAME_OVER || engine.wasDefeated) {
       engine.restoreAllComponents();
@@ -932,7 +932,7 @@ export class SectorLoaderController {
     // The scenario's profile picks the save slot and garage; the showcase keeps the current one.
     // Survival and contract runs start from their own stock tank without bought modules.
     const profile = scenario?.profile ?? null;
-    const isCargoContract = sector.gameMode === 'contract';
+    const isContract = profile === 'contract';
     const isSurvivalSector = profile === 'survival';
     const isIsolatedSector = profile === 'survival' || profile === 'contract';
     if (profile === 'workshop') {
@@ -1002,11 +1002,11 @@ export class SectorLoaderController {
     engine.activeMissionRun = !runsOnRuntime || engine.workshopRun ? null : {
       runId: `run_${Date.now()}_${engine.currentSectorIndex}`,
       missionId: sector.mapId,
-      isContract: isCargoContract,
+      isContract,
       isSurvival: isSurvivalSector,
       difficulty,
       hardMode: Boolean(engine.hardMode),
-      contractId: sector.contractId || (isCargoContract ? sector.mapId : null),
+      contractId: sector.contractId || (isContract ? sector.mapId : null),
       status: 'in_progress',
       rewardsCommitted: false,
       deliveredCargoFlags: {},
@@ -1087,20 +1087,9 @@ export class SectorLoaderController {
     engine.contractTowCable = null;
     engine.contractElapsed = 0;
 
-    if (startPlaying) {
-      engine.status = GameStatus.PLAYING;
-      engine.syncAudioPauseState();
-      sound.startEngineLoop();
-      // Scenario contracts open with their objective; other maps with the mission header.
-      const objective = runsOnRuntime && sector.gameMode === 'contract' ? scenario.objective : null;
-      engine.setStatusBanner(
-        objective ? t(objective) : `${t(sector.code)}: ${t(sector.name).toUpperCase()} — ${t(sector.subtitle).toUpperCase()}`,
-        objective ? 7 : 3.2
-      );
-    } else {
-      engine.status = GameStatus.MENU;
-      engine.syncAudioPauseState();
-    }
+    // Stay non-playable while the scenario module loads and registers its handlers.
+    engine.status = GameStatus.MENU;
+    engine.syncAudioPauseState();
 
     const helicopterRaid = resolveHelicopterRaid(sector, difficulty, {
       isSurvival: isSurvivalSector,
@@ -1115,8 +1104,23 @@ export class SectorLoaderController {
 
     engine.wreckController?.preloadGlbModel?.();
     engine.modelFactory?.prewarmCombatAssets?.();
-    if (runsOnRuntime && startPlaying) engine.scenarioRuntime.start(scenario, { mapId: sector.mapId, difficulty });
+    if (startPlaying) {
+      if (runsOnRuntime) {
+        const attempt = await engine.scenarioRuntime.start(scenario, { mapId: sector.mapId, difficulty });
+        if (!attempt || attempt !== engine.scenarioRuntime.attempt || attempt.status !== 'running') return false;
+      }
+      engine.status = GameStatus.PLAYING;
+      engine.syncAudioPauseState();
+      sound.startEngineLoop();
+      // Scenario contracts open with their objective; other maps with the mission header.
+      const objective = isContract ? scenario.objective : null;
+      engine.setStatusBanner(
+        objective ? t(objective) : `${t(sector.code)}: ${t(sector.name).toUpperCase()} — ${t(sector.subtitle).toUpperCase()}`,
+        objective ? 7 : 3.2
+      );
+    }
     engine.emitHudUpdate();
+    return true;
   }
 }
 

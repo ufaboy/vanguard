@@ -81,7 +81,7 @@ export class CargoServices {
   interactObjective() {
     const e = this.engine;
     if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    e.scenarioHost.interact();
+    e.scenarioHost.contracts.interact();
     e.emitHudUpdate();
     return true;
   }
@@ -129,7 +129,7 @@ export class CargoServices {
       if (emptyText) e.setStatusBanner(emptyText, 1.8);
       return;
     }
-    e.scenarioHost.cargoRevealed(revealed);
+    e.scenarioHost.contracts.cargoRevealed(revealed);
     const real = revealed.filter((c) => c.isReal).map((c) => c.code);
     const decoys = revealed.filter((c) => !c.isReal).map((c) => c.code);
     const parts = [];
@@ -191,7 +191,7 @@ export class CargoServices {
     const e = this.engine;
     const dropped = releaseTowedContainer(e.contractState);
     if (!dropped) return;
-    e.scenarioHost.cargoSnapped();
+    e.scenarioHost.contracts.cargoSnapped();
     sound.playObjectHit({ x: dropped.x, z: dropped.z });
     e.spawnSparks(dropped.x, 0.8, dropped.z, 0xfbbf24, 18);
     e.screenShake = Math.max(e.screenShake, 0.5);
@@ -235,7 +235,7 @@ export class CargoServices {
     if (!state) return;
     e.contractElapsed = (e.contractElapsed || 0) + dt;
     if (e.status !== GameStatus.PLAYING) return;
-    e.scenarioHost.composeTelemetry();
+    e.scenarioHost.contracts.composeTelemetry();
 
     if (state.decoys) {
       const droneRevealed = revealContainersWhere(state, (x, z) => Boolean(e.isPointRevealedByReconDrone?.(x, z)));
@@ -259,18 +259,18 @@ export class CargoServices {
       sound.playCargoLoad();
       // Default banner first: the scenario's `cargo:hooked` handler may replace it.
       e.setStatusBanner(t(state.name) + ' · ' + t('TOWING'), 3.4);
-      e.scenarioHost.cargoHooked(events.hooked);
+      e.scenarioHost.contracts.cargoHooked(events.hooked);
       e.emitHudUpdate();
     }
     if (events.trapTriggered) {
       this.detonateTrap(events.trapTriggered);
-      e.scenarioHost.cargoTrap(events.trapTriggered);
+      e.scenarioHost.contracts.cargoTrap(events.trapTriggered);
       e.emitHudUpdate();
     }
     if (events.delivered) {
       // The scenario reports the delivery; progression pays it.
       sound.playCargoDeliver();
-      e.scenarioHost.cargoDelivered(events.delivered);
+      e.scenarioHost.contracts.cargoDelivered(events.delivered);
       e.emitHudUpdate();
     }
     this.syncVisuals(elapsed);
