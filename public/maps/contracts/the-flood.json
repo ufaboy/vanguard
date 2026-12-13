@@ -4,7 +4,6 @@
   "code": "CONTRACT 10 // 40×40",
   "name": "The Flood",
   "subtitle": "Netherlands",
-  "objective": "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.",
   "gameMode": "contract",
   "contractId": "contract-the-flood",
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "playerSpawnCell": {"row":34,"col":19},
   "baseCell": {"row":39,"col":19},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
-  "completionReward": {"credits":4000},
   "environment": {"theme":"coast","tint":"#43bdcc","fogColor":"#657c83","groundColor":"#66775a"},
   "design": {
     "enemySide": "north",
@@ -45,13 +43,6 @@
     ]
   },
   "enemyPool": ["STANDARD","SCOUT","SAPPER","SAPPER","STANDARD","HOVER","HOVER","HOVER","SAPPER","HOVER","HOVER"],
-  "contract": {
-    "containers": [{"row":5,"col":7},{"row":14,"col":7},{"row":20,"col":29},{"row":28,"col":9},{"row":28,"col":30}],
-    "deliveryPad": {"rowMin":34,"rowMax":36,"colMin":3,"colMax":6},
-    "intercepts": [{"row":19,"col":4},{"row":24,"col":20},{"row":20,"col":35}],
-    "waves": [["STANDARD","SCOUT","SAPPER"],["SAPPER","STANDARD"],["HOVER","HOVER"],["HOVER","SAPPER"],["HOVER","HOVER"]],
-    "controls": [{"row":18,"col":11},{"row":20,"col":34},{"row":32,"col":15},{"row":12,"col":24}]
-  },
   "decoration": {
     "version": 1,
     "seed": 82543,

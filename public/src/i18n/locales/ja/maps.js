@@ -10,6 +10,8 @@ export default {
   "CONTRACT 09 // 40×40": "契約 09 // 40×40",
   "The Flood": "大洪水",
   "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "物資を3個以上堤防まで牽引しよう。ポンプと水門で道路の水を抜ける。",
+  "Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys": "本物の貨物コンテナ3個を見つけて艀まで牽引し、ブービートラップ付きの囮を避けよ",
+  "ALL CARGO ON THE BARGE — CONTRACT COMPLETE!": "全貨物を艀に積載 — 契約完了！",
   "Netherlands": "オランダ",
   "CONTRACT 10 // 40×40": "契約 10 // 40×40",
   "Black Box": "ブラックボックス",

@@ -140,6 +140,11 @@ export function createContext(attempt, scope) {
       attempt.finish(result);
     },
 
+    /** A number in [0, 1) for this attempt. */
+    random() {
+      return Math.random();
+    },
+
     encounters: {
       start() {
         if (live()) host.startEncounters();
@@ -153,11 +158,30 @@ export function createContext(attempt, scope) {
       require(cells, purpose) {
         if (live()) host.requireCells(cells, purpose);
       },
+      surface(cell) {
+        return host.surfaceOf(cell);
+      },
+      setSurface(cell, kind) {
+        if (live()) host.setSurface(cell, kind);
+      },
+      nearest(point, purpose) {
+        if (purpose !== 'dry') throw new TypeError(`world.nearest(): unknown purpose "${purpose}"`);
+        return host.nearestDry(point);
+      },
+      clear(cell) {
+        if (live()) host.clearCell(cell);
+      },
     },
 
     player: {
       pose() {
         return host.pose;
+      },
+      damage(amount) {
+        if (live()) host.damagePlayer(amount);
+      },
+      moveTo(point) {
+        if (live()) host.movePlayer(point);
       },
     },
 
@@ -177,20 +201,41 @@ export function createContext(attempt, scope) {
     },
 
     groups: {
+      setup(spec) {
+        if (live()) host.setupGroups(spec);
+      },
       define(id, spec) {
         if (live()) host.defineGroup(id, spec);
       },
       queue(id, options) {
-        return live() ? host.queueGroup(id, options?.near ?? null) : false;
+        return live() ? host.queueGroup(id, { near: options?.near ?? null, repeatable: options?.repeatable }) : false;
       },
       setLiveCap(n) {
         if (live()) host.setLiveCap(n);
       },
     },
 
+    pad: {
+      set(rect, options) {
+        if (live()) host.setPad(rect, options);
+      },
+      playerOn() {
+        return host.playerOnPad();
+      },
+    },
+
     cargo: {
       start(spec) {
         if (live()) host.startCargo(spec);
+      },
+      each(fn) {
+        if (live()) host.eachCargo(fn);
+      },
+      destroy(id) {
+        return live() ? host.destroyCargo(id) : false;
+      },
+      revealReal() {
+        return live() ? host.revealRealCargo() : null;
       },
       reveal() {
         if (live()) host.revealCargo();
@@ -200,6 +245,42 @@ export function createContext(attempt, scope) {
       },
       status() {
         return host.cargoStatus();
+      },
+    },
+
+    controls: {
+      add(cell, options) {
+        return live() ? host.addControl(cell, options) : null;
+      },
+    },
+
+    rail: {
+      track(spec) {
+        if (live()) host.railTrack(spec);
+      },
+      train() {
+        return live() ? host.railTrain() : null;
+      },
+    },
+
+    fx: {
+      sparks(point, color, count = 8) {
+        if (live()) host.sparks(point, color, count);
+      },
+      smoke(point) {
+        if (live()) host.smoke(point);
+      },
+      weather(kind) {
+        if (live()) host.weather(kind);
+      },
+      wreck(cell) {
+        if (live()) host.wreck(cell);
+      },
+    },
+
+    markers: {
+      add(kind, point) {
+        return live() ? host.addMarker(kind, point) : null;
       },
     },
 

@@ -71,6 +71,9 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
   missionRun.committedCreditsGained = creditsGained;
   const deliveredCount = Object.keys(missionRun.deliveredCargoFlags || {}).length;
   const cargoTotal = missionRun.cargoTotal ?? 0;
+  // Objective credits include the manifest; the results screen also shows it on its own line.
+  const manifestBonus = Object.values(missionRun.objectiveFacts || {})
+    .reduce((sum, fact) => sum + (fact.kind === 'manifest' ? fact.amount : 0), 0);
   const summary = {
     outcome: result.outcome,
     creditsGained,
@@ -87,7 +90,7 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
       deliveredCount,
       cargoTotal,
       cargoCreditsSecured: objectiveCredits,
-      manifestBonus: 0,
+      manifestBonus,
       completionBonus,
       settlementAddition: completionBonus,
       totalObjectiveCredits: creditsGained,

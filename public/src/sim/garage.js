@@ -4,7 +4,6 @@
  */
 
 import { resolveUpgradedPartStats } from './catalog.js';
-import { settleContractMission } from './contract.js';
 
 export function createInitialPlayerSave() {
   return {
@@ -103,10 +102,6 @@ export function settleMission({
       autoCollectedCount: 0,
       lostCount: 0,
     };
-  }
-
-  if (missionRun.isContract || missionRun.gameMode === 'contract') {
-    return settleContractMission({ playerSave, missionRun, outcome });
   }
 
   if (missionRun.rewardsCommitted) {

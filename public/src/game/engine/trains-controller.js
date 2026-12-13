@@ -14,7 +14,6 @@ import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { t } from '../../i18n/index.js';
 
-import { buildContractTrack } from './contract-rail.js';
 
 function cellCenterWorld(r, c) {
   const half = (GRID_SIZE * TILE_SIZE) / 2;
@@ -99,7 +98,7 @@ export class TrainController {
    */
   prepareTracks(sector) {
     this.clear();
-    this.tracks = sector.contract?.routes ? [buildContractTrack(sector.contract, [])] : extractRailTracks({
+    this.tracks = extractRailTracks({
       surfaceGrid: sector.surfaceGrid,
       objectGrid: sector.objectGrid,
       railCurves: sector.railCurves || [],
@@ -117,6 +116,19 @@ export class TrainController {
       }
     }
     return this.movingTrackCellSet;
+  }
+
+  /**
+   * Replaces the map's tracks for this attempt (scenario `rail.track()`): removes the trains
+   * spawned on the map's rails and spawns them again on `tracks`.
+   */
+  replaceTracks(tracks, sector) {
+    this.clear();
+    this.tracks = tracks;
+    for (const track of tracks) {
+      if (isMovingTrack(track)) for (const k of track.cellSet) this.movingTrackCellSet.add(k);
+    }
+    this.setup(sector);
   }
 
   /** Spawns moving trains on all `loop`, `transit` and `spur` tracks after `engine.grid` is built. */

@@ -155,6 +155,8 @@ export function renderContractHud(hud) {
 
   setHidden(hudEl, false);
   const scenario = contract.scenario;
+  // Decoy cargo (Last Cargo) keeps the recon layout: intel line, scan button, barge wording.
+  const classic = Boolean(contract.decoys);
   const total = contract.requiredDeliveries ?? 3;
   const done = total > 0 && contract.deliveredCount >= total;
   const cargoRows = contract.containers
@@ -212,11 +214,11 @@ export function renderContractHud(hud) {
     `
       <div class="hud-card hud-objectives-card${done ? ' is-done' : ''}">
         <div class="hud-obj-head">
-          <span class="hud-label">${scenario ? t(contract.name) : t('CARGO TO BARGE')}</span>
+          <span class="hud-label">${classic ? t('CARGO TO BARGE') : t(contract.name)}</span>
           <span class="hud-obj-count">${total ? contract.deliveredCount + '/' + total + (done ? ' ✓' : '') : ''}</span>
         </div>
-        <div class="font-mono text-[10px] text-slate-400 px-0.5 pb-1">${scenario ? telemetry : intelLine}</div>
-        <div class="hud-obj-list">${scenario?.kind === 'flood' ? '' : cargoRows}</div>
+        <div class="font-mono text-[10px] text-slate-400 px-0.5 pb-1">${classic ? intelLine : telemetry}</div>
+        <div class="hud-obj-list">${scenario?.cargoRows === false ? '' : cargoRows}</div>
       </div>
       ${warnHtml}
     `
@@ -232,7 +234,7 @@ export function renderContractHud(hud) {
     actionsHtml.push(`<button data-action="contract-interact" class="pointer-events-auto cursor-pointer bg-emerald-400 text-slate-950 border-2 rounded px-3 py-2 font-bold">[F] ${t(scenario.action)}</button>`);
   }
   const scan = contract.scan;
-  if (!scenario) actionsHtml.push(`
+  if (classic) actionsHtml.push(`
     <button
       data-action="contract-scan"
       class="pointer-events-auto cursor-pointer ${scan.ready ? 'bg-sky-500 hover:bg-sky-400 border-sky-200 text-slate-950' : 'bg-slate-900/95 border-slate-600 text-slate-400'} border-2 px-3.5 py-2 rounded shadow-2xl flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider"
@@ -275,15 +277,15 @@ export function renderContractHud(hud) {
         <div class="bg-amber-950/95 border-2 border-amber-400 px-4 py-2 rounded shadow-2xl flex items-center gap-3 font-mono text-xs text-amber-100">
           ${renderContractProgressRingSvg(tw.deliverProgress / Math.max(0.1, tw.deliverDuration), '#fbbf24', `${tw.deliverProgress.toFixed(1)}s`)}
           <div>
-            <div class="font-bold text-sm uppercase text-white">${scenario ? t('CARGO') + ' ' + tw.code : t('LOADING CARGO {code} ON THE BARGE', { code: tw.code })}</div>
-            <div class="text-[10px] text-amber-300">${scenario ? t('HOLD TANK STILL · {sec}s REMAINING', { sec: (tw.deliverDuration - tw.deliverProgress).toFixed(1) }) : t('HOLD STILL ON THE QUAY')}</div>
+            <div class="font-bold text-sm uppercase text-white">${!classic ? t('CARGO') + ' ' + tw.code : t('LOADING CARGO {code} ON THE BARGE', { code: tw.code })}</div>
+            <div class="text-[10px] text-amber-300">${!classic ? t('HOLD TANK STILL · {sec}s REMAINING', { sec: (tw.deliverDuration - tw.deliverProgress).toFixed(1) }) : t('HOLD STILL ON THE QUAY')}</div>
           </div>
         </div>
       `);
     } else {
       actionsHtml.push(`
         <button data-action="contract-interact" class="pointer-events-auto cursor-pointer bg-slate-900/95 border border-amber-400/80 px-3.5 py-1.5 rounded shadow-lg font-mono text-xs text-amber-200">
-          ⛓ ${scenario ? t('TOWING') + ' ' + tw.code + ' → ◆ · [F] ✕' : t('TOWING CARGO {code} → DRIVE TO THE BARGE QUAY · [F] UNHOOK', { code: tw.code })}
+          ⛓ ${!classic ? t('TOWING') + ' ' + tw.code + ' → ◆ · [F] ✕' : t('TOWING CARGO {code} → DRIVE TO THE BARGE QUAY · [F] UNHOOK', { code: tw.code })}
         </button>
       `);
     }

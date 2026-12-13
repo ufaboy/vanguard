@@ -4,7 +4,6 @@
   "code": "CONTRACT 11 // 40×40",
   "name": "Black Box",
   "subtitle": "Finnskogen",
-  "objective": "Follow the beacon or intercept the carrier. Recover the recorder and return to the southern landing zone.",
   "gameMode": "contract",
   "contractId": "contract-black-box",
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "playerSpawnCell": {"row":35,"col":32},
   "baseCell": {"row":39,"col":30},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
-  "completionReward": {"credits":4000},
   "environment": {"theme":"forest","tint":"#b4dcfa","fogColor":"#b1c9dc","groundColor":"#c1d1db"},
   "design": {
     "enemySide": "north",
@@ -50,13 +48,6 @@
     ]
   },
   "enemyPool": ["SCOUT","JAMMER","STEALTH","SCOUT","JAMMER","HOVER","SCOUT","HOVER"],
-  "contract": {
-    "containers": [],
-    "deliveryPad": {"rowMin":34,"rowMax":36,"colMin":5,"colMax":8},
-    "intercepts": [{"row":15,"col":8},{"row":25,"col":27},{"row":34,"col":18}],
-    "waves": [["SCOUT","JAMMER","STEALTH"],["SCOUT","JAMMER"],["HOVER","SCOUT","HOVER"]],
-    "sites": [{"row":10,"col":9},{"row":9,"col":28},{"row":23,"col":7},{"row":23,"col":30}]
-  },
   "decoration": {
     "version": 1,
     "seed": 94256,

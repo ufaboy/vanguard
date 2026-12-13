@@ -1,6 +1,8 @@
-/** Survival wave director and Contract mission director (recon, towing, barge delivery). */
+/**
+ * Survival wave director, and the contract services (recon, towing, delivery, enemy groups)
+ * that contract scenarios drive through scenario-host.js.
+ */
 
-import { ContractScenario } from './contract-scenario.js';
 import { ENEMY_VISIBILITY, HYDRA, INFERNO, MAMMOTH, TITAN } from '../constants.js';
 import { EnemyClass, GameStatus, TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
@@ -11,14 +13,11 @@ import {
   CARGO_STATUS,
   CONTRACT_TUNING,
   addCableStrain,
-  commitContractCargoDelivery,
-  commitManifestBonus,
   contractEnemiesRemaining,
   fireScanPulse,
   getContractMovementModifiers,
   getTowedContainer,
   interactContainer,
-  recoverManifest,
   releaseTowedContainer,
   revealContainersWhere,
   stepContract,
@@ -309,10 +308,6 @@ export class ContractDirector {
     this.engine = engine;
   }
 
-  setupScenario() {
-    this.scenario = new ContractScenario(this.engine);
-  }
-
   /** Spawns a contract unit at its gate (or a neighbouring gate column) on the north edge. */
   spawnEnemy(enemyClass, assignment, group) {
     const e = this.engine;
@@ -338,18 +333,7 @@ export class ContractDirector {
           spawned.campaignPatrolRoute = assignment?.patrolRoute || [{ row: entryRow, col }];
           spawned.contractHomeZone = assignment?.homeZone || null;
           spawned.contractAssignment = assignment || null;
-          if (state.kind === 'runtime') e.scenarioHost.enemySpawned(spawned, group);
-          else if (state.kind) this.scenario.assign(spawned);
-          else if (
-            group?.id === 'G0' &&
-            enemyClass === EnemyClass.ENGINEER &&
-            !state.manifest.harborMasterSpawned
-          ) {
-            state.manifest.harborMasterSpawned = true;
-            spawned.isHarborMaster = true;
-            const marker = e.modelFactory.createHarborMasterMarker();
-            spawned.rig?.root?.add(marker);
-          }
+          e.scenarioHost.enemySpawned(spawned, group);
         }
         return true;
       }
@@ -371,12 +355,18 @@ export class ContractDirector {
     return getContractMovementModifiers(this.engine.contractState);
   }
 
-  /** [F]: hook the nearby container or drop the towed one. */
+  /** [F]: the scenario host routes it (extract, control, cargo, scenario). */
   interactObjective() {
     const e = this.engine;
     if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    const kind = e.contractState.kind;
-    if (kind === 'runtime' ? e.scenarioHost.cargoInteract() : kind && this.scenario.interact()) return true;
+    e.scenarioHost.interact();
+    e.emitHudUpdate();
+    return true;
+  }
+
+  /** [F] on cargo: hook the nearby container or drop the towed one. */
+  interactCargo() {
+    const e = this.engine;
     const res = interactContainer(e.contractState, {
       x: e.playerX,
       z: e.playerZ,
@@ -392,15 +382,12 @@ export class ContractDirector {
     } else {
       e.setStatusBanner(t('STOP WITHIN 1.5 CELLS OF A CONTAINER AND PRESS [F] TO HOOK IT'), 2.4);
     }
-    e.emitHudUpdate();
-    return res.action !== 'none';
   }
 
   /** [T]: scan pulse that reveals real containers and decoys nearby. */
   scan() {
     const e = this.engine;
-    if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    if (e.contractState.kind) return false;
+    if (!e.contractState?.decoys || e.status !== GameStatus.PLAYING) return false;
     const res = fireScanPulse(e.contractState, e.playerX, e.playerZ);
     if (!res.fired) {
       e.setStatusBanner(t('SCANNER RECHARGING — {sec}s', { sec: Math.ceil(res.cooldown) }), 1.6);
@@ -420,30 +407,13 @@ export class ContractDirector {
       if (emptyText) e.setStatusBanner(emptyText, 1.8);
       return;
     }
+    e.scenarioHost.cargoRevealed(revealed);
     const real = revealed.filter((c) => c.isReal).map((c) => c.code);
     const decoys = revealed.filter((c) => !c.isReal).map((c) => c.code);
     const parts = [];
     if (real.length) parts.push(t('REAL CARGO: {codes}', { codes: real.join(', ') }));
     if (decoys.length) parts.push(t('BOOBY-TRAPPED: {codes}', { codes: decoys.join(', ') }));
     e.setStatusBanner(parts.join(' · '), 2.8);
-  }
-
-  /** Called when the harbour master tank is destroyed: recover the manifest. */
-  onHarborMasterKilled(enemy) {
-    const e = this.engine;
-    const res = recoverManifest(e.contractState);
-    if (!res.recovered) return;
-    const payout = commitManifestBonus(e.playerSave, e.activeMissionRun);
-    if (payout.paid) this.creditPayout(payout.amount);
-    sound.playPowerUp();
-    e.spawnSparks(enemy.x, 1.2, enemy.z, 0xfbbf24, 16);
-    e.setStatusBanner(
-      res.revealed
-        ? t('MANIFEST RECOVERED (+\${amount}) — CONTAINER {code} IS REAL CARGO', { amount: payout.amount, code: res.revealed.code })
-        : t('MANIFEST RECOVERED (+\${amount})', { amount: payout.amount }),
-      3.6
-    );
-    e.emitHudUpdate();
   }
 
   creditPayout(amount) {
@@ -499,7 +469,7 @@ export class ContractDirector {
     const e = this.engine;
     const dropped = releaseTowedContainer(e.contractState);
     if (!dropped) return;
-    if (e.contractState.kind === 'runtime') e.scenarioHost.cargoSnapped();
+    e.scenarioHost.cargoSnapped();
     sound.playObjectHit({ x: dropped.x, z: dropped.z });
     e.spawnSparks(dropped.x, 0.8, dropped.z, 0xfbbf24, 18);
     e.screenShake = Math.max(e.screenShake, 0.5);
@@ -542,15 +512,15 @@ export class ContractDirector {
     const state = e.contractState;
     if (!state) return;
     e.contractElapsed = (e.contractElapsed || 0) + dt;
+    if (e.status !== GameStatus.PLAYING) return;
+    e.scenarioHost.composeTelemetry();
 
-    if (state.kind === 'runtime') {
-      if (e.status !== GameStatus.PLAYING) return;
-      e.scenarioHost.composeTelemetry();
-    } else if (state.kind && this.scenario.update(dt)) return;
-    const droneRevealed = revealContainersWhere(state, (x, z) => Boolean(e.isPointRevealedByReconDrone?.(x, z)));
-    if (droneRevealed.length) {
-      this.announceReveals(droneRevealed);
-      e.emitHudUpdate();
+    if (state.decoys) {
+      const droneRevealed = revealContainersWhere(state, (x, z) => Boolean(e.isPointRevealedByReconDrone?.(x, z)));
+      if (droneRevealed.length) {
+        this.announceReveals(droneRevealed);
+        e.emitHudUpdate();
+      }
     }
 
     const events = stepContract(state, dt, {
@@ -564,60 +534,24 @@ export class ContractDirector {
       e.emitHudUpdate();
     }
     if (events.hooked) {
-      if (state.kind === 'runtime') e.scenarioHost.cargoHooked(events.hooked);
       sound.playCargoLoad();
-      e.setStatusBanner(
-        state.kind ? t(state.name) + ' · ' + t('TOWING') : events.triggeredGroup === 'G1'
-          ? t('CONTAINER {code} HOOKED — REAL CARGO! TOW IT TO THE BARGE · HUNTERS ALERTED', { code: events.hooked.code })
-          : t('CONTAINER {code} HOOKED — TOW IT TO THE BARGE', { code: events.hooked.code }),
-        3.4
-      );
+      // Default banner first: the scenario's `cargo:hooked` handler may replace it.
+      e.setStatusBanner(t(state.name) + ' · ' + t('TOWING'), 3.4);
+      e.scenarioHost.cargoHooked(events.hooked);
       e.emitHudUpdate();
     }
     if (events.trapTriggered) {
       this.detonateTrap(events.trapTriggered);
-      sound.playBossAlarm();
-      e.setStatusBanner(
-        events.triggeredGroup === 'ALARM'
-          ? t('BOOBY TRAP! CONTAINER {code} WAS A DECOY · ALARM RAISED', { code: events.trapTriggered.code })
-          : t('BOOBY TRAP! CONTAINER {code} WAS A DECOY', { code: events.trapTriggered.code }),
-        3.4
-      );
+      e.scenarioHost.cargoTrap(events.trapTriggered);
       e.emitHudUpdate();
     }
-    if (events.delivered && state.kind === 'runtime') {
+    if (events.delivered) {
       // The scenario reports the delivery; progression pays it.
       sound.playCargoDeliver();
       e.scenarioHost.cargoDelivered(events.delivered);
       e.emitHudUpdate();
-    } else if (events.delivered) {
-      sound.playCargoDeliver();
-      const payout = commitContractCargoDelivery(e.playerSave, e.activeMissionRun, events.delivered.id);
-      if (payout.paid) this.creditPayout(payout.amount);
-      if (state.kind) {
-        e.setStatusBanner(t(state.name) + ' · ' + state.deliveredCount + '/' + state.containers.length + '  +$' + payout.amount, 2);
-      } else if (!events.completed) {
-        e.setStatusBanner(
-          t('CARGO {code} LOADED ON THE BARGE (+\${amount}) — {done}/{total}', {
-            code: events.delivered.code,
-            amount: payout.amount,
-            done: state.deliveredCount,
-            total: CONTRACT_TUNING.REAL_CONTAINERS,
-          }),
-          3.6
-        );
-      }
-      e.emitHudUpdate();
     }
     this.syncVisuals(elapsed);
-    if (events.completed) {
-      sound.playContractExtract();
-      e.triggerMissionVictory('ALL CARGO ON THE BARGE — CONTRACT COMPLETE!', {
-        x: state.deliveryPad.centerX,
-        z: state.deliveryPad.centerZ,
-      });
-      return;
-    }
 
     stepContractScheduler(
       state,
@@ -633,17 +567,11 @@ export class ContractDirector {
     e.enemiesRemainingToSpawn = contractEnemiesRemaining(state);
   }
 
-  /** Delivery pad, barge, container meshes and tow cable of the contract in `engine.contractState`. */
-  buildContractScene(layout) {
+  /** Barge, container meshes and tow cable of the cargo in `engine.contractState`. */
+  buildCargoScene(barge) {
     const e = this.engine;
     const state = e.contractState;
-    if (state.kind !== 'rail') {
-      e.contractPadMesh = e.modelFactory.createDeliveryPadMesh(state.deliveryPad);
-      e.mapGroup.add(e.contractPadMesh);
-    }
-    if (layout.barge) {
-      e.mapGroup.add(e.modelFactory.createCargoBargeMesh(layout.barge, (r, c) => e.gridToWorld(r, c)));
-    }
+    if (barge) e.mapGroup.add(e.modelFactory.createCargoBargeMesh(barge, (r, c) => e.gridToWorld(r, c)));
     e.contractCargoMeshes = new Map();
     for (const c of state.containers) {
       const mesh = e.modelFactory.createTowContainerMesh(c.code);

@@ -7,8 +7,10 @@
  * finishing an attempt (Phase 1); encounter waves, train and player events, status banners,
  * medals and manifest reward and objective (Phase 2); world and player reads, location checks,
  * zones, enemy handles and behavior, enemy groups, cargo, telemetry, sounds, objective facts and
- * the victory camera focus (Phase 3). Every further capability needs the user's approval first
- * (plan, section 4).
+ * the victory camera focus (Phase 3); groups without cargo, the delivery pad, decoy cargo and cargo
+ * reads, controls, enemy markers and tracks, player commands, live surfaces, rail, effects,
+ * markers and attempt randomness (Phase 4). Every further capability needs the user's approval
+ * first (plan, section 4).
  */
 
 /**
@@ -104,6 +106,7 @@
  *   `close()` removes its subscriptions, timers, waits and update callbacks.
  * @property {(result: ScenarioResult) => void} finish  Ends the attempt once; later calls do nothing.
  *   Player destruction always ends the attempt as a defeat, after the `player:destroyed` event.
+ * @property {() => number} random  A number in [0, 1) for this attempt.
  * @property {object} encounters
  * @property {() => void} encounters.start  Starts the map's authored encounter waves (once).
  *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` once every
@@ -112,8 +115,17 @@
  * @property {(cell: Cell) => { x: number, z: number }} world.point  World position of a cell.
  * @property {(cells: Cell[], purpose: 'passable' | 'solid') => void} world.require  Load-time
  *   location check; a mismatch ends the attempt in the error state.
+ * @property {(cell: Cell) => string | null} world.surface  Surface name of a cell in lower case
+ *   (`'grass'`, `'bridge'`, `'swamp'`, `'deep_water'`, …).
+ * @property {(cell: Cell, kind: 'swamp' | 'deep_water' | null) => void} world.setSurface  Changes a
+ *   cell's surface for this attempt and draws the water overlay; `null` restores the map's.
+ * @property {(point: { x: number, z: number }, purpose: 'dry') => { x: number, z: number } | null} world.nearest
+ *   Centre of the nearest passable cell that is not deep water.
+ * @property {(cell: Cell) => void} world.clear  Removes forest from a cell.
  * @property {object} player
  * @property {() => Readonly<PlayerPose>} player.pose  One live, reused read-only view.
+ * @property {(amount: number) => void} player.damage  Hull damage (front).
+ * @property {(point: { x: number, z: number }) => void} player.moveTo  Places the tank.
  * @property {object} zones
  * @property {(id: string, spec: { cells: Cell[] } | { rows: [number, number], cols: [number, number], kinds?: string[] },
  *   options?: { indestructible?: boolean }) => ZoneHandle} zones.tag  Tags cells for this attempt.
@@ -126,40 +138,88 @@
  * @property {(type: string, cell: Cell, options?: { boss?: boolean }) => EnemyHandle | null} enemies.spawn
  *   `type` is an enemy class key (`'BOSS_MAMMOTH'`, `'SCOUT'`, …).
  * @property {(fn: (enemy: EnemyHandle) => void) => void} enemies.each  Walks live enemies.
- * @property {object} groups  Gate-and-packet enemy scheduler (contract style).
- * @property {(id: string, spec: { units: string[], label: string }) => void} groups.define
- *   Before `cargo.start()`; units are scaled by difficulty. Spawned units emit `enemy:spawned`
- *   `{ enemy, group }`.
- * @property {(id: string, options?: { near?: { x: number, z: number } }) => boolean} groups.queue
- *   Queues a group once (gate nearest to `near`); the first group `G0` enters without warning.
+ * @property {object} groups  Gate-and-packet enemy scheduler (contract style) at the map's gates.
+ * @property {(spec: { intercepts: Cell[] }) => void} groups.setup  Cells that `'bridge_intercept'`
+ *   and `'tow_hunt'` groups patrol between the objective and the pad.
+ * @property {(id: string, spec: { units: string[], label: string, assignment?: GroupAssignment }) => void} groups.define
+ *   Units are scaled by difficulty. Spawned units emit `enemy:spawned` `{ enemy, group }`.
+ * @property {(id: string, options?: { near?: { x: number, z: number }, repeatable?: boolean }) => boolean} groups.queue
+ *   Queues a group (gate nearest to `near`); once, unless `repeatable`. The first group `G0`
+ *   enters without warning.
  * @property {(n: number) => void} groups.setLiveCap
- * @property {object} cargo  Containers, hook, tow, cable and delivery pad.
- * @property {(spec: CargoSpec) => void} cargo.start
+ * @property {object} pad  Delivery pad / landing zone.
+ * @property {(rect: CellRect, options?: { visible?: boolean }) => void} pad.set  Once per attempt;
+ *   `visible` (default) draws it and shows it on the minimap.
+ * @property {() => boolean} pad.playerOn
+ * @property {object} cargo  Containers, hook, tow and cable, delivered on the pad.
+ * @property {(spec: CargoSpec) => void} cargo.start  After `pad.set()`.
  * @property {() => void} cargo.reveal  Hidden cargo becomes visible and hookable.
  * @property {(amount: number) => void} cargo.strain  Adds cable strain (may snap the cable).
  * @property {() => Readonly<{ delivered: number, total: number, towing: boolean }>} cargo.status
- *   Emits `cargo:hooked` `{ id }`, `cargo:delivered` `{ id, x, z, delivered, total }`,
- *   `cargo:snapped` `{}` and `cargo:extract` `{ delivered, total }` ([F] while standing still on
- *   the pad with enough deliveries). The service pays nothing: report objectives.
+ *   `total` is the deliveries the cargo needs (the real containers with decoys).
+ * @property {(fn: (container: Readonly<ContainerView>) => void) => void} cargo.each  Walks the
+ *   containers; the view is reused, copy what you keep.
+ * @property {(id: string) => boolean} cargo.destroy  Loses a container for this attempt.
+ * @property {() => string | null} cargo.revealReal  Reveals the unknown real container nearest the
+ *   pad; returns its code.
+ *   Emits `cargo:hooked` `{ id, code }`, `cargo:trap` `{ id, code }` (a decoy blew up on the hook),
+ *   `cargo:revealed` `{ real, decoys }` (code lists, scan or recon drone),
+ *   `cargo:delivered` `{ id, code, x, z, delivered, total }`, `cargo:snapped` `{}` and
+ *   `cargo:extract` `{ delivered, total }` ([F] while standing still on the pad with enough
+ *   deliveries). The service pays nothing: report objectives.
+ * @property {object} controls
+ * @property {(cell: Cell, options: { label: string, model?: 'beacon' | 'switch' }) => ControlHandle} controls.add
+ *   An interaction point with a lamp and a minimap mark. [F] within 3.4 emits `control:use`
+ *   `{ control }`. [F] goes to extraction first, then a control, then cargo; otherwise it emits
+ *   `player:interact` `{}`.
+ * @property {object} rail
+ * @property {(spec: { routes: number[][][], branches?: number[][][] }) => void} rail.track  Replaces
+ *   the map's track with route legs `[[row, col], …]`; junction i may divert onto branch i.
+ * @property {() => TrainHandle} rail.train  The map's first train, on that track.
+ * @property {object} fx
+ * @property {(point: { x: number, z: number, y?: number }, color: number, count?: number) => void} fx.sparks
+ * @property {(point: { x: number, z: number }) => void} fx.smoke
+ * @property {(kind: 'snow') => void} fx.weather  Snowfall and thicker haze for the attempt.
+ * @property {(cell: Cell) => void} fx.wreck  A scorched debris fan trailing from a cell.
+ * @property {object} markers
+ * @property {(kind: 'pod', point: { x: number, z: number }) => MarkerHandle} markers.add
  * @property {object} hud
  * @property {(text: string, seconds?: number, params?: Record<string, string | number>) => void} hud.banner
  *   Standard status banner. `text` and string `params` are English source text (`N_()`),
  *   translated on display.
- * @property {(panel: { lines?: [string, string][], marks?: MapMark[], action?: string | null }) => void} hud.telemetry
- *   Contract panel: line labels are `N_()` text; marks show on the minimap.
+ * @property {(panel: Telemetry) => void} hud.telemetry
  * @property {object} audio
- * @property {(name: 'alarm' | 'cargo-load' | 'extract' | 'object-hit', at?: { x: number, z: number }) => void} audio.play
+ * @property {(name: SoundName, at?: { x: number, z: number }) => void} audio.play
  * @property {object} objectives
  * @property {(kind: string, id: string) => number} objectives.complete  Reports a fact once per
  *   attempt; returns the credits progression paid for it (0 on a repeat).
  *
  * Engine events: `train:destroyed` `{ id, faction, defeatOnLoss }` when a locomotive is destroyed;
- * `player:destroyed` `{}` before the engine ends the attempt as a defeat.
+ * `player:destroyed` `{}` before the engine ends the attempt as a defeat; `enemy:killed`
+ * `{ enemy }` when an enemy is destroyed.
  */
 
 /**
  * @typedef {{ row: number, col: number }} Cell
  * @typedef {{ x: number, z: number, label: string, danger?: boolean }} MapMark
+ * @typedef {{ rowMin: number, rowMax: number, colMin: number, colMax: number }} CellRect
+ * @typedef {'bridge_intercept' | 'yard_patrol' | 'tow_hunt' | 'alarm_search'} GroupAssignment
+ *   Routes: intercept cells, the cargo yards, the towed container then the pad side, a search
+ *   around `near`.
+ * @typedef {'alarm' | 'cargo-load' | 'cargo-deliver' | 'extract' | 'object-hit' | 'power-up' | 'jammer-pulse' | 'train-horn'} SoundName
+ * @typedef {object} Telemetry  Contract panel and minimap.
+ * @property {Array<[string, string] | string>} [lines]  `[label, value]` pairs (label in `N_()`) or
+ *   preformatted text.
+ * @property {MapMark[]} [marks]  Minimap marks (controls add their own).
+ * @property {string | null} [action]  [F] prompt, `N_()` text.
+ * @property {number | null} [bearing]  Minimap pulse direction in radians, or none.
+ * @property {boolean} [cargoRows]  `false` hides the container list.
+ * @typedef {object} ContainerView
+ * @property {string} id
+ * @property {string} code
+ * @property {number} x
+ * @property {number} z
+ * @property {'available' | 'hooking' | 'towed' | 'delivered' | 'destroyed'} status
  * @typedef {object} PlayerPose
  * @property {number} x
  * @property {number} z
@@ -168,6 +228,8 @@
  * @property {boolean} moving  Moving or a drive key held.
  * @property {number} hp
  * @property {number} maxHp
+ * @property {boolean} canCrossWater  The chassis crosses deep water.
+ * @property {boolean} jammed  Inside an enemy jammer's radius.
  * @typedef {object} EnemyHandle  Live view of one enemy; reads are cheap, never cache values.
  * @property {boolean} alive
  * @property {number} x
@@ -177,20 +239,52 @@
  * @property {boolean} boss
  * @property {boolean} enraged
  * @property {string | null} type
- * @property {(cell: Cell | null) => void} setGoal  Move to a cell; `null` returns control to the default AI.
+ * @property {boolean} jammer  Carries the ECM jammer module.
+ * @property {(target: Cell | ControlHandle | null) => void} setGoal  Move to a cell or control;
+ *   `null` returns control to the default AI.
  * @property {(armed: boolean) => void} setArmed  Hold or resume fire.
+ * @property {(kind: 'harbor-master' | 'carrier') => void} mark  Role marker model, once.
+ * @property {(on: boolean) => void} leaveTracks  Tread marks while it drives.
+ * @typedef {object} ControlHandle
+ * @property {number} x
+ * @property {number} z
+ * @property {number} row
+ * @property {number} col
+ * @property {string} label
+ * @property {(look: { state?: 'idle' | 'active' | 'danger', heading?: number }) => void} setLook
+ *   Lamp colour (and minimap danger); `heading` turns a switch arrow (radians).
+ * @typedef {object} MarkerHandle
+ * @property {(point: { x: number, z: number }, height?: number) => void} moveTo
+ * @property {(visible: boolean) => void} show
+ * @typedef {object} TrainHandle  Live view of the contract train.
+ * @property {boolean} alive  Locomotive alive.
+ * @property {number} x  Locomotive position.
+ * @property {number} z
+ * @property {number} hp  Locomotive hull.
+ * @property {number} maxHp
+ * @property {number} headDist  Distance along the track.
+ * @property {number} length  Train length.
+ * @property {number} trackLength
+ * @property {number[]} junctions  Track distance of each junction.
+ * @property {number} speed
+ * @property {(choices: boolean[]) => void} setRoute  `choices[i]` takes branch i at junction i.
+ * @property {(speed: number) => void} setSpeed
+ * @property {(amount: number) => void} heal  Locomotive hull, up to its maximum.
+ * @property {(sheltered: boolean) => void} setSheltered  In a tunnel: enemies cannot reach it.
  * @typedef {object} ZoneHandle
  * @property {string} id
  * @property {number} size  Cells tagged.
  * @property {(fraction: number) => void} showDamage  Cracked visuals, 0 (intact) to 1.
  * @property {() => void} destroy  Untags and destroys the cells.
  * @typedef {object} CargoSpec
- * @property {Cell[]} containers
- * @property {{ rowMin: number, rowMax: number, colMin: number, colMax: number }} pad
- * @property {{ row: number, col: number, lengthCells?: number, widthCells?: number, rotDeg?: number }} [barge]  Barge model placement.
- * @property {Cell[]} intercepts  Cells enemy groups patrol between the cargo and the pad.
+ * @property {Array<Cell & { id?: string, realWeight?: number }>} containers  `realWeight` biases
+ *   which ones are real when there are decoys.
+ * @property {{ row: number, col: number, lengthCells?: number, widthCells?: number, rotDeg?: number, offsetX?: number, offsetZ?: number }} [barge]  Barge placement.
+ * @property {{ real: number }} [decoys]  That many containers are real, the rest booby-trapped
+ *   decoys; enables scan [T] and recon-drone reveal.
  * @property {boolean} [hidden]  Invisible and unhookable until `cargo.reveal()`.
- * @property {number} [extractAfter]  Deliveries needed before extraction (default: all).
+ * @property {number} [extractAfter]  Deliveries needed before extraction (default: all; none
+ *   with decoys).
  */
 
 const CANCELLED = Symbol('scenario-cancelled');

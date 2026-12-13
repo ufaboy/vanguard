@@ -10,6 +10,8 @@ export default {
   "CONTRACT 09 // 40×40": "CONTRAT 09 // 40×40",
   "The Flood": "La crue",
   "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "Remorquez au moins trois cargaisons vers la digue. Asséchez les rues avec les pompes et les écluses.",
+  "Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys": "Trouvez les 3 vrais conteneurs de cargaison, remorquez-les jusqu'à la barge et évitez les leurres piégés",
+  "ALL CARGO ON THE BARGE — CONTRACT COMPLETE!": "TOUTE LA CARGAISON SUR LA BARGE — CONTRAT TERMINÉ !",
   "Netherlands": "Pays-Bas",
   "CONTRACT 10 // 40×40": "CONTRAT 10 // 40×40",
   "Black Box": "Boîte noire",

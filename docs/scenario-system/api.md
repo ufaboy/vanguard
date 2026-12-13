@@ -230,3 +230,66 @@ All eight built-in scenarios are registered (Campaign, Survival, six contracts) 
 - **Banner params:** string params are translated like the text itself, so a banner can be composed from existing keys (`'{name} · {boss}'` with `N_()` names) without new locale entries.
 - **Victory banner:** the engine appends the medal (🥉 🥈 🥇) to the scenario's `banner`, as the legacy contracts did.
 - **Removed legacy:** the `vault` branch of `ContractScenario`, `cell.vaultDoor` and `cell.bankWing`, the `kind === 'vault'` checks in projectiles, terrain, `sim/contract.js` and the director, and the hardcoded Italian Job medal multiplier in `settleContractMission`.
+
+## Phase 4 extensions (approved 13 December 2026, implemented)
+
+**Use case:** port Last Cargo, The Flood, Dead Man's Train and Black Box onto the runtime, one at a time, then retire `ContractScenario`, `contract-rail.js`, `contract-flood.js`, `contract-beacon.js` and the legacy branches of `ContractDirector` (plan, phase 4). Every capability below is something one of these contracts does today. Heavy visuals and physics (train, water overlay, snow, traps) stay engine services that the scenario switches on, as cargo and groups did in Phase 3; the rules move into the scenario modules.
+
+**Port order:** Last Cargo (closest to the Phase 3 services), The Flood, Black Box, Dead Man's Train.
+
+### A. Scenario API (public)
+
+1. **Enemy groups without cargo** (lifts the Phase 3 limit; Rail and Black Box have no containers)
+   - `ctx.groups.setup({ intercepts })` starts the scheduler with the map's gates and the intercept cells. `cargo.start()` no longer takes `intercepts`; Vault moves to `groups.setup`.
+   - `ctx.groups.define(id, { units, label, assignment })` gains `assignment`: `'bridge_intercept'` (default), `'yard_patrol'`, `'tow_hunt'`, `'alarm_search'`. These are today's Last Cargo routes.
+   - `ctx.groups.queue(id, { near, repeatable })` gains `repeatable`, for Last Cargo's alarm group.
+2. **Delivery pad as its own service:** `ctx.pad.set(rect, { visible })` and `ctx.pad.playerOn()` (standing on it). Cargo uses the pad set here; the minimap shows it when `visible`. Black Box returns to a pad without any cargo; Rail has none.
+3. **Cargo identity (Last Cargo)**
+   - `cargo.start({ containers, decoys: { real: 3 } })`: containers carry `realWeight`; the engine picks the real ones per attempt as today. Without `decoys`, every container is real (Vault, Flood).
+   - With decoys, the engine keeps scan [T], recon-drone reveal and the trap blast (damage, stun, effects) with today's tuning.
+   - Events: `'cargo:trap'` `{ code }` when a decoy blows up, `'cargo:revealed'` `{ real, decoys }` code lists.
+   - `cargo.revealReal()` reveals the unknown real container nearest the pad and returns its code (the manifest).
+   - `cargo.extractAfter` stays for Vault and Flood; Last Cargo finishes on its third delivery from its own `cargo:delivered` handler.
+4. **Cargo reads and losses (Flood):** `cargo.each(fn)` walks containers as reused views `{ id, code, x, z, status }`; `cargo.destroy(id)` loses one (drops it from the hook if hooking).
+5. **Controls (Flood pumps and sluices, Rail switches)**
+   - `ctx.controls.add(cell, { label, model: 'beacon' | 'switch' })` returns a handle: `x`, `z`, `label`, `setLook({ state: 'idle' | 'active' | 'danger', heading })`.
+   - [F] order on any runtime attempt: extract on the pad (if allowed), then the nearest control within 3.4 → `'control:use'` `{ control }`, then cargo hook or unhook, then `'player:interact'` `{}` for everything else (Black Box's "Recover").
+   - The engine draws a mark for each control on the minimap and telemetry; the scenario still writes the text lines.
+6. **Enemy handle additions**
+   - `enemy.setGoal(cell | control | null)`: a control handle counts as its cell.
+   - `enemy.mark('harbor-master' | 'carrier')` attaches today's marker model; `enemy.leaveTracks(bool)` turns on Black Box tread marks.
+   - `enemy.jammer` (has the ECM module) as a read.
+   - `'enemy:killed'` `{ enemy }` event, for the harbour master's manifest and Black Box's carrier.
+7. **Player commands:** `ctx.player.damage(amount)`, `ctx.player.moveTo(point)`, and `pose.canCrossWater` and `pose.jammed` (inside an enemy jammer radius) as reads. The Flood needs the first three; Black Box needs `jammed`.
+8. **Live surface changes (Flood):** `ctx.world.setSurface(cell, 'swamp' | 'deep_water' | null)` changes a cell's surface for this attempt only (`null` restores the map's), and the engine draws the existing water overlay for it. `ctx.world.surface(cell)` and `ctx.world.nearest(point, 'dry')` read back. `ctx.world.clear(cell)` removes forest from a cell (Black Box debris).
+9. **Rail (Dead Man's Train)**
+   - `ctx.rail.track({ routes, branches })` replaces the map's track with switchable legs (today's `buildContractTrack`). The train itself stays in the map's `trains` list.
+   - `ctx.rail.train()` returns a handle: reads `alive`, `x`, `z`, `hp`, `maxHp`, `headDist`, `length`, `trackLength`, `junctions`, `speed`; commands `setRoute(choices)`, `setSpeed(v)`, `heal(amount)`, `setSheltered(bool)` (tunnel: enemies ignore it).
+10. **Effects and markers (Black Box, Rail, Flood)**
+    - `ctx.fx.sparks(point, color, count)`, `ctx.fx.smoke(point)`.
+    - `ctx.fx.weather('snow')` for the attempt.
+    - `ctx.fx.wreck(cell)` places today's debris fan.
+    - `ctx.markers.add('pod', point)` returns a handle with `moveTo(point, height)` and `show(bool)`.
+11. **Sounds:** `ctx.audio.play` gains `'power-up'`, `'jammer-pulse'`, `'train-horn'`, `'cargo-deliver'`.
+12. **HUD:** `hud.telemetry({ ..., bearing, cargoRows })`: `bearing` (radians or `null`) drives the minimap pulse; `cargoRows: false` hides the container list (Flood).
+13. **Randomness:** `ctx.random()` returns a number in [0, 1) for this attempt. Black Box picks its crash site with it; it is `Math.random` for now, so a seeded replay can come later without touching scenarios.
+
+### B. Engine and progression (not public API)
+
+14. **Manifest rewards:** each of the four gets `reward: { credits: 4000, objectives: { cargo: 1500 } }`; Last Cargo adds `manifest: 500`. Payout amounts and timing stay the same.
+15. **Map data:** each map's `objective`, `completionReward` and `contract` block (containers, pad, barge, intercepts, waves, controls, routes, branches, sites) move into its scenario with the same coordinates. Terrain, entrances, `trains` and the player spawn stay.
+16. **Retired at the end:** `ContractScenario`, `contract-rail.js`, `contract-flood.js`, `contract-beacon.js` (track building moves into the rail service), the `kind` branches and harbour master branch in `ContractDirector`, `LAST_CARGO_GROUPS` (into the Last Cargo scenario), `kind` in `CONTRACTS_CATALOG`, and `settleContractMission`, `commitContractCargoDelivery` and `commitManifestBonus` once nothing calls them. `ContractDirector` shrinks to the cargo and group services behind `ScenarioHost`.
+
+**Compatibility:** no save keys or fields change. Analytics names and `mode` values stay. Each contract keeps its rules sheet (audit section 7); any difference found while porting is reported, not silently fixed.
+
+### As implemented
+
+Items 1-16 are in place as proposed. Typedefs for every new member are in `scenario-api/index.js`. Notes on how the build differs from the proposal, or adds to it:
+- **Group budget:** a repeatable group (Last Cargo's ALARM) adds its units to the HUD's total budget when it is queued, not in advance.
+- **Default hook banner:** when a container is hooked the engine shows "{contract} · TOWING" first; a `cargo:hooked` handler may replace it with its own banner.
+- **Objective banner:** Last Cargo shows its objective as the 7 s intro banner, like every runtime contract, instead of the mission header it used before.
+- **`fx.weather('snow')`** also sets the fog density to 0.02. The sector loader now always uses 0.012 (it read `contract.sites` before).
+- **`rail.track()`** replaces the map's tracks and respawns the map's first train on the new track; Vltava still takes its rails from the map.
+- **Enemy type names:** `enemy.type` returns the canonical key (`SAPPER`, `ARMOR`, `STANDARD`, `HOWITZER`, `STRIKER`), never an alias (`MINE_LAYER`, `HEAVY`, …). Phase 3 returned the alias by mistake; The Italian Job did not depend on it.
+- **Shared module:** `scenarios/shared/sabotage.js` (enemies channel at a control for 3 s) is used by The Flood and Dead Man's Train.
+- **Engine-side `[F]` order:** extract → nearest control within 3.4 → cargo hook or release → `player:interact`.

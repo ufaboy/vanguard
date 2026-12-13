@@ -1,4 +1,4 @@
-/** Contract 'Last Cargo'. Runs on the legacy engine path until it migrates (no `entry` yet). */
+/** Contract "Last Cargo": recon and tow raid with decoy containers (see index.js). */
 import { N_ } from '../../../i18n/index.js';
 
 export default {
@@ -6,5 +6,8 @@ export default {
   category: 'contract',
   profile: 'contract',
   title: N_('Last Cargo'),
+  objective: N_('Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys'),
   maps: ['contract-last-cargo'],
+  reward: { credits: 4000, objectives: { cargo: 1500, manifest: 500 } },
+  entry: () => import('./index.js'),
 };

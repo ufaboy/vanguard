@@ -31,12 +31,10 @@ const DOOR_CELLS = [{ row: 16, col: 18 }, { row: 16, col: 19 }, { row: 16, col: 
 const DOOR_CENTER = { row: 16, col: 19 };
 const BANK = { rows: [9, 16], cols: [12, 26], kinds: ['CONCRETE', 'HOUSE_2'] };
 
-const CARGO = {
-  containers: [{ row: 11, col: 17 }, { row: 11, col: 21 }, { row: 14, col: 17 }, { row: 14, col: 21 }],
-  pad: { rowMin: 32, rowMax: 34, colMin: 28, colMax: 31 },
-  barge: { row: 33, col: 34, lengthCells: 6, widthCells: 2.5, rotDeg: 0 },
-  intercepts: [{ row: 18, col: 7 }, { row: 18, col: 31 }, { row: 24, col: 19 }],
-};
+const CONTAINERS = [{ row: 11, col: 17 }, { row: 11, col: 21 }, { row: 14, col: 17 }, { row: 14, col: 21 }];
+const PAD = { rowMin: 32, rowMax: 34, colMin: 28, colMax: 31 };
+const INTERCEPTS = [{ row: 18, col: 7 }, { row: 18, col: 31 }, { row: 24, col: 19 }];
+const BARGE = { row: 33, col: 34, lengthCells: 6, widthCells: 2.5, rotDeg: 0 };
 
 const GROUPS = [
   ['SCOUT', 'STANDARD'],
@@ -56,7 +54,7 @@ const TOW_TURN_STRAIN = 0.16;
 
 export default defineScenario({
   setup(ctx) {
-    ctx.world.require([BOSS_SPAWN, ...PATROL_RING, ...BOULEVARDS, ...CARGO.intercepts], 'passable');
+    ctx.world.require([BOSS_SPAWN, ...PATROL_RING, ...BOULEVARDS, ...INTERCEPTS], 'passable');
     ctx.world.require(DOOR_CELLS, 'solid');
 
     const state = ctx.state;
@@ -72,8 +70,10 @@ export default defineScenario({
     const door = ctx.zones.tag('door', { cells: DOOR_CELLS }, { indestructible: true });
     ctx.zones.tag('bank', BANK);
 
+    ctx.groups.setup({ intercepts: INTERCEPTS });
     GROUPS.forEach((units, i) => ctx.groups.define('G' + i, { units, label: NAME }));
-    ctx.cargo.start({ ...CARGO, hidden: true, extractAfter: 1 });
+    ctx.pad.set(PAD);
+    ctx.cargo.start({ containers: CONTAINERS, barge: BARGE, hidden: true, extractAfter: 1 });
     ctx.groups.queue('G0');
 
     const breach = () => {
@@ -81,7 +81,7 @@ export default defineScenario({
       door.destroy();
       boss.setArmed(true);
       ctx.cargo.reveal();
-      ctx.hud.banner('{vault} ✓ · {cargo} ×{n}', 3, { vault: N_('Vault'), cargo: N_('CARGO'), n: CARGO.containers.length });
+      ctx.hud.banner('{vault} ✓ · {cargo} ×{n}', 3, { vault: N_('Vault'), cargo: N_('CARGO'), n: CONTAINERS.length });
       ctx.enemies.each((enemy) => enemy.setGoal(null));
       ctx.groups.queue('G1');
       ctx.audio.play('alarm');

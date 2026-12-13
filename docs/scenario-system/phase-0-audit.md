@@ -372,3 +372,28 @@ You approved the Phase 3 extensions as proposed ([api.md](api.md), "Phase 3 exte
 - a manual playthrough, and the scene as rendered (the pane was hidden, so no screenshots);
 - the fact log for Vault-specific flags (`bankDamaged` now lives in scenario state, which the fact log does not read);
 - the error alert and redirect.
+
+## 17. Phase 4 status (13 December 2026)
+
+You approved the Phase 4 extensions as proposed ([api.md](api.md), "Phase 4 extensions"). Every contract now runs on the scenario runtime; the legacy contract path is gone.
+
+**Delivered**
+- **Scenarios:** `scenarios/contracts/last-cargo`, `the-flood`, `black-box` and `dead-mans-train` each gain an `index.js` written only against the public API, with the rules from section 7 and the data (containers, pad, barge, intercepts, waves, controls, routes, sites) that left the map JSON. The manifests gain `entry`, `objective` and `reward` (4000 on victory; cargo 1500 for Last Cargo and The Flood; manifest 500 for Last Cargo).
+- **Shared module:** `scenarios/shared/sabotage.js`.
+- **API:** groups without cargo, the pad, decoys and cargo reads, controls, enemy markers, tracks and jammer reads, player damage and moves, live surfaces, rail track and train, effects and markers, `random()`, new sounds and telemetry fields.
+- **Retired:** `contract-scenario.js`, `contract-rail.js` (track building now in `rail-routes.js`), `contract-flood.js`, `contract-beacon.js`, the legacy branch in the sector loader, the `kind` and harbour-master branches in `ContractDirector`, and the legacy settlement and catalog code in `sim/contract.js` and `sim/garage.js`.
+- **Progression:** the summary's manifest bonus now comes from `manifest` objective facts.
+
+**Fixed while porting:** `enemy.type` returned alias names (`MINE_LAYER` for a sapper). It now returns the canonical key.
+
+**Verified**
+- `pnpm run lint` and `pnpm run build` pass; no locale is missing a key.
+- In the browser, driving `engine.update()` directly:
+  - **Last Cargo:** harbour master marked and its kill pays 500 and reveals a real container; a decoy blows up and queues ALARM; G1-G3 queue on hook and delivery; three real deliveries win, paying 3 × 1500 + 4000, with no medal as before.
+  - **The Flood:** water rises per stage and turns deep 10 s later; pumps (2 s start, 45 s run) and sluices keep sections dry; a sapper breaks a pump after 3 s and [F] then does nothing; the player is pushed off deep water and takes 3 damage; seals count down and losing three containers fails with "Cargo lost"; the Hydra joins at stage 5; five deliveries plus a broken pump win with silver.
+  - **Black Box:** snow and 0.02 fog, carrier searching with tread marks, 7 s pulse with bearing; at 90 s the carrier loads the pod, G2 is queued and reaching the exit fails with "Carrier escaped"; recovering the pod sends every enemy to the LZ and the pad wins with gold, paying 4000.
+  - **Dead Man's Train:** track and train rebuilt from scenario data; switches lock at their junctions; the tunnel shelters the train and adds 35 % repair; the depot heals and slows it; a big hit stalls repair 2 s; full repair wins with silver after a depot visit; an engineer jams the depot (25 s cooldown); a scout flips SW-3 and the spur crash fails with "Train lost".
+  - Vltava, Campaign sector 1 and Survival run without errors on their own paths.
+
+**Not verified:** a manual playthrough and the scenes as rendered (the pane was hidden, so no screenshots); the Black Box gold condition with jammers alive; the Flood gold medal.
+

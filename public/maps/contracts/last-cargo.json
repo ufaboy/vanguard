@@ -4,7 +4,6 @@
   "code": "CONTRACT 01 // 40×40",
   "name": "Last Cargo",
   "subtitle": "HAMBURG SPEICHERSTADT TOW RAID",
-  "objective": "Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys",
   "gameMode": "contract",
   "contractId": "contract-last-cargo",
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "playerSpawnCell": {"row":36,"col":24},
   "baseCell": {"row":39,"col":24},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
-  "completionReward": {"credits":4000},
   "environment": {"theme":"industrial","tint":"#f59e0b","fogColor":"#0d1522","groundColor":"#3a3632"},
   "design": {
     "enemySide": "north",
@@ -83,20 +81,6 @@
     "SCOUT",
     "HOVER"
   ],
-  "contract": {
-    "containers": [
-      {"id":"cargo-a","row":10,"col":8,"realWeight":3},
-      {"id":"cargo-b","row":10,"col":23,"realWeight":3},
-      {"id":"cargo-c","row":18,"col":3,"realWeight":2},
-      {"id":"cargo-d","row":18,"col":33,"realWeight":2},
-      {"id":"cargo-e","row":19,"col":16,"realWeight":2},
-      {"id":"cargo-f","row":26,"col":25,"realWeight":1},
-      {"id":"cargo-g","row":26,"col":9,"realWeight":1}
-    ],
-    "deliveryPad": {"rowMin":33,"rowMax":35,"colMin":8,"colMax":11},
-    "barge": {"row":34,"col":4,"lengthCells":6,"widthCells":2.5,"rotDeg":0,"offsetX":0,"offsetZ":0},
-    "intercepts": [{"row":22,"col":5},{"row":22,"col":19},{"row":22,"col":31},{"row":14,"col":9},{"row":14,"col":25}]
-  },
   "terrain": {
     "pavers": [[0,0,4,4],[0,6,4,6],[0,17,4,1],[0,20,4,12],[0,34,4,6],[8,0,2,4],[8,6,1,9],[8,17,4,1],[8,20,1,12],[8,34,1,6],[9,6,3,1],[9,11,3,4],[9,20,3,1],[9,25,1,7],[9,38,3,2],[10,0,2,2],[10,25,2,2],[16,0,2,8],[16,10,1,14],[16,26,1,10],[16,38,2,2],[17,12,3,12],[17,26,1,5],[18,7,2,1],[18,29,2,2],[33,8,3,4]],
     "road": [[0,4,6,2],[0,18,6,2],[0,32,6,2],[4,0,2,4],[4,6,2,12],[4,20,2,12],[4,34,2,6],[8,4,6,2],[8,18,6,2],[8,32,6,2],[12,0,2,4],[12,6,2,12],[12,20,2,12],[12,34,2,6],[16,8,6,2],[16,24,6,2],[16,36,6,2],[20,0,2,8],[20,10,2,14],[20,26,2,10],[20,38,2,2],[24,4,6,2],[24,18,6,2],[24,30,6,2],[28,0,2,4],[28,6,2,12],[28,20,2,10],[28,32,2,8],[30,12,6,2],[34,14,2,26]],

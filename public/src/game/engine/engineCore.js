@@ -1704,6 +1704,7 @@ export class TankGameEngine {
         if (this.contractState) {
           this.contractDirector.update(dt, elapsed);
         }
+        this.scenarioHost.update(dt);
         this.scenarioRuntime.step(dt);
         this.updateEnemies(dt, elapsed);
         this.defenseTurretsCtrl.update(dt, elapsed);

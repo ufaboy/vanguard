@@ -512,9 +512,6 @@ export function renderNorthUpSensorMinimap(hud) {
     const scenario = hud.contract?.scenario;
     if (scenario || hud.contract?.containers?.length) {
       const pad = hud.contract.deliveryPad;
-      const padPos = toRadar(pad.centerX, pad.centerZ);
-      const padW = ((pad.maxX - pad.minX) / RADAR_RANGE) * RADAR_RADIUS;
-      const padH = ((pad.maxZ - pad.minZ) / RADAR_RANGE) * RADAR_RADIUS;
       const cargoMarks = hud.contract.containers
         .filter((c) => c.status !== 'delivered' && c.status !== 'destroyed')
         .map((c) => {
@@ -539,7 +536,13 @@ export function renderNorthUpSensorMinimap(hud) {
       }).join('');
       const angle = scenario?.bearing;
       const pulse = angle == null ? '' : `<circle cx="${R_CENTER}" cy="${R_CENTER}" r="${RADAR_RADIUS-4}" stroke="#fde047" fill="none" stroke-width="5" stroke-dasharray="32 1000" transform="rotate(${angle*180/Math.PI+camRotDeg-16} ${R_CENTER} ${R_CENTER})"/>`;
-      const zone = scenario?.kind === 'rail' ? '' : `<rect x="${(padPos.x - padW / 2).toFixed(1)}" y="${(padPos.y - padH / 2).toFixed(1)}" width="${padW.toFixed(1)}" height="${padH.toFixed(1)}" transform="rotate(${fmt(camRotDeg)} ${padPos.x.toFixed(1)} ${padPos.y.toFixed(1)})" fill="#10b981" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />${cargoMarks}`;
+      let zone = cargoMarks;
+      if (pad) {
+        const padPos = toRadar(pad.centerX, pad.centerZ);
+        const padW = ((pad.maxX - pad.minX) / RADAR_RANGE) * RADAR_RADIUS;
+        const padH = ((pad.maxZ - pad.minZ) / RADAR_RANGE) * RADAR_RADIUS;
+        zone = `<rect x="${(padPos.x - padW / 2).toFixed(1)}" y="${(padPos.y - padH / 2).toFixed(1)}" width="${padW.toFixed(1)}" height="${padH.toFixed(1)}" transform="rotate(${fmt(camRotDeg)} ${padPos.x.toFixed(1)} ${padPos.y.toFixed(1)})" fill="#10b981" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />${cargoMarks}`;
+      }
       setHtml(mm.contract, zone + marks + pulse);
     } else {
       setHtml(mm.contract, '');

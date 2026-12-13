@@ -1,4 +1,4 @@
-/** Contract 'Black Box'. Runs on the legacy engine path until it migrates (no `entry` yet). */
+/** Contract "Black Box": find the recorder before the carrier loads it (see index.js). */
 import { N_ } from '../../../i18n/index.js';
 
 export default {
@@ -6,5 +6,8 @@ export default {
   category: 'contract',
   profile: 'contract',
   title: N_('Black Box'),
+  objective: N_('Follow the beacon or intercept the carrier. Recover the recorder and return to the southern landing zone.'),
   maps: ['contract-black-box'],
+  reward: { credits: 4000 },
+  entry: () => import('./index.js'),
 };

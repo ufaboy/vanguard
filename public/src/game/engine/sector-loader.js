@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
-import { CONTRACTS_CATALOG, LAST_CARGO_CONTRACT, createContractState, normalizeContractLayout, stepContractScheduler } from '../../sim/contract.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
 import { buildSurvivalWaveSpec, createSurvivalState } from '../../sim/survival.js';
@@ -203,7 +202,7 @@ export class SectorLoaderController {
     engine.encountersClearedSent = false;
 
     engine.scene.background = new THREE.Color(sector.fogColor);
-    engine.scene.fog = new THREE.FogExp2(sector.fogColor, sector.contract?.sites ? 0.02 : 0.012);
+    engine.scene.fog = new THREE.FogExp2(sector.fogColor, 0.012);
     engine.setEnvironmentTint(sector.fogColor);
     const lowQuality = engine.isSoftwareGl || engine.quality === 'low';
     engine.urbanGroundTexture?.dispose();
@@ -1096,7 +1095,6 @@ export class SectorLoaderController {
 
     engine.encounterState = null;
     engine.contractState = null;
-    engine.contractDirector.scenario = null;
     engine.survivalState = null;
     engine.contractCargoMeshes = null;
     engine.contractPadMesh = null;
@@ -1110,41 +1108,6 @@ export class SectorLoaderController {
     } else if (isSurvivalSector) {
       engine.survivalState = createSurvivalState();
       engine.survivalDirector.startWave(1, false);
-    } else if (isCargoContract) {
-      const contractDef =
-        CONTRACTS_CATALOG.find((item) => item.id === sector.contractId || item.id === sector.mapId) ||
-        LAST_CARGO_CONTRACT;
-      const gates = (sector.entrances || []).map((entrance, idx) => ({
-        id: entrance.id || `gate-${idx}`,
-        row: entrance.row ?? 0,
-        col: entrance.col,
-        label: entrance.label || 'NORTH GATE',
-      }));
-      const layout = normalizeContractLayout(sector.contract, sector.mapId);
-      engine.contractState = createContractState({
-        contractDef,
-        layout,
-        gates,
-        gridToWorld: (r, c) => this.gridToWorld(r, c),
-        difficulty,
-      });
-      if (engine.activeMissionRun && layout.scenario) engine.activeMissionRun.cargoTotal = layout.containers.length;
-      engine.contractDirector.buildContractScene(layout);
-
-      if (layout.scenario) {
-        engine.contractDirector.setupScenario();
-      }
-      // Admit G0's first packet of 3 immediately at contract start
-      stepContractScheduler(
-        engine.contractState,
-        0.01,
-        engine.enemies.length,
-        (unitType, assignment, groupEntry) =>
-          engine.contractDirector.spawnEnemy(unitType, assignment, groupEntry)
-      );
-      engine.enemiesRemainingToSpawn =
-        engine.contractState.scheduler.totalBudget - engine.contractState.scheduler.totalSpawned;
-      engine.enemySpawnQueue = [];
     } else if (sector.encounters?.length) {
       engine.enemySpawner.startSectorEncounters(sector, difficulty, maxConcurrent);
     } else {
@@ -1179,7 +1142,7 @@ export class SectorLoaderController {
       engine.syncAudioPauseState();
       sound.startEngineLoop();
       // Scenario contracts open with their objective; other maps with the mission header.
-      const objective = sector.contract?.waves ? sector.objective : runsOnRuntime && sector.gameMode === 'contract' ? scenario.objective : null;
+      const objective = runsOnRuntime && sector.gameMode === 'contract' ? scenario.objective : null;
       engine.setStatusBanner(
         objective ? t(objective) : `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
         objective ? 7 : 3.2
