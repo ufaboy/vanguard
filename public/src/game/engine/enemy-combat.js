@@ -983,24 +983,9 @@ export class EnemyCombatController {
         }
       };
 
-      if (engine.survivalState) {
+      if (engine.waveState) {
         detonateEnemy();
-        if (enemy.isBoss) {
-          engine.survivalState.bossesDefeated = (engine.survivalState.bossesDefeated || 0) + 1;
-        }
-        const spec = engine.survivalState.waveSpec;
-        if (
-          engine.enemiesRemainingToSpawn === 0 &&
-          (!spec?.isBossWave || engine.bossSpawned) &&
-          engine.enemies.length === 0
-        ) {
-          engine.survivalDirector.onWaveCleared();
-        } else if (enemy.isBoss) {
-          engine.setStatusBanner(
-            t('{unitName} DESTROYED! ELIMINATE REMAINING ESCORT!', { unitName: unitName.toUpperCase() }),
-            3.2
-          );
-        }
+        engine.waveDirector.enemyDestroyed(enemy, unitName);
       } else {
         const sector = SECTORS[engine.currentSectorIndex];
         const hasPendingBossStage =

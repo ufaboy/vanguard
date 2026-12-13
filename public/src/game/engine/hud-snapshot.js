@@ -16,7 +16,6 @@ import {
   applyRadarJamming,
   isPointWithinJammerRadius,
 } from '../../sim/jammer.js';
-import { buildSurvivalHudSnapshot } from '../../sim/survival.js';
 import { getRankProgress } from '../../sim/medals.js';
 import { N_ } from '../../i18n/index.js';
 import { isActiveAirStrikeMission } from './air-support-controller.js';
@@ -154,11 +153,7 @@ export function buildHudSnapshot(engine) {
       reward: c.reward,
     })),
     contract: buildContractHudSnapshot(engine.contractState, engine.playerX, engine.playerZ),
-    survival: buildSurvivalHudSnapshot(
-      engine.survivalState,
-      engine.enemies.length,
-      engine.enemiesRemainingToSpawn
-    ),
+    survival: engine.scenarioHost.wavePanelSnapshot(),
     playerSave: engine.playerSave,
     assembledTank: engine.assembledTank,
     lastSettlementSummary: engine.lastSettlementSummary,
@@ -201,7 +196,7 @@ export function buildHudSnapshot(engine) {
     apsJammed,
     inBaseRepairZone: engine.inBaseRepairZone,
     baseAlive: engine.baseAlive,
-    baseInvulnerable: Boolean(engine.activeMapRules?.baseInvulnerable || engine.survivalState),
+    baseInvulnerable: Boolean(engine.activeMapRules?.baseInvulnerable),
     baseHp: Math.ceil(engine.baseHp ?? (engine.baseAlive ? 1 : 0)),
     baseMaxHp: engine.baseMaxHp || 1,
     baseAutoRepairRate: 0,
@@ -215,10 +210,10 @@ export function buildHudSnapshot(engine) {
     enemyBaseHp: Math.ceil(engine.enemyBaseHp || 0),
     enemyBaseMaxHp: engine.enemyBaseMaxHp || 48,
     enemyBaseName: engine.enemyBaseName || N_('Enemy Fortified Citadel'),
-    enemiesRemaining: engine.survivalState
+    enemiesRemaining: engine.waveState
       ? engine.enemies.length +
         engine.enemiesRemainingToSpawn +
-        (engine.survivalState.waveSpec?.isBossWave && !engine.bossSpawned ? 1 : 0)
+        (engine.waveState.boss && !engine.bossSpawned ? 1 : 0)
       : engine.enemies.length +
         engine.enemiesRemainingToSpawn +
         (sector.rules.spawnSectorBossOnClear
@@ -230,8 +225,8 @@ export function buildHudSnapshot(engine) {
             ? 1
             : 0
           : 0),
-    totalEnemiesInSector: engine.survivalState
-      ? engine.survivalState.waveSpec?.totalHostiles || 1
+    totalEnemiesInSector: engine.waveState
+      ? engine.waveState.totalHostiles || 1
       : (engine.initialEnemyCount || sector.enemyCount) +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
@@ -247,11 +242,11 @@ export function buildHudSnapshot(engine) {
             .map((u) => u.name)
             .join(' & ')
         : boss?.name ||
-          engine.survivalState?.waveSpec?.bossName ||
+          engine.waveState?.boss?.name ||
           sector.bossName,
     bossTitle:
       SECTOR_BOSS_CONFIGS[boss?.enemyClass]?.role ||
-      engine.survivalState?.waveSpec?.bossTitle ||
+      engine.waveState?.boss?.title ||
       sector.bossTitle,
     bossCondition: boss ? getObservedEnemyCondition(boss) : N_('INTACT'),
     bossHp: boss ? Math.ceil(boss.hp) : 0,

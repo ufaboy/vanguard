@@ -9,7 +9,6 @@ import {
 } from '../../sim/behavior/index.js';
 import { ARMOR_PANEL_CATALOG, HULL_CATALOG, TURRET_CATALOG } from '../../sim/catalog.js';
 import { SeededRng } from '../../sim/rng.js';
-import { SURVIVAL_CONFIG, getSurvivalWaveEdge } from '../../sim/survival.js';
 import { equipAbilities } from '../abilities/index.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { findBorderIngressCell } from '../campaign-navigation.js';
@@ -37,7 +36,7 @@ import {
 } from '../types.js';
 import { t } from '../../i18n/index.js';
 
-const SURVIVAL_EDGE_ENTRIES = Object.freeze({
+const WAVE_EDGE_ENTRIES = Object.freeze({
   north: [
     { row: 2, col: 7 },
     { row: 2, col: 20 },
@@ -99,12 +98,9 @@ export class EnemySpawnerController {
         .filter((pos) => !engine.enemies.some((e) => Math.hypot(e.x - pos.x, e.z - pos.z) < 1.8));
       return pickSafePosition(freePositions);
     }
-    const survivalEdge = engine.survivalState
-      ? engine.survivalState.waveSpec?.attackEdge ||
-        getSurvivalWaveEdge(engine.survivalState.wave)
-      : null;
-    const fallbackEntries = survivalEdge
-      ? SURVIVAL_EDGE_ENTRIES[survivalEdge] || SURVIVAL_EDGE_ENTRIES.north
+    const waveEdge = engine.waveState?.edge ?? null;
+    const fallbackEntries = waveEdge
+      ? WAVE_EDGE_ENTRIES[waveEdge] || WAVE_EDGE_ENTRIES.north
       : [
           { row: 2, col: 5 },
           { row: 2, col: 13 },
@@ -167,11 +163,8 @@ export class EnemySpawnerController {
       };
     };
 
-    const allEdges = Boolean(engine.survivalState);
-    const waveEdge = allEdges
-      ? engine.survivalState.waveSpec?.attackEdge ||
-        getSurvivalWaveEdge(engine.survivalState.wave)
-      : null;
+    const allEdges = Boolean(engine.waveState);
+    const waveEdge = engine.waveState?.edge ?? null;
     const findIngressForEdges = (edges) =>
       findBorderIngressCell(engine.grid, targetCell, waterAllowed, {
         radius,
@@ -232,7 +225,7 @@ export class EnemySpawnerController {
     const { engine } = this;
     const sector = SECTORS[engine.currentSectorIndex];
     const maxConcurrent =
-      engine.survivalState?.waveSpec?.maxConcurrentEnemies ??
+      engine.waveState?.liveCap ??
       engine.effectiveMaxConcurrentEnemies ??
       sector?.maxConcurrentEnemies ??
       8;
@@ -396,7 +389,7 @@ export class EnemySpawnerController {
     spawnFn();
   }
 
-  /** Drops a running approach (sector reset, new survival wave). */
+  /** Drops a running approach (sector reset, new wave). */
   cancelBossApproach() {
     const { engine } = this;
     if (!engine.bossApproach) return;
@@ -460,7 +453,7 @@ export class EnemySpawnerController {
       Array.isArray(sector?.bossSequence) &&
       sector.bossSequence.length > 0 &&
       !overrideBossClass &&
-      !engine.survivalState
+      !engine.waveState
     ) {
       this.spawnBossStageNow(0);
       return;
@@ -471,11 +464,11 @@ export class EnemySpawnerController {
 
     const bossClass =
       overrideBossClass ||
-      engine.survivalState?.waveSpec?.bossClass ||
+      engine.waveState?.boss?.cls ||
       sector.bossClass;
     const bossName =
       overrideBossName ||
-      engine.survivalState?.waveSpec?.bossName ||
+      engine.waveState?.boss?.name ||
       SECTOR_BOSS_CONFIGS[bossClass]?.name ||
       sector.bossName;
     const bossCell = sector.bossSpawnCell || { row: 3, col: 17 };
@@ -617,7 +610,7 @@ export class EnemySpawnerController {
       brainHolding: false,
       behaviorRng: rngNext,
       name: isBoss
-        ? engine.survivalState?.waveSpec?.bossName ||
+        ? engine.waveState?.boss?.name ||
           SECTOR_BOSS_CONFIGS[enemyClass]?.name ||
           SECTORS[engine.currentSectorIndex].bossName
         : cfg?.name || `${enemyClass} Unit`,
@@ -779,66 +772,13 @@ export class EnemySpawnerController {
     if (engine.contractState) {
       return;
     }
-    // A runtime scenario owns spawning: only the encounters it started run here.
-    if (engine.scenarioOwnsOutcome && !engine.encounterState) {
+    // The wave service of a runtime scenario (Survival) spawns its waves.
+    if (engine.waveState || engine.waveDirector.pending) {
+      engine.waveDirector.step(dt);
       return;
     }
-    if (engine.survivalState) {
-      engine.survivalState.elapsedSec += dt;
-      engine.survivalState.waveTimer = Math.max(
-        0,
-        (engine.survivalState.waveTimer ?? 60) - dt
-      );
-      if (engine.survivalState.phase === 'intermission') {
-        engine.survivalState.intermissionTimer = engine.survivalState.waveTimer;
-      }
-
-      engine.survivalDirector.stepHelicopterRaids();
-
-      // A due wave may briefly wait for its tank models (see SurvivalDirector.requestWave).
-      if (engine.survivalDirector.stepPendingWave(dt)) return;
-
-      const bossAlive = engine.enemies.some(
-        (enemy) => enemy.isBoss && enemy.hp > 0 && !enemy._removed
-      );
-      const overlapBlocked =
-        bossAlive || engine.enemies.length > SURVIVAL_CONFIG.OVERLAP_GUARD_MAX_ACTIVE;
-      if (engine.survivalState.waveTimer <= 0 && !overlapBlocked) {
-        engine.survivalDirector.requestWave(engine.survivalState.wave + 1, false);
-        return;
-      }
-
-      const spec = engine.survivalState.waveSpec;
-      const maxConcurrent = spec?.maxConcurrentEnemies ?? 6;
-      const spawnInterval = spec?.spawnIntervalSec ?? 2.0;
-
-      if (engine.enemiesRemainingToSpawn > 0) {
-        if (engine.enemies.length < maxConcurrent) {
-          engine.spawnTimer -= dt;
-          if (engine.spawnTimer <= 0) {
-            const spawned = engine.spawnEnemy();
-            engine.spawnTimer = spawned ? spawnInterval : 0.6;
-          }
-        }
-      }
-
-      if (
-        spec?.isBossWave &&
-        !engine.bossSpawned &&
-        engine.enemiesRemainingToSpawn <= 2 &&
-        engine.enemies.length < maxConcurrent
-      ) {
-        engine.spawnSectorBoss(spec.bossClass, spec.bossName);
-      }
-
-      if (
-        !engine.survivalState.currentWaveCleared &&
-        engine.enemiesRemainingToSpawn === 0 &&
-        (!spec?.isBossWave || engine.bossSpawned) &&
-        engine.enemies.length === 0
-      ) {
-        engine.survivalDirector.onWaveCleared();
-      }
+    // A runtime scenario owns spawning: only the encounters it started run here.
+    if (engine.scenarioOwnsOutcome && !engine.encounterState) {
       return;
     }
     if (engine.encounterState) {

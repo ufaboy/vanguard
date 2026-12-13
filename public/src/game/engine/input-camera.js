@@ -152,9 +152,9 @@ export class InputCameraController {
           engine.contractScan();
         }
       } else if (e.code === 'KeyN') {
-        if (engine.survivalState) {
+        if (engine.scenarioHost.callWaveEnabled) {
           e.preventDefault();
-          engine.callNextSurvivalWave();
+          engine.callNextWave();
         }
       } else if (e.code === 'Space') {
         e.preventDefault();

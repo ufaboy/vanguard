@@ -13,7 +13,8 @@ import {
   normalizeDifficulty,
 } from '../difficulty.js';
 import * as THREE from 'three';
-import { SurvivalDirector, ContractDirector } from './mode-directors.js';
+import { ContractDirector } from './mode-directors.js';
+import { WaveDirector } from './wave-director.js';
 import { AiDebugOverlay } from './ai-debug-overlay.js';
 import { getHqBonuses, normalizeHqTree } from '../../sim/hq-tree.js';
 import { GarageOps } from './garage-ops.js';
@@ -73,7 +74,6 @@ import { ARMOR_PANEL_CATALOG, TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
 import { getSafeStorage, resolveAssembledTank, SaveRepository, settleMission } from '../../sim/garage.js';
 import { settleScenarioAttempt } from '../../sim/progression.js';
-import { recordSurvivalRun } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
 /** Upper bound for the loading-screen shader warmup; past it the mission starts anyway. */
@@ -158,6 +158,10 @@ export class TankGameEngine {
     this.scenarioOwnsOutcome = false;
     /** Manifest of the scenario running on the runtime, or null on legacy attempts. */
     this.activeScenario = null;
+    /** Manifest `rules` of the running scenario (field rearm, victory shot, air-drop kits); {} otherwise. */
+    this.modeRules = {};
+    /** Live wave of the wave service (wave-director.js), or null. */
+    this.waveState = null;
     this.encountersClearedSent = false;
     this.frameId = 0;
     this.isDisposed = false;
@@ -504,7 +508,7 @@ export class TankGameEngine {
 
   waitForSectorModels(sectorIdx) {
     const sector = SECTORS[sectorIdx];
-    return this.modelFactory.waitForModels(getSectorEnemyClasses(sector), {
+    return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector.mapId)), {
       landmarks: sectorLandmarkKinds(sector),
       structures: sector.structures?.length > 0,
     });
@@ -890,7 +894,7 @@ export class TankGameEngine {
       if (previous && previous !== rig.root) disposeOwned(previous);
       keepAlive.set(model, rig.root);
     }
-    // Read by SurvivalDirector.preloadWave to hold a wave until its models are warm.
+    // Read by WaveDirector.preloadClasses to hold a wave until its models are warm.
     (this._tankWarmupPromises ||= new Map()).set(model, warmup);
     return warmup;
   }
@@ -1061,7 +1065,7 @@ export class TankGameEngine {
     this.scene.add(this.perimeterMesh);
   }
 
-  get survivalDirector() { return (this._survivalDirector ||= new SurvivalDirector(this)); }
+  get waveDirector() { return (this._waveDirector ||= new WaveDirector(this)); }
   get contractDirector() { return (this._contractDirector ||= new ContractDirector(this)); }
   get aiDebugOverlay() { return (this._aiDebugOverlay ||= new AiDebugOverlay(this)); }
   get garageOps() { return (this._garageOps ||= new GarageOps(this)); }
@@ -1155,7 +1159,8 @@ export class TankGameEngine {
     return this.enemySpawner.spawnEnemy();
   }
 
-  callNextSurvivalWave() { return this.survivalDirector.callNextWave(); }
+  /** [N] or the HUD button: asks the scenario for its next wave, when it enabled the call. */
+  callNextWave() { return this.scenarioHost.callWave(); }
 
   spawnSpecificEnemy(enemyClass) {
     this.enemySpawner.spawnSpecificEnemy(enemyClass);
@@ -1241,30 +1246,11 @@ export class TankGameEngine {
     // Players usually quit from the pause menu, so a paused mission counts as an abort too.
     if (this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED) {
       analyticsManager.trackEvent('mission_abort', {
-        mode: this.survivalState ? 'survival' : (this.activeMissionRun?.mode || 'campaign'),
+        mode: this.activeMissionRun?.isSurvival ? 'survival' : (this.activeMissionRun?.mode || 'campaign'),
         sector_id: this.currentSectorIndex,
         fps_avg: this.getAverageFps(),
         fps_cap: this.fpsCap,
       });
-    }
-    if (this.survivalState) {
-      this.rollbackBattlePurchases();
-      const campaignSave = this.campaignSaveRepo?.loadPlayerSave();
-      if (campaignSave && !this.survivalState.recordSummary) {
-        this.survivalState.recordSummary = recordSurvivalRun(
-          campaignSave,
-          this.survivalState,
-          this.kills
-        );
-        this.campaignSaveRepo.savePlayerSave(campaignSave);
-      }
-      this.survivalState = null;
-      this.setProfileMode('campaign');
-      this.status = GameStatus.MENU;
-      sound.stopEngineLoop();
-      this.syncAudioPauseState();
-      this.emitHudUpdate();
-      return;
     }
     this.rollbackBattlePurchases();
     this.settleMissionDefeat();
@@ -2074,6 +2060,8 @@ export class TankGameEngine {
       missionRun: this.activeMissionRun,
       result,
       reward: this.activeScenario?.reward,
+      stats: this.scenarioHost.stats,
+      kills: this.kills,
       now: Date.now(),
     });
     if (careerSave && careerSave !== this.playerSave) this.campaignSaveRepo.savePlayerSave(careerSave);

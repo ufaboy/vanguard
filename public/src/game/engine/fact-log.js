@@ -89,7 +89,7 @@ class FactLog {
       this.diffFlags('contract', contract, CONTRACT_FLAGS, p.contract);
       this.diffFlags('contract', contract, ['deliveredCount'], p.contract);
     }
-    const survival = engine.survivalState;
+    const survival = engine.scenarioHost.wavePanel;
     if (survival) this.diffFlags('survival', survival, SURVIVAL_FLAGS, p.survival);
     if (engine.status !== p.status) {
       p.status = engine.status;

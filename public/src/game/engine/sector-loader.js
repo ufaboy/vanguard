@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
-import { buildSurvivalWaveSpec, createSurvivalState } from '../../sim/survival.js';
 import {
   HYDRA,
   INFERNO,
@@ -44,19 +43,16 @@ const BOSS_ESCORT_CLASSES = Object.freeze({
 });
 
 /** Loads sector maps, initializes grid/player/mode state, and handles grid-world coordinate helpers. */
-/** Collects all enemy and boss classes needed at the start of a sector. */
-export function getSectorEnemyClasses(sector) {
+/**
+ * Collects all enemy and boss classes needed at the start of a sector, plus the enemy types its
+ * scenario manifest declares in `assets.enemies`.
+ */
+export function getSectorEnemyClasses(sector, scenario = null) {
   if (!sector) return [];
-  if (sector.gameMode === 'survival') {
-    const wave1 = buildSurvivalWaveSpec(1);
-    return [...new Set([
-      ...wave1.roster,
-      ...(wave1.bossClass ? [wave1.bossClass] : []),
-    ])];
-  }
   const classes = new Set([
     ...(sector.enemyPool || []),
     ...(sector.fixedSpawns || []).map((sp) => sp.enemyClass),
+    ...(scenario?.assets?.enemies || []).map((type) => EnemyClass[type]).filter(Boolean),
   ]);
   if (sector.contractId === 'contract-italian-job') classes.add(EnemyClass.BOSS_MAMMOTH);
   if (sector.contractId === 'contract-the-flood') classes.add(EnemyClass.BOSS_HYDRA);
@@ -199,6 +195,7 @@ export class SectorLoaderController {
     // On a runtime attempt only the scenario decides victory and defeat (player death aside).
     engine.scenarioOwnsOutcome = runsOnRuntime;
     engine.activeScenario = runsOnRuntime ? scenario : null;
+    engine.modeRules = (runsOnRuntime && scenario.rules) || {};
     engine.encountersClearedSent = false;
 
     engine.scene.background = new THREE.Color(sector.fogColor);
@@ -1066,7 +1063,7 @@ export class SectorLoaderController {
       engine.saveRepo.savePlayerSave(engine.playerSave);
     }
 
-    const sectorEnemyClasses = getSectorEnemyClasses(sector);
+    const sectorEnemyClasses = getSectorEnemyClasses(sector, scenario);
     engine.modelFactory.pruneEnemyModels?.(sectorEnemyClasses);
     engine.modelFactory.ensureEnemyModels(sectorEnemyClasses);
 
@@ -1095,7 +1092,7 @@ export class SectorLoaderController {
 
     engine.encounterState = null;
     engine.contractState = null;
-    engine.survivalState = null;
+    engine.waveDirector.reset();
     engine.contractCargoMeshes = null;
     engine.contractPadMesh = null;
     engine.contractTowCable = null;
@@ -1105,9 +1102,6 @@ export class SectorLoaderController {
       // The scenario sets up its enemies, objectives and rules once the runtime starts it.
       engine.enemiesRemainingToSpawn = 0;
       engine.enemySpawnQueue = [];
-    } else if (isSurvivalSector) {
-      engine.survivalState = createSurvivalState();
-      engine.survivalDirector.startWave(1, false);
     } else if (sector.encounters?.length) {
       engine.enemySpawner.startSectorEncounters(sector, difficulty, maxConcurrent);
     } else {

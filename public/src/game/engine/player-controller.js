@@ -52,7 +52,6 @@ import {
   stepAngleTowards,
   updatePlayerSensorContacts,
 } from '../../sim/ai.js';
-import { recordSurvivalRun } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
 const DEFAULT_SENSOR_TURRET = Object.freeze({ visionRange: 75 });
@@ -976,7 +975,8 @@ export class PlayerController {
         }
       }
 
-      const isSurvival = Boolean(engine.survivalState);
+      // Manifest rule `fieldRearm: 'survival'`: the field garage refills fully, faster, with APS.
+      const isSurvival = engine.modeRules?.fieldRearm === 'survival';
       const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
       const baseRearmCap = isSurvival
         ? maxCannon
@@ -1354,23 +1354,10 @@ export class PlayerController {
       }
       engine.fx?.tankDestroyed?.(engine.playerX, engine.playerZ, { boss: false, player: true });
       engine.terrainDestruction?.igniteOilAt?.(engine.playerX, engine.playerZ, 1.8);
-      if (engine.survivalState) {
-        engine.rollbackBattlePurchases?.();
-        const campaignSave = engine.campaignSaveRepo?.loadPlayerSave();
-        if (campaignSave) {
-          engine.survivalState.recordSummary = recordSurvivalRun(
-            campaignSave,
-            engine.survivalState,
-            engine.kills
-          );
-          engine.campaignSaveRepo.savePlayerSave(campaignSave);
-        }
-      } else {
-        engine.rollbackBattlePurchases?.();
-        engine.restoreAllComponents();
-        engine.settleMissionDefeat();
-        engine.endScenarioOnPlayerDestroyed();
-      }
+      engine.rollbackBattlePurchases?.();
+      engine.restoreAllComponents();
+      engine.settleMissionDefeat();
+      engine.endScenarioOnPlayerDestroyed();
       engine.setStatusBanner?.(t('CATASTROPHIC AMMO COOK-OFF — TANK DESTROYED!'), 3.2);
       engine.emitHudUpdate();
     }

@@ -244,6 +244,12 @@ export class ScenarioHost {
     this.water = null;
     this.waterDirty = false;
     this.railLayout = null;
+    /** Survival HUD panel set through `ctx.hud.wavePanel()`, or null. */
+    this.wavePanel = null;
+    /** Run statistics for progression (`ctx.stats.set()`), or null. */
+    this.stats = null;
+    /** [N] call-wave input enabled by the scenario. */
+    this.callWaveEnabled = false;
   }
 
   emit(type, payload) {
@@ -876,6 +882,77 @@ export class ScenarioHost {
   }
 
   // ---- HUD, audio, objectives ----
+
+  // ---- Waves, input, air support, run economy, base, statistics (Phase 5) ----
+
+  startWave(spec) {
+    return this.engine.waveDirector.start(spec);
+  }
+
+  preloadWave(types) {
+    return this.engine.waveDirector.preload(types);
+  }
+
+  waveStatus() {
+    return this.engine.waveDirector.status();
+  }
+
+  setWavePanel(panel) {
+    this.wavePanel = panel ? { ...panel } : null;
+  }
+
+  /** `hud.survival`: the scenario's panel plus live hostile counts and the run's record summary. */
+  wavePanelSnapshot() {
+    const panel = this.wavePanel;
+    if (!panel) return null;
+    const e = this.engine;
+    const live = e.enemies.length;
+    const toSpawn = e.enemiesRemainingToSpawn || 0;
+    const bossPending = panel.isBossWave && toSpawn === 0 && live === 0 ? 1 : 0;
+    return {
+      ...panel,
+      hostilesRemaining: live + toSpawn + bossPending,
+      recordSummary: e.lastSettlementSummary?.survivalRecord ?? null,
+    };
+  }
+
+  enableInput(name) {
+    if (name !== 'call-wave') throw new TypeError(`input.enable(): unknown input "${name}"`);
+    this.callWaveEnabled = true;
+  }
+
+  /** [N] or the HUD button: emits `input:call-wave` while enabled and playing. */
+  callWave() {
+    if (!this.callWaveEnabled || this.engine.status !== GameStatus.PLAYING) return false;
+    this.emit('input:call-wave', {});
+    return true;
+  }
+
+  airRaid() {
+    this.engine.helicopterController?.configureRaid?.({ enabled: true, firstDelaySec: 0, repeatIntervalSec: 0, maxRaids: 1 });
+  }
+
+  airDrop({ repairKits = 0, smoke = 1 } = {}) {
+    const e = this.engine;
+    const shells = e.getHqBonuses?.()?.airdropShells ?? 0;
+    e.powerupsController?.spawnAirDrop({ shells, repairKits, smoke });
+  }
+
+  /** Temporary match credits (the run garage); never the career save. */
+  grantCredits(amount) {
+    const n = Math.floor(Number(amount));
+    if (!Number.isFinite(n) || n < 0) throw new TypeError('economy.grant(): `amount` must be a non-negative number');
+    return n > 0 ? this.engine.addBattleCredits(n) : 0;
+  }
+
+  reinforceBase(material) {
+    if (material !== 'concrete') throw new TypeError(`world.reinforceBase(): unknown material "${material}"`);
+    if (this.engine.baseAlive) this.engine.setBasePerimeterMaterial(TileType.CONCRETE);
+  }
+
+  setStats(stats) {
+    this.stats = { ...stats };
+  }
 
   showBanner(text, seconds, params = null) {
     let shown = params;

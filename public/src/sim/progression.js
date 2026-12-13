@@ -9,7 +9,9 @@
  *   session profile still shows as done (fixes D1 for migrated scenarios).
  * - Objective facts (`ctx.objectives.complete`) are paid the moment they are reported, once per
  *   attempt, and kept on defeat, like the legacy contract cargo payouts.
+ * - Survival runs write their records (`ctx.stats.set` plus kills) on the career save when they end.
  */
+import { recordSurvivalRun } from './survival.js';
 
 /**
  * Pays one objective fact into the mode save. Returns the amount paid (0 for a repeat or an
@@ -44,9 +46,12 @@ export function payObjective({ modeSave, missionRun, reward, kind, id }) {
  * @param {{ outcome: 'victory' | 'defeat', medal?: number }} args.result  scenario facts
  * @param {{ credits?: number, medalMultiplier?: Record<number, number> } | undefined} args.reward
  *   manifest reward: completion credits, scaled by the multiplier of the medal earned
+ * @param {{ wave?: number, wavesCleared?: number, timeSec?: number, bossesDefeated?: number } | null} [args.stats]
+ *   run statistics the scenario reported (Survival records)
+ * @param {number} [args.kills]  enemies the player destroyed in the attempt
  * @param {number} args.now  timestamp for completion records (metadata only)
  */
-export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result, reward, now }) {
+export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result, reward, stats = null, kills = 0, now }) {
   if (missionRun.rewardsCommitted && missionRun.lastSettlement) return missionRun.lastSettlement;
   const victory = result.outcome === 'victory';
   const medal = victory && Number.isInteger(result.medal) ? result.medal : null;
@@ -97,6 +102,15 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
       lostCount: Math.max(0, cargoTotal - deliveredCount),
     } : {}),
   };
+  if (missionRun.isSurvival && careerSave) {
+    // Results screen, share card and achievements read it as `hud.survival.recordSummary`.
+    summary.survivalRecord = recordSurvivalRun(careerSave, {
+      wave: stats?.wave,
+      wavesCleared: stats?.wavesCleared,
+      elapsedSec: stats?.timeSec,
+      bossesDefeated: stats?.bossesDefeated,
+    }, kills);
+  }
   missionRun.lastSettlement = summary;
   return summary;
 }

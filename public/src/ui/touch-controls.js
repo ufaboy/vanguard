@@ -141,7 +141,7 @@ export class TouchControlsOverlay {
         e.preventDefault();
         e.stopPropagation();
         const engine = this.getEngine?.();
-        engine?.callNextSurvivalWave?.();
+        engine?.callNextWave?.();
       }, opt);
     }
   }

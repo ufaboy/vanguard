@@ -307,7 +307,7 @@ export class ProjectilesController {
     if (
       !engine ||
       engine.status !== GameStatus.PLAYING ||
-      engine.survivalState ||
+      engine.modeRules?.noVictoryShot ||
       !engine.activeMapRules ||
       !(p.speed > 0)
     ) {

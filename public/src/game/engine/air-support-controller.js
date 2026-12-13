@@ -7,7 +7,6 @@ import {
   getRankProgress,
   isAirStrikeVariantUnlocked,
 } from '../../sim/medals.js';
-import { SURVIVAL_CONFIG } from '../../sim/survival.js';
 import { AIR_ORDNANCE, CANNONS } from '../components/ordnance.js';
 import {
   AIR_SUPPORT,
@@ -927,7 +926,7 @@ export class AirSupportController {
       shells: hq?.airdropShells ?? cfg.shells,
       aps: 0,
       missiles: 0,
-      repairKits: engine.survivalState ? SURVIVAL_CONFIG.AIR_DROP_REPAIR_KITS : (cfg.repairKits ?? 0),
+      repairKits: engine.modeRules?.airDropRepairKits ?? cfg.repairKits ?? 0,
       smoke: cfg.smoke ?? 1,
     });
   }

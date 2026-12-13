@@ -526,9 +526,6 @@ export class HelicopterController {
           engine.syncCampaignCredits?.();
           engine.saveRepo?.savePlayerSave?.(engine.playerSave);
         }
-        if (engine.survivalState) {
-          engine.survivalState.score = (engine.survivalState.score || 0) + cfg.rewardScore;
-        }
         engine.fx?.explosion?.(heli.x, heli.y, heli.z, { scale: 1.5 });
         sound.playExplosion?.(1.3, { x: heli.x, z: heli.z });
         if (!engine.customBattle) engine.setStatusBanner?.(t('ENEMY GUNSHIP SHOT DOWN! +{credits} CR', { credits: reward }), 2.8);

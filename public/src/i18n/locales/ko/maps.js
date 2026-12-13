@@ -11,6 +11,7 @@ export default {
   "The Flood": "대홍수",
   "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "화물 세 개 이상을 제방까지 견인하세요. 펌프와 수문으로 도로의 물을 빼세요.",
   "Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys": "진짜 화물 컨테이너 3개를 찾아 바지선까지 견인하고 부비트랩이 설치된 미끼를 피하라",
+  "Hold central Paris against endless armored waves from every side. Rearm at the field garage and survive as long as you can.": "사방에서 끝없이 몰려오는 기갑 웨이브로부터 파리 중심부를 사수하라. 야전 정비소에서 재보급하고 최대한 오래 버텨라.",
   "ALL CARGO ON THE BARGE — CONTRACT COMPLETE!": "모든 화물 바지선 선적 완료 — 계약 완료!",
   "Netherlands": "네덜란드",
   "CONTRACT 10 // 40×40": "계약 10 // 40×40",

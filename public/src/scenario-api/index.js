@@ -9,8 +9,9 @@
  * zones, enemy handles and behavior, enemy groups, cargo, telemetry, sounds, objective facts and
  * the victory camera focus (Phase 3); groups without cargo, the delivery pad, decoy cargo and cargo
  * reads, controls, enemy markers and tracks, player commands, live surfaces, rail, effects,
- * markers and attempt randomness (Phase 4). Every further capability needs the user's approval
- * first (plan, section 4).
+ * markers and attempt randomness (Phase 4); waves and the wave panel, the call-wave input, air
+ * raids and drops, run credits, base reinforcement, run statistics and manifest rules and assets
+ * (Phase 5). Every further capability needs the user's approval first (plan, section 4).
  */
 
 /**
@@ -31,8 +32,18 @@
  * @property {string} [description]  English source text wrapped in `N_()`.
  * @property {string} [objective]  English source text wrapped in `N_()`, shown on the results screen.
  * @property {ScenarioReward} [reward]  What progression pays for this scenario's facts.
+ * @property {ScenarioRules} [rules]  Engine rules the attempt runs under.
+ * @property {{ enemies?: string[] }} [assets]  Enemy types (`'SCOUT'`, …) preloaded with the map.
  * @property {() => Promise<{ default: ScenarioDefinition }>} [entry]  Lazy gameplay module. Without
  *   it the scenario still runs on its legacy engine path.
+ */
+
+/**
+ * @typedef {object} ScenarioRules
+ * @property {'survival'} [fieldRearm]  The field garage refills cannon and missiles fully, twice as
+ *   fast, and rearms APS.
+ * @property {boolean} [noVictoryShot]  No slow-motion shot camera (the attempt has no final kill).
+ * @property {number} [airDropRepairKits]  Repair kits in every supply drop, the player's included.
  */
 
 /**
@@ -122,6 +133,7 @@
  * @property {(point: { x: number, z: number }, purpose: 'dry') => { x: number, z: number } | null} world.nearest
  *   Centre of the nearest passable cell that is not deep water.
  * @property {(cell: Cell) => void} world.clear  Removes forest from a cell.
+ * @property {(material: 'concrete') => void} world.reinforceBase  Rebuilds the base perimeter.
  * @property {object} player
  * @property {() => Readonly<PlayerPose>} player.pose  One live, reused read-only view.
  * @property {(amount: number) => void} player.damage  Hull damage (front).
@@ -183,11 +195,40 @@
  * @property {(cell: Cell) => void} fx.wreck  A scorched debris fan trailing from a cell.
  * @property {object} markers
  * @property {(kind: 'pod', point: { x: number, z: number }) => MarkerHandle} markers.add
+ * @property {object} waves  Attack-edge waves (Survival style); the roster joins the unspawned rest.
+ * @property {(spec: WaveSpec) => { hostiles: number }} waves.start  Scales the wave by difficulty and
+ *   starts it: an opening batch of up to 3, then one per interval up to the live cap, the boss once
+ *   at most 2 are left to spawn. Waits up to 4 s for the wave's models. Returns the scaled hostile
+ *   count (boss included). Emits `wave:started` `{ number, hostiles }` and, once everything spawned, the boss
+ *   came in and nobody is left, `wave:cleared` `{ number }`.
+ * @property {(types: string[]) => boolean} waves.preload  Loads and warms tank models (a boss
+ *   brings its escorts); true once ready.
+ * @property {() => Readonly<{ number: number, toSpawn: number, live: number, bossAlive: boolean, starting: boolean }>} waves.status
+ *   One reused view.
+ * @property {object} input
+ * @property {(name: 'call-wave') => void} input.enable  [N] and the HUD button emit
+ *   `input:call-wave` `{}`.
+ * @property {object} air
+ * @property {() => void} air.raid  One helicopter raid now.
+ * @property {(options?: { repairKits?: number, smoke?: number }) => void} air.drop  One supply crate
+ *   (shells from the HQ tree).
+ * @property {object} economy
+ * @property {(amount: number) => number} economy.grant  Run credits for the run garage; never the
+ *   career save. Returns the amount added.
+ * @property {object} stats
+ * @property {(stats: { wave: number, wavesCleared: number, timeSec: number, bossesDefeated: number }) => void} stats.set
+ *   Run statistics progression records when the attempt ends (Survival records); kills come from
+ *   the engine.
  * @property {object} hud
  * @property {(text: string, seconds?: number, params?: Record<string, string | number>) => void} hud.banner
  *   Standard status banner. `text` and string `params` are English source text (`N_()`),
  *   translated on display.
  * @property {(panel: Telemetry) => void} hud.telemetry
+ * @property {(panel: object) => void} hud.wavePanel  The Survival wave panel (`hud.survival`):
+ *   wave, attackEdge, wavesCleared, phase, title, isBossWave, bossName, waveTimer, waveDuration,
+ *   nextWaveCountdown, intermissionTimer, intermissionDuration, waveClearBonus, elapsedSec,
+ *   bossesDefeated, totalWaveHostiles, waveRewardCredits and the nextWave* fields; titles are
+ *   `N_()` text. The engine adds live hostile counts and the record summary.
  * @property {object} audio
  * @property {(name: SoundName, at?: { x: number, z: number }) => void} audio.play
  * @property {object} objectives
@@ -202,6 +243,14 @@
 /**
  * @typedef {{ row: number, col: number }} Cell
  * @typedef {{ x: number, z: number, label: string, danger?: boolean }} MapMark
+ * @typedef {object} WaveSpec
+ * @property {number} number  1-based wave number.
+ * @property {string} [title]  `N_()` text.
+ * @property {'north' | 'east' | 'south' | 'west'} edge  Map edge the wave enters from.
+ * @property {string[]} roster  Enemy types before difficulty scaling.
+ * @property {{ type: string, name?: string, title?: string } | null} [boss]
+ * @property {number} spawnInterval  Seconds between spawns before difficulty scaling.
+ * @property {number} liveCap  Live enemies at most, before difficulty scaling.
  * @typedef {{ rowMin: number, rowMax: number, colMin: number, colMax: number }} CellRect
  * @typedef {'bridge_intercept' | 'yard_patrol' | 'tow_hunt' | 'alarm_search'} GroupAssignment
  *   Routes: intercept cells, the cargo yards, the towed container then the pad side, a search
@@ -319,6 +368,7 @@ export function defineScenario(definition) {
 }
 
 const CATEGORIES = ['campaign', 'survival', 'contract'];
+const RULE_KEYS = new Set(['fieldRearm', 'noVictoryShot', 'airDropRepairKits']);
 
 /**
  * Checks a manifest and returns the list of problems (empty when valid).
@@ -346,6 +396,12 @@ export function validateManifest(manifest) {
       Object.values(record).every((v) => Number.isFinite(v) && v >= 0));
     need(amounts(manifest.reward?.medalMultiplier), '`reward.medalMultiplier` must map medals to non-negative numbers');
     need(amounts(manifest.reward?.objectives), '`reward.objectives` must map objective kinds to non-negative credits');
+    const rules = manifest.rules;
+    need(rules === undefined || (rules !== null && typeof rules === 'object' && Object.keys(rules).every((key) => RULE_KEYS.has(key))),
+      `\`rules\` may only set ${[...RULE_KEYS].join(', ')}`);
+    const enemies = manifest.assets?.enemies;
+    need(enemies === undefined || (Array.isArray(enemies) && enemies.every((type) => typeof type === 'string' && type)),
+      '`assets.enemies` must be a list of enemy types');
   }
   return problems;
 }

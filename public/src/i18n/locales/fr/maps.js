@@ -11,6 +11,7 @@ export default {
   "The Flood": "La crue",
   "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "Remorquez au moins trois cargaisons vers la digue. Asséchez les rues avec les pompes et les écluses.",
   "Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys": "Trouvez les 3 vrais conteneurs de cargaison, remorquez-les jusqu'à la barge et évitez les leurres piégés",
+  "Hold central Paris against endless armored waves from every side. Rearm at the field garage and survive as long as you can.": "Tenez le centre de Paris face à des vagues blindées sans fin venues de tous les côtés. Réarmez-vous au garage de campagne et survivez le plus longtemps possible.",
   "ALL CARGO ON THE BARGE — CONTRACT COMPLETE!": "TOUTE LA CARGAISON SUR LA BARGE — CONTRAT TERMINÉ !",
   "Netherlands": "Pays-Bas",
   "CONTRACT 10 // 40×40": "CONTRAT 10 // 40×40",

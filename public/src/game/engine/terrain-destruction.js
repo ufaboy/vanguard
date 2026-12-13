@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { determineHitAspect } from '../../sim/ballistics.js';
 import { settleMission } from '../../sim/garage.js';
 import { applySubsystemDamage } from '../../sim/subsystems.js';
-import { recordSurvivalRun } from '../../sim/survival.js';
 import {
   CIVILIAN_CAR_EXPLOSION,
   DURABILITY,
@@ -256,7 +255,7 @@ export class TerrainDestructionController {
   damageCommandBase(dmg = 1, hitX = null, hitZ = null) {
     const { engine } = this;
     if (!engine.baseAlive) return;
-    if (engine.activeMapRules?.baseInvulnerable || engine.survivalState) {
+    if (engine.activeMapRules?.baseInvulnerable) {
       const basePos = engine.sectorLoader.getCommandBaseCenter();
       const hx = hitX ?? basePos.x;
       const hz = hitZ ?? basePos.z;
@@ -284,7 +283,7 @@ export class TerrainDestructionController {
 
   destroyCommandBase() {
     const { engine } = this;
-    if (!engine.baseAlive || engine.activeMapRules?.baseInvulnerable || engine.survivalState) return;
+    if (!engine.baseAlive || engine.activeMapRules?.baseInvulnerable) return;
     engine.baseAlive = false;
     engine.baseHp = 0;
     engine.inBaseRepairZone = false;
@@ -315,29 +314,16 @@ export class TerrainDestructionController {
       engine.screenShake = Math.max(engine.screenShake || 0, 1.0);
       sound.stopEngineLoop();
       engine.wasDefeated = true;
-      if (engine.survivalState) {
-        engine.rollbackBattlePurchases?.();
-        const campaignSave = engine.campaignSaveRepo?.loadPlayerSave();
-        if (campaignSave) {
-          engine.survivalState.recordSummary = recordSurvivalRun(
-            campaignSave,
-            engine.survivalState,
-            engine.kills
-          );
-          engine.campaignSaveRepo.savePlayerSave(campaignSave);
-        }
-      } else {
-        engine.rollbackBattlePurchases?.();
-        engine.restoreAllComponents();
-        if (engine.activeMissionRun && !engine.activeMissionRun.rewardsCommitted) {
-          engine.lastSettlementSummary = settleMission({
-            playerSave: engine.playerSave,
-            missionRun: engine.activeMissionRun,
-            outcome: 'defeat',
-          });
-          engine.saveRepo.savePlayerSave(engine.playerSave);
-          engine.saveRepo.recordMissionRun(engine.activeMissionRun);
-        }
+      engine.rollbackBattlePurchases?.();
+      engine.restoreAllComponents();
+      if (engine.activeMissionRun && !engine.activeMissionRun.rewardsCommitted) {
+        engine.lastSettlementSummary = settleMission({
+          playerSave: engine.playerSave,
+          missionRun: engine.activeMissionRun,
+          outcome: 'defeat',
+        });
+        engine.saveRepo.savePlayerSave(engine.playerSave);
+        engine.saveRepo.recordMissionRun(engine.activeMissionRun);
       }
       engine.setStatusBanner(t(defeatRes.banner), 5.0);
     } else {

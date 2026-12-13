@@ -171,6 +171,9 @@ export function createContext(attempt, scope) {
       clear(cell) {
         if (live()) host.clearCell(cell);
       },
+      reinforceBase(material) {
+        if (live()) host.reinforceBase(material);
+      },
     },
 
     player: {
@@ -284,9 +287,51 @@ export function createContext(attempt, scope) {
       },
     },
 
+    waves: {
+      start(spec) {
+        return live() ? host.startWave(spec) : { hostiles: 0 };
+      },
+      preload(types) {
+        return live() ? host.preloadWave(types) : false;
+      },
+      status() {
+        return host.waveStatus();
+      },
+    },
+
+    input: {
+      enable(name) {
+        if (live()) host.enableInput(name);
+      },
+    },
+
+    air: {
+      raid() {
+        if (live()) host.airRaid();
+      },
+      drop(options) {
+        if (live()) host.airDrop(options);
+      },
+    },
+
+    economy: {
+      grant(amount) {
+        return live() ? host.grantCredits(amount) : 0;
+      },
+    },
+
+    stats: {
+      set(stats) {
+        if (live()) host.setStats(stats);
+      },
+    },
+
     hud: {
       banner(text, seconds = 3, params = null) {
         if (live()) host.showBanner(String(text), seconds, params);
+      },
+      wavePanel(panel) {
+        if (live()) host.setWavePanel(panel);
       },
       telemetry(panel) {
         if (live()) host.setTelemetry(panel);

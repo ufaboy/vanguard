@@ -517,8 +517,7 @@ export class GarageOps {
       nodeId === 'HQ_FORTIFICATION' &&
       e.baseAlive &&
       e.baseMaxHp > 0 &&
-      !e.activeMapRules?.baseInvulnerable &&
-      !e.survivalState
+      !e.activeMapRules?.baseInvulnerable
     ) {
       const nextBaseMult = getHqBonuses(e.hqTree).baseHpMultiplier;
       const ratio = nextBaseMult / Math.max(1, prevBaseMult);

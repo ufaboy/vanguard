@@ -185,7 +185,7 @@ export function setupDelegatedEvents(
         renderUI(true);
         break;
       case 'survival-next-wave':
-        engine?.callNextSurvivalWave();
+        engine?.callNextWave();
         renderUI(false);
         break;
       case 'return-contracts':

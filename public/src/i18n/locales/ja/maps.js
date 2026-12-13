@@ -11,6 +11,7 @@ export default {
   "The Flood": "大洪水",
   "Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.": "物資を3個以上堤防まで牽引しよう。ポンプと水門で道路の水を抜ける。",
   "Find the 3 real cargo containers, tow them to the barge and avoid the booby-trapped decoys": "本物の貨物コンテナ3個を見つけて艀まで牽引し、ブービートラップ付きの囮を避けよ",
+  "Hold central Paris against endless armored waves from every side. Rearm at the field garage and survive as long as you can.": "四方から押し寄せる終わりなき機甲部隊の波からパリ中心部を守り抜け。野戦ガレージで補給し、できるだけ長く生き残れ。",
   "ALL CARGO ON THE BARGE — CONTRACT COMPLETE!": "全貨物を艀に積載 — 契約完了！",
   "Netherlands": "オランダ",
   "CONTRACT 10 // 40×40": "契約 10 // 40×40",

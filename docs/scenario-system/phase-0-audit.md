@@ -397,3 +397,29 @@ You approved the Phase 4 extensions as proposed ([api.md](api.md), "Phase 4 exte
 
 **Not verified:** a manual playthrough and the scenes as rendered (the pane was hidden, so no screenshots); the Black Box gold condition with jammers alive; the Flood gold medal.
 
+## 18. Phase 5 status (13 December 2026)
+
+You approved the Phase 5 extensions as proposed ([api.md](api.md), "Phase 5 extensions"), and decided that Survival stays endless with its objective text rewritten to match. Survival ("Paris: Last Stand") now runs on the scenario runtime; the legacy Survival path is gone.
+
+**Delivered**
+- **Scenario:** `scenarios/survival/index.js` holds the rules from section 7: presets, bosses and escalation, edge rotation, the 70 s timer, the overlap guard, the early call, payouts, intermission, air drops, base reinforcement, raids, banners and sounds. The manifest gains `entry`, the new objective, `rules` and `assets.enemies`.
+- **API:** `ctx.waves`, `ctx.hud.wavePanel`, `ctx.input.enable('call-wave')`, `ctx.air`, `ctx.economy.grant`, `ctx.world.reinforceBase`, `ctx.stats.set`, and manifest `rules` and `assets`.
+- **Engine:** `wave-director.js` (`WaveDirector`, `engine.waveState`). `engine.modeRules` replaces the `survivalState` checks for field rearm, the victory shot and drop repair kits. `engine.callNextWave()` replaces `callNextSurvivalWave()`.
+- **Progression:** `settleScenarioAttempt` writes the Survival records from the reported stats and kills, on death and on menu exit.
+- **Retired:** `SurvivalDirector`, `engine.survivalState` and every branch on it, and the wave catalog and HUD/raid helpers in `sim/survival.js`. The map lost `objective`, `rules`, `completionReward` and `enemies`.
+
+**Fixed while porting:** the opening `wave:started` fired before `ctx.waves.start()` returned, so the banner showed the previous wave's hostile count. The event now carries `hostiles`.
+
+**Verified**
+- `pnpm run lint` and `pnpm run build` pass; no locale is missing a key.
+- In the browser, driving `engine.update()` directly (player damage switched off for the long runs):
+  - Wave 1 opens with scout, standard and sapper from the north (interval 2.19 s, cap 30). Clearing it pays 475 + 575 and drops a crate (shells 50, 1 repair kit, 1 smoke).
+  - [N] calls wave 2 from the intermission; a second press while it spawns does nothing. A cleared wave 2 pays 550 + 650.
+  - The timer starts the next wave while the last is uncleared, paying its base reward (625 for wave 3) and counting it cleared.
+  - With 16 live enemies the due wave waits at timer 0; it starts once 8 are left.
+  - The first raid comes at 6:00 of run time; the next is due at 9:00.
+  - Boss wave 14: Mammoth with standard and engineer from the east. The boss comes in once nothing is left to spawn. Its kill counts as a boss defeated, and the clear pays 2050 + 1550, drops two crates and turns the perimeter to concrete.
+  - Player death and menu exit both write `survivalRecords` (wave, cleared, kills, time, bosses, new-best flags). The panel and record summary stay for the results screen.
+  - Last Cargo, Vltava and Campaign sector 1 run without errors; the Survival page preload reads the manifest.
+
+**Not verified:** a manual playthrough and the HUD as rendered (the pane was hidden); difficulty levels other than Normal; a full natural run past wave 15.

@@ -293,3 +293,52 @@ Items 1-16 are in place as proposed. Typedefs for every new member are in `scena
 - **Enemy type names:** `enemy.type` returns the canonical key (`SAPPER`, `ARMOR`, `STANDARD`, `HOWITZER`, `STRIKER`), never an alias (`MINE_LAYER`, `HEAVY`, …). Phase 3 returned the alias by mistake; The Italian Job did not depend on it.
 - **Shared module:** `scenarios/shared/sabotage.js` (enemies channel at a control for 3 s) is used by The Flood and Dead Man's Train.
 - **Engine-side `[F]` order:** extract → nearest control within 3.4 → cargo hook or release → `player:interact`.
+
+## Phase 5 extensions (approved 13 December 2026, implemented)
+
+**Use case:** move Survival ("Paris: Last Stand") onto the runtime. Today its rules live in `sim/survival.js` (wave catalog, rewards, records) and `SurvivalDirector` (schedule, payouts, raids, air drops), and about 15 engine files branch on `engine.survivalState`. As in Phases 3 and 4, the rules move into `scenarios/survival/index.js`; spawning, the boss entry, helicopters, air drops and the HUD panel stay engine services the scenario drives.
+
+**Survival rules to keep (read from code, audit section 7):**
+- Endless; the run ends only when the player tank is destroyed, or when the player ends it from the menu. The base is invulnerable. Stock Tier I tank, 1500 starting credits, Survival HQ tree (Supply Air Drop at max).
+- Waves every 70 s. Edges rotate north → east → south → west. Wave 1 opens with 3 tanks; a new wave's roster is appended to the unspawned rest of the last one. Spawn interval `max(1.05, 2.25 − 0.065·wave)` (difficulty-scaled); live cap 30 (difficulty-scaled).
+- A due wave waits while a boss is alive or more than 8 enemies are active, and up to a few seconds for its tank models.
+- Presets for waves 1-13 and 15; bosses from wave 14 every 5 waves (Mammoth, Hydra, Cerberus, Supreme Dreadnought) with escorts (+3 per full boss cycle), the boss entering when at most 2 escorts are left to spawn; generated waves after 15 grow by 1.
+- Wave cleared (all spawned, boss in, nobody left): pays `400 + 75·wave` (+600 boss wave), plus `500 + 75·wave` if the wave timer has not run out; intermission until the timer ends; 1 free air drop (2 after a boss wave, 1 repair kit each); after a boss wave the base perimeter turns to concrete. A wave that starts before the last one was cleared pays the last one's base reward and counts it cleared.
+- [N] calls the next wave early during the intermission, or once the current wave has finished spawning.
+- Helicopter raids at 360 s, then every 180 s; a due raid is skipped while a boss is alive or its wave unfinished, or when a boss wave starts within 10 s.
+- Records: best wave, waves cleared, kills, time, bosses; totals; last run. Written on the career save when the run ends. Run credits never reach the career profile.
+
+**Mismatch found:** the map's `objective` text promised "Survive 20:00 … extract or push into endless Overtime", and `parisVictories` and the `survivalVictory` achievement exist, but the code has no 20-minute victory. Decision: keep the code's behavior (endless) and rewrite the text (see "As implemented").
+
+### A. Scenario API (public)
+
+1. **`ctx.waves`**, a wave service (the attack-edge spawner behind the Survival panel):
+   - `waves.start({ number, title, edge, roster, boss?: { type, name, title }, spawnInterval, liveCap })` appends the roster to the unspawned rest, opens with up to 3 tanks when nothing is left, brings the boss in when at most 2 escorts are left to spawn, and holds the start for up to the current model wait while the wave's models load. Emits `wave:started` `{ number }` and `wave:cleared` `{ number }` (everything spawned, the boss in, nobody left).
+   - `waves.preload(types)` loads and warms tank models ahead of time (called during the intermission).
+   - `waves.status()` → `{ number, toSpawn, live, bossAlive, starting }`, one reused view.
+2. **`ctx.hud.wavePanel(panel)`**: the existing Survival panel (`hud.survival`) with the fields it shows today (wave, phase, timers, titles, next wave, boss names, reward and clear bonus, elapsed, cleared, bosses). Titles are `N_()` text.
+3. **Call wave:** `ctx.input.enable('call-wave')` turns [N] on; each press emits `input:call-wave` `{}`.
+4. **`ctx.air.raid()`** launches one helicopter raid now. **`ctx.air.drop({ repairKits, smoke })`** drops one supply crate; shells come from the HQ tree as today.
+5. **`ctx.economy.grant(amount)`**: temporary match credits for the run garage (the run save's credits and the mission's credits earned). Never touches the career save. Survival wave payouts use it.
+6. **`ctx.world.reinforceBase('concrete')`**: rebuilds the base perimeter in that material.
+7. **`ctx.stats.set({ wave, wavesCleared, timeSec, bossesDefeated })`**: run statistics that progression reads however the attempt ends (death, menu exit). Kills come from the engine.
+8. Enemy handles gain nothing new; boss kills arrive through `enemy:killed` (handle `.boss`).
+
+### B. Engine and progression (not public API)
+
+9. **Manifest `rules`** (read by the engine instead of `survivalState`): `baseInvulnerable`, `fieldRearm: 'survival'` (rearm caps and intervals in `player-controller.js`, APS rearm), `noVictoryShot` (the slow-motion victory shot prediction in `projectiles.js`), `airDropRepairKits`. The Survival map's `rules`, `objective`, `completionReward` and `enemies` blocks move into the manifest and scenario; terrain, `baseCell`, `baseDefense` and the player spawn stay in the map.
+10. **Progression:** `settleScenarioAttempt` for `category: 'survival'` calls `recordSurvivalRun` on the career save with the reported stats and kills, once, on death or menu exit, and puts the record summary where the results screen and share card read it today. Battle purchases are rolled back as now.
+11. **Retired at the end:** `SurvivalDirector`, `createSurvivalState` and the `survivalState` branches in `enemy-spawner.js`, `enemy-combat.js`, `engineCore.js`, `player-controller.js`, `terrain-destruction.js`, `hud-snapshot.js`, `projectiles.js`, `garage-ops.js`, `input-camera.js`, `air-support-controller.js` and `helicopter-controller.js`; the wave catalog moves from `sim/survival.js` into the scenario. `sim/survival.js` keeps the records code (`recordSurvivalRun`, `createDefaultSurvivalRecords`) and the Survival HQ tree.
+
+**Compatibility:** save keys and fields stay (`battle_tank_survival_save`, `survivalRecords`); analytics `mode: 'survival'` stays; the HUD, results screen, share card, achievements and medals keep reading the same fields. Timing, payouts, wave contents and records are compared to the fact-log baseline (audit section 13).
+
+### As implemented
+
+- **Objective:** rewritten to match the code (user decision): "Hold central Paris against endless armored waves from every side. Rearm at the field garage and survive as long as you can." It lives in the manifest with translations in all 7 locales. `parisVictories` and the `survivalVictory` achievement stay as they are.
+- **`ctx.waves.start(spec)`** returns `{ hostiles }` and scales the roster, spawn interval and live cap by difficulty itself, because scenarios may not import `game/difficulty.js` (lint rule 8). The opening batch is always `min(3, live cap, left to spawn)`, as in the legacy code, not only when the queue was empty. `wave:started` carries `{ number, hostiles }`: when the models are ready, it fires inside `start()`, before `start()` returns. Engine: `game/engine/wave-director.js` (`WaveDirector`, `engine.waveState`).
+- **`ctx.hud.wavePanel(panel)`**: the engine adds `hostilesRemaining` and `recordSummary` (from the settlement) to make `hud.survival`. The panel stays after the run ends, so the results screen still shows it.
+- **`ctx.input.enable('call-wave')`**: [N], the HUD button and the touch button all call `engine.callNextWave()`, which emits `input:call-wave` only while the attempt is playing.
+- **Manifest `rules`:** only `fieldRearm`, `noVictoryShot` and `airDropRepairKits` (`validateManifest` rejects other keys). `baseInvulnerable` already comes from the Survival mode config (`MAP_MODES.SURVIVAL`), so the map's `rules` block was redundant. The engine reads the rules as `engine.modeRules`.
+- **Manifest `assets.enemies`** (enemy type keys) replaces the map's `enemies` block. The loader and the Survival page preload the wave 1 models from it.
+- **Records:** `settleScenarioAttempt` takes `stats` (from `ctx.stats.set`) and `kills`. For a Survival run it calls `recordSurvivalRun` on the career save and puts the summary in `summary.survivalRecord`. Death and menu exit both settle through `settleMissionDefeat`.
+- **Retired:** `SurvivalDirector`, `engine.survivalState`, `engine.callNextSurvivalWave`, the wave catalog, `buildSurvivalHudSnapshot` and the raid helpers in `sim/survival.js`. The Survival map lost `objective`, `rules`, `completionReward` and `enemies`. The temporary fact log reads the wave panel.
