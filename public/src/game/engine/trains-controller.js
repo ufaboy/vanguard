@@ -7,7 +7,7 @@ import {
   TRAIN_UNIT_TYPES,
 } from '../vehicles/trains.js';
 import { BULLET_POWER, computeEffectiveDamage } from '../constants.js';
-import { GameStatus, TileType, checkMapDefeat, checkMapVictory } from '../types.js';
+import { TileType } from '../types.js';
 import { setCellObject } from '../terrains/layers.js';
 import { extractRailTracks, sampleTrackAt } from '../terrains/rail-paths.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
@@ -841,15 +841,6 @@ export class TrainController {
     return null;
   }
 
-  /** Returns the number of live required trains (for mission victory gating). */
-  countRequiredActiveTrains() {
-    let count = 0;
-    for (const train of this.trains) {
-      if (train.requiredForVictory && !train.destroyed) count++;
-    }
-    return count;
-  }
-
   /** Finds the nearest live allied armored train unit within `maxRange` (for enemy AI targeting). */
   findNearestAlliedTrainTarget(x, z, maxRange = 28) {
     let best = null;
@@ -1083,7 +1074,7 @@ export class TrainController {
 
     if (fromPlayer && train.faction === TRAIN_FACTIONS.ENEMY) {
       const bounty = Number(destroyedUnit.cfg?.creditReward) || 0;
-      if (!engine.customBattle && bounty > 0) {
+      if (!engine.workshopRun && bounty > 0) {
         if (engine.addBattleCredits) {
           engine.addBattleCredits(bounty);
         } else if (engine.playerSave) {
@@ -1117,39 +1108,13 @@ export class TrainController {
     if (destroyedUnit.isLocomotive) {
       train.locomotiveAlive = false;
       train.motion = 0;
-      if (engine.scenarioOwnsOutcome) {
-        engine.scenarioRuntime.emit('train:destroyed', { id: train.id, faction: train.faction, defeatOnLoss: train.defeatOnLoss });
-      } else if (train.defeatOnLoss) {
-        const defeatRes = checkMapDefeat(engine.activeMapRules, {
-          playerHp: engine.playerHp,
-          baseAlive: engine.baseAlive,
-          alliedTrainLost: true,
-        });
-        if (defeatRes.isDefeat) {
-          engine.status = GameStatus.GAME_OVER;
-          engine.defeatCinematicsTimer = 2.6;
-          engine.wasDefeated = true;
-          sound.stopEngineLoop?.();
-          engine.setStatusBanner?.(defeatRes.banner, 4.0);
-          return;
-        }
-      }
+      engine.scenarioRuntime.emit('train:destroyed', { id: train.id, faction: train.faction, defeatOnLoss: train.defeatOnLoss });
     }
 
-    if (train.units.every((u) => !u.alive)) {
+    if (!train.wreckReported && train.units.every((u) => !u.alive)) {
       train.destroyed = true;
-      if (train.requiredForVictory && typeof engine.triggerMissionVictory === 'function') {
-        const victoryRes = checkMapVictory(engine.activeMapRules, {
-          enemyBaseDestroyed: !engine.enemyBaseAlive,
-          enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
-          activeEnemiesCount: engine.enemies?.length ?? 0,
-          bossDefeated: !engine.activeMapRules?.spawnSectorBossOnClear || (engine.bossSpawned && !engine.enemies?.some((u) => u.isBoss)),
-          requiredTrainsRemaining: this.countRequiredActiveTrains(),
-        });
-        if (victoryRes.isVictory) {
-          engine.triggerMissionVictory(victoryRes.banner, { x: destroyedUnit.x, z: destroyedUnit.z });
-        }
-      }
+      train.wreckReported = true;
+      engine.scenarioRuntime.emit('train:wrecked', { id: train.id, faction: train.faction, requiredForVictory: Boolean(train.requiredForVictory) });
     }
   }
 

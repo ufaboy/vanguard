@@ -3,7 +3,6 @@
   "id": 23,
   "name": "Rotterdam Europoort",
   "subtitle": "SECTOR 23 // EUROPOORT CONTAINER TERMINAL",
-  "objective": "Seize the prototype crates and destroy the terminal stronghold",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -27,9 +26,6 @@
   "rules": {
     "spawnSectorBossOnClear": false,
     "defeatOnBaseLoss": false
-  },
-  "completionReward": {
-    "credits": 520
   },
   "environment": {
     "theme": "industrial",

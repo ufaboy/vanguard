@@ -32,7 +32,6 @@ import {
   TANK_CONFIGS,
   TANK_TYPES,
   TileType,
-  checkMapVictory,
 } from '../types.js';
 import { t } from '../../i18n/index.js';
 
@@ -777,10 +776,7 @@ export class EnemySpawnerController {
       engine.waveDirector.step(dt);
       return;
     }
-    // A runtime scenario owns spawning: only the encounters it started run here.
-    if (engine.scenarioOwnsOutcome && !engine.encounterState) {
-      return;
-    }
+    // The scenario owns spawning: only the encounters it started run here.
     if (engine.encounterState) {
       const sector = SECTORS[engine.currentSectorIndex];
       updateEncounters(
@@ -798,57 +794,14 @@ export class EnemySpawnerController {
       );
       engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
       this.stepBossSequenceSpawning(sector);
-      if (engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
-        if (engine.scenarioOwnsOutcome) {
-          if (!engine.encountersClearedSent) {
-            engine.encountersClearedSent = true;
-            engine.scenarioRuntime.emit('encounters:cleared', {});
-          }
-        } else if (engine.activeMapRules?.spawnSectorBossOnClear !== false && !engine.bossSpawned) {
-          engine.spawnSectorBoss();
-        } else if (
-          engine.activeMapRules.victoryOnAllEnemiesDestroyed &&
-          !engine.activeMapRules.disableVictory &&
-          (engine.trainController?.countRequiredActiveTrains?.() ?? 0) === 0
-        ) {
-          const totalHostiles =
-            (engine.initialEnemyCount ?? sector.enemyPool.length) +
-            (engine.activeMapRules?.spawnSectorBossOnClear !== false ? 1 : 0);
-          engine.triggerMissionVictory(
-            `${sector.name.toUpperCase()} COMPLETE — ALL ${totalHostiles} HOSTILES ELIMINATED`
-          );
-        }
-      }
-      return;
-    }
-    const sector = SECTORS[engine.currentSectorIndex];
-    const maxConcurrent = engine.effectiveMaxConcurrentEnemies ?? sector?.maxConcurrentEnemies ?? 8;
-    const spawnInterval = engine.effectiveSpawnIntervalSec ?? sector?.spawnIntervalSec ?? 2.6;
-
-    this.stepBossSequenceSpawning(sector);
-
-    if (engine.enemiesRemainingToSpawn > 0) {
-      if (engine.enemies.length < maxConcurrent) {
-        engine.spawnTimer -= dt;
-        if (engine.spawnTimer <= 0) {
-          const spawned = this.spawnEnemy();
-          engine.spawnTimer = spawned ? spawnInterval : 0.6;
-        }
-      }
-    } else if (!engine.bossSpawned && engine.enemies.length === 0) {
-      if (engine.activeMapRules?.spawnSectorBossOnClear !== false) {
-        engine.spawnSectorBoss();
-      } else {
-        const victoryRes = checkMapVictory(engine.activeMapRules, {
-          enemyBaseDestroyed: !engine.enemyBaseAlive,
-          enemiesRemainingToSpawn: 0,
-          activeEnemiesCount: 0,
-          bossDefeated: true,
-          requiredTrainsRemaining: engine.trainController?.countRequiredActiveTrains?.() ?? 0,
-        });
-        if (victoryRes.isVictory) {
-          engine.triggerMissionVictory(victoryRes.banner);
-        }
+      // Reported each time the field becomes clear: enemies can also leave without a kill
+      // (a spent kamikaze), and a sector boss can arrive after the first clear.
+      const clear = engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0;
+      if (clear && !engine.encountersClearedSent) {
+        engine.encountersClearedSent = true;
+        engine.scenarioRuntime.emit('encounters:cleared', {});
+      } else if (!clear) {
+        engine.encountersClearedSent = false;
       }
     }
   }

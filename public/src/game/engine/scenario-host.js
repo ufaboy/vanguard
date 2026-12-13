@@ -244,6 +244,9 @@ export class ScenarioHost {
     this.water = null;
     this.waterDirty = false;
     this.railLayout = null;
+    this._mapRules = null;
+    /** Victory focus while a kill-type event is being handled (`emitWithKillFocus`). */
+    this.killFocus = null;
     /** Survival HUD panel set through `ctx.hud.wavePanel()`, or null. */
     this.wavePanel = null;
     /** Run statistics for progression (`ctx.stats.set()`), or null. */
@@ -530,9 +533,14 @@ export class ScenarioHost {
   }
 
   /** An enemy was destroyed during a runtime attempt. */
-  enemyKilled(enemy) {
+  /**
+   * An enemy died: emits `enemy:killed` with the kill as the victory focus (`detonate` explodes
+   * it). Returns true when the scenario won on this kill (the victory shot then explodes it).
+   */
+  enemyKilled(enemy, detonate) {
     this.trackedEnemies.delete(enemy);
-    if (this.engine.scenarioOwnsOutcome) this.emit('enemy:killed', { enemy: this.handle(enemy) });
+    return this.emitWithKillFocus('enemy:killed', { enemy: this.handle(enemy) },
+      { x: enemy.x, z: enemy.z, onDetonate: detonate });
   }
 
   stepTreads() {
@@ -994,5 +1002,64 @@ export class ScenarioHost {
     engine.enemySpawner.startSectorEncounters(
       SECTORS[engine.currentSectorIndex], engine.activeMissionDifficulty, engine.effectiveMaxConcurrentEnemies
     );
+  }
+
+  // ---- Map rules, encounter status, sector boss, victory focus (Phase 6) ----
+
+  /** The map's resolved rules for `ctx.map.rules()`, built once per attempt. */
+  mapRules() {
+    if (this._mapRules) return this._mapRules;
+    const engine = this.engine;
+    const rules = engine.activeMapRules || {};
+    const sector = SECTORS[engine.currentSectorIndex];
+    this._mapRules = Object.freeze({
+      mode: rules.gameMode,
+      clearToWin: Boolean(rules.victoryOnAllEnemiesDestroyed) && !rules.disableVictory,
+      baseToWin: Boolean(rules.victoryOnEnemyBaseDestroyed && rules.hasEnemyFortifiedBase) && !rules.disableVictory,
+      bossOnClear: Boolean(rules.spawnSectorBossOnClear),
+      defeatOnBaseLoss: Boolean(rules.defeatOnBaseLoss) && !rules.disableDefeat,
+      requiredTrains: (sector?.trains || []).filter((train) => train.requiredForVictory).length,
+      // Every map mode defines both banners (game/mapRules.js).
+      victoryBanner: rules.victoryBanner,
+      baseLostBanner: rules.baseLostBanner,
+      name: sector?.name || '',
+    });
+    return this._mapRules;
+  }
+
+  encountersStatus() {
+    const engine = this.engine;
+    const view = (this._encounterView ||= {});
+    const sequence = SECTORS[engine.currentSectorIndex]?.bossSequence;
+    const stages = Array.isArray(sequence) ? sequence.length : 0;
+    view.toSpawn = engine.enemiesRemainingToSpawn || 0;
+    view.live = engine.enemies.length;
+    view.bossSpawned = Boolean(engine.bossSpawned || engine.bossSequenceStarted);
+    view.bossAlive = engine.enemies.some((enemy) => enemy.isBoss);
+    view.bossStagesLeft = stages && engine.bossSequenceStarted
+      ? Math.max(0, stages - (engine.bossStageIndex || 0) - 1)
+      : stages;
+    return view;
+  }
+
+  spawnBoss() {
+    this.engine.spawnSectorBoss();
+  }
+
+  /**
+   * Emits a kill-type event (`enemy:killed`, `enemyBase:destroyed`) with the kill as the victory
+   * focus: if the scenario wins inside a handler, the victory shot explodes it; otherwise
+   * `detonate` runs at once. Returns true when the scenario won on this kill.
+   */
+  emitWithKillFocus(type, payload, focus) {
+    this.killFocus = focus;
+    try {
+      this.emit(type, payload);
+    } finally {
+      this.killFocus = null;
+    }
+    if (this.engine.status === GameStatus.VICTORY) return true;
+    focus.onDetonate?.();
+    return false;
   }
 }

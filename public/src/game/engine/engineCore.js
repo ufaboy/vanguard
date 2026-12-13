@@ -73,7 +73,7 @@ import { sound } from '../sound.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { ARMOR_PANEL_CATALOG, TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
-import { getSafeStorage, resolveAssembledTank, SaveRepository, settleMission } from '../../sim/garage.js';
+import { getSafeStorage, resolveAssembledTank, SaveRepository } from '../../sim/garage.js';
 import { settleScenarioAttempt } from '../../sim/progression.js';
 import { t } from '../../i18n/index.js';
 
@@ -140,9 +140,10 @@ export class TankGameEngine {
     this.events.addEventListener('boss-approach', () => sound.playBossIntro());
     this.events.addEventListener('boss-approach-cancelled', () => sound.stopBossIntro());
     this.scriptedMode = Boolean(options.scriptedMode);
-    // Custom battles never open career or session storage, even on restart.
-    this.customBattle = Boolean(options.customBattle);
-    this.persistence = !this.customBattle && options.persistence !== false;
+    // Off for Workshop battles and the showcase: never open career or session storage.
+    this.persistence = options.persistence !== false;
+    /** True on a Workshop attempt (profile 'workshop'): stock tank, no economy, medals or garage. */
+    this.workshopRun = false;
     /** Scenario safety net (showcase): damage never takes the player below this share of max HP; 0 = off. */
     this.playerHpFloorRatio = 0;
     /** Scenario override (showcase): rank id used instead of the saved rank, e.g. to unlock every air strike. */
@@ -155,9 +156,7 @@ export class TankGameEngine {
     /** Engine services behind the Scenario API (zones, enemy handles, cargo, HUD, objectives). */
     this.scenarioHost = new ScenarioHost(this);
     this.scenarioRuntime = new ScenarioRuntime(this.scenarioHost);
-    /** True on a scenario-runtime attempt: legacy automatic victory and train-loss defeat are off. */
-    this.scenarioOwnsOutcome = false;
-    /** Manifest of the scenario running on the runtime, or null on legacy attempts. */
+    /** Manifest of the scenario running the attempt, or null (the showcase runs none). */
     this.activeScenario = null;
     /** Manifest `rules` of the running scenario (field rearm, victory shot, air-drop kits); {} otherwise. */
     this.modeRules = {};
@@ -352,7 +351,7 @@ export class TankGameEngine {
     this.blocksDestroyed = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.medalTracker = this.customBattle ? null : createBattleMedalTracker();
+    this.medalTracker = createBattleMedalTracker();
     this.hudSyncAccumulator = 0;
 
     this.profileSave.loadSavedProgress();
@@ -509,7 +508,7 @@ export class TankGameEngine {
 
   waitForSectorModels(sectorIdx) {
     const sector = SECTORS[sectorIdx];
-    return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector.mapId)), {
+    return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector)), {
       landmarks: sectorLandmarkKinds(sector),
       structures: sector.structures?.length > 0,
       ships: sector.ships?.length > 0 || isContractMap(sector),
@@ -1201,7 +1200,7 @@ export class TankGameEngine {
 
   isSegmentInSmoke(x0, z0, x1, z1) { return this.playerController.isSegmentInSmoke(x0, z0, x1, z1); }
 
-  setGarageOpen(open) { return this.customBattle && open ? false : this.garageOps.setOpen(open); }
+  setGarageOpen(open) { return this.workshopRun && open ? false : this.garageOps.setOpen(open); }
 
   preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
@@ -1301,12 +1300,13 @@ export class TankGameEngine {
   startMission(sectorIdx) {
     const index = typeof sectorIdx === 'number' ? sectorIdx : this.currentSectorIndex;
     const targetSector = SECTORS[index];
+    const scenario = this.resolveScenario?.(targetSector) ?? null;
     if (
       !Number.isInteger(index) ||
       !targetSector ||
-      Boolean(targetSector.isCustomMap) !== this.customBattle ||
-      (!this.customBattle && !isContractMap(targetSector) &&
-        targetSector.gameMode !== 'survival' &&
+      // A Workshop run never touches saves; Campaign sectors must be unlocked.
+      (scenario?.profile === 'workshop' && this.persistence) ||
+      (scenario?.category === 'campaign' &&
         !isCampaignMissionUnlocked(targetSector.mapId, this.playerSave.completedMissions))
     ) {
       return;
@@ -1322,7 +1322,7 @@ export class TankGameEngine {
     this.blocksDestroyed = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.medalTracker = this.customBattle ? null : createBattleMedalTracker();
+    this.medalTracker = scenario?.profile === 'workshop' ? null : createBattleMedalTracker();
     this.loadSector(this.currentSectorIndex, true);
   }
 
@@ -1350,7 +1350,7 @@ export class TankGameEngine {
 
   /** Grants bonus credits (e.g. from voluntary rewarded ads) and persists to save. */
   grantCredits(amount) {
-    if (this.customBattle) return 0;
+    if (this.workshopRun) return 0;
     return this.profileSave.grantCredits(amount);
   }
 
@@ -1379,7 +1379,7 @@ export class TankGameEngine {
 
   /** Adds earned battle credits to temporaryCredits without touching persistent credits until victory. */
   addBattleCredits(amount) {
-    if (this.customBattle) return 0;
+    if (this.workshopRun) return 0;
     const delta = Math.max(0, Math.floor(Number(amount) || 0));
     if (!delta) return 0;
     this.temporaryCredits = Math.max(0, Math.floor(this.temporaryCredits ?? 0)) + delta;
@@ -2046,7 +2046,9 @@ export class TankGameEngine {
     if (this.status === GameStatus.VICTORY || this.status === GameStatus.GAME_OVER) return;
     if (result.outcome === 'victory') {
       const banner = t(result.banner || 'Victory') + (result.medal ? ' ' + ['', '🥉', '🥈', '🥇'][result.medal] : '');
-      const focus = result.focus ? { x: result.focus.x, z: result.focus.z } : this.contractState?.deliveryPad
+      // A win reported on a kill or the enemy stronghold focuses it and explodes it in the shot.
+      const focus = result.focus ? { x: result.focus.x, z: result.focus.z } : this.scenarioHost.killFocus ? { ...this.scenarioHost.killFocus }
+        : this.contractState?.deliveryPad
         ? { x: this.contractState.deliveryPad.centerX, z: this.contractState.deliveryPad.centerZ } : null;
       this.triggerMissionVictory(banner, focus, { scenarioResult: result });
     } else {
@@ -2058,13 +2060,14 @@ export class TankGameEngine {
 
   /** Settles a runtime attempt through central progression; returns the settlement summary. */
   settleScenarioResult(result) {
+    if (!this.activeMissionRun) return null;
     const careerSave = this.profileMode === 'campaign' ? this.playerSave : this.campaignSaveRepo.loadPlayerSave();
     const summary = settleScenarioAttempt({
       modeSave: this.playerSave,
       careerSave,
       missionRun: this.activeMissionRun,
       result,
-      reward: this.activeScenario?.reward,
+      reward: this.activeScenario?.sectors?.[this.activeMissionRun.missionId]?.reward ?? this.activeScenario?.reward,
       stats: this.scenarioHost.stats,
       kills: this.kills,
       now: Date.now(),
@@ -2074,14 +2077,12 @@ export class TankGameEngine {
   }
 
   /**
-   * Settles the current attempt as lost (player destroyed, scenario defeat, abort): legacy
-   * settlement, or progression on runtime attempts. Battle purchases must be rolled back first.
+   * Settles the current attempt as lost (player destroyed, scenario defeat, abort) through central
+   * progression. Battle purchases must be rolled back first.
    */
   settleMissionDefeat(result = { outcome: 'defeat' }) {
     if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
-      this.lastSettlementSummary = this.scenarioOwnsOutcome
-        ? this.settleScenarioResult({ ...result, outcome: 'defeat' })
-        : settleMission({ playerSave: this.playerSave, missionRun: this.activeMissionRun, outcome: 'defeat' });
+      this.lastSettlementSummary = this.settleScenarioResult({ ...result, outcome: 'defeat' });
       this.saveRepo.savePlayerSave(this.playerSave);
       this.saveRepo.recordMissionRun(this.activeMissionRun);
     }
@@ -2091,7 +2092,6 @@ export class TankGameEngine {
 
   /** The player tank was destroyed on a runtime attempt: tell the scenario, then end its logic. */
   endScenarioOnPlayerDestroyed() {
-    if (!this.scenarioOwnsOutcome) return;
     this.scenarioRuntime.emit('player:destroyed', {});
     this.scenarioRuntime.end();
   }
@@ -2118,13 +2118,9 @@ export class TankGameEngine {
     this.emitHudUpdate();
   }
 
-  /**
-   * Mission victory: cinematics, settlement and banner. On a runtime attempt only the scenario's
-   * `scenarioResult` counts; the legacy automatic victories are ignored there.
-   */
+  /** Mission victory reported by the scenario: cinematics, settlement and banner. */
   triggerMissionVictory(bannerText, focusTarget = null, { scenarioResult = null } = {}) {
-    if (this.status === GameStatus.VICTORY) return;
-    if (this.scenarioOwnsOutcome && !scenarioResult) return;
+    if (this.status === GameStatus.VICTORY || !scenarioResult) return;
     this.status = GameStatus.VICTORY;
     const baseFrustum = this.victoryCinematics?.baseFrustum ?? (this.frustumSize || 32);
     this.victoryCinematics = createVictoryCinematics({
@@ -2141,25 +2137,8 @@ export class TankGameEngine {
       if (this.profileMode === 'campaign') {
         this.playerSave.hqTree = normalizeHqTree(this.hqTree);
       }
-      if (scenarioResult) {
-        this.lastSettlementSummary = this.settleScenarioResult(scenarioResult);
-        this.syncTemporaryCredits();
-      } else {
-        this.lastSettlementSummary = settleMission({
-          playerSave: this.playerSave,
-          missionRun: this.activeMissionRun,
-          outcome: 'victory',
-        });
-        this.syncTemporaryCredits();
-        this.playerSave.completedMissions ||= {};
-        const prevCompletion = this.playerSave.completedMissions[this.activeMissionRun.missionId];
-        const prevHardMode = Boolean(prevCompletion?.hardMode);
-        this.playerSave.completedMissions[this.activeMissionRun.missionId] = {
-          ...(prevCompletion && typeof prevCompletion === 'object' ? prevCompletion : {}),
-          completedAt: Date.now(),
-          hardMode: prevHardMode || Boolean(this.activeMissionRun.hardMode),
-        };
-      }
+      this.lastSettlementSummary = this.settleScenarioResult(scenarioResult);
+      this.syncTemporaryCredits();
       this.cannonAmmo = this.getPlayerMaxCannonAmmo();
       this.missileAmmo = this.atgmOwned ? this.getPlayerMaxMissileAmmo() : 0;
       this.smokeCharges = this.smokeOwned ? this.getPlayerMaxSmokeCharges() : 0;
@@ -2175,7 +2154,7 @@ export class TankGameEngine {
     }
     this.syncCampaignCredits();
     this.setStatusBanner(
-      this.customBattle ? t('Victory') : t(bannerText || this.activeMapRules?.victoryBanner || 'SECTOR SECURED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
+      t(bannerText || this.activeMapRules?.victoryBanner || 'SECTOR SECURED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
       5.0
     );
     this.saveProgress();

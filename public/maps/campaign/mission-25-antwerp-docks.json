@@ -3,7 +3,6 @@
   "id": 25,
   "name": "Antwerp Docks",
   "subtitle": "SECTOR 25 // SCHELDT QUAY & DOCK WORKSHOP",
-  "objective": "Hold the Antwerp dock workshop against the Consortium landing",
   "gameMode": "base_defense",
   "gridSize": 40,
   "tileSize": 2,
@@ -24,9 +23,6 @@
     "firstDelaySec": 25,
     "repeatIntervalSec": 0,
     "maxRaids": 1
-  },
-  "completionReward": {
-    "credits": 650
   },
   "environment": {
     "theme": "industrial",

@@ -423,3 +423,34 @@ You approved the Phase 5 extensions as proposed ([api.md](api.md), "Phase 5 exte
   - Last Cargo, Vltava and Campaign sector 1 run without errors; the Survival page preload reads the manifest.
 
 **Not verified:** a manual playthrough and the HUD as rendered (the pane was hidden); difficulty levels other than Normal; a full natural run past wave 15.
+
+## 19. Phase 6 status (13 December 2026)
+
+You approved the Phase 6 extensions ([api.md](api.md), "Phase 6 extensions"), decided that only the objective and reward leave the maps, and asked to fix the Vltava last-kill defect here. All 38 Campaign sectors and every Workshop map now run on the scenario runtime. The engine has no legacy outcome path and no `customBattle` branches.
+
+**Delivered**
+- **Scenarios:**
+  - `scenarios/shared/skirmish.js` turns a map's rules and encounters into the outcome: destroy all, enemy base, boss on clear, boss sequences, required trains, base-loss defeat and train-loss defeat.
+  - `scenarios/campaign/` runs it with the per-sector payout table.
+  - `scenarios/workshop/` runs it with the "Victory" banner.
+- **API:** `ctx.map.rules()`, `ctx.encounters.status()`, `ctx.enemies.spawnBoss()`; events `enemyBase:destroyed`, `base:destroyed` and `train:wrecked`; victory focus on the reported kill; manifest `sectors`; category and profile `'workshop'`.
+- **Engine:** every attempt runs its scenario, and the profile comes from the manifest. The Workshop is isolated through `engine.workshopRun` plus `persistence: false`. Settlement always goes through `settleScenarioAttempt`, with the reward from `sectors[mapId]`.
+- **Retired:** the legacy victory and defeat triggers in `enemy-spawner.js`, `enemy-combat.js`, `terrain-destruction.js` and `trains-controller.js`; `scenarioOwnsOutcome`; `settleMission`; the legacy enemy start in the loader; the engine's `customBattle` option; and `objective` / `completionReward` in the 38 Campaign maps.
+- **Fixed:** on Vltava (and every runtime win on a kill) the last enemy now explodes in the victory shot instead of staying on the field.
+
+**Verified**
+- `pnpm run lint` and `pnpm run build` pass.
+- In the browser, driving `engine.update()` directly with player damage off:
+  - **Sector 01** (extermination) wins on the last kill with the mode banner. The camera focuses that kill, the model is removed, and the sector pays 240 and records `completedMissions`.
+  - **Sector 02** (base defense) loses on base loss with the HQ banner, pays nothing and records nothing.
+  - **Sector 21** keeps playing after losing its repair base.
+  - **Sector 03** (stronghold) does not win when the field is cleared; destroying the stronghold wins and pays 320.
+  - **Sector 15:** clearing the field brings the Mammoth with its warning. Its kill shows the boss banner, and the sector wins once the late escort is cleared (pays 750).
+  - **Sector 38:** all four boss stages come and die in order, then the last escort kill wins (pays 1600).
+  - **Sector 18:** the enemy train fires `train:wrecked` (not required), and the stronghold wins (pays 420).
+  - **Vltava:** the last kill explodes; no ghost model.
+  - **A Workshop map** (Campaign 01 waves through the editor format) runs the workshop scenario with a stock tank and 0 credits; it has no garage, medals, bounty banners or settlement, wins with "Victory", and writes nothing to localStorage.
+  - **Survival** opens wave 1 and advances through waves 2 and 3. All five cargo contracts start and run without errors.
+  - **The showcase** loads and stages its scene.
+
+**Not verified:** a manual playthrough and the rendered results screens; difficulty levels other than Normal; Campaign sectors other than those listed; the Workshop and editor "Play" buttons clicked from their own pages (the battle was opened by URL).

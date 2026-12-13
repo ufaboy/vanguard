@@ -3,7 +3,6 @@
   "id": 29,
   "name": "Lyon Industrial",
   "subtitle": "SECTOR 29 // LYON CHEMICAL CORRIDOR",
-  "objective": "Destroy the Consortium refit line and chemical corridor stronghold",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":3,"col":20},"name":"Consortium Refit Line","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":680},
   "environment": {"theme":"industrial","tint":"#c8b8a4","fogColor":"#333438","groundColor":"#515356"},
   "design": {
     "enemySide": "north",

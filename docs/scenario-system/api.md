@@ -412,3 +412,51 @@ Items 1-16 are in place as proposed. Typedefs for every new member are in `scena
 - **Manifest `assets.enemies`** (enemy type keys) replaces the map's `enemies` block. The loader and the Survival page preload the wave 1 models from it.
 - **Records:** `settleScenarioAttempt` takes `stats` (from `ctx.stats.set`) and `kills`. For a Survival run it calls `recordSurvivalRun` on the career save and puts the summary in `summary.survivalRecord`. Death and menu exit both settle through `settleMissionDefeat`.
 - **Retired:** `SurvivalDirector`, `engine.survivalState`, `engine.callNextSurvivalWave`, the wave catalog, `buildSurvivalHudSnapshot` and the raid helpers in `sim/survival.js`. The Survival map lost `objective`, `rules`, `completionReward` and `enemies`. The temporary fact log reads the wave panel.
+
+## Phase 6 extensions (approved 13 December 2026, implemented)
+
+**Use case:** move Campaign (38 sectors) onto the runtime. Then run every Workshop map through a default scenario built from the same modules, and retire the engine's `customBattle` branches. Today Campaign has no scenario code: the engine decides victory in four places (`enemy-spawner.js`, `enemy-combat.js`, `terrain-destruction.js`, `trains-controller.js`) from `checkMapVictory`, and decides defeat in two (`player-controller.js`, `terrain-destruction.js`). The legacy `settleMission` settles the attempt.
+
+**Campaign rules to keep (read from code):**
+- Every sector runs the encounters authored in its map (`enemies.encounters`, entrances, patrol routes, boss sequence). The modes are extermination (18), stronghold assault (13) and base defense (7). The map's own `rules` override the mode defaults (for example, 14 extermination sectors lose on base loss).
+- **Destroy all:** everything spawned and nobody left. If the map has `spawnSectorBossOnClear` (5 sectors), clearing the field brings the sector boss with its approach warning, and the boss must die too. On a boss sequence (sector 38), every stage must die.
+- **Enemy base:** the stronghold is destroyed (plus the boss on a boss map: destroying the base then brings the boss), and no required enemy train is left (sector 18).
+- **Defeat:** the player is destroyed, or the base is lost where `defeatOnBaseLoss` is set (the base-lost banner). Otherwise losing the base only shows the repair-bay banner.
+- **Victory:** shows the mode banner, the boss banner or "{SECTOR} COMPLETE — ALL n HOSTILES ELIMINATED". The camera focuses the last kill or the destroyed stronghold, which explodes during the victory shot.
+- **Pays** the map's `completionReward.credits` on victory only and writes career `completedMissions` (`hardMode` kept once earned). On victory, the career save also stores the HQ tree. Kill bounties, boss reserves and air drops are unchanged.
+- **Workshop maps:** the same rules from the map. Stock tank, no saves, no settlement, no medals, no garage, no credit banners; the victory banner reads "Victory".
+
+**Shared module:** `scenarios/shared/skirmish.js` turns a map's encounters and rules into the outcome above. Campaign is skirmish plus the Campaign objective and reward; the default Workshop scenario is skirmish alone.
+
+### A. Scenario API (public)
+
+1. **`ctx.map.rules()`**: the map's resolved rules, read-only: `{ mode, bossOnClear, defeatOnBaseLoss, hasEnemyBase, requiredTrains, victoryBanner, baseLostBanner, name }` (banners are `N_()` text). These rules come from the map the editor authors, like the encounters.
+2. **`ctx.encounters.status()`** → `{ toSpawn, live, bossStagesLeft }`, one reused view. `encounters:cleared` keeps its meaning (everything spawned, every boss stage dead, nobody left).
+3. **`ctx.enemies.spawnBoss()`**: brings in the map's sector boss with its approach warning (map boss, or the difficulty default). Its kill arrives through `enemy:killed` (handle `.boss`).
+4. **Events:** `enemyBase:destroyed` `{ x, z }`; `base:destroyed` `{}` (the player's base); `train:wrecked` `{ id, faction, requiredForVictory }` when every car of a train is gone.
+5. **Victory focus:** a `ctx.finish({ outcome: 'victory' })` called inside an `enemy:killed` or `enemyBase:destroyed` handler focuses that kill and explodes it during the victory shot. Without a handler, the kill explodes at once. This fixes a latent Phase 2 defect: on Vltava the last enemy's explosion and wreck are skipped and its model stays on the field.
+
+### B. Engine and progression (not public API)
+
+6. **Manifest `sectors`** (per-map scenario data): `{ [mapId]: { objective, reward } }`. The Campaign objective and `completionReward.credits` move out of the 38 map files into `scenarios/campaign/sectors.js` (objectives wrapped in `N_()`, the same English keys, so translations stay). Progression pays `sectors[mapId].reward ?? reward.credits`. The Campaign page reads the objective from the manifest.
+7. **Profile `'workshop'`** and a registry default: `scenarioForMap()` returns the Workshop manifest for Editor and Workshop maps. Profile `'workshop'` means a stock tank, no saves, no settlement, no medals, no garage and no credit banners. The engine reads it from the active scenario instead of `options.customBattle`. The application keeps `state.customBattle` for its own navigation and results screen.
+8. **Profile from the manifest:** the loader picks the save profile from `manifest.profile`, not from `gameMode` / `isContractMap`. The engine no longer falls back to Campaign.
+9. **Kept as engine presentation:** the slow-motion victory-shot prediction (`projectiles.js`) still reads the map rules. Helicopter raids and air drops configured in a map stay engine services. Bounties, boss reserves and boss-kill banners are unchanged.
+10. **Retired at the end:** the legacy victory and defeat triggers in the four engine files, `scenarioOwnsOutcome` (every attempt is a runtime attempt), legacy `settleMission`, the non-runtime encounter start, and the engine's `customBattle` branches.
+
+**Map data that stays in the map** (the map editor authors it, and Workshop maps need it): `gameMode`, `rules`, `boss`, `bossSequence`, `enemies`, `enemyBase`, `trains`, `helicopterRaid`, `airDrop`, `baseCell`, `playerSpawnCell`, `name`, `subtitle`. Only `objective` and `completionReward` move.
+
+**Compatibility:** sector IDs, routes, unlocks, `completedMissions`, HQ tree storage, analytics `mode` values (the map's `gameMode`, `'custom'` for Workshop) and the results screens stay the same. Verification: Campaign sectors of each mode (01, 02, 03, 15 with boss, 18 with train, 38 with boss sequence), a Workshop map, and re-checks of Survival and the contracts.
+
+### As implemented
+
+- **Objective not moved:** the map `objective` field was dead data (only 2 of 38 matched what the game shows). The Campaign catalog (`game/campaign.js`) keeps the real objectives and briefings for the game and the site. Both `objective` and `completionReward` were removed from the 38 maps, and `manifest.sectors` holds only `{ reward: { credits } }`. The Campaign manifest keeps the payout table inline, because manifests may import only the Scenario API and i18n.
+- **`ctx.map.rules()`** → `{ mode, clearToWin, baseToWin, bossOnClear, defeatOnBaseLoss, requiredTrains, victoryBanner, baseLostBanner, name }`, frozen and cached for the attempt. `requiredTrains` counts the map's trains marked `requiredForVictory`; today no Campaign map has one.
+- **`ctx.encounters.status()`** → `{ toSpawn, live, bossSpawned, bossAlive, bossStagesLeft }`. `encounters:cleared` fires each time the field becomes empty with nothing left to spawn and re-arms when hostiles return. A kamikaze that detonates leaves without a kill, so a one-shot event could have missed the last clear.
+- **Victory focus:** the engine emits `enemy:killed` and `enemyBase:destroyed` inside `ScenarioHost.emitWithKillFocus`. When the handler finishes the attempt with a win, `finishScenarioAttempt` focuses that kill (`result.focus` still takes priority) and the cinematics explode it; otherwise the kill explodes at once. The kill is now reported after its bounty and analytics, so the last bounty is committed before settlement.
+- **`train:wrecked`** fires once per train (`train.wreckReported`). `train:destroyed` (the locomotive) always fires. Defeat on loss is now the scenario's decision, through `defeatOnLoss` in the payload.
+- **Banners:** the old fallback "{SECTOR} COMPLETE — ALL n HOSTILES ELIMINATED" was never translated and is gone. Every map mode defines its victory and base-lost banners (`game/mapRules.js`). Workshop wins show "Victory".
+- **Registry:** `scenarioForSector(sector)` returns the Workshop manifest for `sector.isCustomMap` and `scenarioForMap(mapId)` otherwise. The engine calls it as `resolveScenario(sector)`. With a resolver, a map without a scenario throws at load; without one (the showcase), no scenario runs and the director stages the scene.
+- **Workshop:** profile `'workshop'` sets `engine.workshopRun`. The run starts with a stock tank and 0 credits and has no mission run (so no settlement), no medals, no garage and no credit banners. `main.js` turns persistence off for Workshop battles (`persistence: !state.customBattle`), and `startMission` refuses a Workshop scenario while persistence is on. The engine has no `customBattle` option any more.
+- **Profiles:** the loader takes the save profile from `manifest.profile`. Survival and contract runs still start from their own stock tank. The showcase keeps its current profile.
+- **Retired:** legacy `settleMission` (and its hard-mode bonus constant) from `sim/garage.js`; `scenarioOwnsOutcome`; `checkMapVictory`/`checkMapDefeat` in the engine (the projectile victory-shot prediction still reads the map rules); `countRequiredActiveTrains`; the legacy encounter, `fixedSpawns` and `enemyPool` start in the loader, and the legacy boss/victory spawner block; `completionReward` in `levels.js` and the Workshop override in `app/custom-battle.js`.

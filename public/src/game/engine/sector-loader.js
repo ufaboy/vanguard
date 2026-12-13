@@ -15,11 +15,10 @@ import {
   normalizeDifficulty,
   resolveHelicopterRaid,
   resolveMaxConcurrent,
-  scaleRegularEnemyList,
   scaleSpawnInterval,
 } from '../difficulty.js';
 import { DEFAULT_CAMERA_AZIMUTH } from './input-camera.js';
-import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout, isContractMap } from '../levels.js';
+import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout } from '../levels.js';
 import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
@@ -187,19 +186,18 @@ export class SectorLoaderController {
     engine.squadFrame = null;
     engine.playerTrail = [];
     const sector = SECTORS[engine.currentSectorIndex];
-    // Exactly one implementation per attempt: the scenario runtime when the manifest has an
-    // `entry`, otherwise the legacy mode code below. Ending first drops any previous attempt.
+    // Every attempt runs its scenario on the runtime; ending first drops any previous attempt.
+    // Without a registry (the showcase) no scenario runs and the director stages the scene.
     engine.scenarioRuntime.end();
     engine.scenarioHost.reset();
-    const scenario = engine.resolveScenario?.(sector.mapId) ?? null;
-    if (engine.resolveScenario && !scenario && !sector.isCustomMap && !engine.customBattle) {
-      console.error(`[scenario] map "${sector.mapId}" is not listed in scenarios/registry.js`);
+    const scenario = engine.resolveScenario?.(sector) ?? null;
+    if (engine.resolveScenario && !scenario?.entry) {
+      throw new Error(`[scenario] map "${sector.mapId}" is not listed in scenarios/registry.js`);
     }
     const runsOnRuntime = Boolean(scenario?.entry);
-    // On a runtime attempt only the scenario decides victory and defeat (player death aside).
-    engine.scenarioOwnsOutcome = runsOnRuntime;
     engine.activeScenario = runsOnRuntime ? scenario : null;
     engine.modeRules = (runsOnRuntime && scenario.rules) || {};
+    engine.workshopRun = scenario?.profile === 'workshop';
     engine.encountersClearedSent = false;
 
     engine.scene.background = new THREE.Color(sector.fogColor);
@@ -935,20 +933,19 @@ export class SectorLoaderController {
     engine.playerHullAngle = Math.PI;
     engine.playerTurretAngle = Math.PI;
 
-    // Operation contracts use the contract profile but keep their own win rules.
-    const isContractSector = isContractMap(sector);
+    // The scenario's profile picks the save slot and garage; the showcase keeps the current one.
+    // Survival and contract runs start from their own stock tank without bought modules.
+    const profile = scenario?.profile ?? null;
     const isCargoContract = sector.gameMode === 'contract';
-    const isSurvivalSector = sector.gameMode === 'survival';
-    const isIsolatedSector = isSurvivalSector || isContractSector;
-    if (engine.customBattle) {
+    const isSurvivalSector = profile === 'survival';
+    const isIsolatedSector = profile === 'survival' || profile === 'contract';
+    if (profile === 'workshop') {
       engine.profileSave.resetToStockTank();
       engine.playerSave.credits = 0;
-    } else if (isSurvivalSector) {
-      engine.setProfileMode('survival', { resetTank: startPlaying });
-    } else if (isContractSector) {
-      engine.setProfileMode('contract', { resetTank: startPlaying });
-    } else {
+    } else if (profile === 'campaign') {
       engine.setProfileMode('campaign');
+    } else if (profile) {
+      engine.setProfileMode(profile, { resetTank: startPlaying });
     }
 
     engine.componentDamage = Object.fromEntries(Object.keys(engine.componentDamage || { cannon: false, chassis: false, frame: false, engine: false, armor: false }).map((k) => [k, false]));
@@ -1005,17 +1002,10 @@ export class SectorLoaderController {
     engine.activeMissionDifficulty = difficulty;
     engine.hardMode = isHardModeDifficulty(difficulty);
 
-    const authoredMission = {
-      id: sector.mapId,
-      code: sector.code,
-      title: sector.name,
-      subtitle: sector.subtitle,
-      completionReward: sector.completionReward,
-    };
-    // Victory, defeat and abort all require a mission run to settle rewards.
-    engine.activeMissionRun = engine.customBattle ? null : {
+    // Victory, defeat and abort all settle this run; Workshop and showcase attempts have none.
+    engine.activeMissionRun = !runsOnRuntime || engine.workshopRun ? null : {
       runId: `run_${Date.now()}_${engine.currentSectorIndex}`,
-      missionId: authoredMission.id,
+      missionId: sector.mapId,
       isContract: isCargoContract,
       isSurvival: isSurvivalSector,
       difficulty,
@@ -1025,7 +1015,6 @@ export class SectorLoaderController {
       rewardsCommitted: false,
       deliveredCargoFlags: {},
       contractCargoCredits: 0,
-      completionReward: { ...authoredMission.completionReward },
       lootContainers: engine.lootContainers,
     };
 
@@ -1073,11 +1062,10 @@ export class SectorLoaderController {
     engine.modelFactory.pruneEnemyModels?.(sectorEnemyClasses);
     engine.modelFactory.ensureEnemyModels(sectorEnemyClasses);
 
-    engine.enemySpawnQueue = Array.isArray(sector.enemyPool)
-      ? scaleRegularEnemyList(sector.enemyPool, difficulty)
-      : [];
-    engine.enemiesRemainingToSpawn = engine.enemySpawnQueue.length;
-    engine.initialEnemyCount = engine.enemiesRemainingToSpawn;
+    // The scenario sets up its enemies, objectives and rules once the runtime starts it.
+    engine.enemySpawnQueue = [];
+    engine.enemiesRemainingToSpawn = 0;
+    engine.initialEnemyCount = 0;
     engine.airDrops = [];
     engine.airDropQueue = Array.isArray(sector.airDrop)
       ? sector.airDrop.map((entry) => ({ ...entry, triggered: false }))
@@ -1104,39 +1092,6 @@ export class SectorLoaderController {
     engine.contractTowCable = null;
     engine.contractElapsed = 0;
 
-    if (runsOnRuntime) {
-      // The scenario sets up its enemies, objectives and rules once the runtime starts it.
-      engine.enemiesRemainingToSpawn = 0;
-      engine.enemySpawnQueue = [];
-    } else if (sector.encounters?.length) {
-      engine.enemySpawner.startSectorEncounters(sector, difficulty, maxConcurrent);
-    } else {
-      if (Array.isArray(sector.fixedSpawns)) {
-        for (const fixed of sector.fixedSpawns) {
-          if (engine.enemies.length >= maxConcurrent) break;
-          const spawn = engine.resolveBorderSpawn(fixed, { enemyClass: fixed.enemyClass });
-          if (!spawn) continue;
-          engine.createEnemyAt(
-            fixed.enemyClass,
-            spawn.spawnPos.x,
-            spawn.spawnPos.z,
-            false,
-            spawn.entryTarget
-          );
-        }
-      }
-
-      const initialCount = Math.min(
-        sector.initialSpawnCount ?? 4,
-        maxConcurrent,
-        engine.enemiesRemainingToSpawn
-      );
-      for (let i = 0; i < initialCount; i++) {
-        if (engine.enemies.length >= maxConcurrent) break;
-        engine.spawnEnemy();
-      }
-    }
-
     if (startPlaying) {
       engine.status = GameStatus.PLAYING;
       engine.syncAudioPauseState();
@@ -1144,7 +1099,7 @@ export class SectorLoaderController {
       // Scenario contracts open with their objective; other maps with the mission header.
       const objective = runsOnRuntime && sector.gameMode === 'contract' ? scenario.objective : null;
       engine.setStatusBanner(
-        objective ? t(objective) : `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
+        objective ? t(objective) : `${t(sector.code)}: ${t(sector.name).toUpperCase()} — ${t(sector.subtitle).toUpperCase()}`,
         objective ? 7 : 3.2
       );
     } else {
@@ -1154,7 +1109,7 @@ export class SectorLoaderController {
 
     const helicopterRaid = resolveHelicopterRaid(sector, difficulty, {
       isSurvival: isSurvivalSector,
-      isContract: isContractMap(sector),
+      isContract: profile === 'contract',
     });
     if (helicopterRaid?.enabled) {
       engine.helicopterController?.configureRaid?.(helicopterRaid);

@@ -1,7 +1,7 @@
 /**
  * Scenario registry: the explicit list of every built-in scenario manifest. Manifests are
  * lightweight (no `three`, DOM or engine imports); gameplay code loads through `entry` only at
- * launch. Workshop maps have no entry here and keep the legacy custom-battle path for now.
+ * launch. Workshop maps are not listed by ID: every custom map runs the Workshop scenario.
  *
  * Validated when this module loads: an invalid manifest, a duplicate ID or a map claimed by two
  * scenarios throws with every problem listed.
@@ -15,8 +15,9 @@ import italianJob from './contracts/italian-job/manifest.js';
 import deadMansTrain from './contracts/dead-mans-train/manifest.js';
 import theFlood from './contracts/the-flood/manifest.js';
 import blackBox from './contracts/black-box/manifest.js';
+import workshop from './workshop/manifest.js';
 
-const MANIFESTS = [campaign, survival, lastCargo, vltavaRailEscort, italianJob, deadMansTrain, theFlood, blackBox];
+const MANIFESTS = [campaign, survival, lastCargo, vltavaRailEscort, italianJob, deadMansTrain, theFlood, blackBox, workshop];
 
 function buildMapIndex(manifests) {
   const problems = manifests.flatMap(validateManifest);
@@ -37,7 +38,18 @@ function buildMapIndex(manifests) {
 
 const BY_MAP = buildMapIndex(MANIFESTS);
 
-/** The manifest of the scenario that runs `mapId`, or null (Workshop maps). */
+const WORKSHOP = Object.freeze(workshop);
+
+/** The manifest of the built-in scenario that runs `mapId`, or null. */
 export function scenarioForMap(mapId) {
   return BY_MAP.get(mapId) || null;
+}
+
+/**
+ * The manifest that runs a loaded sector: the Workshop scenario for maps from the editor and the
+ * Workshop library (their IDs may repeat a built-in map's), otherwise the one listing its map.
+ */
+export function scenarioForSector(sector) {
+  if (!sector) return null;
+  return sector.isCustomMap ? WORKSHOP : scenarioForMap(sector.mapId);
 }

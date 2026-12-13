@@ -149,6 +149,15 @@ export function createContext(attempt, scope) {
       start() {
         if (live()) host.startEncounters();
       },
+      status() {
+        return host.encountersStatus();
+      },
+    },
+
+    map: {
+      rules() {
+        return host.mapRules();
+      },
     },
 
     world: {
@@ -200,6 +209,9 @@ export function createContext(attempt, scope) {
       },
       each(fn) {
         if (live()) host.eachEnemy(fn);
+      },
+      spawnBoss() {
+        if (live()) host.spawnBoss();
       },
     },
 

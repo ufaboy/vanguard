@@ -9,7 +9,7 @@ export async function loadCustomBattle(params) {
   if (!record) throw new Error('Missing Workshop map');
   const map = portableMap(record.map);
   const index = SECTORS.length;
-  const sector = normalizeMapDefinition({ ...map, completionReward: { credits: 0 } }, index);
+  const sector = normalizeMapDefinition(map, index);
   sector.isCustomMap = true;
   SECTORS.push(sector);
   const fromEditor = params.get('from') === 'editor';

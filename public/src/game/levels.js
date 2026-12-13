@@ -354,9 +354,6 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     districts: envCfg.districts || [],
     decoration,
     defaultSurface: rawMap.defaultSurface || 'asphalt',
-    completionReward: {
-      credits: Number(rawMap.completionReward?.credits ?? 400),
-    },
     powerups,
     encounters,
     ships: normalizeShips(rawMap.ships, grid, rawMap.mapId),

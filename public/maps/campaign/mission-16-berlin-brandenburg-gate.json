@@ -4,7 +4,6 @@
   "code": "SECTOR 04 // 40×40",
   "name": "Berlin: Brandenburg Gate",
   "subtitle": "SECTOR 02 // BERLIN: CLEAR THE TIERGARTEN APPROACHES",
-  "objective": "Clear the Tiergarten approaches",
   "gameMode": "extermination",
   "rules": {"spawnSectorBossOnClear":false},
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "baseCell": {"row":39,"col":19},
   "playerSpawnCell": {"row":36,"col":20},
   "environment": {"theme":"capital","tint":"#f0e2bf","fogColor":"#1d2a26","groundColor":"#6b6e60"},
-  "completionReward": {"credits":260},
   "design": {
     "enemySide": "north",
     "tacticalIdentity": "A light second battle in a beautiful, intact Berlin: columns come out of the Tiergarten woods past the Victory Column and the Reichstag toward the Brandenburg Gate and Unter den Linden. The Gate splits the direct road into three passages, the woods and Ministergaerten give a covered west detour, and the embassy courtyards open an east shortcut.",

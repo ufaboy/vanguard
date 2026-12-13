@@ -11,12 +11,16 @@
  * reads, controls, enemy markers and tracks, player commands, live surfaces, rail, effects,
  * markers and attempt randomness (Phase 4); waves and the wave panel, the call-wave input, air
  * raids and drops, run credits, base reinforcement, run statistics and manifest rules and assets
- * (Phase 5). Every further capability needs the user's approval first (plan, section 4).
+ * (Phase 5); map rules, encounter status, the sector boss, base, enemy-base and train-wreck
+ * events, the victory focus on a kill, per-map manifest data and the Workshop profile (Phase 6).
+ * Every further capability needs the user's approval first (plan, section 4).
  */
 
 /**
- * @typedef {'campaign' | 'survival' | 'contract'} ScenarioCategory
- * @typedef {'campaign' | 'survival' | 'contract'} ScenarioProfile  Save slot and garage of the attempt.
+ * @typedef {'campaign' | 'survival' | 'contract' | 'workshop'} ScenarioCategory
+ * @typedef {'campaign' | 'survival' | 'contract' | 'workshop'} ScenarioProfile  Save slot and garage
+ *   of the attempt. `'workshop'`: a stock tank with no saves, settlement, medals, garage or credit
+ *   banners.
  */
 
 /**
@@ -27,11 +31,14 @@
  * @property {string} id  Stable ID (existing route and save IDs are kept).
  * @property {ScenarioCategory} category
  * @property {string} title  English source text wrapped in `N_()`.
- * @property {string[]} maps  Map IDs (`mapId`) this scenario runs on.
+ * @property {string[]} maps  Map IDs (`mapId`) this scenario runs on (empty only for the Workshop
+ *   scenario, which runs every custom map).
  * @property {ScenarioProfile} profile
  * @property {string} [description]  English source text wrapped in `N_()`.
  * @property {string} [objective]  English source text wrapped in `N_()`, shown on the results screen.
  * @property {ScenarioReward} [reward]  What progression pays for this scenario's facts.
+ * @property {Record<string, { reward?: ScenarioReward }>} [sectors]  Per-map data by map ID; a
+ *   map's `reward` replaces the manifest's.
  * @property {ScenarioRules} [rules]  Engine rules the attempt runs under.
  * @property {{ enemies?: string[] }} [assets]  Enemy types (`'SCOUT'`, …) preloaded with the map.
  * @property {() => Promise<{ default: ScenarioDefinition }>} [entry]  Lazy gameplay module. Without
@@ -120,8 +127,13 @@
  * @property {() => number} random  A number in [0, 1) for this attempt.
  * @property {object} encounters
  * @property {() => void} encounters.start  Starts the map's authored encounter waves (once).
- *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` once every
- *   wave has spawned and no enemy is left.
+ *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` each time the
+ *   field becomes clear: every wave has spawned, every boss-sequence stage is dead and no enemy is
+ *   left (again after a boss that came in later).
+ * @property {() => Readonly<{ toSpawn: number, live: number, bossSpawned: boolean, bossAlive: boolean, bossStagesLeft: number }>} encounters.status
+ *   One reused view. `bossSpawned`: the sector boss (or the first boss-sequence stage) came in.
+ * @property {object} map
+ * @property {() => Readonly<MapRules>} map.rules  The map's resolved rules, as the editor authors them.
  * @property {object} world
  * @property {(cell: Cell) => { x: number, z: number }} world.point  World position of a cell.
  * @property {(cells: Cell[], purpose: 'passable' | 'solid') => void} world.require  Load-time
@@ -150,6 +162,8 @@
  * @property {(type: string, cell: Cell, options?: { boss?: boolean }) => EnemyHandle | null} enemies.spawn
  *   `type` is an enemy class key (`'BOSS_MAMMOTH'`, `'SCOUT'`, …).
  * @property {(fn: (enemy: EnemyHandle) => void) => void} enemies.each  Walks live enemies.
+ * @property {() => void} enemies.spawnBoss  Brings in the map's sector boss (or its boss sequence)
+ *   with the approach warning; its kill arrives as `enemy:killed` with `enemy.boss`.
  * @property {object} groups  Gate-and-packet enemy scheduler (contract style) at the map's gates.
  * @property {(spec: { intercepts: Cell[] }) => void} groups.setup  Cells that `'bridge_intercept'`
  *   and `'tow_hunt'` groups patrol between the objective and the pad.
@@ -237,8 +251,25 @@
  *   attempt; returns the credits progression paid for it (0 on a repeat).
  *
  * Engine events: `train:destroyed` `{ id, faction, defeatOnLoss }` when a locomotive is destroyed;
+ * `train:wrecked` `{ id, faction, requiredForVictory }` once every car of a train is gone;
  * `player:destroyed` `{}` before the engine ends the attempt as a defeat; `enemy:killed`
- * `{ enemy }` when an enemy is destroyed.
+ * `{ enemy }` when an enemy is destroyed; `enemyBase:destroyed` `{ x, z }` when the enemy
+ * stronghold falls; `base:destroyed` `{}` when the player's base is lost.
+ * A victory `finish()` inside an `enemy:killed` or `enemyBase:destroyed` handler focuses that
+ * kill (or the stronghold) and explodes it during the victory shot.
+ */
+
+/**
+ * @typedef {object} MapRules
+ * @property {'extermination' | 'stronghold_assault' | 'base_defense' | 'contract' | 'survival'} mode
+ * @property {boolean} clearToWin  Destroying every enemy wins.
+ * @property {boolean} baseToWin  Destroying the enemy stronghold wins (the map has one).
+ * @property {boolean} bossOnClear  The sector boss (or boss sequence) must be defeated too.
+ * @property {boolean} defeatOnBaseLoss  Losing the player's base loses the attempt.
+ * @property {number} requiredTrains  Trains that must be wrecked to win.
+ * @property {string} victoryBanner  `N_()` text.
+ * @property {string} baseLostBanner  `N_()` text.
+ * @property {string} name  The map's name (map text).
  */
 
 /**
@@ -406,7 +437,7 @@ export function defineScenario(definition) {
   return Object.freeze({ ...definition });
 }
 
-const CATEGORIES = ['campaign', 'survival', 'contract'];
+const CATEGORIES = ['campaign', 'survival', 'contract', 'workshop'];
 const RULE_KEYS = new Set(['fieldRearm', 'noVictoryShot', 'airDropRepairKits']);
 
 /**
@@ -425,8 +456,8 @@ export function validateManifest(manifest) {
     need(CATEGORIES.includes(manifest.profile), `\`profile\` must be one of ${CATEGORIES.join(', ')}`);
     need(typeof manifest.title === 'string' && manifest.title.length > 0, '`title` is required');
     need(manifest.description === undefined || typeof manifest.description === 'string', '`description` must be a string');
-    need(Array.isArray(manifest.maps) && manifest.maps.length > 0 && manifest.maps.every((m) => typeof m === 'string' && m),
-      '`maps` must be a non-empty list of map IDs');
+    need(Array.isArray(manifest.maps) && (manifest.maps.length > 0 || manifest.category === 'workshop') &&
+      manifest.maps.every((m) => typeof m === 'string' && m), '`maps` must be a non-empty list of map IDs');
     need(manifest.entry === undefined || typeof manifest.entry === 'function', '`entry` must be a function returning import()');
     need(manifest.objective === undefined || typeof manifest.objective === 'string', '`objective` must be a string');
     need(manifest.reward === undefined || (Number.isFinite(manifest.reward?.credits) && manifest.reward.credits >= 0),
@@ -435,6 +466,10 @@ export function validateManifest(manifest) {
       Object.values(record).every((v) => Number.isFinite(v) && v >= 0));
     need(amounts(manifest.reward?.medalMultiplier), '`reward.medalMultiplier` must map medals to non-negative numbers');
     need(amounts(manifest.reward?.objectives), '`reward.objectives` must map objective kinds to non-negative credits');
+    const sectors = manifest.sectors;
+    need(sectors === undefined || (sectors !== null && typeof sectors === 'object' && Object.entries(sectors).every(([mapId, data]) =>
+      manifest.maps?.includes(mapId) && (data?.reward === undefined || (Number.isFinite(data.reward.credits) && data.reward.credits >= 0)))),
+    '`sectors` must map listed map IDs to `{ reward: { credits } }`');
     const rules = manifest.rules;
     need(rules === undefined || (rules !== null && typeof rules === 'object' && Object.keys(rules).every((key) => RULE_KEYS.has(key))),
       `\`rules\` may only set ${[...RULE_KEYS].join(', ')}`);

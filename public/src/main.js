@@ -60,7 +60,7 @@ import {
   isCampaignHardModeComplete,
 } from './sim/medals.js';
 import { getLocale, t } from './i18n/index.js';
-import { scenarioForMap } from './scenarios/registry.js';
+import { scenarioForSector } from './scenarios/registry.js';
 import { DEFAULT_DIFFICULTY, isHardModeDifficulty, normalizeDifficulty } from './game/difficulty.js';
 
 const INITIAL_STATS = computeTankStats({
@@ -530,12 +530,13 @@ function initApp() {
       renderUI(statusChanged);
     }, {
       quality: state.graphicsQuality, fpsCap: state.fpsCap, pregenerated, deferInitialLoad: true,
-      customBattle: Boolean(state.customBattle),
-      resolveScenario: scenarioForMap,
+      // Workshop battles never read or write saves.
+      persistence: !state.customBattle,
+      resolveScenario: scenarioForSector,
       // A failed scenario attempt saves nothing; tell the player and return to that mode's menu.
       onScenarioError: ({ category }) => {
         window.alert(t('Mission aborted: scenario error.'));
-        location.href = pageUrl(category === 'contract' ? 'contracts' : category);
+        location.href = state.customBattle?.returnUrl || pageUrl(category === 'contract' ? 'contracts' : category);
       },
     });
     engine.applyUpgrades(state.upgrades);

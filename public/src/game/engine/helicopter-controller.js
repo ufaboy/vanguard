@@ -528,7 +528,7 @@ export class HelicopterController {
         }
         engine.fx?.explosion?.(heli.x, heli.y, heli.z, { scale: 1.5 });
         sound.playExplosion?.(1.3, { x: heli.x, z: heli.z });
-        if (!engine.customBattle) engine.setStatusBanner?.(t('ENEMY GUNSHIP SHOT DOWN! +{credits} CR', { credits: reward }), 2.8);
+        if (!engine.workshopRun) engine.setStatusBanner?.(t('ENEMY GUNSHIP SHOT DOWN! +{credits} CR', { credits: reward }), 2.8);
       }
 
       engine.emitHudUpdate?.();

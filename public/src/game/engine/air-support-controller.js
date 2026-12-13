@@ -366,7 +366,7 @@ export class AirSupportController {
         return false;
       }
     } else if (type === 'AIRDROP') {
-      if (engine.customBattle) return false;
+      if (engine.workshopRun) return false;
       const dropCost = this.getAirDropCost();
       if (!this.canAfford(dropCost)) {
         engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: dropCost }), 2.0);
