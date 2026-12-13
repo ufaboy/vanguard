@@ -159,15 +159,16 @@ export class PhysicsController {
       return true;
     }
 
-    const minCol = Math.max(0, Math.floor((x - radius + half) / TILE_SIZE));
+    const eps = 1e-6;
+    const minCol = Math.max(0, Math.floor((x - radius + half + eps) / TILE_SIZE));
     const maxCol = Math.min(
       GRID_SIZE - 1,
-      Math.floor((x + radius + half) / TILE_SIZE)
+      Math.floor((x + radius + half - eps) / TILE_SIZE)
     );
-    const minRow = Math.max(0, Math.floor((z - radius + half) / TILE_SIZE));
+    const minRow = Math.max(0, Math.floor((z - radius + half + eps) / TILE_SIZE));
     const maxRow = Math.min(
       GRID_SIZE - 1,
-      Math.floor((z + radius + half) / TILE_SIZE)
+      Math.floor((z + radius + half - eps) / TILE_SIZE)
     );
 
     for (let r = minRow; r <= maxRow; r++) {
@@ -179,6 +180,62 @@ export class PhysicsController {
     }
 
     return false;
+  }
+
+  /**
+   * When movement along `axis` ('x' or 'z') is blocked by a grid corner or narrow 1-tile passage
+   * (such as a 1-tile bridge), returns the perpendicular world coordinate (tile center) to slide
+   * toward so the tank can funnel through, or `null` if no single-axis corner slide applies.
+   */
+  findCornerSlideTarget(x, z, radius, canCrossWater, axis, ignoreShip = null) {
+    const { engine } = this;
+    if (engine._shipController?.collides(x, z, radius, ignoreShip)) return null;
+    if (engine.defenseTurrets && engine.defenseTurrets.length > 0) {
+      for (const t of engine.defenseTurrets) {
+        if (t.alive && Math.hypot(x - t.x, z - t.z) < radius + t.radius) return null;
+      }
+    }
+
+    const half = (GRID_SIZE * TILE_SIZE) / 2;
+    if (x - radius < -half || x + radius > half || z - radius < -half || z + radius > half) {
+      return null;
+    }
+
+    const eps = 1e-6;
+    const minCol = Math.max(0, Math.floor((x - radius + half + eps) / TILE_SIZE));
+    const maxCol = Math.min(GRID_SIZE - 1, Math.floor((x + radius + half - eps) / TILE_SIZE));
+    const minRow = Math.max(0, Math.floor((z - radius + half + eps) / TILE_SIZE));
+    const maxRow = Math.min(GRID_SIZE - 1, Math.floor((z + radius + half - eps) / TILE_SIZE));
+
+    const isSpanPassable = (r0, r1, c0, c1) => {
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const cell = engine.grid[r]?.[c];
+          if (cell && !isTilePassable(cell.type, canCrossWater)) return false;
+        }
+      }
+      return true;
+    };
+
+    if (axis === 'z') {
+      if (minCol >= maxCol) return null;
+      const leftPass = isSpanPassable(minRow, maxRow, minCol, minCol);
+      const rightPass = isSpanPassable(minRow, maxRow, maxCol, maxCol);
+      if (leftPass === rightPass) return null;
+      const passCol = leftPass ? minCol : maxCol;
+      return -half + (passCol + 0.5) * TILE_SIZE;
+    }
+
+    if (axis === 'x') {
+      if (minRow >= maxRow) return null;
+      const topPass = isSpanPassable(minRow, minRow, minCol, maxCol);
+      const botPass = isSpanPassable(maxRow, maxRow, minCol, maxCol);
+      if (topPass === botPass) return null;
+      const passRow = topPass ? minRow : maxRow;
+      return -half + (passRow + 0.5) * TILE_SIZE;
+    }
+
+    return null;
   }
 
   lerpAngle(current, target, alpha) {
