@@ -20,6 +20,6 @@ export async function loadCustomBattle(params) {
   sector.isCustomMap = true;
   SECTORS.push(sector);
   const fromEditor = params.get('from') === 'editor';
-  const returnUrl = (fromEditor ? '/editor/?id=' : '/workshop/?id=') + encodeURIComponent(id);
+  const returnUrl = (fromEditor ? '/editor/?id=' : '/workshop?id=') + encodeURIComponent(id);
   return { index, fromEditor, returnUrl };
 }

@@ -593,4 +593,8 @@ export default {
   "Pick a contract scenario and jump straight into standalone 3D tank missions in your browser.": "계약 시나리오를 선택하고 브라우저에서 바로 독립 3D 전차 미션을 플레이하세요.",
   "BATTLE TANK contracts": "BATTLE TANK 계약",
   "Scenarios": "시나리오",
+  // Workshop
+  "Workshop: Create & Play Custom Maps — BATTLE TANK": "작업실: 커스텀 맵 제작 및 플레이 — BATTLE TANK",
+  "Build, import, share and play custom 40×40 tank battle maps in the BATTLE TANK Workshop directly in your browser.": "브라우저에서 바로 BATTLE TANK 작업실의 40×40 커스텀 전차 전투 맵을 만들고, 가져오고, 공유하고, 플레이하세요.",
+  "You don't have any maps yet": "아직 만든 맵이 없습니다",
 };

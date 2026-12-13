@@ -1,26 +1,18 @@
-import { t, getLocale } from '../src/i18n/index.js';
-import { isImported, library } from '../editor/src/storage.js';
-import { fromFragment, importMap, MAX_BYTES, portableMap, shareUrl } from '../editor/src/portable.js';
-import { drawPreview } from './preview.js';
+import { attachSettingsModal } from '../app/shell.js';
+import { t, getLocale } from '../i18n/index.js';
+import { isImported, library } from '../../editor/src/storage.js';
+import { fromFragment, importMap, MAX_BYTES, portableMap, shareUrl } from '../../editor/src/portable.js';
+import { drawPreview } from './workshop-preview.js';
 
 const byId = id => document.getElementById(id);
-const canvas = document.querySelector('canvas');
+const root = byId('root') || document.body;
+if (root) attachSettingsModal(root);
+
+const canvas = byId('workshop-canvas');
 const locale = getLocale();
-const list = byId('list');
+const list = byId('workshop-list');
 let selected;
 let generation = 0;
-
-document.title = t('Workshop') + ' — BATTLE TANK';
-document.querySelector('h1').textContent = t('Workshop');
-byId('home').textContent = '← ' + t('Main menu');
-byId('home').href = locale === 'en' ? '/' : '/' + locale.toLowerCase() + '/';
-byId('create').textContent = '＋ ' + t('Create map');
-byId('import').textContent = t('Import map');
-byId('label').textContent = t('My maps');
-byId('empty').textContent = t('Your saved maps will appear here.');
-byId('play').querySelector('.start-text').textContent = t('Play');
-byId('share').textContent = t('Share map');
-byId('delete').textContent = t('Delete map');
 
 // A stored record that no longer passes validation is a map problem, not a storage failure.
 function validMap(map) {
@@ -32,7 +24,7 @@ function validMap(map) {
 }
 
 function notice(text = '', error = false) {
-  const region = byId('notice');
+  const region = byId('workshop-notice');
   region.hidden = !text;
   region.classList.toggle('error', error);
   region.textContent = text;
@@ -42,11 +34,11 @@ function display(record) {
   selected = record;
   const map = record?.map;
   const shared = record && isImported(record.id);
-  byId('actions').hidden = !record;
-  byId('play').hidden = !record;
-  byId('kind').textContent = map ? '40 × 40  /  ' + (shared ? t('Shared map') : t('My maps')) : t('Workshop');
-  byId('name').textContent = map ? map.name || t('Untitled map') : t('Create & Play');
-  const intro = byId('intro');
+  byId('workshop-actions').hidden = !record;
+  byId('workshop-play').hidden = !record;
+  byId('workshop-kind').textContent = map ? '40 × 40  /  ' + (shared ? t('Shared map') : t('My maps')) : t('Workshop');
+  byId('workshop-name').textContent = map ? map.name || t('Untitled map') : t('Create & Play');
+  const intro = byId('workshop-intro');
   intro.textContent = map ? map.subtitle : t('Create a map, import a file or open a shared link.');
   intro.hidden = !intro.textContent;
   drawPreview(canvas, map);
@@ -55,9 +47,9 @@ function display(record) {
   }
   if (!record) return;
   const query = '?id=' + encodeURIComponent(record.id);
-  byId('play').href = '/battlefield.html?customMap=' + encodeURIComponent(record.id);
-  byId('edit').href = '/editor/' + query;
-  byId('edit').textContent = shared ? t('Edit a copy') : t('Map Editor');
+  byId('workshop-play').href = '/battlefield.html?customMap=' + encodeURIComponent(record.id);
+  byId('workshop-edit').href = '/editor/' + query;
+  byId('workshop-edit').textContent = shared ? t('Edit a copy') : t('Map Editor');
 }
 
 async function load(id, file, battleError = false) {
@@ -95,8 +87,11 @@ async function load(id, file, battleError = false) {
     const rows = await library.list();
     if (token !== generation) return;
     list.replaceChildren();
-    byId('count').textContent = rows.length;
-    byId('empty').hidden = !!rows.length;
+    byId('workshop-count').textContent = rows.length;
+    const hasMaps = rows.length > 0;
+    byId('workshop-empty').hidden = hasMaps;
+    byId('workshop-nav').hidden = !hasMaps;
+    byId('workshop-workspace').hidden = !hasMaps;
     for (const row of rows) {
       const button = document.createElement('button');
       button.dataset.id = row.id;
@@ -121,7 +116,7 @@ async function load(id, file, battleError = false) {
       }
     }
     const query = selected ? '?id=' + encodeURIComponent(selected.id) : '';
-    history.replaceState(null, '', '/workshop/' + query);
+    history.replaceState(null, '', location.pathname + query);
     // The player just pressed Play, so the battle failure is the news even if the map is also bad.
     if (battleError) {
       message = t('Could not start the battle.');
@@ -133,13 +128,15 @@ async function load(id, file, battleError = false) {
   }
 }
 
-byId('import').onclick = () => byId('file').click();
-byId('file').onchange = event => {
+for (const button of document.querySelectorAll('[data-workshop-import]')) {
+  button.onclick = () => byId('workshop-file').click();
+}
+byId('workshop-file').onchange = event => {
   const [file] = event.target.files;
   event.target.value = '';
   if (file) load(null, file);
 };
-byId('share').onclick = async () => {
+byId('workshop-share').onclick = async () => {
   try {
     const url = await shareUrl(selected.map);
     try {
@@ -152,7 +149,7 @@ byId('share').onclick = async () => {
     notice(t('Cannot share this map. Try exporting it.'), true);
   }
 };
-byId('delete').onclick = async () => {
+byId('workshop-delete').onclick = async () => {
   if (!selected || !confirm(t('Delete this saved map?'))) return;
   try {
     await library.remove(selected.id);

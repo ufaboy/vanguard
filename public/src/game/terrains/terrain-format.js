@@ -3,7 +3,7 @@
  * Converts `{ t, r, c, h?, w?, ... }` entries into 2D grids and entity lists.
  */
 
-import { describeRoofCell } from './house-roofs.js';
+import { describeRoofCell } from './house-roof-layout.js';
 import { TileType } from './surfaces.js';
 
 const SURFACE_NAME_TO_TILE = Object.freeze({

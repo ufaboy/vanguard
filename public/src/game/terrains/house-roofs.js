@@ -15,6 +15,9 @@
  */
 
 import * as THREE from 'three';
+import { ROOF_NEIGHBOURS, describeRoofCell } from './house-roof-layout.js';
+
+export { describeRoofCell };
 
 /** Lowest house1 damage state (5 intact .. 0 rubble) that still carries the hipped roof. */
 export const HIP_ROOF_MIN_STATE = 4;
@@ -32,37 +35,12 @@ const ATTIC_TILE = 33;
 /** Chimney masonry: the red-ochre brick wall tile, shared by every chimney. */
 const CHIMNEY_TILE = 0;
 
-/** Neighbour bits of `roofMask`, clockwise from north. Offsets are `[dRow, dCol]`. */
-const NEIGHBOURS = Object.freeze([
-  [-1, 0], // N
-  [-1, 1], // NE
-  [0, 1], // E
-  [1, 1], // SE
-  [1, 0], // S
-  [1, -1], // SW
-  [0, -1], // W
-  [-1, -1], // NW
-]);
 const SIDE_BITS = Object.freeze({ N: 1 << 0, E: 1 << 2, S: 1 << 4, W: 1 << 6 });
-
-/**
- * Describes a building cell's roof from its neighbours.
- * @param {(row: number, col: number) => boolean} isSame true when the cell belongs to the same building type
- * @returns {{ roofMask: number, chimney: number }} `chimney` is 0 (none) or 1..4 (quadrant)
- */
-export function describeRoofCell(isSame, r, c) {
-  let roofMask = 0;
-  NEIGHBOURS.forEach(([dr, dc], bit) => {
-    if (isSame(r + dr, c + dc)) roofMask |= 1 << bit;
-  });
-  const hash = (Math.imul(r + 11, 73856093) ^ Math.imul(c + 7, 19349663)) >>> 0;
-  return { roofMask, chimney: hash % 3 === 0 ? 1 + ((hash >>> 3) % 4) : 0 };
-}
 
 /** Roof surface height above the cell-local point `(x, z)` in metres, `x` east and `z` south, cell `[-1, 1]^2`. */
 function roofHeightAt(roofMask, x, z) {
   let d = ROOF_CAP;
-  NEIGHBOURS.forEach(([dr, dc], bit) => {
+  ROOF_NEIGHBOURS.forEach(([dr, dc], bit) => {
     if (roofMask & (1 << bit)) return;
     // Chebyshev distance from the point to the missing neighbour's square.
     const dx = Math.max(0, Math.abs(x - dc * 2) - 1);

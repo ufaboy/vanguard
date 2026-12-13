@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.0.1",
+    "version": "6.0.1",
+    "label": "v6.0.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-13",
+    "tag": "WORKSHOP",
+    "title": "Workshop Page Fix and Localized Layout",
+    "paragraphs": [
+      "Fixed the Workshop page failing to load after terrain format validation pulled in a <code>three</code> import without an import map, by moving pure roof-neighbor layout logic into a standalone module.",
+      "Moved Workshop onto the shared localized site layout with the language switcher, standard footer, and a centered empty-state prompt when no custom maps are saved yet."
+    ]
+  },
+  {
     "id": "v6.0.0",
     "version": "6.0.0",
     "label": "v6.0.0",

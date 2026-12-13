@@ -12,7 +12,7 @@ export class Workshop {
     this.revision = 0;
     const bar = byId('workshop');
     const link = document.createElement('a');
-    link.href = '/workshop/';
+    link.href = '/workshop';
     link.textContent = t('Workshop');
     bar.append(link);
     const action = (title, handler) => {
@@ -98,7 +98,7 @@ export class Workshop {
     const id = params.get('id');
     const hash = location.hash;
     if (!hash && !id) return;
-    if (hash.startsWith('#map=')) return location.replace('/workshop/' + hash);
+    if (hash.startsWith('#map=')) return location.replace('/workshop' + hash);
     if (id) {
       window.history.replaceState(null, '', location.pathname);
       await this.open(id);

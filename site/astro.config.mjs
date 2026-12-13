@@ -15,8 +15,17 @@ export default defineConfig({
       {
         name: 'battlefield-clean-url-dev',
         configureServer(server) {
-          server.middlewares.use((req, _res, next) => {
-            if (req.url) req.url = req.url.replace(/^\/(editor|workshop)\/?(?=\?|$)/, '/$1/index.html');
+          server.middlewares.use((req, res, next) => {
+            if (req.url) {
+              const workshopSlash = req.url.match(/^(\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?workshop)\/(\?.*)?$/);
+              if (workshopSlash) {
+                res.statusCode = 308;
+                res.setHeader('Location', workshopSlash[1] + (workshopSlash[2] || ''));
+                res.end();
+                return;
+              }
+              req.url = req.url.replace(/^\/editor\/?(?=\?|$)/, '/editor/index.html');
+            }
             if (req.url && /^\/battlefield(?:\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/battlefield/, '/battlefield.html');
             }
