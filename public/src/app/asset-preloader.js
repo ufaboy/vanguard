@@ -45,7 +45,6 @@ const PRIORITY_AUDIO_ASSETS = Object.freeze([
   './audio/tank_cannon_shot.ogg',
   './audio/heavy_tank_shot.ogg',
   './audio/shell_impact_explosion.ogg',
-  './audio/object_impact.ogg',
   './audio/brick_wall_impact.ogg',
   './audio/distant_explosion.ogg',
   './audio/loud_explosion.ogg',
