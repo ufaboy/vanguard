@@ -285,3 +285,48 @@ You asked to run Phase 1 without play baselines. That request is taken as approv
 - In the browser, Vltava, The Flood, Survival and Campaign sector 1 load and play with no scenario errors. The Survival fact log matches the pre-Phase-1 run.
 
 **Not verified:** the new-path code in the engine (it can't run until a manifest has an `entry`, from Phase 2), the error alert and redirect, and `triggerMissionDefeat` in play (the contract defeats that now go through it).
+
+## 15. Phase 2 status (13 December 2026)
+
+You approved the Phase 2 extensions as proposed ([api.md](api.md), "Phase 2 extensions"). Vltava Rail Escort now runs on the scenario runtime end to end.
+
+**Delivered**
+- **Vltava scenario:** `scenarios/contracts/vltava-rail-escort/index.js`. It starts the encounters, wins on `'encounters:cleared'` and loses on `'train:destroyed'` with `defeatOnLoss`.
+  - The manifest gains `entry`, `reward: { credits: 250 }` and `objective` (translated into all locales).
+  - The map JSON loses `completionReward` and `objective`.
+- **API:** `ctx.encounters.start()`, `ctx.hud.banner()`, `medal` in `finish` (validated as 1-3), and the manifest's `reward` and `objective` (validated).
+- **Runtime:** `ScenarioRuntime.emit()` and the host services `startEncounters` and `showBanner`.
+- **Progression:** `sim/progression.js` settles runtime attempts once. It pays the reward into the mode save, and writes completion and the best medal to both the mode save and the career save (fixes D1 for Vltava).
+- **Engine:**
+  - `scenarioOwnsOutcome` turns off the legacy outcome paths on runtime attempts;
+  - encounter setup is extracted into `enemySpawner.startSectorEncounters()`;
+  - `settleMissionDefeat()` is shared by player death, abort and defeat;
+  - player death emits `'player:destroyed'` and ends the runtime.
+- **`main.js`:**
+  - the career save is picked by `profileMode` (fixes D2);
+  - the legacy medal write is skipped when progression has settled.
+
+**Verified**
+- `pnpm run build` passes, and no locale is missing a key.
+- A throwaway progression and runtime script passed all 17 checks:
+  - settling once;
+  - credits paid to the right save;
+  - career completion and the best medal;
+  - a defeat pays nothing;
+  - manifest validation;
+  - Vltava's victory and defeat;
+  - events ignored after finish;
+  - the HUD banner reaching the host;
+  - an invalid medal treated as an error.
+- The Phase 1 runtime script still passes 16 of 16.
+- In the browser, with enemies killed by script:
+  - Vltava starts on the runtime with the same opening as before (4 enemies on the field, 10 queued).
+  - It ends in victory after all three waves, with no sector boss, +$250 on the results screen, and completion in the career save.
+  - Destroying the locomotive ends in a defeat that is settled on the spot, so D4 is gone for Vltava.
+  - Player death emits the event, settles a defeat and disposes the attempt.
+  - Pause freezes the scenario clock.
+  - An in-place restart is a fresh attempt.
+  - Abort settles a defeat and disposes the attempt.
+- The Flood, Campaign sector 1 and Survival still run on their legacy paths.
+
+**Not verified:** a full manual playthrough, the wave banners as a player sees them, medals (Vltava awards none), and the error alert and redirect.

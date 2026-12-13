@@ -21,7 +21,8 @@ import {
   computeTankStats,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
-import { remainingEncounterEnemies, updateEncounters } from '../encounters.js';
+import { createEncounterState, remainingEncounterEnemies, updateEncounters } from '../encounters.js';
+import { scaleEncounterGroups } from '../difficulty.js';
 import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
@@ -708,6 +709,27 @@ export class EnemySpawnerController {
     return created;
   }
 
+  /** Places the opening wave of the sector's authored encounters and starts the wave sequence (once). */
+  startSectorEncounters(sector, difficulty, maxConcurrent) {
+    const { engine } = this;
+    if (engine.encounterState || !sector.encounters?.length) return;
+    const scaledEncounters = scaleEncounterGroups(sector.encounters, difficulty);
+    const opening = scaledEncounters[0];
+    const count = Math.min(sector.initialSpawnCount, opening.enemies.length, maxConcurrent);
+    for (let i = 0; i < count; i++) {
+      const cell = opening.initialCells[i];
+      const enemyClass = opening.enemies[i];
+      const spawn = engine.resolveBorderSpawn(cell, { enemyClass });
+      if (!spawn) continue;
+      engine.createEnemyAt(enemyClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
+      engine.enemies.at(-1).campaignPatrolRoute = opening.patrolRoute;
+    }
+    engine.encounterState = createEncounterState(scaledEncounters, count, sector.nextWave);
+    engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
+    engine.initialEnemyCount = engine.enemiesRemainingToSpawn + count;
+    engine.enemySpawnQueue = [];
+  }
+
   spawnEncounterEnemy(enemyClass, group) {
     const { engine } = this;
     const liveStealth = engine.enemies.filter((enemy) => enemy.enemyClass === EnemyClass.STEALTH).length;
@@ -755,6 +777,10 @@ export class EnemySpawnerController {
       return;
     }
     if (engine.contractState) {
+      return;
+    }
+    // A runtime scenario owns spawning: only the encounters it started run here.
+    if (engine.scenarioOwnsOutcome && !engine.encounterState) {
       return;
     }
     if (engine.survivalState) {
@@ -825,12 +851,20 @@ export class EnemySpawnerController {
         engine.effectiveSpawnIntervalSec ?? sector.spawnIntervalSec,
         (type, group) => engine.enemySpawner.spawnEncounterEnemy(type, group),
         // Workshop waves have no authored label; announce them by number instead.
-        (label, index) => engine.setStatusBanner(label ? t(label) : t('WAVE {n}', { n: index + 1 }), 4)
+        (label, index) => {
+          engine.setStatusBanner(label ? t(label) : t('WAVE {n}', { n: index + 1 }), 4);
+          engine.scenarioRuntime.emit('encounters:wave', { index, label: label || null });
+        }
       );
       engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
       this.stepBossSequenceSpawning(sector);
       if (engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
-        if (engine.activeMapRules?.spawnSectorBossOnClear !== false && !engine.bossSpawned) {
+        if (engine.scenarioOwnsOutcome) {
+          if (!engine.encountersClearedSent) {
+            engine.encountersClearedSent = true;
+            engine.scenarioRuntime.emit('encounters:cleared', {});
+          }
+        } else if (engine.activeMapRules?.spawnSectorBossOnClear !== false && !engine.bossSpawned) {
           engine.spawnSectorBoss();
         } else if (
           engine.activeMapRules.victoryOnAllEnemiesDestroyed &&

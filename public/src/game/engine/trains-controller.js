@@ -1105,7 +1105,9 @@ export class TrainController {
     if (destroyedUnit.isLocomotive) {
       train.locomotiveAlive = false;
       train.motion = 0;
-      if (train.defeatOnLoss) {
+      if (engine.scenarioOwnsOutcome) {
+        engine.scenarioRuntime.emit('train:destroyed', { id: train.id, faction: train.faction, defeatOnLoss: train.defeatOnLoss });
+      } else if (train.defeatOnLoss) {
         const defeatRes = checkMapDefeat(engine.activeMapRules, {
           playerHp: engine.playerHp,
           baseAlive: engine.baseAlive,

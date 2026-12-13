@@ -6,6 +6,7 @@ import { buildBattleSharePayload, buildSocialShareLinks, getPartCatalogEntry } f
 import { formatSurvivalDuration } from './contract-hud.js';
 import { escapeHtml, setHidden, setHtml } from './dom-helpers.js';
 import { t } from '../i18n/index.js';
+import { scenarioForMap } from '../scenarios/registry.js';
 import { getNewlyUnlockedAirSupport } from '../sim/medals.js';
 import { updateBattlefieldLoader } from './battlefield-loader.js';
 
@@ -423,7 +424,7 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
       </h2>
       <p class="text-xs font-mono text-slate-400 mb-4">
         ${
-          isContract && !currentSector.contract?.containers?.length ? t(currentSector.objective || currentSector.subtitle) : isContract
+          isContract && !currentSector.contract?.containers?.length ? t(scenarioForMap(currentSector.mapId)?.objective || currentSector.objective || currentSector.subtitle) : isContract
             ? t('Delivered cargo (+${amount}) preserved · Pre-battle balance &amp; loadout restored.', { amount: s?.cargoCreditsSecured ?? 0 })
             : t('Loadout &amp; pre-battle credits restored · In-battle earnings and purchases reverted.')
         }

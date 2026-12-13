@@ -586,4 +586,5 @@ export default {
   "Smoke capacity": "発煙弾容量",
   "MEDAL EARNED: {name} ({grade})": "勲章獲得: {name} ({grade})",
   "Mission aborted: scenario error.": "ミッション中止：シナリオエラー。",
+  "Escort IRON EXPRESS and clear all ambush waves": "IRON EXPRESSを護衛し、すべての待ち伏せ部隊を撃破せよ",
 };

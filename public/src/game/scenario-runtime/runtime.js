@@ -17,6 +17,8 @@ import { Scope } from './scope.js';
  * @typedef {object} ScenarioHost
  * @property {(result: import('../../scenario-api/index.js').ScenarioResult, info: object) => void} onFinish
  * @property {(info: { scenarioId: string, category: string, phase: string, error: unknown }) => void} onError
+ * @property {() => void} startEncounters  starts the map's authored encounter waves
+ * @property {(text: string, seconds: number) => void} showBanner  standard status banner
  */
 
 const OUTCOMES = ['victory', 'defeat'];
@@ -69,6 +71,10 @@ class Attempt {
     if (!this.isLive()) return;
     if (!result || !OUTCOMES.includes(result.outcome)) {
       this.fail(new TypeError(`finish(): outcome must be one of ${OUTCOMES.join(', ')}`), this.phase);
+      return;
+    }
+    if (result.medal !== undefined && ![1, 2, 3].includes(result.medal)) {
+      this.fail(new TypeError('finish(): medal must be 1, 2 or 3'), this.phase);
       return;
     }
     this.status = 'finished';
@@ -156,6 +162,12 @@ export class ScenarioRuntime {
     } catch (error) {
       attempt.fail(error, attempt.phase);
     }
+  }
+
+  /** Delivers an engine event (`train:destroyed`, `encounters:cleared`, …) to the live attempt. */
+  emit(type, payload) {
+    const attempt = this.attempt;
+    if (attempt?.isLive()) attempt.bus.emit(type, payload);
   }
 
   /** Ends and disposes the current attempt (exit, restart, map change, engine disposal). */

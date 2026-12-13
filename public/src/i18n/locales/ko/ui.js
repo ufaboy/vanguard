@@ -585,4 +585,5 @@ export default {
   "Smoke capacity": "연막탄 용량",
   "MEDAL EARNED: {name} ({grade})": "훈장 획득: {name} ({grade})",
   "Mission aborted: scenario error.": "임무 중단: 시나리오 오류.",
+  "Escort IRON EXPRESS and clear all ambush waves": "IRON EXPRESS를 호위하고 모든 매복 웨이브를 격퇴하라",
 };

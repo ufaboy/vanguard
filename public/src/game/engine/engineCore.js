@@ -71,6 +71,7 @@ import { analyticsManager } from '../../app/analyticsManager.js';
 import { ARMOR_PANEL_CATALOG, TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
 import { getSafeStorage, resolveAssembledTank, SaveRepository, settleMission } from '../../sim/garage.js';
+import { settleScenarioAttempt } from '../../sim/progression.js';
 import { recordSurvivalRun } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
@@ -152,7 +153,16 @@ export class TankGameEngine {
     this.scenarioRuntime = new ScenarioRuntime({
       onFinish: (result) => this.finishScenarioAttempt(result),
       onError: (info) => this.abortScenarioAttempt(info),
+      startEncounters: () => this.enemySpawner.startSectorEncounters(
+        SECTORS[this.currentSectorIndex], this.activeMissionDifficulty, this.effectiveMaxConcurrentEnemies
+      ),
+      showBanner: (text, seconds) => this.setStatusBanner(t(text), seconds),
     });
+    /** True on a scenario-runtime attempt: legacy automatic victory and train-loss defeat are off. */
+    this.scenarioOwnsOutcome = false;
+    /** Manifest of the scenario running on the runtime, or null on legacy attempts. */
+    this.activeScenario = null;
+    this.encountersClearedSent = false;
     this.frameId = 0;
     this.isDisposed = false;
     this.perfMonitor = new PerfMonitor(options);
@@ -1261,18 +1271,8 @@ export class TankGameEngine {
       return;
     }
     this.rollbackBattlePurchases();
-    if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
-      const summary = settleMission({
-        playerSave: this.playerSave,
-        missionRun: this.activeMissionRun,
-        outcome: 'defeat',
-      });
-      this.lastSettlementSummary = summary;
-      this.saveRepo.savePlayerSave(this.playerSave);
-      this.saveRepo.recordMissionRun(this.activeMissionRun);
-      this.syncCampaignCredits();
-      this.saveProgress();
-    }
+    this.settleMissionDefeat();
+    this.scenarioRuntime.end();
     if (this.profileMode !== 'campaign') {
       this.setProfileMode('campaign');
     }
@@ -2053,10 +2053,49 @@ export class TankGameEngine {
     return this.explosions.blastSideArmor(stats, tankX, tankZ, hullYaw, blastX, blastZ);
   }
 
-  /** Presents the result of a scenario-runtime attempt. Settlement moves to progression in Phase 2. */
+  /** Presents and settles the result of a scenario-runtime attempt. */
   finishScenarioAttempt(result) {
-    if (result.outcome === victory) this.triggerMissionVictory(result.banner);
-    else this.triggerMissionDefeat(result.reason || DEFEAT);
+    if (this.status === GameStatus.VICTORY || this.status === GameStatus.GAME_OVER) return;
+    if (result.outcome === 'victory') this.triggerMissionVictory(result.banner, null, { scenarioResult: result });
+    else this.triggerMissionDefeat(result.reason || 'DEFEAT', result);
+  }
+
+  /** Settles a runtime attempt through central progression; returns the settlement summary. */
+  settleScenarioResult(result) {
+    const careerSave = this.profileMode === 'campaign' ? this.playerSave : this.campaignSaveRepo.loadPlayerSave();
+    const summary = settleScenarioAttempt({
+      modeSave: this.playerSave,
+      careerSave,
+      missionRun: this.activeMissionRun,
+      result,
+      reward: this.activeScenario?.reward,
+      now: Date.now(),
+    });
+    if (careerSave && careerSave !== this.playerSave) this.campaignSaveRepo.savePlayerSave(careerSave);
+    return summary;
+  }
+
+  /**
+   * Settles the current attempt as lost (player destroyed, scenario defeat, abort): legacy
+   * settlement, or progression on runtime attempts. Battle purchases must be rolled back first.
+   */
+  settleMissionDefeat(result = { outcome: 'defeat' }) {
+    if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
+      this.lastSettlementSummary = this.scenarioOwnsOutcome
+        ? this.settleScenarioResult({ ...result, outcome: 'defeat' })
+        : settleMission({ playerSave: this.playerSave, missionRun: this.activeMissionRun, outcome: 'defeat' });
+      this.saveRepo.savePlayerSave(this.playerSave);
+      this.saveRepo.recordMissionRun(this.activeMissionRun);
+    }
+    this.syncCampaignCredits();
+    this.saveProgress();
+  }
+
+  /** The player tank was destroyed on a runtime attempt: tell the scenario, then end its logic. */
+  endScenarioOnPlayerDestroyed() {
+    if (!this.scenarioOwnsOutcome) return;
+    this.scenarioRuntime.emit('player:destroyed', {});
+    this.scenarioRuntime.end();
   }
 
   /** A scenario-runtime attempt failed: stop play without settling; the application leaves to the menu. */
@@ -2069,28 +2108,25 @@ export class TankGameEngine {
   }
 
   /** Mission defeat with a reason banner: rolls back battle purchases and settles the attempt as lost. */
-  triggerMissionDefeat(reason) {
+  triggerMissionDefeat(reason, scenarioResult = undefined) {
     this.status = GameStatus.GAME_OVER;
     this.defeatCinematicsTimer = 2.6;
     this.wasDefeated = true;
     sound.stopEngineLoop();
     this.rollbackBattlePurchases();
     this.restoreAllComponents();
-    if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
-      this.lastSettlementSummary = settleMission({
-        playerSave: this.playerSave, missionRun: this.activeMissionRun, outcome: defeat,
-      });
-      this.saveRepo.savePlayerSave(this.playerSave);
-      this.saveRepo.recordMissionRun(this.activeMissionRun);
-      this.syncCampaignCredits();
-      this.saveProgress();
-    }
+    this.settleMissionDefeat(scenarioResult);
     this.setStatusBanner(t(reason), 4);
     this.emitHudUpdate();
   }
 
-  triggerMissionVictory(bannerText, focusTarget = null) {
+  /**
+   * Mission victory: cinematics, settlement and banner. On a runtime attempt only the scenario's
+   * `scenarioResult` counts; the legacy automatic victories are ignored there.
+   */
+  triggerMissionVictory(bannerText, focusTarget = null, { scenarioResult = null } = {}) {
     if (this.status === GameStatus.VICTORY) return;
+    if (this.scenarioOwnsOutcome && !scenarioResult) return;
     this.status = GameStatus.VICTORY;
     const baseFrustum = this.victoryCinematics?.baseFrustum ?? (this.frustumSize || 32);
     this.victoryCinematics = createVictoryCinematics({
@@ -2107,20 +2143,25 @@ export class TankGameEngine {
       if (this.profileMode === 'campaign') {
         this.playerSave.hqTree = normalizeHqTree(this.hqTree);
       }
-      this.lastSettlementSummary = settleMission({
-        playerSave: this.playerSave,
-        missionRun: this.activeMissionRun,
-        outcome: 'victory',
-      });
-      this.syncTemporaryCredits();
-      this.playerSave.completedMissions ||= {};
-      const prevCompletion = this.playerSave.completedMissions[this.activeMissionRun.missionId];
-      const prevHardMode = Boolean(prevCompletion?.hardMode);
-      this.playerSave.completedMissions[this.activeMissionRun.missionId] = {
-        ...(prevCompletion && typeof prevCompletion === 'object' ? prevCompletion : {}),
-        completedAt: Date.now(),
-        hardMode: prevHardMode || Boolean(this.activeMissionRun.hardMode),
-      };
+      if (scenarioResult) {
+        this.lastSettlementSummary = this.settleScenarioResult(scenarioResult);
+        this.syncTemporaryCredits();
+      } else {
+        this.lastSettlementSummary = settleMission({
+          playerSave: this.playerSave,
+          missionRun: this.activeMissionRun,
+          outcome: 'victory',
+        });
+        this.syncTemporaryCredits();
+        this.playerSave.completedMissions ||= {};
+        const prevCompletion = this.playerSave.completedMissions[this.activeMissionRun.missionId];
+        const prevHardMode = Boolean(prevCompletion?.hardMode);
+        this.playerSave.completedMissions[this.activeMissionRun.missionId] = {
+          ...(prevCompletion && typeof prevCompletion === 'object' ? prevCompletion : {}),
+          completedAt: Date.now(),
+          hardMode: prevHardMode || Boolean(this.activeMissionRun.hardMode),
+        };
+      }
       this.cannonAmmo = this.getPlayerMaxCannonAmmo();
       this.missileAmmo = this.atgmOwned ? this.getPlayerMaxMissileAmmo() : 0;
       this.smokeCharges = this.smokeOwned ? this.getPlayerMaxSmokeCharges() : 0;

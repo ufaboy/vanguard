@@ -100,3 +100,44 @@ export default defineScenario({
 ## Phase 1 status
 
 All eight built-in scenarios are registered (Campaign, Survival, six contracts) without `entry`, so every attempt still runs on its legacy path. Workshop maps have no manifest and keep the legacy custom-battle path. Vltava Rail Escort is the first to get an `entry`, in Phase 2.
+
+## Phase 2 extensions (approved 13 December 2026, implemented)
+
+**Use case:** run Vltava Rail Escort end to end on the runtime, as the plan's skeleton contract: start, encounter waves, allied train, victory and defeat, settlement, restart, exit. The goal is to prove the plumbing, so the extensions are coarse and wrap existing engine mechanics. Campaign and Workshop reuse them in Phase 6.
+
+### A. Scenario API (public)
+
+1. **`ctx.encounters.start()`**
+   - Runs the map's authored encounter waves through the engine's existing encounter spawner (the waves, entrances and patrols from `enemies.encounters`).
+   - Emits `'encounters:wave'` `{ index, label }` when a wave enters, and `'encounters:cleared'` once every wave has spawned and no enemy is alive.
+   - Vltava's waves stay in the map JSON for now: they are authored in the map editor's format, which Workshop maps also use.
+2. **`'train:destroyed'` event** `{ id, faction, defeatOnLoss }`, sent when a train's locomotive is destroyed. The scenario decides what losing a train means.
+3. **`'player:destroyed'` event.** Player destruction stays a defeat in every mode: the engine ends the attempt as a defeat, and the event tells the scenario (for example, for its statistics).
+4. **`ctx.finish({ outcome, banner?, reason?, medal? })`** gains optional `medal` (1-3). It is a fact; progression decides what it is worth.
+5. **`ctx.hud.banner(text, seconds)`**: the standard status banner (English source text in `N_()`, translated on display).
+6. **Manifest:** `reward: { credits }` (the completion payout, moved out of the map's `completionReward`) and `objective` (moved out of the map's `objective`).
+
+### B. Engine and progression (not public API)
+
+7. **The runtime owns the outcome.** On a runtime attempt, the legacy automatic victory (all enemies cleared), the train-loss defeat and the sector boss on clear are switched off, so only the scenario finishes the attempt. Player death still ends it as a defeat.
+8. **Central progression** (`sim/progression.js`) settles runtime attempts once:
+   - it commits battle credits and pays `reward.credits` on victory;
+   - it records `completedMissions` and the best medal in the **career save** (fixes D1 for migrated contracts);
+   - the mode save keeps its run credits.
+   - `main.js` picks the career save by profile instead of `gameMode`, which fixes D2: Vltava's career stats, achievements and medals go to the career save.
+   - Analytics event names and `mode` values stay the same.
+9. **Facts.** The fact log reads the new path the same way it reads the legacy one. Without play baselines, the comparison is limited to the rules sheet, a scripted check of the flow, and short browser runs.
+
+**Compatibility:** no save keys or fields change, except that completion of a migrated contract now also lands in the career save, which was intended. Other modes are untouched.
+
+**Found while tracing: D4.** On legacy Vltava, losing the train set `GAME_OVER` without rolling back battle purchases or settling the attempt; settlement only happened later, on exit. Vltava now runs on the runtime, which settles on the spot. The legacy branch in `trains-controller.js` is unchanged for maps not yet migrated.
+
+**As implemented**
+- **Host services:** the runtime host (in `engineCore.js`) adds `startEncounters()` and `showBanner(text, seconds)`. `ScenarioRuntime.emit(type, payload)` delivers engine events to the live attempt only.
+- **Engine flags:** a runtime attempt sets `scenarioOwnsOutcome` and `activeScenario` (in `sector-loader.js`). With the flag on:
+  - the default enemy pool does not spawn;
+  - the sector boss and the automatic victory are off;
+  - the train-loss and base-loss defeats are off.
+- **Encounter setup:** `enemySpawner.startSectorEncounters()` serves both the legacy path and `ctx.encounters.start()`, and runs once per attempt.
+- **One defeat settlement:** `engine.settleMissionDefeat()` serves player death, abort and `triggerMissionDefeat`. On runtime attempts it goes through `sim/progression.js`.
+- **Results screen:** the objective comes from the manifest (`scenarioForMap(mapId).objective`). Maps not yet migrated fall back to the map field.

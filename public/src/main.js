@@ -333,8 +333,9 @@ function initApp() {
     const liveMedalSession = state.customBattle ? null : createLiveMedalSession();
     const resolveCareerSaveContext = (snapshot) => {
       const playerSave = snapshot.playerSave || engine?.playerSave;
-      const isNonCampaignMode =
-        snapshot.gameMode === 'survival' || snapshot.gameMode === 'contract';
+      const isNonCampaignMode = snapshot.profileMode
+        ? snapshot.profileMode !== 'campaign'
+        : snapshot.gameMode === 'survival' || snapshot.gameMode === 'contract';
       const careerSave = isNonCampaignMode
         ? (engine?.campaignSaveRepo?.loadPlayerSave?.() || playerSave)
         : playerSave;
@@ -397,7 +398,8 @@ function initApp() {
         const { isNonCampaignMode, careerSave, careerSaveRepo } =
           resolveCareerSaveContext(snapshot);
         const isVictory = snapshot.status === GameStatus.VICTORY;
-        if (careerSave && isVictory && snapshot.lastSettlementSummary?.medal) {
+        const settledByProgression = Boolean(snapshot.lastSettlementSummary?.settledByProgression);
+        if (careerSave && isVictory && snapshot.lastSettlementSummary?.medal && !settledByProgression) {
           careerSave.contractMedals ||= {};
           const id = currentSector.mapId;
           careerSave.contractMedals[id] = Math.max(careerSave.contractMedals[id] || 0, snapshot.lastSettlementSummary.medal);

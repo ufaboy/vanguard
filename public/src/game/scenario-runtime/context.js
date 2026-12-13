@@ -138,6 +138,18 @@ export function createContext(attempt, scope) {
     finish(result) {
       attempt.finish(result);
     },
+
+    encounters: {
+      start() {
+        if (live()) attempt.runtime.host.startEncounters();
+      },
+    },
+
+    hud: {
+      banner(text, seconds = 3) {
+        if (live()) attempt.runtime.host.showBanner(String(text), seconds);
+      },
+    },
   };
   return ctx;
 }

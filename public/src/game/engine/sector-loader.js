@@ -12,13 +12,11 @@ import {
   TANK_RIDE_HEIGHT,
   BRIDGE_DECK_SURFACE_Y,
 } from '../constants.js';
-import { createEncounterState, remainingEncounterEnemies } from '../encounters.js';
 import {
   isHardModeDifficulty,
   normalizeDifficulty,
   resolveHelicopterRaid,
   resolveMaxConcurrent,
-  scaleEncounterGroups,
   scaleRegularEnemyList,
   scaleSpawnInterval,
 } from '../difficulty.js';
@@ -198,6 +196,10 @@ export class SectorLoaderController {
       console.error(`[scenario] map "${sector.mapId}" is not listed in scenarios/registry.js`);
     }
     const runsOnRuntime = Boolean(scenario?.entry);
+    // On a runtime attempt only the scenario decides victory and defeat (player death aside).
+    engine.scenarioOwnsOutcome = runsOnRuntime;
+    engine.activeScenario = runsOnRuntime ? scenario : null;
+    engine.encountersClearedSent = false;
 
     engine.scene.background = new THREE.Color(sector.fogColor);
     engine.scene.fog = new THREE.FogExp2(sector.fogColor, sector.contract?.sites ? 0.02 : 0.012);
@@ -1102,6 +1104,8 @@ export class SectorLoaderController {
 
     if (runsOnRuntime) {
       // The scenario sets up its enemies, objectives and rules once the runtime starts it.
+      engine.enemiesRemainingToSpawn = 0;
+      engine.enemySpawnQueue = [];
     } else if (isSurvivalSector) {
       engine.survivalState = createSurvivalState();
       engine.survivalDirector.startWave(1, false);
@@ -1157,21 +1161,7 @@ export class SectorLoaderController {
         engine.contractState.scheduler.totalBudget - engine.contractState.scheduler.totalSpawned;
       engine.enemySpawnQueue = [];
     } else if (sector.encounters?.length) {
-      const scaledEncounters = scaleEncounterGroups(sector.encounters, difficulty);
-      const opening = scaledEncounters[0];
-      const count = Math.min(sector.initialSpawnCount, opening.enemies.length, maxConcurrent);
-      for (let i = 0; i < count; i++) {
-        const cell = opening.initialCells[i];
-        const enemyClass = opening.enemies[i];
-        const spawn = engine.resolveBorderSpawn(cell, { enemyClass });
-        if (!spawn) continue;
-        engine.createEnemyAt(enemyClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
-        engine.enemies.at(-1).campaignPatrolRoute = opening.patrolRoute;
-      }
-      engine.encounterState = createEncounterState(scaledEncounters, count, sector.nextWave);
-      engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
-      engine.initialEnemyCount = engine.enemiesRemainingToSpawn + count;
-      engine.enemySpawnQueue = [];
+      engine.enemySpawner.startSectorEncounters(sector, difficulty, maxConcurrent);
     } else {
       if (Array.isArray(sector.fixedSpawns)) {
         for (const fixed of sector.fixedSpawns) {

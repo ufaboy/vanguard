@@ -657,4 +657,5 @@ export default {
   "Smoke capacity": "Capacidad de humo",
   "MEDAL EARNED: {name} ({grade})": "MEDALLA OBTENIDA: {name} ({grade})",
   "Mission aborted: scenario error.": "Misión cancelada: error del escenario.",
+  "Escort IRON EXPRESS and clear all ambush waves": "Escolta al IRON EXPRESS y supera todas las oleadas de emboscada",
 };

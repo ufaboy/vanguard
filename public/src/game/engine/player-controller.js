@@ -52,7 +52,6 @@ import {
   stepAngleTowards,
   updatePlayerSensorContacts,
 } from '../../sim/ai.js';
-import { settleMission } from '../../sim/garage.js';
 import { recordSurvivalRun } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
@@ -1369,17 +1368,8 @@ export class PlayerController {
       } else {
         engine.rollbackBattlePurchases?.();
         engine.restoreAllComponents();
-        if (engine.activeMissionRun && !engine.activeMissionRun.rewardsCommitted) {
-          engine.lastSettlementSummary = settleMission({
-            playerSave: engine.playerSave,
-            missionRun: engine.activeMissionRun,
-            outcome: 'defeat',
-          });
-          engine.saveRepo.savePlayerSave(engine.playerSave);
-          engine.saveRepo.recordMissionRun(engine.activeMissionRun);
-        }
-        engine.syncCampaignCredits();
-        engine.saveProgress();
+        engine.settleMissionDefeat();
+        engine.endScenarioOnPlayerDestroyed();
       }
       engine.setStatusBanner?.(t('CATASTROPHIC AMMO COOK-OFF — TANK DESTROYED!'), 3.2);
       engine.emitHudUpdate();

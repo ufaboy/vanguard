@@ -308,7 +308,8 @@ export class TerrainDestructionController {
       playerHp: engine.playerHp,
       baseAlive: false,
     });
-    if (defeatRes.isDefeat) {
+    // On a runtime attempt the scenario decides what losing the base means.
+    if (defeatRes.isDefeat && !engine.scenarioOwnsOutcome) {
       engine.status = GameStatus.GAME_OVER;
       engine.defeatCinematicsTimer = 2.6;
       engine.screenShake = Math.max(engine.screenShake || 0, 1.0);

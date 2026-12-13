@@ -3,9 +3,10 @@
  * (besides `N_` from i18n). Scenarios receive everything else through the context passed to
  * `setup` and `update`. Reference: docs/scenario-system/api.md.
  *
- * Phase 1 surface: lifecycle, attempt-local events, simulation time, sequences, scopes and
- * finishing an attempt. World, entity, rule, HUD and result capabilities are added only after
- * the user approves each extension (plan, section 4).
+ * Approved surface: lifecycle, attempt-local events, simulation time, sequences, scopes and
+ * finishing an attempt (Phase 1); encounter waves, train and player events, status banners,
+ * medals and manifest reward and objective (Phase 2). Every further capability needs the user's
+ * approval first (plan, section 4).
  */
 
 /**
@@ -24,6 +25,8 @@
  * @property {string[]} maps  Map IDs (`mapId`) this scenario runs on.
  * @property {ScenarioProfile} profile
  * @property {string} [description]  English source text wrapped in `N_()`.
+ * @property {string} [objective]  English source text wrapped in `N_()`, shown on the results screen.
+ * @property {{ credits: number }} [reward]  Completion payout on victory; progression pays it.
  * @property {() => Promise<{ default: ScenarioDefinition }>} [entry]  Lazy gameplay module. Without
  *   it the scenario still runs on its legacy engine path.
  */
@@ -58,6 +61,7 @@
  * @property {'victory' | 'defeat'} outcome
  * @property {string} [reason]  English source text wrapped in `N_()`, shown on defeat.
  * @property {string} [banner]  English source text wrapped in `N_()`, shown on victory.
+ * @property {1 | 2 | 3} [medal]  Medal earned on victory (a fact; progression decides its worth).
  */
 
 /**
@@ -87,6 +91,17 @@
  * @property {() => ScenarioContext & { close: () => void }} scope  Child context for a phase:
  *   `close()` removes its subscriptions, timers, waits and update callbacks.
  * @property {(result: ScenarioResult) => void} finish  Ends the attempt once; later calls do nothing.
+ *   Player destruction always ends the attempt as a defeat, after the `player:destroyed` event.
+ * @property {object} encounters
+ * @property {() => void} encounters.start  Starts the map's authored encounter waves (once).
+ *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` once every
+ *   wave has spawned and no enemy is left.
+ * @property {object} hud
+ * @property {(text: string, seconds?: number) => void} hud.banner  Standard status banner; `text`
+ *   is English source text wrapped in `N_()`.
+ *
+ * Engine events: `train:destroyed` `{ id, faction, defeatOnLoss }` when a locomotive is destroyed;
+ * `player:destroyed` `{}` before the engine ends the attempt as a defeat.
  */
 
 const CANCELLED = Symbol('scenario-cancelled');
@@ -141,6 +156,9 @@ export function validateManifest(manifest) {
     need(Array.isArray(manifest.maps) && manifest.maps.length > 0 && manifest.maps.every((m) => typeof m === 'string' && m),
       '`maps` must be a non-empty list of map IDs');
     need(manifest.entry === undefined || typeof manifest.entry === 'function', '`entry` must be a function returning import()');
+    need(manifest.objective === undefined || typeof manifest.objective === 'string', '`objective` must be a string');
+    need(manifest.reward === undefined || (Number.isFinite(manifest.reward?.credits) && manifest.reward.credits >= 0),
+      '`reward.credits` must be a non-negative number');
   }
   return problems;
 }
