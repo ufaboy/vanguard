@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
-import { CONTRACTS_CATALOG, LAST_CARGO_CONTRACT, createContractState, normalizeContractLayout, stepContractScheduler } from '../../sim/contract.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
-import { buildSurvivalWaveSpec, createSurvivalState } from '../../sim/survival.js';
 import {
   HYDRA,
   INFERNO,
@@ -12,18 +10,15 @@ import {
   TANK_RIDE_HEIGHT,
   BRIDGE_DECK_SURFACE_Y,
 } from '../constants.js';
-import { createEncounterState, remainingEncounterEnemies } from '../encounters.js';
 import {
   isHardModeDifficulty,
   normalizeDifficulty,
   resolveHelicopterRaid,
   resolveMaxConcurrent,
-  scaleEncounterGroups,
-  scaleRegularEnemyList,
   scaleSpawnInterval,
 } from '../difficulty.js';
 import { DEFAULT_CAMERA_AZIMUTH } from './input-camera.js';
-import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout, isContractMap } from '../levels.js';
+import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout } from '../levels.js';
 import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
@@ -47,19 +42,15 @@ const BOSS_ESCORT_CLASSES = Object.freeze({
 });
 
 /** Loads sector maps, initializes grid/player/mode state, and handles grid-world coordinate helpers. */
-/** Collects all enemy and boss classes needed at the start of a sector. */
-export function getSectorEnemyClasses(sector) {
+/**
+ * Collects all enemy and boss classes needed at the start of a sector, plus the enemy types its
+ * scenario manifest declares in `assets.enemies`.
+ */
+export function getSectorEnemyClasses(sector, scenario = null) {
   if (!sector) return [];
-  if (sector.gameMode === 'survival') {
-    const wave1 = buildSurvivalWaveSpec(1);
-    return [...new Set([
-      ...wave1.roster,
-      ...(wave1.bossClass ? [wave1.bossClass] : []),
-    ])];
-  }
   const classes = new Set([
     ...(sector.enemyPool || []),
-    ...(sector.fixedSpawns || []).map((sp) => sp.enemyClass),
+    ...(scenario?.assets?.enemies || []).map((type) => EnemyClass[type]).filter(Boolean),
   ]);
   if (sector.rules?.spawnSectorBossOnClear) {
     const bosses = [
@@ -99,6 +90,10 @@ function sectorUsesLandmarks(sector) {
 export class SectorLoaderController {
   constructor(engine) {
     this.engine = engine;
+  }
+
+  placeShip(entry) {
+    return this.engine.shipController.spawn(entry, true);
   }
 
   gridToWorld(row, col) {
@@ -175,7 +170,7 @@ export class SectorLoaderController {
     }
   }
 
-  loadSector(sectorIdx, startPlaying = true) {
+  async loadSector(sectorIdx, startPlaying = true) {
     const { engine } = this;
     if (engine.status === GameStatus.GAME_OVER || engine.wasDefeated) {
       engine.restoreAllComponents();
@@ -187,6 +182,19 @@ export class SectorLoaderController {
     engine.squadFrame = null;
     engine.playerTrail = [];
     const sector = SECTORS[engine.currentSectorIndex];
+    // Every attempt runs its scenario on the runtime; ending first drops any previous attempt.
+    // Without a registry (the showcase) no scenario runs and the director stages the scene.
+    engine.scenarioRuntime.end();
+    engine.scenarioHost.reset();
+    const scenario = engine.resolveScenario?.(sector) ?? null;
+    if (engine.resolveScenario && !scenario?.entry) {
+      throw new Error(`[scenario] map "${sector.mapId}" is not listed in scenarios/registry.js`);
+    }
+    const runsOnRuntime = Boolean(scenario?.entry);
+    engine.activeScenario = runsOnRuntime ? scenario : null;
+    engine.modeRules = (runsOnRuntime && scenario.rules) || {};
+    engine.workshopRun = scenario?.profile === 'workshop';
+    engine.encountersClearedSent = false;
 
     engine.scene.background = new THREE.Color(sector.fogColor);
     engine.scene.fog = new THREE.FogExp2(sector.fogColor, 0.012);
@@ -219,6 +227,7 @@ export class SectorLoaderController {
     engine.reconDroneController?.clear?.();
     engine.helicopterController?.clear?.();
     engine.wreckController?.clear?.();
+    engine.shipController.reset();
     engine.clearGroup(engine.entityGroup);
     engine.clearGroup(engine.fxGroup);
     engine.fx.clear();
@@ -646,6 +655,7 @@ export class SectorLoaderController {
     }
     engine.setupDefenseTurrets();
     engine.trainController?.setup?.(sector);
+    for (const ship of sector.ships || []) this.placeShip(ship);
 
     if (sector.landmarks3d?.length && engine.modelFactory.landmarkModels) {
       for (const entry of sector.landmarks3d) {
@@ -919,20 +929,19 @@ export class SectorLoaderController {
     engine.playerHullAngle = Math.PI;
     engine.playerTurretAngle = Math.PI;
 
-    // Operation contracts use the contract profile but keep their own win rules.
-    const isContractSector = isContractMap(sector);
-    const isCargoContract = sector.gameMode === 'contract';
-    const isSurvivalSector = sector.gameMode === 'survival';
-    const isIsolatedSector = isSurvivalSector || isContractSector;
-    if (engine.customBattle) {
+    // The scenario's profile picks the save slot and garage; the showcase keeps the current one.
+    // Survival and contract runs start from their own stock tank without bought modules.
+    const profile = scenario?.profile ?? null;
+    const isContract = profile === 'contract';
+    const isSurvivalSector = profile === 'survival';
+    const isIsolatedSector = profile === 'survival' || profile === 'contract';
+    if (profile === 'workshop') {
       engine.profileSave.resetToStockTank();
       engine.playerSave.credits = 0;
-    } else if (isSurvivalSector) {
-      engine.setProfileMode('survival', { resetTank: startPlaying });
-    } else if (isContractSector) {
-      engine.setProfileMode('contract', { resetTank: startPlaying });
-    } else {
+    } else if (profile === 'campaign') {
       engine.setProfileMode('campaign');
+    } else if (profile) {
+      engine.setProfileMode(profile, { resetTank: startPlaying });
     }
 
     engine.componentDamage = Object.fromEntries(Object.keys(engine.componentDamage || { cannon: false, chassis: false, frame: false, engine: false, armor: false }).map((k) => [k, false]));
@@ -989,27 +998,19 @@ export class SectorLoaderController {
     engine.activeMissionDifficulty = difficulty;
     engine.hardMode = isHardModeDifficulty(difficulty);
 
-    const authoredMission = {
-      id: sector.mapId,
-      code: sector.code,
-      title: sector.name,
-      subtitle: sector.subtitle,
-      completionReward: sector.completionReward,
-    };
-    // Victory, defeat and abort all require a mission run to settle rewards.
-    engine.activeMissionRun = engine.customBattle ? null : {
+    // Victory, defeat and abort all settle this run; Workshop and showcase attempts have none.
+    engine.activeMissionRun = !runsOnRuntime || engine.workshopRun ? null : {
       runId: `run_${Date.now()}_${engine.currentSectorIndex}`,
-      missionId: authoredMission.id,
-      isContract: isCargoContract,
+      missionId: sector.mapId,
+      isContract,
       isSurvival: isSurvivalSector,
       difficulty,
       hardMode: Boolean(engine.hardMode),
-      contractId: sector.contractId || (isCargoContract ? sector.mapId : null),
+      contractId: sector.contractId || (isContract ? sector.mapId : null),
       status: 'in_progress',
       rewardsCommitted: false,
       deliveredCargoFlags: {},
       contractCargoCredits: 0,
-      completionReward: { ...authoredMission.completionReward },
       lootContainers: engine.lootContainers,
     };
 
@@ -1053,22 +1054,20 @@ export class SectorLoaderController {
       engine.saveRepo.savePlayerSave(engine.playerSave);
     }
 
-    const sectorEnemyClasses = getSectorEnemyClasses(sector);
+    const sectorEnemyClasses = getSectorEnemyClasses(sector, scenario);
     engine.modelFactory.pruneEnemyModels?.(sectorEnemyClasses);
     engine.modelFactory.ensureEnemyModels(sectorEnemyClasses);
 
-    engine.enemySpawnQueue = Array.isArray(sector.enemyPool)
-      ? scaleRegularEnemyList(sector.enemyPool, difficulty)
-      : [];
-    engine.enemiesRemainingToSpawn = engine.enemySpawnQueue.length;
-    engine.initialEnemyCount = engine.enemiesRemainingToSpawn;
+    // The scenario sets up its enemies, objectives and rules once the runtime starts it.
+    engine.enemySpawnQueue = [];
+    engine.enemiesRemainingToSpawn = 0;
+    engine.initialEnemyCount = 0;
     engine.airDrops = [];
     engine.airDropQueue = Array.isArray(sector.airDrop)
       ? sector.airDrop.map((entry) => ({ ...entry, triggered: false }))
       : [];
     engine.airDropElapsed = 0;
     engine.enemyBaseClearAirDropTriggered = false;
-    engine.spawnPoolCursor = 0;
     engine.spawnerRoundRobinIdx = 0;
     engine.sectorEntrances = Array.isArray(sector.entrances) ? sector.entrances : [];
     engine.bossSpawned = false;
@@ -1082,118 +1081,19 @@ export class SectorLoaderController {
 
     engine.encounterState = null;
     engine.contractState = null;
-    engine.survivalState = null;
+    engine.waveDirector.reset();
     engine.contractCargoMeshes = null;
     engine.contractPadMesh = null;
     engine.contractTowCable = null;
     engine.contractElapsed = 0;
 
-    if (isSurvivalSector) {
-      engine.survivalState = createSurvivalState();
-      engine.survivalDirector.startWave(1, false);
-    } else if (isCargoContract) {
-      const contractDef =
-        CONTRACTS_CATALOG.find((item) => item.id === sector.contractId || item.id === sector.mapId) ||
-        LAST_CARGO_CONTRACT;
-      const gates = (sector.entrances || []).map((entrance, idx) => ({
-        id: entrance.id || `gate-${idx}`,
-        row: entrance.row ?? 0,
-        col: entrance.col,
-        label: entrance.label || 'NORTH GATE',
-      }));
-      const layout = normalizeContractLayout(sector.contract, sector.mapId);
-      engine.contractState = createContractState({
-        contractDef,
-        layout,
-        gates,
-        gridToWorld: (r, c) => this.gridToWorld(r, c),
-        difficulty,
-      });
-      engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(engine.contractState.deliveryPad);
-      engine.mapGroup.add(engine.contractPadMesh);
-      if (layout.barge) {
-        engine.mapGroup.add(engine.modelFactory.createCargoBargeMesh(layout.barge, (r, c) => this.gridToWorld(r, c)));
-      }
-      engine.contractCargoMeshes = new Map();
-      for (const c of engine.contractState.containers) {
-        const mesh = engine.modelFactory.createTowContainerMesh(c.code);
-        mesh.position.set(c.x, 0, c.z);
-        engine.entityGroup.add(mesh);
-        engine.contractCargoMeshes.set(c.id, mesh);
-      }
-      engine.contractTowCable = engine.modelFactory.createTowCableMesh();
-      engine.entityGroup.add(engine.contractTowCable);
-
-      // Admit G0's first packet of 3 immediately at contract start
-      stepContractScheduler(
-        engine.contractState,
-        0.01,
-        engine.enemies.length,
-        (unitType, assignment, groupEntry) =>
-          engine.contractDirector.spawnEnemy(unitType, assignment, groupEntry)
-      );
-      engine.enemiesRemainingToSpawn =
-        engine.contractState.scheduler.totalBudget - engine.contractState.scheduler.totalSpawned;
-      engine.enemySpawnQueue = [];
-    } else if (sector.encounters?.length) {
-      const scaledEncounters = scaleEncounterGroups(sector.encounters, difficulty);
-      const opening = scaledEncounters[0];
-      const count = Math.min(sector.initialSpawnCount, opening.enemies.length, maxConcurrent);
-      for (let i = 0; i < count; i++) {
-        const cell = opening.initialCells[i];
-        const enemyClass = opening.enemies[i];
-        const spawn = engine.resolveBorderSpawn(cell, { enemyClass });
-        if (!spawn) continue;
-        engine.createEnemyAt(enemyClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
-        engine.enemies.at(-1).campaignPatrolRoute = opening.patrolRoute;
-      }
-      engine.encounterState = createEncounterState(scaledEncounters, count, sector.nextWave);
-      engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
-      engine.initialEnemyCount = engine.enemiesRemainingToSpawn + count;
-      engine.enemySpawnQueue = [];
-    } else {
-      if (Array.isArray(sector.fixedSpawns)) {
-        for (const fixed of sector.fixedSpawns) {
-          if (engine.enemies.length >= maxConcurrent) break;
-          const spawn = engine.resolveBorderSpawn(fixed, { enemyClass: fixed.enemyClass });
-          if (!spawn) continue;
-          engine.createEnemyAt(
-            fixed.enemyClass,
-            spawn.spawnPos.x,
-            spawn.spawnPos.z,
-            false,
-            spawn.entryTarget
-          );
-        }
-      }
-
-      const initialCount = Math.min(
-        sector.initialSpawnCount ?? 4,
-        maxConcurrent,
-        engine.enemiesRemainingToSpawn
-      );
-      for (let i = 0; i < initialCount; i++) {
-        if (engine.enemies.length >= maxConcurrent) break;
-        engine.spawnEnemy();
-      }
-    }
-
-    if (startPlaying) {
-      engine.status = GameStatus.PLAYING;
-      engine.syncAudioPauseState();
-      sound.startEngineLoop();
-      engine.setStatusBanner(
-        `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
-        3.2
-      );
-    } else {
-      engine.status = GameStatus.MENU;
-      engine.syncAudioPauseState();
-    }
+    // Stay non-playable while the scenario module loads and registers its handlers.
+    engine.status = GameStatus.MENU;
+    engine.syncAudioPauseState();
 
     const helicopterRaid = resolveHelicopterRaid(sector, difficulty, {
       isSurvival: isSurvivalSector,
-      isContract: isContractMap(sector),
+      isContract: profile === 'contract',
     });
     if (helicopterRaid?.enabled) {
       engine.helicopterController?.configureRaid?.(helicopterRaid);
@@ -1204,7 +1104,23 @@ export class SectorLoaderController {
 
     engine.wreckController?.preloadGlbModel?.();
     engine.modelFactory?.prewarmCombatAssets?.();
+    if (startPlaying) {
+      if (runsOnRuntime) {
+        const attempt = await engine.scenarioRuntime.start(scenario, { mapId: sector.mapId, difficulty });
+        if (!attempt || attempt !== engine.scenarioRuntime.attempt || attempt.status !== 'running') return false;
+      }
+      engine.status = GameStatus.PLAYING;
+      engine.syncAudioPauseState();
+      sound.startEngineLoop();
+      // Scenario contracts open with their objective; other maps with the mission header.
+      const objective = isContract ? scenario.objective : null;
+      engine.setStatusBanner(
+        objective ? t(objective) : `${t(sector.code)}: ${t(sector.name).toUpperCase()} — ${t(sector.subtitle).toUpperCase()}`,
+        objective ? 7 : 3.2
+      );
+    }
     engine.emitHudUpdate();
+    return true;
   }
 }
 

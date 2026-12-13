@@ -108,7 +108,9 @@ async function generateBattleShareCardBlob({
       ]
     : isContract
     ? [
-        { label: t('CARGO DELIVERED'), value: `${s.deliveredCount ?? 0} / 3`, color: '#38BDF8' },
+        s.cargoTotal === 0
+          ? { label: t('BLOCKS SMASHED'), value: String(blocks), color: '#38BDF8' }
+          : { label: t('CARGO DELIVERED'), value: `${s.deliveredCount ?? 0} / ${s.cargoTotal ?? 3}`, color: '#38BDF8' },
         { label: t('HOSTILES DESTROYED'), value: `${kills}`, color: '#34D399' },
         { label: t('ACCURACY'), value: `${acc}%`, color: '#FBBF24' },
         { label: t('CREDITS EARNED'), value: `+$${s.totalObjectiveCredits ?? s.cargoCreditsSecured ?? 0}`, color: '#34D399' },

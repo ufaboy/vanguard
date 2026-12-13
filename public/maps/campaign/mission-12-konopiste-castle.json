@@ -3,7 +3,6 @@
   "id": 12,
   "name": "Konopiště Castle",
   "subtitle": "SECTOR 12 // BOHEMIA WOODED STRONGHOLD",
-  "objective": "Breach the castle and destroy the Consortium document depot",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":4,"col":20},"name":"Konopiště Document Depot","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":700},
   "environment": {"theme":"forest","tint":"#9fb484","fogColor":"#27342b","groundColor":"#72755b"},
   "design": {
     "enemySide": "north",

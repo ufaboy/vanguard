@@ -38,7 +38,11 @@
     - Never use PowerShell file cmdlets (`Get-Content`, `Set-Content`, `Out-File`, `>` / `>>`) on repo files — PowerShell 5.1 corrupts UTF-8 or adds BOMs. Use `edit_file` / `write_file` or Node.js (`utf8`).
     - When piping inline Node.js or multi-line CLI args (e.g. `gh`) from PowerShell, use `@' ... '@ | ...` and separate lines instead of `&&`.
     - After bulk edits, inspect `git diff --stat` and a sample `git diff`.
-11. **Agent Skills**: Canonical skills live in `.agents/skills/<name>/` (shared with all agents). `.claude/skills/<name>/SKILL.md` is only a thin pointer with the same frontmatter; edit the `.agents/` copy and add a pointer when creating a new skill.
+11. **Scenario System (Modes as Modules)**:
+   - Campaign, Survival, every contract and the Workshop run as scenarios in `public/src/scenarios/` on the public Scenario API (`public/src/scenario-api/index.js`). Mode rules, objectives, payouts, enemy lists and scenario coordinates live in the scenario, not in map JSON or the engine.
+   - The engine never imports scenarios or names a scenario ID; scenarios import only the API, `i18n/index.js`, their own directory and `scenarios/shared/` (lint rule 8). Promote a mechanic a second scenario needs to `scenarios/shared/`.
+   - **A new API capability (ctx member, engine event, manifest field) needs explicit user approval first**; propose it with use case and compatibility impact. Follow the `scenario-authoring` skill and [docs/scenario-system/api.md](docs/scenario-system/api.md).
+12. **Agent Skills**: Canonical skills live in `.agents/skills/<name>/` (shared with all agents). `.claude/skills/<name>/SKILL.md` is only a thin pointer with the same frontmatter; edit the `.agents/` copy and add a pointer when creating a new skill.
 
 ---
 
@@ -58,6 +62,7 @@
 - [docs/gameplay-reference.md](docs/gameplay-reference.md) — modes, tank stat assembly, tank/boss catalogs, AI brains, abilities, terrain, power-ups, cinematics.
 - [docs/3d-models.md](docs/3d-models.md) — rendering layers, mesh merging, tank model and tinting rules.
 - [docs/release-workflow.md](docs/release-workflow.md) — release, deploy, version bump, and changelog policy.
+- [docs/scenario-system/api.md](docs/scenario-system/api.md) — Scenario API reference, manifests, events, reference scenarios and approval history.
 - [docs/map-integration.md](docs/map-integration.md) — wiring a finished map into campaign / survival / contracts, i18n, and progression.
 - [site/README.md](site/README.md) — Astro static SEO pages, locales, build/deploy metadata.
 - [assets/README.md](assets/README.md) — Blender build/bake/optimize pipeline, shared ATGM geometry, committed-GLB notes.

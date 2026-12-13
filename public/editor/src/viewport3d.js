@@ -4,6 +4,7 @@ import { TileType } from '../../src/game/terrains/surfaces.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
 import { ModelFactory, computeRoadCellMasks, withRailCrossings } from '../../src/game/render/models.js';
 import { landmarkFootprintCenter } from '../../src/game/terrains/landmarks.js';
+import { shipCenter } from '../../src/game/vehicles/ships.js';
 import { worldObjectFootprintCenter } from '../../src/game/terrains/world-objects.js';
 import { computeBuildingLayout } from './building-layout.js';
 import { computeBridgeLayout } from './bridge-layout.js';
@@ -59,7 +60,11 @@ export class Viewport3D {
     this.modelFactory.onBrickModelsReady = () => this.rebuildAll();
     this.modelFactory.onConcreteModelsReady = () => this.rebuildAll();
     this.modelFactory.onBuildingModelsReady = () => this.rebuildAll();
-    this.modelFactory.onTacticalModelsReady = () => this.rebuildAll();
+    // Map loading can finish before the tree, prop, HQ and train templates.
+    const { propModelsPromise, hqModelsPromise, tacticalModelsPromise } = this.modelFactory;
+    Promise.all([propModelsPromise, hqModelsPromise, tacticalModelsPromise]).then(() => {
+      if (this.state) this.rebuildAll();
+    });
 
     // Scene layers
     const arenaSpan = GRID_SIZE * TILE_SIZE;
@@ -95,6 +100,7 @@ export class Viewport3D {
     this.railBridgeGroup = new THREE.Group();
     this.turretGroup = new THREE.Group();
     this.markerGroup = new THREE.Group();
+    this.shipGroup = new THREE.Group();
     this.landmarkGroup = new THREE.Group();
     this.decoGroup = new THREE.Group();
     this.scene.add(
@@ -105,6 +111,7 @@ export class Viewport3D {
       this.railBridgeGroup,
       this.turretGroup,
       this.markerGroup,
+      this.shipGroup,
       this.landmarkGroup,
       this.decoGroup
     );
@@ -242,6 +249,7 @@ export class Viewport3D {
     this.bridgeGroup.visible = visible;
     this.railBridgeGroup.visible = visible;
     this.turretGroup.visible = visible;
+    this.shipGroup.visible = visible;
     this.landmarkGroup.visible = visible;
   }
 
@@ -409,6 +417,7 @@ export class Viewport3D {
   rebuildOverlays() {
     if (!this.state) return;
     this.rebuildRailCurves();
+    this.rebuildShips();
     this.rebuildLandmarks();
     this.rebuildMarkers();
     this.rebuildBridges();
@@ -889,6 +898,18 @@ export class Viewport3D {
         mineMesh.position.set(minePos.x, 0, minePos.z);
         this.markerGroup.add(mineMesh);
       }
+    }
+  }
+
+  rebuildShips() {
+    this.shipGroup.clear();
+    for (const entry of this.state?.ships || []) {
+      const { row, col } = shipCenter(entry);
+      const { x, z } = gridToWorld(row, col, this.state.size);
+      const mesh = this.modelFactory.shipModels.create(entry, this.modelFactory.propModels);
+      mesh.position.set(x, 0.055, z);
+      mesh.rotation.y = THREE.MathUtils.degToRad(entry.rotation || 0);
+      this.shipGroup.add(mesh);
     }
   }
 

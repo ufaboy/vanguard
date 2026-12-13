@@ -53,7 +53,7 @@ The game and every file it needs reside inside `/public` and are served as writt
     │   ├── index.json      # Map registry, game modes and tile/enemy legend
     │   ├── campaign/       # mission-01-rome-forum-colosseum.json .. mission-38-barcelona-port.json (+ index.json)
     │   ├── survival/       # paris-last-stand.json
-    │   └── contracts/      # blackout-protocol.json, last-cargo.json (cargo / sabotage raids); vltava-rail-escort.json, brandenburg-gate.json, versailles.json, brussels.json, remagen-bridgehead.json (operation contracts)
+    │   └── contracts/      # last-cargo.json, vltava-rail-escort.json, italian-job.json, dead-mans-train.json, the-flood.json, black-box.json
     ├── vendor/
     │   └── three/          # Pruned Three.js runtime (only imported modules + Draco decoder; see scripts/sync-vendor.mjs)
     └── src/

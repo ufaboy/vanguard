@@ -7,6 +7,7 @@
  *   5. Layered terrain invariant (no direct `cell.type =` outside layers.js)
  *   6. UTF-8 BOM & mojibake safety
  *   7. Tracked Blender build outputs in assets/ (sources only)
+ *   8. Scenario boundaries (docs/scenario-system): imports, manifests, wall clocks, DOM
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -271,6 +272,115 @@ function checkTrackedAssets(problems) {
   }
 }
 
+const SRC = path.normalize(path.join('public', 'src'));
+const SCENARIOS_DIR = path.join(SRC, 'scenarios');
+const SCENARIO_API_DIR = path.join(SRC, 'scenario-api');
+const SCENARIO_RUNTIME_DIR = path.join(SRC, 'game', 'scenario-runtime');
+const ENGINE_DIR = path.join(SRC, 'game');
+const SIM_DIR = path.join(SRC, 'sim');
+/** Folders where engine code may not name a scenario: it runs whatever manifest it is given. */
+const SCENARIO_AGNOSTIC_DIRS = [path.join(SRC, 'game', 'engine'), SCENARIO_RUNTIME_DIR];
+const SCENARIO_ID_RE = /['"`](?:contract|survival|campaign)-[a-z0-9][a-z0-9-]*['"`]/;
+const I18N_INDEX = path.join(SRC, 'i18n', 'index.js');
+const IMPORT_RE = /\b(?:import|export)\s[^'";]*?from\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\bimport\s+['"]([^'"]+)['"]/g;
+const WALL_CLOCK_RE = /\b(?:setTimeout|setInterval|requestAnimationFrame|Date\.now|performance\.now)\b/;
+const DOM_RE = /\b(?:document|window|localStorage|sessionStorage)\s*[.[]/;
+const inside = (file, dir) => file === dir || file.startsWith(dir + path.sep);
+
+/** Owner of a file under scenarios/: 'registry', 'shared', 'campaign', 'survival' or 'contracts/<id>'. */
+function scenarioOwner(file) {
+  const parts = path.relative(SCENARIOS_DIR, file).split(path.sep);
+  if (parts.length === 1) return parts[0].replace(/\.js$/, '');
+  return parts[0] === 'contracts' ? `contracts/${parts[1]}` : parts[0];
+}
+
+/** Which import targets a file under scenarios/ may use; returns an error message or null. */
+function scenarioImportProblem(file, spec, target, dynamic) {
+  if (!target) return `Scenario code may not import "${spec}"; use the Scenario API.`;
+  if (inside(target, SCENARIO_API_DIR) || target === I18N_INDEX) return null;
+  const owner = scenarioOwner(file);
+  if (owner === 'registry') {
+    return inside(target, SCENARIOS_DIR) && path.basename(target) === 'manifest.js'
+      ? null : 'The registry may import only manifests.';
+  }
+  const targetOwner = inside(target, SCENARIOS_DIR) ? scenarioOwner(target) : null;
+  if (path.basename(file) === 'manifest.js') {
+    // The lazy `entry: () => import('./index.js')` is the one way a manifest reaches gameplay code.
+    return dynamic && targetOwner === owner
+      ? null : 'Manifests import only the Scenario API and i18n/index.js, plus `import()` of their own entry.';
+  }
+  if (targetOwner === owner || targetOwner === 'shared') return null;
+  return `Scenario "${owner}" may not import "${spec}" (own directory, scenarios/shared/, the Scenario API and i18n only).`;
+}
+
+/**
+ * Scenario boundaries (docs/scenario-system/plan.en.md, sections 3-5):
+ * - scenario files import the Scenario API, `i18n/index.js`, their own scenario directory and
+ *   `scenarios/shared/`; never another scenario's files, engine modules or `three`;
+ * - manifests import only the API and `i18n/index.js`, plus `import()` of their own entry;
+ *   the registry imports only manifests;
+ * - the API module imports only itself and `i18n/index.js`;
+ * - scenario code, the API and the runtime never use timers or wall clocks; scenario code and
+ *   the API never touch the DOM or browser storage;
+ * - engine modules under `game/` and `sim/` never import `scenarios/` (the application passes
+ *   manifests in), and `game/engine/` and the runtime never name a scenario ID;
+ * - every `manifest.js` under `scenarios/` is listed in `scenarios/registry.js`.
+ */
+function checkScenarioBoundaries(problems) {
+  for (const raw of walk(SRC, ['.js'])) {
+    const file = path.normalize(raw);
+    const isScenario = inside(file, SCENARIOS_DIR);
+    const isApi = inside(file, SCENARIO_API_DIR);
+    const isRuntime = inside(file, SCENARIO_RUNTIME_DIR);
+    const isEngine = inside(file, ENGINE_DIR) || inside(file, SIM_DIR);
+    if (!isScenario && !isApi && !isEngine) continue;
+    const text = stripCommentsPreserveLines(fs.readFileSync(file, 'utf8'));
+    if (SCENARIO_AGNOSTIC_DIRS.some((dir) => inside(file, dir))) {
+      const lines = text.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        if (SCENARIO_ID_RE.test(lines[i])) {
+          problems.push({ file, line: i + 1, message: 'Engine code may not name a scenario; declare what it needs in the manifest or the Scenario API.' });
+        }
+      }
+    }
+    for (const m of text.matchAll(IMPORT_RE)) {
+      const spec = m[1] || m[2] || m[3];
+      const target = spec.startsWith('.') ? path.normalize(path.join(path.dirname(file), spec)) : null;
+      let message = null;
+      if (isEngine && target && inside(target, SCENARIOS_DIR)) {
+        message = 'Engine modules must not import scenarios/; the application passes manifests in.';
+      } else if (isApi && !(target && (inside(target, SCENARIO_API_DIR) || target === I18N_INDEX))) {
+        message = 'The Scenario API module may import only itself and i18n/index.js.';
+      } else if (isScenario) {
+        message = scenarioImportProblem(file, spec, target, Boolean(m[2]));
+      }
+      if (message) problems.push({ file, line: findLine(text, m.index), message });
+    }
+    if (!isScenario && !isApi && !isRuntime) continue;
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (WALL_CLOCK_RE.test(lines[i])) {
+        problems.push({ file, line: i + 1, message: 'Scenario code and the runtime use simulation time only (no timers or wall clocks).' });
+      }
+      if (!isRuntime && DOM_RE.test(lines[i])) {
+        problems.push({ file, line: i + 1, message: 'Scenario code may not touch the DOM or browser storage.' });
+      }
+    }
+  }
+  const registry = path.join(SCENARIOS_DIR, 'registry.js');
+  const listed = new Set();
+  for (const m of stripCommentsPreserveLines(fs.readFileSync(registry, 'utf8')).matchAll(IMPORT_RE)) {
+    const spec = m[1] || m[2] || m[3];
+    if (spec.startsWith('.')) listed.add(path.normalize(path.join(SCENARIOS_DIR, spec)));
+  }
+  for (const raw of walk(SCENARIOS_DIR, ['.js'])) {
+    const file = path.normalize(raw);
+    if (path.basename(file) === 'manifest.js' && !listed.has(file)) {
+      problems.push({ file, line: 1, message: 'Every scenario manifest must be listed in scenarios/registry.js.' });
+    }
+  }
+}
+
 export async function checkProjectRules() {
   const problems = [];
   await checkI18nLocales(problems);
@@ -279,5 +389,6 @@ export async function checkProjectRules() {
   checkVisualAndTerrain(problems);
   checkUtf8AndMojibake(problems);
   checkTrackedAssets(problems);
+  checkScenarioBoundaries(problems);
   return problems;
 }

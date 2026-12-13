@@ -1,9 +1,11 @@
 import { t } from '../../src/i18n/index.js';
 import { Workshop } from './workshop.js';
 import { cleanText } from './portable.js';
-import { emptyWaves, wavesFromMap } from './waves.js';
+import { emptyWaves, producerWaves, wavesFromMap } from './waves.js';
+import { WavesPanel } from './waves-panel.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
+import { identifyShips, validShipId, SHIP_CONFIGS, shipExtent, normalizeShips } from '../../src/game/vehicles/ships.js';
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '../../src/game/terrains/world-objects.js';
 import { canPlaceOnSurface } from '../../src/game/terrains/layers.js';
@@ -32,6 +34,7 @@ const $ = (id) => document.getElementById(id);
 
 /** Rotated footprint size `{ rows, cols }` of a world object entry (1×1 for unknown kinds). */
 const structureExtent = (item) => {
+  if (Object.hasOwn(SHIP_CONFIGS, item.kind)) return shipExtent(item);
   const spec = WORLD_OBJECT_SPECS[item.kind];
   if (!spec) return { rows: 1, cols: 1 };
   const rotated = ((Math.round((Number(item.rotation) || 0) / 90) % 2) + 2) % 2 === 1;
@@ -39,14 +42,13 @@ const structureExtent = (item) => {
 };
 
 const matchStructureFootprint = (item, row, col) => {
-  if (!WORLD_OBJECT_SPECS[item.kind]) return item.row === row && item.col === col;
   const { rows, cols } = structureExtent(item);
   return row >= item.row && row < item.row + rows && col >= item.col && col < item.col + cols;
 };
 
 /** Largest anchor row / col that keeps an entity's whole footprint on a `size`-cell map. */
 const entityMaxAnchor = (layer, item, size) => {
-  if (layer.kind !== 'structure') return { maxRow: size - 1, maxCol: size - 1 };
+  if (layer.kind !== 'structure' && layer.kind !== 'ship') return { maxRow: size - 1, maxCol: size - 1 };
   const { rows, cols } = structureExtent(item);
   return { maxRow: size - rows, maxCol: size - cols };
 };
@@ -60,6 +62,15 @@ const matchDecalCell = (item, row, col) =>
  * object entities first, then ground decorations.
  */
 const ENTITY_LAYERS = [
+  {
+    kind: 'ship',
+    category: 'object',
+    getList: (s) => s.ships,
+    rotatable: true,
+    matchCell: matchStructureFootprint,
+    rebuild: (vp) => vp.rebuildShips(),
+    label: (item) => OBJECT_BY_TILE.get(`ship:${item.kind}`).name,
+  },
   {
     kind: 'landmark',
     category: 'object',
@@ -160,6 +171,7 @@ class MapEditorApp {
     $('inspector').prepend($('meta-title').parentElement);
     this._bindUI();
     if (!document.body.hasAttribute('data-producer')) this.workshop = new Workshop(this);
+    this.wavesPanel = new WavesPanel(this);
     this._renderPalette();
     this._loadState(this.state, { resetHistory: true, fileName: 'custom-map.json' });
     this._loadCatalog();
@@ -342,6 +354,16 @@ class MapEditorApp {
 
   _commitSnapshot(prevSnapshot) {
     if (!prevSnapshot) return;
+    if (this.state.ships?.length) {
+      try {
+        normalizeShips(this.state.ships, this.state.surfaceGrid, this.state.raw.mapId, this.state.objectGrid);
+      } catch {
+        this._clearPickedItem();
+        this._applyRestoredState(prevSnapshot);
+        this._toast(t('Ships need clear deep water across their entire footprint.'));
+        return false;
+      }
+    }
     this.history.push(prevSnapshot);
     this._setDirty(true);
     this._updateUndoRedoButtons();
@@ -350,8 +372,9 @@ class MapEditorApp {
   _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id, catalogUrl = '' } = {}) {
     if (this.dirty && !confirm(t('Discard unsaved changes?'))) return false;
     this.revision++;
-    // Workshop maps always use the public wave format; producer maps keep their own enemies block.
-    if (this.workshop) newState.waves = wavesFromMap(newState.raw) ?? emptyWaves();
+    newState.waves = this.workshop
+      ? wavesFromMap(newState.raw) ?? emptyWaves()
+      : producerWaves(newState.raw);
     this.state = newState;
     this.currentFileName = fileName;
     this.currentMapRelPath = relPath;
@@ -501,6 +524,12 @@ class MapEditorApp {
             }
           }
         }
+        const ship = this.state.ships.findIndex(item => matchStructureFootprint(item, r, c));
+        if (ship >= 0) {
+          this.state.ships.splice(ship, 1);
+          this.viewport.rebuildShips();
+          removedProp = true;
+        }
         let removedStructure = false;
         for (let sIdx = this._structureIndexAt(r, c); sIdx >= 0; sIdx = this._structureIndexAt(r, c)) {
           this.state.structures.splice(sIdx, 1);
@@ -609,6 +638,16 @@ class MapEditorApp {
   }
 
   _applyBrushAt(centerCell, mode) {
+    if (mode === 'brush' && this.activeTab === 'objects' && this.selectedObject?.startsWith?.('ship:')) {
+      const kind = this.selectedObject.slice(5);
+      const { row, col } = centerCell;
+      const list = this.state.ships;
+      const index = list.findIndex(item => item.row === row && item.col === col && item.kind === kind);
+      if (index >= 0) list.splice(index, 1);
+      else list.push(identifyShips([...list, { kind, row, col, rotation: this.placementRotation }]).at(-1));
+      this.viewport.rebuildShips();
+      return true;
+    }
     if (mode === 'brush' && this.activeTab === 'objects' && this.selectedObject === 'baseCell') {
       this.state.baseCell = {
         row: centerCell.row,
@@ -1015,7 +1054,7 @@ class MapEditorApp {
       tile === 'mine' ||
       tile === 'mine_sign' ||
       (typeof tile === 'string' && tile.startsWith('prop:')) ||
-      (typeof tile === 'string' && tile.startsWith('structure:'))
+      (typeof tile === 'string' && (tile.startsWith('structure:') || tile.startsWith('ship:')))
     );
   }
 
@@ -1317,6 +1356,13 @@ class MapEditorApp {
     const { row, col } = cell;
     const step = (cur) => (((((cur || 0) + delta) % 360) + 360) % 360);
 
+    const ship = this.state.ships.find(item => matchStructureFootprint(item, row, col));
+    if (ship) {
+      const prev = this._snapshot();
+      ship.rotation = step(ship.rotation);
+      this.viewport.rebuildShips();
+      return this._commitSnapshot(prev) !== false;
+    }
     const lm = this.state.landmarks3d.find((l) => l.row === row && l.col === col);
     if (lm) {
       const prev = this._snapshot();
@@ -1459,6 +1505,7 @@ class MapEditorApp {
   }
 
   _onPointerDragCell(cell) {
+    if (this.activeTool === 'brush' && this.activeTab === 'objects' && this.selectedObject?.startsWith?.('ship:')) return;
     if (this.activeTool === 'move') return;
     if (
       this.activeTool === 'eraser' ||
@@ -1559,6 +1606,9 @@ class MapEditorApp {
         this.viewport.syncBuildings();
         this.viewport.setMovePreview(preview, cell.row, cell.col, 1, 1);
       }
+    } else if (drag.layer?.kind === 'ship') {
+      const { rows, cols } = shipExtent(drag.item);
+      this.viewport.setMovePreview(null, drag.item.row, drag.item.col, rows, cols);
     } else if (this._isRailPieceKind(drag.kind)) {
       this.viewport.setMovePreview(null, drag.item.row, drag.item.col, 3, 3);
     } else if (drag.kind === 'baseCell') {
@@ -1668,7 +1718,7 @@ class MapEditorApp {
       if (drag.entities.length || drag.playerSpawn || drag.baseCell) {
         this._syncLists();
       }
-      this._commitSnapshot(drag.snapshot);
+      if (this._commitSnapshot(drag.snapshot) === false) return;
       this._toast(`Moved region by (${dRow >= 0 ? '+' : ''}${dRow}, ${dCol >= 0 ? '+' : ''}${dCol})`);
       return;
     }
@@ -1776,7 +1826,7 @@ class MapEditorApp {
     } else {
       this._syncLists();
     }
-    this._commitSnapshot(drag.snapshot);
+    if (this._commitSnapshot(drag.snapshot) === false) return;
     if (cell) this._toast(`Moved to (${cell.row}, ${cell.col})`);
   }
 
@@ -1819,6 +1869,11 @@ class MapEditorApp {
   }
 
   _syncBrushFootprint() {
+    if (this.activeTab === 'objects' && this.selectedObject?.startsWith?.('ship:')) {
+      const { rows, cols } = shipExtent({ kind: this.selectedObject.slice(5), rotation: this.placementRotation });
+      this.viewport.setBrushFootprint(cols, rows);
+      return;
+    }
     if (this.activeTab === 'objects' && this.selectedObject === 'baseCell') {
       this.viewport.setBrushFootprint(2, 1);
       return;
@@ -1912,7 +1967,7 @@ class MapEditorApp {
       label = `Surface: ${s?.name} (${s?.char})`;
     } else if (this.activeTab === 'objects') {
       const o = OBJECT_BY_TILE.get(this.selectedObject);
-      label = `Object: ${o?.name} (${o?.char})`;
+      label = `Object: ${o?.name} (${o?.char ?? o?.sub})`;
     } else if (this.activeTab === 'landmarks') {
       label = `Landmark: ${this.selectedLandmark}`;
     } else {
@@ -2020,7 +2075,8 @@ class MapEditorApp {
     if (objEntity) {
       const { layer, item } = objEntity;
       this.pickedItem = { kind: 'entity', layer, row: Math.floor(item.row), col: Math.floor(item.col), item };
-      this.viewport.setSelectionHighlight(Math.floor(item.row), Math.floor(item.col), 1, 1, 0x06b6d4);
+      const { rows, cols } = structureExtent(item);
+      this.viewport.setSelectionHighlight(Math.floor(item.row), Math.floor(item.col), rows, cols, 0x06b6d4);
       this._renderSelectedPanel();
       return;
     }
@@ -2087,7 +2143,11 @@ class MapEditorApp {
     } else {
       return;
     }
-    this._commitSnapshot(prev);
+    if (this._commitSnapshot(prev) === false) return;
+    if (p.layer?.kind === 'ship') {
+      const { rows, cols } = shipExtent(p.item);
+      this.viewport.setSelectionHighlight(p.row, p.col, rows, cols);
+    }
     this._renderSelectedPanel();
   }
 
@@ -2133,6 +2193,36 @@ class MapEditorApp {
     else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
+
+    if (p.layer?.kind === 'ship') {
+      const label = document.createElement('label');
+      label.className = 'sel-row';
+      label.textContent = t('Ship ID');
+      const field = document.createElement('input');
+      field.value = p.item.id;
+      field.maxLength = 64;
+      field.size = 16;
+      field.onkeydown = event => {
+        event.stopPropagation();
+        if (event.key === 'Escape') field.value = p.item.id;
+        if (event.key === 'Enter' || event.key === 'Escape') field.blur();
+      };
+      field.onchange = () => {
+        const id = field.value.trim();
+        if (!validShipId(id) || this.state.ships.some(s => s !== p.item && s.id === id)) {
+          field.value = p.item.id;
+          this._toast(t('Invalid or duplicate ship ID.'));
+          return;
+        }
+        field.value = id;
+        if (id === p.item.id) return;
+        const previous = this._snapshot();
+        p.item.id = id;
+        this._commitSnapshot(previous);
+      };
+      label.append(field);
+      controlsEl.append(label);
+    }
 
     // Rotation control
     if ((p.kind === 'entity' && p.layer.rotatable) || p.kind === 'object' || this._isRailPieceKind(p.kind)) {
@@ -2360,7 +2450,7 @@ class MapEditorApp {
     $('env-theme').value = this.state.environment.theme;
     $('env-fog').value = this.state.environment.fogColor;
     this._syncLists();
-    this.workshop?.wavesPanel.render();
+    this.wavesPanel.render();
   }
 
   _syncLists() {
@@ -2684,6 +2774,7 @@ class MapEditorApp {
         if (this.moveDrag?.kind === 'entity' && this.moveDrag.layer.rotatable) {
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
           this.moveDrag.layer.rebuild(this.viewport);
+          if (this.moveDrag.layer.kind === 'ship') this._setupMoveVisual(this.hoveredCell);
           this._syncLists();
           this._toast(`Rotated ${this.moveDrag.layer.label(this.moveDrag.item)} to ${this.moveDrag.item.rotation}°`);
         } else if (this._isRailPieceKind(this.moveDrag?.kind)) {

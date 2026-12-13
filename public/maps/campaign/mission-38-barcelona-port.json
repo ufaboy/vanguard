@@ -3,7 +3,6 @@
   "id": 38,
   "name": "Barcelona: Port",
   "subtitle": "SECTOR 38 // PYRENEES & CATALONIA — PORT VELL FINALE",
-  "objective": "Clear the port defenders and defeat the surviving Sector Bosses and Titan",
   "gameMode": "extermination",
   "gridSize": 40,
   "tileSize": 2,
@@ -137,9 +136,6 @@
       "repairKits": 5
     }
   ],
-  "completionReward": {
-    "credits": 1600
-  },
   "environment": {
     "theme": "industrial",
     "tint": "#d9c6b0",

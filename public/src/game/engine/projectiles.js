@@ -280,6 +280,10 @@ export class ProjectilesController {
       isAirSupport: Boolean(opts.isAirSupport),
       airStrikeId: opts.airStrikeId ?? null,
       trainFaction: opts.trainFaction || null,
+      sourceShip: opts.sourceShip,
+      sourceCargo: opts.sourceCargo,
+      aimX: opts.targetX ?? (fromPlayer ? engine.aimWorld?.x : null),
+      aimZ: opts.targetZ ?? (fromPlayer ? engine.aimWorld?.z : null),
       weaponId,
       mesh,
       trailColor: color,
@@ -307,7 +311,7 @@ export class ProjectilesController {
     if (
       !engine ||
       engine.status !== GameStatus.PLAYING ||
-      engine.survivalState ||
+      engine.modeRules?.noVictoryShot ||
       !engine.activeMapRules ||
       !(p.speed > 0)
     ) {
@@ -527,6 +531,7 @@ export class ProjectilesController {
   detonateMissile(p) {
     const { engine } = this;
     if (!p.isMissile) return;
+    engine.scenarioHost.onMissileBlast(p);
     const [dirX, dirZ] = this.missileDir(p);
     const scale = p.fromPlayer ? 0.85 : 0.75;
     if (engine.fx?.missileImpact) {
@@ -1077,7 +1082,10 @@ export class ProjectilesController {
             ? 4
             : 1;
           const entry = wallEntryPoint(engine, cell, p);
-          engine.damageTileCell(cell, concreteDmg, entry.x, entry.z);
+          // A shell on an indestructible scenario zone only reports the hit; missiles report
+          // zone hits from their blast (detonateMissile above).
+          const zoneBlocked = !p.isMissile && engine.scenarioHost.onShellHitCell(cell, p);
+          if (!zoneBlocked) engine.damageTileCell(cell, concreteDmg, entry.x, entry.z);
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
@@ -1167,6 +1175,16 @@ export class ProjectilesController {
           engine.removeProjectile(i);
           continue;
         }
+      }
+
+      if (!playerMissileAloft && engine.shipController?.damage.projectile(p, prevX, prevZ)) {
+        if (p.fromPlayer && !p.trainFaction) engine.shotsHit++;
+        if (p.isThermobaric) {
+          engine.detonateThermobaricAt(p.x, p.z, (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE, p.damage, p.fromPlayer);
+        } else if (p.isMissile) engine.detonateMissile(p);
+        else engine.fx.armorHit(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316 });
+        engine.removeProjectile(i);
+        continue;
       }
 
       const trainHit = !playerMissileAloft ? engine.trainController?.findUnitAtPoint?.(p.x, p.z) : null;
@@ -1353,7 +1371,7 @@ export class ProjectilesController {
           continue;
         }
       } else {
-        if (engine.contractState && engine.contractDirector.tryProjectileHitContainer(p)) {
+        if (engine.contractState && engine.cargoServices.tryProjectileHitContainer(p)) {
           engine.removeProjectile(i);
           continue;
         }

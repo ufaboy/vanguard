@@ -51,6 +51,7 @@ const htmlFiles = fs
 const consumers = [
   ...getJsFiles('tests', ['.js', '.mjs']),
   ...getJsFiles('scripts', ['.js', '.mjs']),
+  ...getJsFiles('public/editor/src', ['.js']),
   ...getJsFiles('codex', ['.js']),
   ...getJsFiles('showcase', ['.js']),
   ...htmlFiles,

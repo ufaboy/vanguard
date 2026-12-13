@@ -55,6 +55,7 @@ if (asJson) {
     mapId: map.mapId,
     contract,
     layout: layout.issues,
+    layoutWarnings: layout.warnings,
     tactics: { ...tactics, bestOverwatch: overwatch },
     failures,
   }, null, 2));
@@ -66,6 +67,7 @@ if (asJson) {
   if (contract.errors.length) console.log(list(contract.errors.map((e) => `error: ${e}`)));
   if (contract.warnings.length) console.log(list(contract.warnings.map((w) => `warning: ${w}`)));
   console.log(`  layout: ${layout.issues.length} issue(s)`);
+  if (layout.warnings.length) console.log(list(layout.warnings.map(w => 'warning: ' + w)));
   if (layout.issues.length) console.log(list(layout.issues.map((i) => `[${i.type}] ${i.message}`)));
   console.log(`  tactics: ${tactics.issues.length} issue(s)` +
     ` [routes ${tactics.routes.map((r) => `${r.id} ${r.length}${r.reachesBase ? '' : ' (no open path)'}`).join(', ')};` +

@@ -97,6 +97,7 @@ const MINIMAP_SKELETON = `
         <rect data-mm="hq" x="97" y="97" width="6" height="6" rx="0.8" fill="#22c55e" stroke="#052e16" stroke-width="0.7" />
         <g data-mm="loot"></g>
         <g data-mm="mines"></g>
+        <g data-mm="ships" clip-path="url(#radar-map-clip)"></g>
         <g data-mm="contacts"></g>
 
         <!-- Player Tank Silhouette (centered) -->
@@ -458,6 +459,19 @@ export function renderNorthUpSensorMinimap(hud) {
   const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const flickerTick = Math.floor(nowMs / 110);
 
+  const ships = hud.radarJammed ? [] : (hud.ships || []);
+  const silhouettes = syncPool(mm.ships, 'polygon', ships.length);
+  ships.forEach((ship, i) => {
+    const node = silhouettes[i];
+    const scale = RADAR_RADIUS / RADAR_RANGE;
+    const w = ship.halfWidth * scale, h = ship.halfLength * scale;
+    const x = (ship.x - playerX) * scale, y = (ship.z - playerZ) * scale;
+    setAttr(node, 'points', `0,${-h} ${w},${-h*.7} ${w},${h} ${-w},${h} ${-w},${-h*.7}`);
+    setAttr(node, 'transform', `translate(${R_CENTER} ${R_CENTER}) rotate(${camRotDeg}) translate(${x} ${y}) rotate(${-ship.yaw*180/Math.PI})`);
+    setAttr(node, 'fill', ship.faction === 'ALLY' ? '#34d399' : ship.faction === 'ENEMY' ? '#f87171' : '#cbd5e1');
+    setAttr(node, 'stroke', '#0f172a');
+  });
+
   const contacts = (hud.sensorContacts || []).filter(
     (c) => Math.hypot(c.x - playerX, c.z - playerZ) <= RADAR_RANGE
   );
@@ -509,11 +523,9 @@ export function renderNorthUpSensorMinimap(hud) {
   });
 
   if (mm.contract) {
-    if (hud.contract?.containers?.length) {
+    const scenario = hud.contract?.scenario;
+    if (scenario || hud.contract?.containers?.length) {
       const pad = hud.contract.deliveryPad;
-      const padPos = toRadar(pad.centerX, pad.centerZ);
-      const padW = ((pad.maxX - pad.minX) / RADAR_RANGE) * RADAR_RADIUS;
-      const padH = ((pad.maxZ - pad.minZ) / RADAR_RANGE) * RADAR_RADIUS;
       const cargoMarks = hud.contract.containers
         .filter((c) => c.status !== 'delivered' && c.status !== 'destroyed')
         .map((c) => {
@@ -532,10 +544,20 @@ export function renderNorthUpSensorMinimap(hud) {
           return mark;
         })
         .join('');
-      setHtml(
-        mm.contract,
-        `<rect x="${(padPos.x - padW / 2).toFixed(1)}" y="${(padPos.y - padH / 2).toFixed(1)}" width="${padW.toFixed(1)}" height="${padH.toFixed(1)}" transform="rotate(${fmt(camRotDeg)} ${padPos.x.toFixed(1)} ${padPos.y.toFixed(1)})" fill="#10b981" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />${cargoMarks}`
-      );
+      const marks = (scenario?.marks || []).map(mark => {
+        const p = toRadar(mark.x,mark.z);
+        return `<text x="${fmt(p.x)}" y="${fmt(p.y)}" text-anchor="middle" font-size="8" font-weight="bold" stroke="#101626" stroke-width="2" paint-order="stroke" fill="${mark.danger ? '#ff6868' : '#ffdf78'}">${mark.label}</text>`;
+      }).join('');
+      const angle = scenario?.bearing;
+      const pulse = angle == null ? '' : `<circle cx="${R_CENTER}" cy="${R_CENTER}" r="${RADAR_RADIUS-4}" stroke="#fde047" fill="none" stroke-width="5" stroke-dasharray="32 1000" transform="rotate(${angle*180/Math.PI+camRotDeg-16} ${R_CENTER} ${R_CENTER})"/>`;
+      let zone = cargoMarks;
+      if (pad) {
+        const padPos = toRadar(pad.centerX, pad.centerZ);
+        const padW = ((pad.maxX - pad.minX) / RADAR_RANGE) * RADAR_RADIUS;
+        const padH = ((pad.maxZ - pad.minZ) / RADAR_RANGE) * RADAR_RADIUS;
+        zone = `<rect x="${(padPos.x - padW / 2).toFixed(1)}" y="${(padPos.y - padH / 2).toFixed(1)}" width="${padW.toFixed(1)}" height="${padH.toFixed(1)}" transform="rotate(${fmt(camRotDeg)} ${padPos.x.toFixed(1)} ${padPos.y.toFixed(1)})" fill="#10b981" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />${cargoMarks}`;
+      }
+      setHtml(mm.contract, zone + marks + pulse);
     } else {
       setHtml(mm.contract, '');
     }

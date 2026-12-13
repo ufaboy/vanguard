@@ -3,7 +3,6 @@
   "id": 15,
   "name": "Dresden & the Elbe",
   "subtitle": "SECTOR 15 // ELBE CROSSINGS & ALTSTADT",
-  "objective": "Destroy all Consortium forces and defeat the Mammoth dreadnought guarding the Elbe",
   "gameMode": "extermination",
   "gridSize": 40,
   "tileSize": 2,
@@ -16,7 +15,6 @@
     "title": "Super-Heavy Command Dreadnought",
     "spawnCell": {"row":3,"col":19}
   },
-  "completionReward": {"credits":750},
   "environment": {"theme":"urban","tint":"#d6cbb8","fogColor":"#484a50","groundColor":"#767a78"},
   "design": {
     "enemySide": "north",

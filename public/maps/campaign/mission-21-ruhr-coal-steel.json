@@ -3,7 +3,6 @@
   "id": 21,
   "name": "Ruhr: Coal & Steel",
   "subtitle": "SECTOR 21 // RUHR STEELWORKS",
-  "objective": "Clear the steelworks and defeat Cerberus-T",
   "gameMode": "extermination",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "rules": {"spawnSectorBossOnClear":true,"defeatOnBaseLoss":false},
   "boss": {"enemyClass":"BOSS_INFERNO","name":"CERBERUS-T","title":"Thermobaric Siege Leviathan","spawnCell":{"row":3,"col":19}},
-  "completionReward": {"credits":900},
   "environment": {"theme":"industrial","tint":"#d89a76","fogColor":"#3b3532","groundColor":"#575552"},
   "design": {
     "enemySide": "north",

@@ -4,21 +4,12 @@
   "code": "SURVIVAL S-01 // 40×40",
   "name": "Paris: Last Stand",
   "subtitle": "HOLD CENTRAL PARIS",
-  "objective": "Survive 20:00 of timed armored waves striking central Paris from every side. Rearm at the field garage, then extract or push into endless Overtime.",
   "gameMode": "survival",
   "gridSize": 40,
   "tileSize": 2,
   "playerSpawnCell": {"row":19,"col":17},
   "baseCell": {"row":19,"col":19},
   "baseDefense": "authored",
-  "rules": {
-    "gameMode": "survival",
-    "baseInvulnerable": true,
-    "spawnSectorBossOnClear": false,
-    "defeatOnBaseLoss": false,
-    "victoryOnAllEnemiesDestroyed": false
-  },
-  "completionReward": {"credits":0},
   "environment": {"theme":"capital","tint":"#f59e0b","fogColor":"#0d1322","groundColor":"#2c333f"},
   "design": {
     "enemySide": "all",
@@ -47,19 +38,6 @@
         "Opéra, Saint-Lazare and the Marais are merged into generic Haussmann blocks",
         "The Élysée Palace is replaced by an allied field garage on the square west of the Concorde"
       ]
-    }
-  },
-  "enemies": {
-    "initialSpawnCount": 4,
-    "maxConcurrent": 6,
-    "spawnIntervalSec": 2.2,
-    "maxAttackers": 3,
-    "enemyPool": ["SCOUT","STANDARD","SCOUT","SAPPER"],
-    "boss": {
-      "name": "MAMMOTH MK-V",
-      "title": "Super-Heavy Command Dreadnought",
-      "enemyClass": "BOSS_MAMMOTH",
-      "spawnCell": {"row":1,"col":20}
     }
   },
   "terrain": {

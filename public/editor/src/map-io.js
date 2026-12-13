@@ -1,4 +1,5 @@
 /** Map JSON loading, parsing, serialization, and development server and download saving. */
+import { identifyShips } from '../../src/game/vehicles/ships.js';
 import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { computeBridgeLayout } from './bridge-layout.js';
 import { computeBuildingLayout } from './building-layout.js';
@@ -17,13 +18,12 @@ const MAP_COLLECTIONS = [
   {
     label: 'Contracts',
     staticFiles: [
-      'maps/contracts/blackout-protocol.json',
+      'maps/contracts/italian-job.json',
+      'maps/contracts/dead-mans-train.json',
+      'maps/contracts/the-flood.json',
+      'maps/contracts/black-box.json',
       'maps/contracts/last-cargo.json',
       'maps/contracts/vltava-rail-escort.json',
-      'maps/contracts/brandenburg-gate.json',
-      'maps/contracts/versailles.json',
-      'maps/contracts/brussels.json',
-      'maps/contracts/remagen-bridgehead.json',
     ],
   },
 ];
@@ -114,6 +114,7 @@ export function parseMapState(rawJson) {
     mineSigns,
     props,
     decoration,
+    ships: identifyShips(structuredClone(rawJson.ships ?? [])),
     trains: Array.isArray(rawJson.trains) ? structuredClone(rawJson.trains) : [],
     environment: {
       theme: rawJson.environment?.theme || 'urban',
@@ -132,6 +133,13 @@ export function parseMapState(rawJson) {
 
 export function serializeMapState(state) {
   const out = structuredClone(state.raw);
+  // A Producer wave edit must not repack the map's terrain or assign IDs to existing ships.
+  if (state.waves?.config) {
+    const original = parseMapState(state.raw);
+    const unchanged = Object.keys(state).every(key => key === 'raw' || key === 'waves' ||
+      JSON.stringify(state[key]) === JSON.stringify(original[key]));
+    if (unchanged) return formatMapJson(applyWaves(out, state.waves));
+  }
   out.gridSize = state.size;
   out.name = state.meta.name;
   out.code = state.meta.code;
@@ -153,6 +161,9 @@ export function serializeMapState(state) {
   delete out.powerups;
   delete out.mines;
   delete out.mineSigns;
+
+  if (state.ships?.length) out.ships = structuredClone(state.ships);
+  else delete out.ships;
 
   if (Array.isArray(state.trains) && state.trains.length > 0) {
     out.trains = structuredClone(state.trains);

@@ -3,7 +3,6 @@
   "id": 6,
   "name": "Füssen & Neuschwanstein",
   "subtitle": "SECTOR 06 // ALPINE CASTLE STRONGHOLD",
-  "objective": "Destroy the castle command core",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":5,"col":21},"name":"Neuschwanstein Command Core","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":450},
   "environment": {"theme":"forest","tint":"#9fb484","fogColor":"#27342b","groundColor":"#72755b"},
   "design": {
     "enemySide": "north",

@@ -3,7 +3,6 @@
   "id": 3,
   "name": "Milan Industrial",
   "subtitle": "SECTOR 03 // NAVIGLIO TECH HUB",
-  "objective": "Destroy the Consortium tech hub",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":5,"col":22},"name":"Consortium Tech Hub","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":320},
   "environment": {"theme":"industrial","tint":"#d8a07c","fogColor":"#363230","groundColor":"#585552"},
   "design": {
     "enemySide": "north",

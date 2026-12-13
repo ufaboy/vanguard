@@ -4,7 +4,6 @@
   "code": "SECTOR 03 // 40×40",
   "name": "Prague: Charles Bridge",
   "subtitle": "SECTOR 01 // PRAGUE: CLEAR THE CHARLES BRIDGE CROSSINGS",
-  "objective": "Clear the Charles Bridge crossings",
   "gameMode": "extermination",
   "rules": {"spawnSectorBossOnClear":false},
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "baseCell": {"row":39,"col":19},
   "playerSpawnCell": {"row":36,"col":20},
   "environment": {"theme":"urban","tint":"#e8d9b8","fogColor":"#1c2430","groundColor":"#6e6a62"},
-  "completionReward": {"credits":250},
   "design": {
     "enemySide": "north",
     "tacticalIdentity": "A first battle over the Vltava: hold the Old Town bank while columns come down from Mala Strana over Charles Bridge, the modern road bridge and the Kampa channel. Fuel drums, collapsing houses, hovercraft and a lone howitzer show what the battlefield can do.",

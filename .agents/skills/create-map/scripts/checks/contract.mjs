@@ -84,6 +84,7 @@ export async function inspectMap(projectRoot, mapPath) {
   const poolCounts = tally(pool);
   if (groups.length) {
     check(!map.enemyPool && !cfg.enemyPool, 'Redundant enemyPool when enemies.encounters is defined; encounters is the single source of truth.');
+    check(!cfg.fixedSpawns, 'fixedSpawns is not read by the game; scenarios spawn fixed enemies themselves.');
     check(groups[0].initialCells?.length === initial, 'Opening initialCells must match initialSpawnCount.');
     check(groups[0].enemies?.length >= initial, 'Opening roster must include all initial tanks.');
     for (const group of groups) {
@@ -91,7 +92,6 @@ export async function inspectMap(projectRoot, mapPath) {
       check(Number.isFinite(group.recoverySec) && group.recoverySec >= 0, `Encounter ${group.id} has invalid recovery time.`);
       check(group.entrances?.length > 0 && group.entrances.every(id => ids.has(id)), `Encounter ${group.id} references missing entrances.`);
     }
-    if (cfg.fixedSpawns?.length) warnings.push('Authored encounters and fixedSpawns coexist: inspect engine semantics and verify no double-counting.');
   }
   const mission = CAMPAIGN_MISSIONS.find(m => m.id === map.mapId);
   if (mission) {

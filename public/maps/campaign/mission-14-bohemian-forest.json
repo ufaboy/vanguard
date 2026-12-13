@@ -3,7 +3,6 @@
   "id": 14,
   "name": "Bohemian Forest",
   "subtitle": "SECTOR 14 // BOHEMIAN CROSSROADS CAMP",
-  "objective": "Hold the forest crossroads camp at dawn against flanking patrols",
   "gameMode": "base_defense",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
   "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
-  "completionReward": {"credits":680},
   "environment": {"theme":"forest","tint":"#a8b8c0","fogColor":"#3a4850","groundColor":"#566454"},
   "design": {
     "enemySide": "north",

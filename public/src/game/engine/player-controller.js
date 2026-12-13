@@ -52,8 +52,6 @@ import {
   stepAngleTowards,
   updatePlayerSensorContacts,
 } from '../../sim/ai.js';
-import { settleMission } from '../../sim/garage.js';
-import { recordSurvivalRun } from '../../sim/survival.js';
 import { t } from '../../i18n/index.js';
 
 const DEFAULT_SENSOR_TURRET = Object.freeze({ visionRange: 75 });
@@ -639,7 +637,7 @@ export class PlayerController {
     // Rough ground (STONE) caps the top speed in cells per second instead of scaling it.
     const terrainSpeedCap = (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE;
     // Contract towing slows the tank; a booby-trap blast stuns it briefly.
-    const contractMods = engine.contractState ? engine.contractDirector.movementModifiers() : null;
+    const contractMods = engine.contractState ? engine.cargoServices.movementModifiers() : null;
     engine.playerWreckSlowTimer = Math.max(0, (engine.playerWreckSlowTimer || 0) - dt);
     const wreckSlowMult = engine.playerWreckSlowTimer > 0 ? WRECK_SLOW_MULTIPLIER : 1.0;
     engine.playerHedgehogSlowTimer = Math.max(0, (engine.playerHedgehogSlowTimer || 0) - dt);
@@ -755,6 +753,43 @@ export class PlayerController {
       engine.playerVx *= 0.65;
       engine.playerVz *= 0.65;
     }
+    const tryCornerSlide = (axis, blockedCoord, delta) => {
+      const targetCoord = engine.physics?.findCornerSlideTarget?.(
+        axis === 'x' ? blockedCoord : engine.playerX,
+        axis === 'z' ? blockedCoord : engine.playerZ,
+        radius,
+        canCrossWater,
+        axis
+      );
+      if (targetCoord == null) return false;
+      const curPerp = axis === 'x' ? engine.playerZ : engine.playerX;
+      const diff = targetCoord - curPerp;
+      if (Math.abs(diff) <= 1e-4) return false;
+      const slideStep = Math.min(Math.abs(diff), Math.max(Math.abs(delta), 2.5 * dt));
+      const nudgedPerp = curPerp + Math.sign(diff) * slideStep;
+      const testX = axis === 'x' ? engine.playerX : nudgedPerp;
+      const testZ = axis === 'z' ? engine.playerZ : nudgedPerp;
+      const wreckPerp = engine.wreckController?.resolveTankInteraction?.(testX, testZ, radius, {
+        mass: playerMass,
+        hasDozer: playerHasDozer,
+        isBoss: false,
+        curX: engine.playerX,
+        curZ: engine.playerZ,
+      });
+      if (wreckPerp?.blocked || engine.checkTankWallCollision(testX, testZ, radius, canCrossWater)) {
+        return false;
+      }
+      if (axis === 'x') engine.playerZ = nudgedPerp;
+      else engine.playerX = nudgedPerp;
+      const finalX = axis === 'x' ? blockedCoord : engine.playerX;
+      const finalZ = axis === 'z' ? blockedCoord : engine.playerZ;
+      if (!engine.checkTankWallCollision(finalX, finalZ, radius, canCrossWater)) {
+        if (axis === 'x') engine.playerX = blockedCoord;
+        else engine.playerZ = blockedCoord;
+      }
+      return true;
+    };
+
     if (
       !wreckX?.blocked &&
       !engine.checkTankWallCollision(
@@ -765,7 +800,7 @@ export class PlayerController {
       )
     ) {
       engine.playerX = nextX;
-    } else {
+    } else if (wreckX?.blocked || !tryCornerSlide('x', nextX, engine.playerVx * dt)) {
       engine.playerVx = 0;
     }
 
@@ -800,7 +835,7 @@ export class PlayerController {
       )
     ) {
       engine.playerZ = nextZ;
-    } else {
+    } else if (wreckZ?.blocked || !tryCornerSlide('z', nextZ, engine.playerVz * dt)) {
       engine.playerVz = 0;
     }
 
@@ -977,7 +1012,8 @@ export class PlayerController {
         }
       }
 
-      const isSurvival = Boolean(engine.survivalState);
+      // Manifest rule `fieldRearm: 'survival'`: the field garage refills fully, faster, with APS.
+      const isSurvival = engine.modeRules?.fieldRearm === 'survival';
       const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
       const baseRearmCap = isSurvival
         ? maxCannon
@@ -1310,7 +1346,7 @@ export class PlayerController {
       engine.playerHp = Math.max(engine.playerHp, engine.playerMaxHp * engine.playerHpFloorRatio);
     }
     engine.medalTracker?.recordPlayerDamage({ amount: dmg, sourceWeapon });
-    if (engine.contractState) engine.contractDirector.onPlayerDamaged(dmg);
+    if (engine.contractState) engine.cargoServices.onPlayerDamaged(dmg);
     if (componentHit) engine.tryDamageComponent(dmg, componentHit);
     if (sourceWeapon !== 'fire') {
       engine.screenShake = Math.max(engine.screenShake, 0.4);
@@ -1355,32 +1391,10 @@ export class PlayerController {
       }
       engine.fx?.tankDestroyed?.(engine.playerX, engine.playerZ, { boss: false, player: true });
       engine.terrainDestruction?.igniteOilAt?.(engine.playerX, engine.playerZ, 1.8);
-      if (engine.survivalState) {
-        engine.rollbackBattlePurchases?.();
-        const campaignSave = engine.campaignSaveRepo?.loadPlayerSave();
-        if (campaignSave) {
-          engine.survivalState.recordSummary = recordSurvivalRun(
-            campaignSave,
-            engine.survivalState,
-            engine.kills
-          );
-          engine.campaignSaveRepo.savePlayerSave(campaignSave);
-        }
-      } else {
-        engine.rollbackBattlePurchases?.();
-        engine.restoreAllComponents();
-        if (engine.activeMissionRun && !engine.activeMissionRun.rewardsCommitted) {
-          engine.lastSettlementSummary = settleMission({
-            playerSave: engine.playerSave,
-            missionRun: engine.activeMissionRun,
-            outcome: 'defeat',
-          });
-          engine.saveRepo.savePlayerSave(engine.playerSave);
-          engine.saveRepo.recordMissionRun(engine.activeMissionRun);
-        }
-        engine.syncCampaignCredits();
-        engine.saveProgress();
-      }
+      engine.rollbackBattlePurchases?.();
+      engine.restoreAllComponents();
+      engine.endScenarioOnPlayerDestroyed();
+      engine.settleMissionDefeat();
       engine.setStatusBanner?.(t('CATASTROPHIC AMMO COOK-OFF — TANK DESTROYED!'), 3.2);
       engine.emitHudUpdate();
     }

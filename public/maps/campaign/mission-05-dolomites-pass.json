@@ -3,7 +3,6 @@
   "id": 5,
   "name": "Dolomites Pass",
   "subtitle": "SECTOR 05 // ALPINE BORDER FORT",
-  "objective": "Destroy the Consortium pass fort",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":5,"col":20},"name":"Consortium Pass Fort","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":450},
   "environment": {"theme":"alpine","tint":"#c5dcf2","fogColor":"#435366","groundColor":"#7d8891"},
   "design": {
     "enemySide": "north",

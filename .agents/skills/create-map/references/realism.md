@@ -24,7 +24,7 @@ The grid is small, so pick the 3–5 most characteristic elements of the place a
 ## The 11 rules
 
 1. **Function first.** Decide what the place is for (port, factory, village, rail junction, mountain pass, capital district) before drawing. Zones follow from the function: housing near roads and services, industry next to rail or water, fields around villages, forest on the rough ground.
-2. **Roads form a network.** A connected hierarchy: main road → streets → lanes. Roads continue off the map edges, because real places connect to the outside. Junctions are T or X shaped. Dead ends exist only as driveways into a yard, depot or farm. Never leave isolated 1–2 cell road stubs, and never put walls, crates, barrels or hedgehogs in the middle of a road unless they form a deliberate war-layer road block.
+2. **Roads form a network.** A connected hierarchy: main road → streets → lanes. Roads continue off the map edges, because real places connect to the outside. Junctions are T or X shaped. Dead ends exist only as driveways into a yard, depot or farm. Never leave isolated 1–2 cell road stubs, and keep every road cell free of objects. Only the user may manually author a three-cell-wide road.
 3. **Buildings face the street.** They stand along roads with a setback and a yard behind. Blocks vary in size and shape (no grid of identical squares). A lone wall segment in an open field is allowed only as a ruin, with rubble around it.
    - **No enclosed interior (`core`) cells on residential or regular buildings.** For `A` and non-industrial `P` buildings, never create cells surrounded on all 4 orthogonal sides by the same building type (no solid `3×3`, `4×4`, or `3×4` blocks). Enclosed `core` cells are allowed **only** for large industrial factory halls and warehouses (`P`).
    - **Use complex footprints and courtyards.** Shape larger buildings as L-shapes, U-shapes, T-shapes, H-shapes, crosses, stepped blocks, or courtyard rings (see [buildings.md](buildings.md) for the approved footprint templates). Thin 1-cell-wide wings and rings (e.g., a `3×3` ring with a `1×1` yard, a `4×4` ring with a `2×2` yard, or thin cross arms) are allowed.
@@ -44,7 +44,7 @@ The grid is small, so pick the 3–5 most characteristic elements of the place a
 7. **Objects have context.**
    - Barrels (`D`) stand where fuel or ammunition plausibly is: depots, garages, farms, rail sidings, checkpoints, wrecked convoys, field positions. Oil slick (`L`) may lie under and around barrels and spread from them.
    - Crates (`Q`) stand at loading bays, warehouses, docks and supply points.
-   - Hedgehogs (`X`) form lines across roads and gaps.
+   - Hedgehogs (`X`) form lines beside roads and across off-road gaps.
    - The water tower (`T`) stands at a station, farm, factory or village edge.
 8. **The war layer tells a story.** The place has become a front line. Place a defensive belt (hedgehogs, brick barricades, concrete blocks), a damaged district (rubble `U`, broken walls), and approach scars, all concentrated where the fighting would plausibly be. Do not sprinkle rubble uniformly, and do not place `crater` (`K`) tiles in maps (craters appear only from explosions during combat).
 9. **Respect the theme palette** (table below). Do not use surfaces or objects that cannot exist in that setting.

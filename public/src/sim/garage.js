@@ -4,7 +4,6 @@
  */
 
 import { resolveUpgradedPartStats } from './catalog.js';
-import { settleContractMission } from './contract.js';
 
 export function createInitialPlayerSave() {
   return {
@@ -85,69 +84,6 @@ export function resolveAssembledTank() {
     effectiveTurnRate: Number((hull.turnRate * mobilityFactor).toFixed(1)),
     topSpeedKmh: Math.round(effectiveMaxSpeedForward),
   };
-}
-
-const HARD_MODE_VICTORY_CREDIT_BONUS_PCT = 0.25;
-
-export function settleMission({
-  playerSave,
-  missionRun,
-  outcome = 'victory',
-}) {
-  if (!playerSave || !missionRun) {
-    return {
-      outcome,
-      creditsGained: 0,
-      hardMode: false,
-      hardModeBonus: 0,
-      autoCollectedCount: 0,
-      lostCount: 0,
-    };
-  }
-
-  if (missionRun.isContract || missionRun.gameMode === 'contract') {
-    return settleContractMission({ playerSave, missionRun, outcome });
-  }
-
-  if (missionRun.rewardsCommitted) {
-    return (
-      missionRun.lastSettlement || {
-        outcome: missionRun.status || outcome,
-        creditsGained: missionRun.committedCreditsGained || 0,
-        hardMode: Boolean(missionRun.hardMode),
-        hardModeBonus: missionRun.committedHardModeBonus || 0,
-        bossReward: missionRun.bossReward || null,
-        autoCollectedCount: 0,
-        lostCount: 0,
-      }
-    );
-  }
-
-  let creditsGained = 0;
-  const hardModeBonus = 0;
-  if (outcome === 'victory' && missionRun.completionReward) {
-    const baseCredits = missionRun.completionReward.credits || 400;
-    creditsGained += baseCredits;
-  }
-
-  playerSave.credits = (playerSave.credits || 0) + creditsGained;
-  missionRun.status = outcome;
-  missionRun.rewardsCommitted = true;
-  missionRun.committedCreditsGained = creditsGained;
-  missionRun.committedHardModeBonus = hardModeBonus;
-
-  const summary = {
-    outcome,
-    creditsGained,
-    difficulty: missionRun.difficulty || 'normal',
-    hardMode: Boolean(missionRun.hardMode),
-    hardModeBonus,
-    bossReward: missionRun.bossReward || null,
-    autoCollectedCount: 0,
-    lostCount: 0,
-  };
-  missionRun.lastSettlement = summary;
-  return summary;
 }
 
 /** Safely resolves `localStorage` or `sessionStorage`, returning `null` if access is blocked (e.g. strict iframe). */

@@ -6,7 +6,7 @@
  * - id: anchor slug ("v4.36.2")
  * - version: SemVer string or null
  * - label: short badge shown in the timeline rail ("v4.36.2")
- * - series: major series bucket ("5" | "4" | "3" | "2" | "1")
+ * - series: major series bucket ("6" | "5" | "4" | "3" | "2" | "1")
  * - kind: "major" | "feature" | "patch"
  * - date: ISO YYYY-MM-DD release date or null
  * - tag: uppercase area label
@@ -14,6 +14,25 @@
  * - paragraphs: array of HTML paragraph strings (supports <code>, <em>, <a>)
  */
 export const CHANGELOG_ENTRIES = [
+  {
+    "id": "v6.0.0",
+    "version": "6.0.0",
+    "label": "v6.0.0",
+    "series": "6",
+    "kind": "major",
+    "date": "2026-12-13",
+    "tag": "CONTRACTS",
+    "title": "Four New Contracts, Ships and a Redesigned Contracts Page",
+    "paragraphs": [
+      "Four new contracts each have their own map. Lure the Mammoth into breaking open a vault in <em>The Italian Job</em>, switch tracks for a runaway train in <em>Dead Man’s Train</em>, operate pumps and sluices to save cargo in <em>The Flood</em>, and recover a flight recorder before the enemy carrier escapes in <em>Black Box</em>.",
+      "The redesigned Contracts page shows each operation’s briefing, objective and progress. <em>Last Cargo</em> and <em>Vltava Rail Escort</em> return alongside the four new missions. Five unused contract maps were retired.",
+      "Map authors can place 3D barges and corvettes on water. Both can back through narrow channels, reverse on patrol and follow a convoy in reverse. Barges can carry cargo.",
+      "The Producer Editor now lets you edit waves on custom maps, Campaign maps and <em>Vltava Rail Escort</em> while preserving patrol routes, starting positions and spawn order. Workshop saves retain individual entrances and unit order. Workshop maps without waves start with a scout again. Gravel is back in the editor palette.",
+      "Every mode now runs on the scenario system. Combat waits for setup to finish, and Survival waves can no longer skip a pending boss. Contract enemy totals account for difficulty, bosses, the carrier and reinforcements.",
+      "The victory camera now catches the final enemy’s explosion. In <em>Vltava Rail Escort</em>, the defeat screen correctly reports the loss of the allied train.",
+      "Tanks are less likely to snag on tile boundaries. The tank engine is quieter, and objects without a dedicated impact sound now use the armor hit sound."
+    ]
+  },
   {
     "id": "v5.9.2",
     "version": "5.9.2",
