@@ -191,6 +191,7 @@ export class SectorLoaderController {
     // Exactly one implementation per attempt: the scenario runtime when the manifest has an
     // `entry`, otherwise the legacy mode code below. Ending first drops any previous attempt.
     engine.scenarioRuntime.end();
+    engine.scenarioHost.reset();
     const scenario = engine.resolveScenario?.(sector.mapId) ?? null;
     if (engine.resolveScenario && !scenario && !sector.isCustomMap && !engine.customBattle) {
       console.error(`[scenario] map "${sector.mapId}" is not listed in scenarios/registry.js`);
@@ -1127,24 +1128,8 @@ export class SectorLoaderController {
         gridToWorld: (r, c) => this.gridToWorld(r, c),
         difficulty,
       });
-      if (engine.contractState.kind !== 'rail') {
-        engine.contractPadMesh = engine.modelFactory.createDeliveryPadMesh(engine.contractState.deliveryPad);
-        engine.mapGroup.add(engine.contractPadMesh);
-      }
       if (engine.activeMissionRun && layout.scenario) engine.activeMissionRun.cargoTotal = layout.containers.length;
-      if (layout.barge) {
-        engine.mapGroup.add(engine.modelFactory.createCargoBargeMesh(layout.barge, (r, c) => this.gridToWorld(r, c)));
-      }
-      engine.contractCargoMeshes = new Map();
-      for (const c of engine.contractState.containers) {
-        const mesh = engine.modelFactory.createTowContainerMesh(c.code);
-        mesh.position.set(c.x, 0, c.z);
-        mesh.visible = engine.contractState.kind !== 'vault';
-        engine.entityGroup.add(mesh);
-        engine.contractCargoMeshes.set(c.id, mesh);
-      }
-      engine.contractTowCable = engine.modelFactory.createTowCableMesh();
-      engine.entityGroup.add(engine.contractTowCable);
+      engine.contractDirector.buildContractScene(layout);
 
       if (layout.scenario) {
         engine.contractDirector.setupScenario();
@@ -1193,9 +1178,11 @@ export class SectorLoaderController {
       engine.status = GameStatus.PLAYING;
       engine.syncAudioPauseState();
       sound.startEngineLoop();
+      // Scenario contracts open with their objective; other maps with the mission header.
+      const objective = sector.contract?.waves ? sector.objective : runsOnRuntime && sector.gameMode === 'contract' ? scenario.objective : null;
       engine.setStatusBanner(
-        sector.contract?.waves ? t(sector.objective) : `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
-        sector.contract?.waves ? 7 : 3.2
+        objective ? t(objective) : `${t(authoredMission.code)}: ${t(authoredMission.title).toUpperCase()} — ${t(authoredMission.subtitle).toUpperCase()}`,
+        objective ? 7 : 3.2
       );
     } else {
       engine.status = GameStatus.MENU;

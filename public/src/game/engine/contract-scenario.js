@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EnemyClass, GameStatus, TileType } from '../types.js';
+import { EnemyClass, GameStatus } from '../types.js';
 import { sound } from '../sound.js';
 import { t } from '../../i18n/index.js';
 import { isOnDeliveryPad, queueContractGroup } from '../../sim/contract.js';
@@ -26,21 +26,6 @@ export class ContractScenario {
     state.repair = 0;
     if (state.kind === 'beacon') setupBeacon(this);
     if (state.kind === 'flood') setupFlood(this);
-    if (state.kind === 'vault') {
-      this.hits = 0;
-      this.boss = this.spawn('BOSS_MAMMOTH',5,30);
-      // Patrol without firing across the bank until the player provokes the boss.
-      this.boss.armed = false;
-      this.ring = [[5,7],[19,7],[19,31],[5,31]].map(([row,col]) => ({row,col}));
-      this.index = 0;
-      this.door = engine.grid[16].slice(18,21);
-      for (const cell of this.door) cell.vaultDoor = true;
-      for (const row of engine.grid.slice(9,17)) {
-        for (const c of row.slice(12,27)) {
-          if (!c.vaultDoor && [TileType.CONCRETE,TileType.HOUSE_2].includes(c.type)) c.bankWing = true;
-        }
-      }
-    }
   }
 
   point(cell) {
@@ -81,10 +66,7 @@ export class ContractScenario {
 
   assign(enemy) {
     const type = enemy.enemyClass;
-    if (this.state.kind === 'vault' && !this.state.breached) {
-      // Stay on the outer boulevards until the alarm. Never path to sealed cargo.
-      enemy.contractGoal = { row: 6, col: enemy.x < -10 ? 7 : 31 };
-    } else if (this.state.kind === 'rail') {
+    if (this.state.kind === 'rail') {
       if (type === EnemyClass.SCOUT) enemy.contractGoal = this.controls[2];
       if (type === EnemyClass.ENGINEER) enemy.contractGoal = this.controls[this.engine.contractElapsed >= 160 ? 2 : 1];
     } else if (this.state.kind === 'flood' && [EnemyClass.SAPPER,EnemyClass.HOVER].includes(type)) {
@@ -129,8 +111,7 @@ export class ContractScenario {
     if (state.towedId || state.hookingId) return false;
     if (this.canExtract() && this.onPad()) {
       if (engine.contractDirector.isPlayerMoving()) return true;
-      const gold = state.kind === 'vault' ? this.alive(this.boss) && !state.bankDamaged :
-        this.boss?.hp <= 0 && !this.controls.some(p => p.broken);
+      const gold = this.boss?.hp <= 0 && !this.controls.some(p => p.broken);
       return this.win(state.deliveredCount < state.containers.length ? 1 : gold ? 3 : 2);
     }
     if (state.kind === 'beacon') {
@@ -145,7 +126,7 @@ export class ContractScenario {
       return true;
     }
     const p = this.controls.find(c => this.near(c));
-    if (!p) return state.kind === 'rail' || (state.kind === 'vault' && !state.breached);
+    if (!p) return state.kind === 'rail';
     if (p.starting || p.locked || p.broken || p.cooldown > engine.contractElapsed) return true;
     if (state.kind === 'rail') p.active = !p.active;
     else if (this.controls.indexOf(p) < 2) p.starting = engine.contractElapsed + 2;
@@ -159,83 +140,7 @@ export class ContractScenario {
   }
 
   canExtract() {
-    return this.state.deliveredCount >= (this.state.kind === 'vault' ? 1 : 3);
-  }
-
-  hitDoor(p) {
-    const {engine,state} = this;
-    sound.playObjectHit(p);
-    if (state.breached) return;
-    if (p.fromPlayer || (p.weaponId !== 'BOSS_DUAL' && !p.mammothSalvo)) {
-      if (p.fromPlayer) engine.setStatusBanner(t(state.name) + ' · ' + t('Mammoth'),2);
-      return;
-    }
-    this.hits += this.boss.mammothEnraged ? 2 : 1;
-    for (const cell of this.door) {
-      if (this.hits >= 3) {
-        cell.vaultDoor = false;
-        engine.destroyTileCell(cell);
-      } else {
-        engine.modelFactory.updateConcreteBlockDamage(cell.mesh, cell.maxHp * (3-this.hits)/3, cell.maxHp);
-        engine.tileBatcher.markDirty(cell.mesh);
-      }
-    }
-    if (this.hits >= 3) {
-      state.breached = true;
-      this.boss.armed = true;
-      engine.setStatusBanner(t('Vault') + ' ✓ · ' + t('CARGO') + ' ×4', 3);
-      for (const enemy of engine.enemies) enemy.contractGoal = null;
-      queueContractGroup(state,'G1');
-      sound.playBossAlarm();
-    }
-  }
-
-  updateVault() {
-    const {engine,state,boss} = this;
-    const alive = this.alive(boss);
-    if (alive) this.marks.push({ x:boss.x, z:boss.z, label:'M', danger:true });
-    if (!state.breached && !alive) return this.fail('Mammoth lost');
-    if (!state.breached) {
-      const pos = this.point({row:16,col:19});
-      this.marks.push({ ...pos, label: '◆' });
-      if (Math.hypot(engine.playerX-boss.x,engine.playerZ-boss.z) < 24 || boss.hp < boss.maxHp) state.alert = true;
-      if (state.alert) {
-        boss.armed = true;
-        boss.contractGoal = null;
-        const warning = boss.hp <= boss.maxHp / 4 ? 2 : boss.hp <= boss.maxHp / 2 ? 1 : 0;
-        if (warning > (state.warning || 0)) {
-          state.warning = warning;
-          engine.setStatusBanner('⚠ ' + t('Mammoth') + ' ' + Math.ceil(100*boss.hp/boss.maxHp) + '%', 3);
-        }
-      }
-      else {
-        const p = this.point(this.ring[this.index]);
-        if (Math.hypot(boss.x-p.x,boss.z-p.z) < 3) this.index = (this.index+1)%4;
-        boss.contractGoal = this.ring[this.index];
-      }
-      if (Math.hypot(boss.x-pos.x,boss.z-pos.z) < 2.9) {
-        this.hits = 2;
-        this.hitDoor({ ...pos, weaponId: 'BOSS_DUAL' });
-      }
-    }
-    if (state.towedId) {
-      queueContractGroup(state,'G2');
-      const angle = engine.playerHullAngle;
-      const delta = angle - (state.lastAngle ?? angle);
-      state.lastAngle = angle;
-      if (Math.abs(engine.playerForwardSpeed || 0) > 2) {
-        state.turnStrain = (state.turnStrain || 0) + Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
-        if (state.turnStrain > Math.PI * 0.72) {
-          engine.contractDirector.onPlayerDamaged(engine.playerMaxHp * 0.16);
-          state.turnStrain = 0;
-        }
-      } else state.turnStrain = 0;
-    } else {
-      state.lastAngle = null;
-      state.turnStrain = 0;
-    }
-    state.scheduler.maxLiveEnemies = state.deliveredCount >= 2 ? 7 : state.towedId || state.deliveredCount ? 6 : state.breached ? 5 : 4;
-    this.lines = [['Vault', Math.min(3,this.hits) + '/3'], ['Mammoth', alive ? Math.ceil(100*boss.hp/boss.maxHp)+'%' : '✕'], ['Bank',state.bankDamaged ? '✕' : '✓']];
+    return this.state.deliveredCount >= 3;
   }
 
   update(dt) {
@@ -244,11 +149,6 @@ export class ContractScenario {
     this.marks = [];
     this.action = null;
     const now = engine.contractElapsed;
-    if (state.kind === 'vault' && !state.breached) {
-      for (const enemy of engine.enemies) {
-        if (!enemy.isBoss && Math.hypot(enemy.x-engine.playerX,enemy.z-engine.playerZ) < 18) enemy.contractGoal = null;
-      }
-    }
     if (state.kind === 'rail' || state.kind === 'flood') {
       const interval = state.kind === 'rail' ? 36 : 30;
       if (now >= interval) queueContractGroup(state,'G'+Math.floor(now/interval));
@@ -256,7 +156,6 @@ export class ContractScenario {
     if (state.kind === 'rail' && updateRail(this,dt)) return true;
     if (state.kind === 'flood' && updateFlood(this,dt)) return true;
     if (state.kind === 'beacon' && updateBeacon(this)) return true;
-    if (state.kind === 'vault' && this.updateVault()) return true;
     for (const p of this.controls) {
       if (state.kind === 'rail') {
         const i = this.controls.indexOf(p);

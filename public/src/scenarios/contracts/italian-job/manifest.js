@@ -1,4 +1,4 @@
-/** Contract 'The Italian Job'. Runs on the legacy engine path until it migrates (no `entry` yet). */
+/** Contract "The Italian Job": the Phase 3 pilot and the reference scenario (see index.js). */
 import { N_ } from '../../../i18n/index.js';
 
 export default {
@@ -6,5 +6,8 @@ export default {
   category: 'contract',
   profile: 'contract',
   title: N_('The Italian Job'),
+  objective: N_('Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.'),
   maps: ['contract-italian-job'],
+  reward: { credits: 4000, medalMultiplier: { 2: 1.25, 3: 1.5 }, objectives: { cargo: 1500 } },
+  entry: () => import('./index.js'),
 };

@@ -7,7 +7,34 @@
  *   completion payout and the attempt's completion record, as the legacy path did.
  * - The career save always receives completion and the best medal, so a contract finished in its
  *   session profile still shows as done (fixes D1 for migrated scenarios).
+ * - Objective facts (`ctx.objectives.complete`) are paid the moment they are reported, once per
+ *   attempt, and kept on defeat, like the legacy contract cargo payouts.
  */
+
+/**
+ * Pays one objective fact into the mode save. Returns the amount paid (0 for a repeat or an
+ * objective kind the manifest does not pay).
+ *
+ * @param {object} args
+ * @param {object} args.modeSave
+ * @param {object} args.missionRun
+ * @param {{ objectives?: Record<string, number> } | undefined} args.reward
+ * @param {string} args.kind
+ * @param {string} args.id
+ */
+export function payObjective({ modeSave, missionRun, reward, kind, id }) {
+  if (missionRun.rewardsCommitted) return 0;
+  missionRun.objectiveFacts ||= {};
+  const key = kind + ':' + id;
+  if (missionRun.objectiveFacts[key]) return 0;
+  const amount = Math.max(0, Math.floor(reward?.objectives?.[kind] ?? 0));
+  missionRun.objectiveFacts[key] = { kind, id, amount };
+  // Field names shared with the legacy contract settlement (results screen, share card, medals).
+  missionRun.contractCargoCredits = (missionRun.contractCargoCredits || 0) + amount;
+  if (kind === 'cargo') (missionRun.deliveredCargoFlags ||= {})[id] = true;
+  modeSave.credits = (modeSave.credits || 0) + amount;
+  return amount;
+}
 
 /**
  * @param {object} args
@@ -15,16 +42,20 @@
  * @param {object | null} args.careerSave  career save; the same object as `modeSave` in Campaign
  * @param {object} args.missionRun  the engine's attempt record (`activeMissionRun`)
  * @param {{ outcome: 'victory' | 'defeat', medal?: number }} args.result  scenario facts
- * @param {{ credits?: number } | undefined} args.reward  manifest completion reward
+ * @param {{ credits?: number, medalMultiplier?: Record<number, number> } | undefined} args.reward
+ *   manifest reward: completion credits, scaled by the multiplier of the medal earned
  * @param {number} args.now  timestamp for completion records (metadata only)
  */
 export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result, reward, now }) {
   if (missionRun.rewardsCommitted && missionRun.lastSettlement) return missionRun.lastSettlement;
   const victory = result.outcome === 'victory';
   const medal = victory && Number.isInteger(result.medal) ? result.medal : null;
-  const creditsGained = victory ? Math.max(0, Math.floor(reward?.credits ?? 0)) : 0;
+  const multiplier = medal ? reward?.medalMultiplier?.[medal] ?? 1 : 1;
+  const completionBonus = victory ? Math.max(0, Math.floor((reward?.credits ?? 0) * multiplier)) : 0;
+  const objectiveCredits = missionRun.contractCargoCredits || 0;
+  const creditsGained = missionRun.isContract ? objectiveCredits + completionBonus : completionBonus;
 
-  modeSave.credits = (modeSave.credits || 0) + creditsGained;
+  modeSave.credits = (modeSave.credits || 0) + completionBonus;
   if (victory) {
     for (const save of new Set([modeSave, careerSave].filter(Boolean))) {
       recordCompletion(save, missionRun, now);
@@ -38,6 +69,8 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
   missionRun.status = result.outcome;
   missionRun.rewardsCommitted = true;
   missionRun.committedCreditsGained = creditsGained;
+  const deliveredCount = Object.keys(missionRun.deliveredCargoFlags || {}).length;
+  const cargoTotal = missionRun.cargoTotal ?? 0;
   const summary = {
     outcome: result.outcome,
     creditsGained,
@@ -48,6 +81,18 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
     autoCollectedCount: 0,
     lostCount: 0,
     settledByProgression: true,
+    // Contract results screen, share card, achievements and medals read these fields.
+    ...(missionRun.isContract ? {
+      isContract: true,
+      deliveredCount,
+      cargoTotal,
+      cargoCreditsSecured: objectiveCredits,
+      manifestBonus: 0,
+      completionBonus,
+      settlementAddition: completionBonus,
+      totalObjectiveCredits: creditsGained,
+      lostCount: Math.max(0, cargoTotal - deliveredCount),
+    } : {}),
   };
   missionRun.lastSettlement = summary;
   return summary;

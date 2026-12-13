@@ -21,6 +21,7 @@ function requireSeconds(seconds, positive) {
 export function createContext(attempt, scope) {
   const live = () => attempt.isLive() && !scope.closed;
   const { bus, clock } = attempt;
+  const host = attempt.runtime.host;
 
   /** Registers `cleanup` with the scope; the returned function runs it early, exactly once. */
   const owned = (cleanup) => {
@@ -141,13 +142,85 @@ export function createContext(attempt, scope) {
 
     encounters: {
       start() {
-        if (live()) attempt.runtime.host.startEncounters();
+        if (live()) host.startEncounters();
+      },
+    },
+
+    world: {
+      point(cell) {
+        return host.point(cell);
+      },
+      require(cells, purpose) {
+        if (live()) host.requireCells(cells, purpose);
+      },
+    },
+
+    player: {
+      pose() {
+        return host.pose;
+      },
+    },
+
+    zones: {
+      tag(id, spec, options) {
+        return live() ? host.tagZone(id, spec, options) : null;
+      },
+    },
+
+    enemies: {
+      spawn(type, cell, options) {
+        return live() ? host.spawnEnemy(type, cell, options) : null;
+      },
+      each(fn) {
+        if (live()) host.eachEnemy(fn);
+      },
+    },
+
+    groups: {
+      define(id, spec) {
+        if (live()) host.defineGroup(id, spec);
+      },
+      queue(id, options) {
+        return live() ? host.queueGroup(id, options?.near ?? null) : false;
+      },
+      setLiveCap(n) {
+        if (live()) host.setLiveCap(n);
+      },
+    },
+
+    cargo: {
+      start(spec) {
+        if (live()) host.startCargo(spec);
+      },
+      reveal() {
+        if (live()) host.revealCargo();
+      },
+      strain(amount) {
+        if (live()) host.strainCargo(amount);
+      },
+      status() {
+        return host.cargoStatus();
       },
     },
 
     hud: {
-      banner(text, seconds = 3) {
-        if (live()) attempt.runtime.host.showBanner(String(text), seconds);
+      banner(text, seconds = 3, params = null) {
+        if (live()) host.showBanner(String(text), seconds, params);
+      },
+      telemetry(panel) {
+        if (live()) host.setTelemetry(panel);
+      },
+    },
+
+    audio: {
+      play(name, at = null) {
+        if (live()) host.playSound(name, at);
+      },
+    },
+
+    objectives: {
+      complete(kind, id) {
+        return live() ? host.completeObjective(kind, id) : 0;
       },
     },
   };

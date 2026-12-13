@@ -17,8 +17,8 @@ import { Scope } from './scope.js';
  * @typedef {object} ScenarioHost
  * @property {(result: import('../../scenario-api/index.js').ScenarioResult, info: object) => void} onFinish
  * @property {(info: { scenarioId: string, category: string, phase: string, error: unknown }) => void} onError
- * @property {() => void} startEncounters  starts the map's authored encounter waves
- * @property {(text: string, seconds: number) => void} showBanner  standard status banner
+ *   The other methods are the engine services the context calls (zones, enemies, groups, cargo,
+ *   HUD, audio, objectives); the engine implements them in game/engine/scenario-host.js.
  */
 
 const OUTCOMES = ['victory', 'defeat'];
@@ -75,6 +75,10 @@ class Attempt {
     }
     if (result.medal !== undefined && ![1, 2, 3].includes(result.medal)) {
       this.fail(new TypeError('finish(): medal must be 1, 2 or 3'), this.phase);
+      return;
+    }
+    if (result.focus !== undefined && !(Number.isFinite(result.focus?.x) && Number.isFinite(result.focus?.z))) {
+      this.fail(new TypeError('finish(): focus must be { x, z }'), this.phase);
       return;
     }
     this.status = 'finished';

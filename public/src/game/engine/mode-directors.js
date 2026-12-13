@@ -338,7 +338,8 @@ export class ContractDirector {
           spawned.campaignPatrolRoute = assignment?.patrolRoute || [{ row: entryRow, col }];
           spawned.contractHomeZone = assignment?.homeZone || null;
           spawned.contractAssignment = assignment || null;
-          if (state.kind) this.scenario.assign(spawned);
+          if (state.kind === 'runtime') e.scenarioHost.enemySpawned(spawned, group);
+          else if (state.kind) this.scenario.assign(spawned);
           else if (
             group?.id === 'G0' &&
             enemyClass === EnemyClass.ENGINEER &&
@@ -374,7 +375,8 @@ export class ContractDirector {
   interactObjective() {
     const e = this.engine;
     if (!e.contractState || e.status !== GameStatus.PLAYING) return false;
-    if (e.contractState.kind && this.scenario.interact()) return true;
+    const kind = e.contractState.kind;
+    if (kind === 'runtime' ? e.scenarioHost.cargoInteract() : kind && this.scenario.interact()) return true;
     const res = interactContainer(e.contractState, {
       x: e.playerX,
       z: e.playerZ,
@@ -497,6 +499,7 @@ export class ContractDirector {
     const e = this.engine;
     const dropped = releaseTowedContainer(e.contractState);
     if (!dropped) return;
+    if (e.contractState.kind === 'runtime') e.scenarioHost.cargoSnapped();
     sound.playObjectHit({ x: dropped.x, z: dropped.z });
     e.spawnSparks(dropped.x, 0.8, dropped.z, 0xfbbf24, 18);
     e.screenShake = Math.max(e.screenShake, 0.5);
@@ -540,7 +543,10 @@ export class ContractDirector {
     if (!state) return;
     e.contractElapsed = (e.contractElapsed || 0) + dt;
 
-    if (state.kind && this.scenario.update(dt)) return;
+    if (state.kind === 'runtime') {
+      if (e.status !== GameStatus.PLAYING) return;
+      e.scenarioHost.composeTelemetry();
+    } else if (state.kind && this.scenario.update(dt)) return;
     const droneRevealed = revealContainersWhere(state, (x, z) => Boolean(e.isPointRevealedByReconDrone?.(x, z)));
     if (droneRevealed.length) {
       this.announceReveals(droneRevealed);
@@ -558,6 +564,7 @@ export class ContractDirector {
       e.emitHudUpdate();
     }
     if (events.hooked) {
+      if (state.kind === 'runtime') e.scenarioHost.cargoHooked(events.hooked);
       sound.playCargoLoad();
       e.setStatusBanner(
         state.kind ? t(state.name) + ' · ' + t('TOWING') : events.triggeredGroup === 'G1'
@@ -578,7 +585,12 @@ export class ContractDirector {
       );
       e.emitHudUpdate();
     }
-    if (events.delivered) {
+    if (events.delivered && state.kind === 'runtime') {
+      // The scenario reports the delivery; progression pays it.
+      sound.playCargoDeliver();
+      e.scenarioHost.cargoDelivered(events.delivered);
+      e.emitHudUpdate();
+    } else if (events.delivered) {
       sound.playCargoDeliver();
       const payout = commitContractCargoDelivery(e.playerSave, e.activeMissionRun, events.delivered.id);
       if (payout.paid) this.creditPayout(payout.amount);
@@ -621,6 +633,29 @@ export class ContractDirector {
     e.enemiesRemainingToSpawn = contractEnemiesRemaining(state);
   }
 
+  /** Delivery pad, barge, container meshes and tow cable of the contract in `engine.contractState`. */
+  buildContractScene(layout) {
+    const e = this.engine;
+    const state = e.contractState;
+    if (state.kind !== 'rail') {
+      e.contractPadMesh = e.modelFactory.createDeliveryPadMesh(state.deliveryPad);
+      e.mapGroup.add(e.contractPadMesh);
+    }
+    if (layout.barge) {
+      e.mapGroup.add(e.modelFactory.createCargoBargeMesh(layout.barge, (r, c) => e.gridToWorld(r, c)));
+    }
+    e.contractCargoMeshes = new Map();
+    for (const c of state.containers) {
+      const mesh = e.modelFactory.createTowContainerMesh(c.code);
+      mesh.position.set(c.x, 0, c.z);
+      mesh.visible = !state.cargoHidden;
+      e.entityGroup.add(mesh);
+      e.contractCargoMeshes.set(c.id, mesh);
+    }
+    e.contractTowCable = e.modelFactory.createTowCableMesh();
+    e.entityGroup.add(e.contractTowCable);
+  }
+
   /** Container meshes (position, heading, intel tint), tow cable and delivery pad colour. */
   syncVisuals(elapsed) {
     const e = this.engine;
@@ -629,7 +664,7 @@ export class ContractDirector {
     for (const c of state.containers) {
       const mesh = e.contractCargoMeshes?.get(c.id);
       if (!mesh) continue;
-      const visible = (state.kind !== 'vault' || state.breached) && c.status !== CARGO_STATUS.DELIVERED && c.status !== CARGO_STATUS.DESTROYED;
+      const visible = !state.cargoHidden && c.status !== CARGO_STATUS.DELIVERED && c.status !== CARGO_STATUS.DESTROYED;
       mesh.visible = visible;
       if (!visible) continue;
       mesh.position.set(c.x, 0, c.z);

@@ -409,6 +409,8 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
 
   const isContract = hud.gameMode === 'contract' || currentSector.gameMode === 'contract';
   const isContractRun = isContract || isContractMap(currentSector);
+  // Cargo contracts: containers from the map (legacy) or from the live contract (scenario runtime).
+  const cargoCount = currentSector.contract?.containers?.length || hud.contract?.requiredDeliveries || 0;
   const defeatReason = hud.contract?.failure ? t(hud.contract.failure) :
     currentSector?.defeatOnBaseLoss && !hud.baseAlive
       ? t('DEFENSE OBJECTIVE LOST')
@@ -420,24 +422,24 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
         ${defeatReason} // ${t('DEFEAT')}
       </div>
       <h2 class="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white mb-2">
-        ${isContract && !currentSector.contract?.containers?.length ? t(currentSector.name) : isContract ? t('CONTRACT FAILED — DELIVERED CARGO PRESERVED') : t('MISSION FAILED — PRE-BATTLE BALANCE RESTORED')}
+        ${isContract && !cargoCount ? t(currentSector.name) : isContract ? t('CONTRACT FAILED — DELIVERED CARGO PRESERVED') : t('MISSION FAILED — PRE-BATTLE BALANCE RESTORED')}
       </h2>
       <p class="text-xs font-mono text-slate-400 mb-4">
         ${
-          isContract && !currentSector.contract?.containers?.length ? t(scenarioForMap(currentSector.mapId)?.objective || currentSector.objective || currentSector.subtitle) : isContract
+          isContract && !cargoCount ? t(scenarioForMap(currentSector.mapId)?.objective || currentSector.objective || currentSector.subtitle) : isContract
             ? t('Delivered cargo (+${amount}) preserved · Pre-battle balance &amp; loadout restored.', { amount: s?.cargoCreditsSecured ?? 0 })
             : t('Loadout &amp; pre-battle credits restored · In-battle earnings and purchases reverted.')
         }
       </p>
 
       <div class="grid grid-cols-3 gap-3 p-4 bg-slate-900/90 border border-slate-800 rounded mb-4 font-mono">
-        <div ${isContract && !currentSector.contract?.containers?.length ? 'hidden' : ''}>
+        <div ${isContract && !cargoCount ? 'hidden' : ''}>
           <span class="battle-stat-label">${isContract ? t('CARGO CREDITS') : t('CREDITS')}</span>
           <span class="text-lg font-bold text-emerald-400 tabular-nums">+$ ${isContract ? (s?.cargoCreditsSecured ?? 0) : (s?.creditsGained ?? 0)}</span>
         </div>
-        <div ${isContract && !currentSector.contract?.containers?.length ? 'hidden' : ''}>
+        <div ${isContract && !cargoCount ? 'hidden' : ''}>
           <span class="battle-stat-label">${isContract ? t('CARGO') : t('LOST DROPS')}</span>
-          <span class="text-lg font-bold ${isContract ? 'text-sky-300' : 'text-red-400'} tabular-nums">${isContract ? `${s?.deliveredCount ?? 0} / ${s?.cargoTotal ?? currentSector.contract?.containers?.length ?? 3}` : (s?.lostCount ?? 0)}</span>
+          <span class="text-lg font-bold ${isContract ? 'text-sky-300' : 'text-red-400'} tabular-nums">${isContract ? `${s?.deliveredCount ?? 0} / ${s?.cargoTotal ?? (cargoCount || 3)}` : (s?.lostCount ?? 0)}</span>
         </div>
         <div>
           <span class="battle-stat-label">${t('KILLS')}</span>

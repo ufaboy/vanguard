@@ -4,7 +4,6 @@
   "code": "CONTRACT 08 // 40×40",
   "name": "The Italian Job",
   "subtitle": "Turin",
-  "objective": "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.",
   "gameMode": "contract",
   "contractId": "contract-italian-job",
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "playerSpawnCell": {"row":35,"col":6},
   "baseCell": {"row":39,"col":6},
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
-  "completionReward": {"credits":4000},
   "environment": {"theme":"urban","tint":"#edb573","fogColor":"#766250","groundColor":"#937c60"},
   "design": {
     "enemySide": "north",
@@ -50,19 +48,6 @@
     ]
   },
   "enemyPool": ["SCOUT","STANDARD","ARMOR","SCOUT","STANDARD","HOVER","JAMMER","STRIKER","HOWITZER","ARMOR","HOVER","STRIKER"],
-  "contract": {
-    "containers": [{"row":11,"col":17},{"row":11,"col":21},{"row":14,"col":17},{"row":14,"col":21}],
-    "deliveryPad": {"rowMin":32,"rowMax":34,"colMin":28,"colMax":31},
-    "intercepts": [{"row":18,"col":7},{"row":18,"col":31},{"row":24,"col":19}],
-    "waves": [
-      ["SCOUT","STANDARD"],
-      ["ARMOR","SCOUT","STANDARD"],
-      ["HOVER","JAMMER"],
-      ["STRIKER","HOWITZER","ARMOR"],
-      ["HOVER","STRIKER"]
-    ],
-    "barge": {"row":33,"col":34,"lengthCells":6,"widthCells":2.5,"rotDeg":0}
-  },
   "decoration": {
     "version": 1,
     "seed": 42717,

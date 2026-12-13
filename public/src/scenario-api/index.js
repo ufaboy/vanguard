@@ -5,8 +5,10 @@
  *
  * Approved surface: lifecycle, attempt-local events, simulation time, sequences, scopes and
  * finishing an attempt (Phase 1); encounter waves, train and player events, status banners,
- * medals and manifest reward and objective (Phase 2). Every further capability needs the user's
- * approval first (plan, section 4).
+ * medals and manifest reward and objective (Phase 2); world and player reads, location checks,
+ * zones, enemy handles and behavior, enemy groups, cargo, telemetry, sounds, objective facts and
+ * the victory camera focus (Phase 3). Every further capability needs the user's approval first
+ * (plan, section 4).
  */
 
 /**
@@ -26,9 +28,18 @@
  * @property {ScenarioProfile} profile
  * @property {string} [description]  English source text wrapped in `N_()`.
  * @property {string} [objective]  English source text wrapped in `N_()`, shown on the results screen.
- * @property {{ credits: number }} [reward]  Completion payout on victory; progression pays it.
+ * @property {ScenarioReward} [reward]  What progression pays for this scenario's facts.
  * @property {() => Promise<{ default: ScenarioDefinition }>} [entry]  Lazy gameplay module. Without
  *   it the scenario still runs on its legacy engine path.
+ */
+
+/**
+ * @typedef {object} ScenarioReward
+ * @property {number} credits  Completion payout on victory.
+ * @property {Record<number, number>} [medalMultiplier]  Completion multiplier per medal, e.g.
+ *   `{ 2: 1.25, 3: 1.5 }` (missing medals pay × 1).
+ * @property {Record<string, number>} [objectives]  Credits per objective fact kind, paid the
+ *   moment `ctx.objectives.complete(kind, id)` reports it and kept on defeat.
  */
 
 /**
@@ -62,6 +73,7 @@
  * @property {string} [reason]  English source text wrapped in `N_()`, shown on defeat.
  * @property {string} [banner]  English source text wrapped in `N_()`, shown on victory.
  * @property {1 | 2 | 3} [medal]  Medal earned on victory (a fact; progression decides its worth).
+ * @property {{ x: number, z: number }} [focus]  Victory camera target (default: the cargo pad).
  */
 
 /**
@@ -96,12 +108,89 @@
  * @property {() => void} encounters.start  Starts the map's authored encounter waves (once).
  *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` once every
  *   wave has spawned and no enemy is left.
+ * @property {object} world
+ * @property {(cell: Cell) => { x: number, z: number }} world.point  World position of a cell.
+ * @property {(cells: Cell[], purpose: 'passable' | 'solid') => void} world.require  Load-time
+ *   location check; a mismatch ends the attempt in the error state.
+ * @property {object} player
+ * @property {() => Readonly<PlayerPose>} player.pose  One live, reused read-only view.
+ * @property {object} zones
+ * @property {(id: string, spec: { cells: Cell[] } | { rows: [number, number], cols: [number, number], kinds?: string[] },
+ *   options?: { indestructible?: boolean }) => ZoneHandle} zones.tag  Tags cells for this attempt.
+ *   `kinds` filters by tile type name (`'CONCRETE'`, `'HOUSE_2'`, …). A cell belongs to one zone:
+ *   cells already tagged are skipped, so tag the narrower zone first. Emits `zone:hit`
+ *   `{ zone, row, col, fromPlayer, weaponId, salvo }` when a shell hits an indestructible zone cell
+ *   or a missile blast lands within 2.5 of it, and `zone:damaged` `{ zone, row, col, fromPlayer }`
+ *   the first time any of its cells takes damage.
+ * @property {object} enemies
+ * @property {(type: string, cell: Cell, options?: { boss?: boolean }) => EnemyHandle | null} enemies.spawn
+ *   `type` is an enemy class key (`'BOSS_MAMMOTH'`, `'SCOUT'`, …).
+ * @property {(fn: (enemy: EnemyHandle) => void) => void} enemies.each  Walks live enemies.
+ * @property {object} groups  Gate-and-packet enemy scheduler (contract style).
+ * @property {(id: string, spec: { units: string[], label: string }) => void} groups.define
+ *   Before `cargo.start()`; units are scaled by difficulty. Spawned units emit `enemy:spawned`
+ *   `{ enemy, group }`.
+ * @property {(id: string, options?: { near?: { x: number, z: number } }) => boolean} groups.queue
+ *   Queues a group once (gate nearest to `near`); the first group `G0` enters without warning.
+ * @property {(n: number) => void} groups.setLiveCap
+ * @property {object} cargo  Containers, hook, tow, cable and delivery pad.
+ * @property {(spec: CargoSpec) => void} cargo.start
+ * @property {() => void} cargo.reveal  Hidden cargo becomes visible and hookable.
+ * @property {(amount: number) => void} cargo.strain  Adds cable strain (may snap the cable).
+ * @property {() => Readonly<{ delivered: number, total: number, towing: boolean }>} cargo.status
+ *   Emits `cargo:hooked` `{ id }`, `cargo:delivered` `{ id, x, z, delivered, total }`,
+ *   `cargo:snapped` `{}` and `cargo:extract` `{ delivered, total }` ([F] while standing still on
+ *   the pad with enough deliveries). The service pays nothing: report objectives.
  * @property {object} hud
- * @property {(text: string, seconds?: number) => void} hud.banner  Standard status banner; `text`
- *   is English source text wrapped in `N_()`.
+ * @property {(text: string, seconds?: number, params?: Record<string, string | number>) => void} hud.banner
+ *   Standard status banner. `text` and string `params` are English source text (`N_()`),
+ *   translated on display.
+ * @property {(panel: { lines?: [string, string][], marks?: MapMark[], action?: string | null }) => void} hud.telemetry
+ *   Contract panel: line labels are `N_()` text; marks show on the minimap.
+ * @property {object} audio
+ * @property {(name: 'alarm' | 'cargo-load' | 'extract' | 'object-hit', at?: { x: number, z: number }) => void} audio.play
+ * @property {object} objectives
+ * @property {(kind: string, id: string) => number} objectives.complete  Reports a fact once per
+ *   attempt; returns the credits progression paid for it (0 on a repeat).
  *
  * Engine events: `train:destroyed` `{ id, faction, defeatOnLoss }` when a locomotive is destroyed;
  * `player:destroyed` `{}` before the engine ends the attempt as a defeat.
+ */
+
+/**
+ * @typedef {{ row: number, col: number }} Cell
+ * @typedef {{ x: number, z: number, label: string, danger?: boolean }} MapMark
+ * @typedef {object} PlayerPose
+ * @property {number} x
+ * @property {number} z
+ * @property {number} hullAngle
+ * @property {number} forwardSpeed
+ * @property {boolean} moving  Moving or a drive key held.
+ * @property {number} hp
+ * @property {number} maxHp
+ * @typedef {object} EnemyHandle  Live view of one enemy; reads are cheap, never cache values.
+ * @property {boolean} alive
+ * @property {number} x
+ * @property {number} z
+ * @property {number} hp
+ * @property {number} maxHp
+ * @property {boolean} boss
+ * @property {boolean} enraged
+ * @property {string | null} type
+ * @property {(cell: Cell | null) => void} setGoal  Move to a cell; `null` returns control to the default AI.
+ * @property {(armed: boolean) => void} setArmed  Hold or resume fire.
+ * @typedef {object} ZoneHandle
+ * @property {string} id
+ * @property {number} size  Cells tagged.
+ * @property {(fraction: number) => void} showDamage  Cracked visuals, 0 (intact) to 1.
+ * @property {() => void} destroy  Untags and destroys the cells.
+ * @typedef {object} CargoSpec
+ * @property {Cell[]} containers
+ * @property {{ rowMin: number, rowMax: number, colMin: number, colMax: number }} pad
+ * @property {{ row: number, col: number, lengthCells?: number, widthCells?: number, rotDeg?: number }} [barge]  Barge model placement.
+ * @property {Cell[]} intercepts  Cells enemy groups patrol between the cargo and the pad.
+ * @property {boolean} [hidden]  Invisible and unhookable until `cargo.reveal()`.
+ * @property {number} [extractAfter]  Deliveries needed before extraction (default: all).
  */
 
 const CANCELLED = Symbol('scenario-cancelled');
@@ -159,6 +248,10 @@ export function validateManifest(manifest) {
     need(manifest.objective === undefined || typeof manifest.objective === 'string', '`objective` must be a string');
     need(manifest.reward === undefined || (Number.isFinite(manifest.reward?.credits) && manifest.reward.credits >= 0),
       '`reward.credits` must be a non-negative number');
+    const amounts = (record) => record === undefined || (record !== null && typeof record === 'object' &&
+      Object.values(record).every((v) => Number.isFinite(v) && v >= 0));
+    need(amounts(manifest.reward?.medalMultiplier), '`reward.medalMultiplier` must map medals to non-negative numbers');
+    need(amounts(manifest.reward?.objectives), '`reward.objectives` must map objective kinds to non-negative credits');
   }
   return problems;
 }

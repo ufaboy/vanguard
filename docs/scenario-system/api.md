@@ -141,3 +141,92 @@ All eight built-in scenarios are registered (Campaign, Survival, six contracts) 
 - **Encounter setup:** `enemySpawner.startSectorEncounters()` serves both the legacy path and `ctx.encounters.start()`, and runs once per attempt.
 - **One defeat settlement:** `engine.settleMissionDefeat()` serves player death, abort and `triggerMissionDefeat`. On runtime attempts it goes through `sim/progression.js`.
 - **Results screen:** the objective comes from the manifest (`scenarioForMap(mapId).objective`). Maps not yet migrated fall back to the map field.
+
+## Phase 3 extensions (approved 13 December 2026, implemented)
+
+**Use case:** port The Italian Job ("Vault") to the runtime as the pilot and API stress test, then keep it as the reference scenario for agents. Today its logic is spread across `ContractScenario` (the `vault` branch), `ContractDirector`, `sim/contract.js`, `projectiles.js`, `terrain-destruction.js`, `enemy-ai.js` and the contract HUD. Every capability below is something Vault does today; nothing is added in advance.
+
+**Vault rules to keep (read from code):**
+- The Mammoth spawns at cell (5, 30), unarmed, and patrols the ring (5,7) → (19,7) → (19,31) → (5,31).
+- Alert (player within 24 world units, or boss damaged) arms the boss and drops its patrol goal. Health warnings show at 50 % and 25 %.
+- The vault door is cells row 16, cols 18-20, and nothing can destroy it. It opens after 3 hits (2 per hit while the boss is enraged) from `BOSS_DUAL` fire or a Mammoth salvo landing near it. It also opens if the boss gets within 2.9 of the door.
+- Player shells on the door show a hint banner and do nothing.
+- Breach: the boss is armed, all enemy goals are cleared, G1 is queued and an alarm sounds. The cargo appears and becomes hookable.
+- Before the breach, enemies stay on the outer boulevards (goal (6,7) or (6,31) by side) until they come within 18 of the player. Losing the boss before the breach fails ("Mammoth lost").
+- Hooking a container queues G2; each delivery queues G(delivered + 2).
+- **Correction to the rules sheet:** sharp turns while towing above speed 2 add 16 % of max HP as **cable strain**; they do not damage the hull.
+- Live enemy cap: 4, then 5 after the breach, 6 while towing or after one delivery, 7 after two deliveries.
+- Extraction: at least 1 delivery, standing still on the pad, then [F].
+  - Medal 1 if not every container was delivered.
+  - Otherwise medal 3 (gold) if the boss is alive and the bank is undamaged, else medal 2.
+  - Bank wing: concrete and house cells in rows 9-16, cols 12-26.
+- Pay: 1500 per delivery, paid at the moment of delivery and kept on defeat; 4000 on victory, × 1 / 1.25 / 1.5 for medal 1 / 2 / 3.
+
+### A. Scenario API (public)
+
+1. **World and player reads**
+   - `ctx.world.point(cell)` returns the world `{ x, z }` of a cell.
+   - `ctx.player.pose()` returns a read-only view: `x`, `z`, `hullAngle`, `forwardSpeed`, `moving`, `hp`, `maxHp`. It is one reused object, so reading it allocates nothing.
+2. **Location validation:** `ctx.world.require(cells, purpose)` with `purpose` set to `'passable'` or `'solid'`. A failed check stops the attempt in the error state, so a map edit that blocks a spawn fails at load instead of breaking the match.
+3. **Zones (cell tags in the live match):** replace `cell.vaultDoor` and `cell.bankWing`, so no scenario writes to grid cells.
+   - **Create:** `ctx.zones.tag(id, { cells } | { rows, cols, kinds }, { indestructible })` returns a zone handle. `kinds` filters cells by object, for example `['concrete', 'house']`.
+   - **Hit event:** `'zone:hit'` `{ zone, row, col, fromPlayer, weaponId, salvo }` fires when a shell hits a zone cell, or a missile blast lands within 2.5 of the zone's cells.
+   - **Damage event:** `'zone:damaged'` `{ zone, row, col, fromPlayer }` fires the first time any zone cell takes damage or is destroyed.
+   - **Handle commands:** `zone.showDamage(fraction)` (cracked visuals) and `zone.destroy()` (removes the indestructible flag and destroys the cells). Tags end with the attempt.
+4. **Enemy handles:** `ctx.enemies.spawn(type, cell, { boss })` and the `'enemy:spawned'` `{ enemy, group }` event give a handle.
+   - Live reads: `alive`, `x`, `z`, `hp`, `maxHp`, `boss`, `enraged`, `type`.
+   - `ctx.enemies.each(fn)` walks live enemies without building arrays.
+   - Handles are cached per enemy and never reach engine objects.
+5. **Behavior control on a handle**
+   - `enemy.setGoal(cell | null)` sends it to a cell; `null` hands it back to default AI. This replaces `contractGoal`.
+   - `enemy.setArmed(bool)` makes it hold or resume fire.
+   - Scenario changes end with the attempt.
+   - The no-lead rule and shared physics stay in the engine.
+6. **Enemy groups:** the gate-and-packet scheduler from `sim/contract.js`, now usable by any scenario.
+   - `ctx.groups.define(id, { units, label })` sets a group's units, scaled by difficulty as today.
+   - `ctx.groups.queue(id, { near })` queues a group once.
+   - `ctx.groups.setLiveCap(n)` sets the live enemy cap.
+   - Gates come from the map's `enemies.entrances`, and the gate warnings stay the same.
+7. **Cargo:** the container, hook, tow, cable and delivery pad mechanics, as one engine service.
+   - `ctx.cargo.start({ containers, pad, barge, intercepts, hidden, extractAfter })` starts it.
+   - `ctx.cargo.reveal()` makes hidden cargo visible and hookable.
+   - `ctx.cargo.strain(amount)` adds cable strain.
+   - `ctx.cargo.status()` returns `{ delivered, total, towing }`.
+   - Events: `'cargo:hooked'`, `'cargo:delivered'` `{ delivered, total }`, `'cargo:snapped'`, and `'cargo:extract'` `{ delivered, total }` when the player presses [F] standing still on the pad with enough deliveries.
+   - The service pays nothing; payment comes from item 9.
+8. **Finish and HUD**
+   - `finish({ ..., focus })` points the victory camera at `focus`, `{ x, z }`.
+   - `ctx.hud.banner(text, seconds, params)` gains `params` for `t(text, params)`.
+   - `ctx.hud.telemetry({ lines, marks, action })` fills the contract panel: lines are `[label, value]` pairs with labels in `N_()`, marks are `{ x, z, label, danger }`.
+   - `ctx.audio.play(name)` plays named sounds: `'alarm'`, `'cargo-load'`, `'extract'`, `'object-hit'`.
+9. **Objective facts:** `ctx.objectives.complete(kind, id)`, for example `('cargo', 'cargo-2')`, reports a fact once per attempt. Progression pays for it at once, using the manifest.
+10. **Manifest:** `reward: { credits, medalMultiplier, objectives }`, for example `{ credits: 4000, medalMultiplier: { 2: 1.25, 3: 1.5 }, objectives: { cargo: 1500 } }`. This removes the hardcoded `contract-italian-job` check from `sim/contract.js`.
+
+### B. Engine and progression (not public API)
+
+11. On a runtime attempt the legacy `ContractScenario` and `ContractDirector` do not run for that map. The cargo and group services run instead, driven by the scenario.
+12. **Shared code reuse**
+    - The `projectiles.js` and `terrain-destruction.js` checks for `vaultDoor`, `bankWing` and `kind === 'vault'` become generic zone checks.
+    - The cargo and group services reuse the `sim/contract.js` functions unchanged, so Last Cargo, Flood, Rail and Black Box keep running on the legacy director with identical behavior. Phase 4 moves them onto these services one at a time.
+13. **Progression**
+    - It pays objective facts immediately into the mode save, deduplicated per attempt, and keeps them on defeat, as today.
+    - On victory it pays `reward.credits × medalMultiplier[medal]`.
+    - The settlement summary keeps the contract fields that the results screen, the share card and analytics read: `deliveredCount`, `cargoCreditsSecured`, `completionBonus` and `medal`.
+14. **Map data:** Vault's `objective`, `completionReward` and `contract` block (containers, pad, barge, intercepts, waves) move into the scenario module with the same coordinates. The map keeps terrain, entrances and the player spawn.
+15. **Shared behavior module:** `scenarios/shared/patrol.js` is the first shared behavior module, written only against the public API: a ring patrol that stops on alert and can be resumed.
+
+**Compatibility:**
+- No save keys or fields change. Payout amounts and timing stay the same: deliveries are paid on the spot, completion on victory.
+- Other contracts stay on the legacy path.
+- Analytics event names and `mode` values stay the same.
+
+**Decision:** you chose "Approve all": the cargo and group mechanics stay engine services in Phase 3 (items 6-7). They are about 500 lines shared by four contracts, so moving them into scenario modules now would turn the pilot into a rewrite of all four contracts. The alternative is to move them now, as shared scenario modules built on finer API (spawn at gate, projectile events, per-step player modifiers).
+
+**As implemented**
+- **Host:** `game/engine/scenario-host.js` (`ScenarioHost`) is the runtime host and implements every service; `engine.scenarioHost` is reset on each sector load. Enemy and zone handles keep the engine objects in private fields.
+- **Zones:** the host keeps a cell → zone map; no grid cell is written. `projectiles.js` and `terrain-destruction.js` ask `scenarioHost.isIndestructible(cell)`, `onShellHitCell`, `onMissileBlast` and `onCellDamaged`. Shell hits are reported on concrete cells (the only cell type the door uses); other cell types still take or ignore damage as before.
+- **Groups and cargo** reuse `createContractState` (new options `groups`, `openingGroup`, `cargoHidden`) with `kind: 'runtime'`. `ContractDirector` branches on that kind: enemy spawns emit `enemy:spawned`, [F] goes to `scenarioHost.cargoInteract()`, deliveries emit `cargo:delivered` instead of paying, and the contract scene (pad, barge, containers, cable) is built by the shared `buildContractScene()`.
+- **Limit:** `groups.define()` must come before `cargo.start()`, and groups need cargo started (they run on the contract scheduler and patrol the cargo intercepts). Contracts without containers (Rail, Black Box) need this lifted when they migrate in Phase 4.
+- **Banner params:** string params are translated like the text itself, so a banner can be composed from existing keys (`'{name} · {boss}'` with `N_()` names) without new locale entries.
+- **Victory banner:** the engine appends the medal (🥉 🥈 🥇) to the scenario's `banner`, as the legacy contracts did.
+- **Removed legacy:** the `vault` branch of `ContractScenario`, `cell.vaultDoor` and `cell.bankWing`, the `kind === 'vault'` checks in projectiles, terrain, `sim/contract.js` and the director, and the hardcoded Italian Job medal multiplier in `settleContractMission`.

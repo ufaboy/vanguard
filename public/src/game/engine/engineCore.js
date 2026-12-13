@@ -20,6 +20,7 @@ import { GarageOps } from './garage-ops.js';
 import { PerfMonitor } from './perfMonitor.js';
 import { factLog } from './fact-log.js';
 import { ScenarioRuntime } from '../scenario-runtime/runtime.js';
+import { ScenarioHost } from './scenario-host.js';
 import { BossCombat } from './boss-combat.js';
 import { DefenseTurretsController } from './defense-turrets.js';
 import { TrainController } from './trains-controller.js';
@@ -150,14 +151,9 @@ export class TankGameEngine {
     this.resolveScenario = typeof options.resolveScenario === 'function' ? options.resolveScenario : null;
     /** Application callback when a scenario-runtime attempt fails; it returns the player to the menu. */
     this.onScenarioError = typeof options.onScenarioError === 'function' ? options.onScenarioError : null;
-    this.scenarioRuntime = new ScenarioRuntime({
-      onFinish: (result) => this.finishScenarioAttempt(result),
-      onError: (info) => this.abortScenarioAttempt(info),
-      startEncounters: () => this.enemySpawner.startSectorEncounters(
-        SECTORS[this.currentSectorIndex], this.activeMissionDifficulty, this.effectiveMaxConcurrentEnemies
-      ),
-      showBanner: (text, seconds) => this.setStatusBanner(t(text), seconds),
-    });
+    /** Engine services behind the Scenario API (zones, enemy handles, cargo, HUD, objectives). */
+    this.scenarioHost = new ScenarioHost(this);
+    this.scenarioRuntime = new ScenarioRuntime(this.scenarioHost);
     /** True on a scenario-runtime attempt: legacy automatic victory and train-loss defeat are off. */
     this.scenarioOwnsOutcome = false;
     /** Manifest of the scenario running on the runtime, or null on legacy attempts. */
@@ -2056,8 +2052,16 @@ export class TankGameEngine {
   /** Presents and settles the result of a scenario-runtime attempt. */
   finishScenarioAttempt(result) {
     if (this.status === GameStatus.VICTORY || this.status === GameStatus.GAME_OVER) return;
-    if (result.outcome === 'victory') this.triggerMissionVictory(result.banner, null, { scenarioResult: result });
-    else this.triggerMissionDefeat(result.reason || 'DEFEAT', result);
+    if (result.outcome === 'victory') {
+      const banner = t(result.banner || 'Victory') + (result.medal ? ' ' + ['', '🥉', '🥈', '🥇'][result.medal] : '');
+      const focus = result.focus ? { x: result.focus.x, z: result.focus.z } : this.contractState?.deliveryPad
+        ? { x: this.contractState.deliveryPad.centerX, z: this.contractState.deliveryPad.centerZ } : null;
+      this.triggerMissionVictory(banner, focus, { scenarioResult: result });
+    } else {
+      // The contract results screen shows the reason as the defeat cause.
+      if (this.contractState) this.contractState.failure = result.reason || null;
+      this.triggerMissionDefeat(result.reason || 'DEFEAT', result);
+    }
   }
 
   /** Settles a runtime attempt through central progression; returns the settlement summary. */

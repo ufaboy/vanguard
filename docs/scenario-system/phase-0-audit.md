@@ -330,3 +330,45 @@ You approved the Phase 2 extensions as proposed ([api.md](api.md), "Phase 2 exte
 - The Flood, Campaign sector 1 and Survival still run on their legacy paths.
 
 **Not verified:** a full manual playthrough, the wave banners as a player sees them, medals (Vltava awards none), and the error alert and redirect.
+
+## 16. Phase 3 status (13 December 2026)
+
+You approved the Phase 3 extensions as proposed ([api.md](api.md), "Phase 3 extensions"), with cargo and enemy groups kept as engine services. The Italian Job ("Vault") now runs on the scenario runtime and is the reference scenario for agents.
+
+**Delivered**
+- **Vault scenario:** `scenarios/contracts/italian-job/index.js`, written only against the public API, with every rule from section 7. The manifest gains `entry`, `objective` and `reward: { credits: 4000, medalMultiplier: { 2: 1.25, 3: 1.5 }, objectives: { cargo: 1500 } }`. The map JSON loses `objective`, `completionReward` and the `contract` block (same coordinates, now in the module).
+- **First shared behavior module:** `scenarios/shared/patrol.js`, a ring patrol with stop and resume.
+- **API:** world and player reads, `world.require`, zones, enemy handles with `setGoal` and `setArmed`, enemy groups, cargo, `hud.telemetry`, banner params, `audio.play`, `objectives.complete`, and `focus` in `finish`.
+- **Engine:** `ScenarioHost` implements the services. Zone checks replace the Vault flags in projectiles and terrain. `ContractDirector` drives runtime cargo. The legacy Vault code is removed.
+- **Progression:** `payObjective()` pays facts at once, deduplicated per attempt and kept on defeat. Completion pays `reward.credits × medalMultiplier`. The summary carries the contract fields the results screen, share card, achievements and medals read.
+- **Results screen:** cargo contracts are recognised from the live contract when the map has no `contract` block.
+
+**Correction to section 7:** sharp turns while towing add cable strain (16 % of max HP); they do not damage the hull.
+
+**Verified**
+- `pnpm run build` passes, and no locale is missing a key.
+- Throwaway scripts:
+  - progression and manifest: 7 of 7 (medal 1, 2 and 3 completion; per-crate pay once; defeat keeps cargo and refuses late pay; non-contract summary unchanged);
+  - Phase 2: 17 of 17;
+  - Phase 1: 16 of 16.
+- In the browser, driving `engine.update()` directly because the pane was hidden:
+  - start: boss unarmed and patrolling, G0 holding the boulevards, live cap 4, hidden cargo, telemetry panel and the 7 s objective banner;
+  - door: player shells and door damage don't count, `BOSS_DUAL` and nearby salvos do, distant salvos don't, the ram breaches;
+  - breach: door destroyed, cargo revealed, G1, goals cleared, boss armed;
+  - hook queues G2; each delivery pays 1500 once and queues the next group; caps 6 and 7;
+  - extraction:
+    - medal 2 pays 4000 × 1.25 = 5000, and the career save gets completion and medal;
+    - medal 3 with the bank intact pays 4000 × 1.5 = 6000;
+  - defeats:
+    - "Mammoth lost" before the breach is shown as the defeat reason;
+    - player death keeps delivered crates;
+  - restart is a fresh attempt with fresh zones; pause freezes the clock; abort settles a defeat.
+- Last Cargo, The Flood, Dead Man's Train, Black Box, Vltava, Campaign sector 1 and Survival all step without errors on their own paths.
+- **Performance:** the Vault scenario step costs about 0.004 ms. A full engine update on Vault is 0.8-1.0 ms, against 1.1-1.3 ms on Last Cargo, which had more enemies.
+
+**Gameplay note:** once armed, the Mammoth's own fire often hits the bank, which costs the gold medal. The legacy rule counted any bank damage too, so this is unchanged; whether gold should ignore the boss's own fire is a design question.
+
+**Not verified:**
+- a manual playthrough, and the scene as rendered (the pane was hidden, so no screenshots);
+- the fact log for Vault-specific flags (`bankDamaged` now lives in scenario state, which the fact log does not read);
+- the error alert and redirect.

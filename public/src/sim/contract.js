@@ -140,7 +140,7 @@ export const LAST_CARGO_CONTRACT = Object.freeze({
 
 export const CONTRACTS_CATALOG = Object.freeze([
   LAST_CARGO_CONTRACT,
-  { id: 'contract-italian-job', name: N_('The Italian Job'), code: 'CONTRACT-08', kind: 'vault' },
+  { id: 'contract-italian-job', name: N_('The Italian Job'), code: 'CONTRACT-08' },
   { id: 'contract-dead-mans-train', name: N_('Dead Man’s Train'), code: 'CONTRACT-09', kind: 'rail' },
   { id: 'contract-the-flood', name: N_('The Flood'), code: 'CONTRACT-10', kind: 'flood' },
   { id: 'contract-black-box', name: N_('Black Box'), code: 'CONTRACT-11', kind: 'beacon' },
@@ -251,10 +251,13 @@ export function createContractState({
   gridToWorld,
   rng = Math.random,
   difficulty = DEFAULT_DIFFICULTY,
+  groups: scenarioGroups = null,
+  openingGroup = 'G0',
+  cargoHidden = false,
 }) {
   const normalizedDifficulty = normalizeDifficulty(difficulty);
   const scenario = layout.scenario;
-  const groups = scenario ? Object.fromEntries(scenario.waves.map((wave, i) => [
+  const groups = scenarioGroups ? scenarioGroups : scenario ? Object.fromEntries(scenario.waves.map((wave, i) => [
     'G' + i, {
       id: 'G' + i, label: contractDef.name,
       assignment: 'bridge_intercept',
@@ -318,6 +321,7 @@ export function createContractState({
     strain: [],
     trail: [],
     alarmsRaised: 0,
+    cargoHidden,
     manifest: { harborMasterSpawned: false, recovered: false },
     deliveryPad: {
       ...pad,
@@ -340,8 +344,16 @@ export function createContractState({
       waitingAtCap: false,
     },
   };
-  queueContractGroup(state, 'G0');
+  if (openingGroup) queueContractGroup(state, openingGroup);
   return state;
+}
+
+/**
+ * Builds an enemy group for `createContractState({ groups })` from enemy class keys. Groups are
+ * scaled by difficulty there, like the authored contract waves.
+ */
+export function buildContractGroup(id, unitKeys, label) {
+  return { id, label, assignment: 'bridge_intercept', packets: [unitKeys.map((key) => EnemyClass[key])] };
 }
 
 export function getTowedContainer(state) {
@@ -363,7 +375,7 @@ export function isOnDeliveryPad(state, x, z) {
 
 /** Nearest hookable container within hook range, or null. */
 function findHookableContainer(state, x, z) {
-  if (!state || state.towedId || (state.kind === 'vault' && !state.breached)) return null;
+  if (!state || state.towedId || state.cargoHidden) return null;
   const maxDist = CONTRACT_TUNING.HOOK_RANGE_CELLS * TILE_SIZE;
   let best = null;
   let bestDist = Infinity;
@@ -587,9 +599,7 @@ export function stepContract(state, dt, { playerX, playerZ, isMoving }) {
         state.deliveredCount++;
         state.scheduler.postDeliveryPause = CONTRACT_TUNING.POST_DELIVERY_PAUSE_SEC;
         events.delivered = towed;
-        if (state.kind === 'vault') {
-          queueContractGroup(state, 'G' + (state.deliveredCount + 2), towed);
-        } else if (!state.kind && realRemaining(state) === 0) {
+        if (!state.kind && realRemaining(state) === 0) {
           state.completed = true;
           events.completed = true;
         } else if (!state.kind) {
@@ -779,8 +789,9 @@ export function commitManifestBonus(playerSave, missionRun) {
 }
 
 /**
- * Idempotently settles a contract attempt. Delivery and manifest credits were paid when earned;
- * a victory adds the completion payout (no hard-mode bonus; The Italian Job scales it by medal).
+ * Idempotently settles a legacy contract attempt. Delivery and manifest credits were paid when
+ * earned; a victory adds the completion payout (no hard-mode bonus). Runtime scenarios settle in
+ * sim/progression.js, where the manifest's medal multiplier applies.
  * Defeat keeps what was earned.
  */
 export function settleContractMission({ playerSave, missionRun, outcome = 'victory' }) {
@@ -791,9 +802,7 @@ export function settleContractMission({ playerSave, missionRun, outcome = 'victo
   if (missionRun.rewardsCommitted && missionRun.lastSettlement) return missionRun.lastSettlement;
 
   const cargoCreditsSecured = missionRun.contractCargoCredits || 0;
-  const multiplier = missionRun.contractId === 'contract-italian-job'
-    ? [1, 1, 1.25, 1.5][missionRun.contractMedal || 0] : 1;
-  const completionBonus = outcome === 'victory' ? CONTRACT_PAYOUTS.COMPLETION * multiplier : 0;
+  const completionBonus = outcome === 'victory' ? CONTRACT_PAYOUTS.COMPLETION : 0;
   const hardModeBonus = 0;
   const settlementAddition = completionBonus;
   playerSave.credits = (playerSave.credits || 0) + settlementAddition;
@@ -851,7 +860,7 @@ export function buildContractHudSnapshot(state, playerX, playerZ) {
     manifestRecovered: state.manifest.recovered,
     stunned: state.stunTimer > 0,
     deliveryPad: { ...state.deliveryPad },
-    containers: (state.kind === 'vault' && !state.breached ? [] : state.containers).map((c) => ({
+    containers: (state.cargoHidden ? [] : state.containers).map((c) => ({
       id: c.id,
       code: c.code,
       x: c.x,
