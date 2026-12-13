@@ -9,5 +9,6 @@ export default {
   objective: N_('Follow the beacon or intercept the carrier. Recover the recorder and return to the southern landing zone.'),
   maps: ['contract-black-box'],
   reward: { credits: 4000 },
+  assets: { enemies: ['SCOUT', 'JAMMER', 'STEALTH', 'HOVER', 'ARMOR'] },
   entry: () => import('./index.js'),
 };

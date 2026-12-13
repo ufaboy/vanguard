@@ -1,44 +1,60 @@
 # Vanguard · Scenario API reference
 
-[Plan](plan.en.md) · [Phase 0 audit](phase-0-audit.md)
+[Plan](plan.en.md) · [Phase 0 audit](phase-0-audit.md) · [Ship design](ships-plan.en.md)
 
-**Phase 1 surface, 13 December 2026.** Lifecycle, attempt-local events, simulation time, sequences, scopes and finishing an attempt. World queries, entities, behavior, zones, rules, camera, audio, HUD and result facts come later. Each one is added only after the user approves it (plan, section 4); [phase-0-audit.md](phase-0-audit.md#10-initial-api-inventory-capabilities-not-signatures) section 10 lists the candidates. The typedefs in `public/src/scenario-api/index.js` are the source of truth; this page explains them.
+**Complete as of Phase 7, 13 December 2026.** Campaign, Survival, every contract and every Workshop map run as scenarios on this API. The typedefs in `public/src/scenario-api/index.js` are the source of truth; this page explains them. A capability the API lacks is added only after the user approves it (plan, section 4); the change history at the end of this page records each approval. To write or change a scenario, follow the `scenario-authoring` skill (`.agents/skills/scenario-authoring/`).
 
 ## Layout
 
 | Path | Role | May import |
 |---|---|---|
 | `public/src/scenario-api/index.js` | Public API: `defineScenario`, `validateManifest`, `isCancellation`, typedefs | itself, `i18n/index.js` |
-| `public/src/scenarios/registry.js` | Explicit list of manifests; `scenarioForMap(mapId)` | manifests |
-| `public/src/scenarios/<campaign\|survival>/`, `scenarios/contracts/<id>/` | One scenario each: `manifest.js`, later `index.js` and private files | API, `i18n/index.js`, own directory, `scenarios/shared/` |
-| `public/src/scenarios/shared/` | Shared modules, created when a second scenario needs a mechanic | API, `i18n/index.js`, `scenarios/shared/` |
-| `public/src/game/scenario-runtime/` | Runtime (engine side): attempt lifecycle, events, clock, scopes | API |
+| `public/src/scenarios/registry.js` | Explicit list of manifests; `scenarioForMap(mapId)`, `scenarioForSector(sector)` | manifests |
+| `public/src/scenarios/<campaign\|survival\|workshop>/`, `scenarios/contracts/<id>/` | One scenario each: `manifest.js`, `index.js` and private files | API, `i18n/index.js`, own directory, `scenarios/shared/` |
+| `public/src/scenarios/shared/` | Shared modules (`skirmish.js`, `patrol.js`, `sabotage.js`) | API, `i18n/index.js`, `scenarios/shared/` |
+| `public/src/game/scenario-runtime/` | Runtime: attempt lifecycle, events, clock, scopes, the `ctx` object | API |
+| `public/src/game/engine/scenario-host.js` | Engine services behind `ctx` (zones, enemy handles, cargo, HUD, map rules) | engine |
 
-`pnpm run lint` enforces these rules (`scripts/lint-rules.mjs`, rule 8), plus these:
+`pnpm run lint` enforces the boundaries (`scripts/lint-rules.mjs`, rule 8):
+- Imports follow the table above. Another scenario's private files are never imported; a mechanic two scenarios need moves to `scenarios/shared/`.
 - Scenario code, the API and the runtime use no timers or wall clocks (`setTimeout`, `setInterval`, `requestAnimationFrame`, `Date.now`, `performance.now`).
 - Scenario code never touches the DOM or browser storage.
-- Engine modules under `game/` never import `scenarios/`. The application looks manifests up and passes them in through the `resolveScenario` engine option.
+- Engine modules under `game/` and `sim/` never import `scenarios/`; the application looks manifests up and passes them in (`resolveScenario` engine option).
+- `game/engine/` and the runtime never name a scenario ID such as `'contract-italian-job'`: what a scenario needs goes in its manifest or through the API.
+- Every `manifest.js` under `scenarios/` is listed in `scenarios/registry.js`.
 
 ## Manifest
 
 ```js
-// scenarios/contracts/vltava-rail-escort/manifest.js
+// scenarios/contracts/italian-job/manifest.js
 import { N_ } from '../../../i18n/index.js';
 
 export default {
-  id: 'contract-vltava-rail-escort', // stable; existing route and save IDs are kept
-  category: 'contract',              // 'campaign' | 'survival' | 'contract'
-  profile: 'contract',               // save slot and garage of the attempt
-  title: N_('Vltava Rail Escort'),   // English source text; translate on display with t()
-  maps: ['contract-vltava-rail-escort'],
-  // entry: () => import('./index.js'), // add when the scenario moves to the runtime
+  id: 'contract-italian-job',     // stable; route and save IDs
+  category: 'contract',           // 'campaign' | 'survival' | 'contract' | 'workshop'
+  profile: 'contract',            // save slot and garage of the attempt
+  title: N_('The Italian Job'),   // English source text; translated on display
+  objective: N_('Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.'),
+  maps: ['contract-italian-job'],
+  reward: { credits: 4000, medalMultiplier: { 2: 1.25, 3: 1.5 }, objectives: { cargo: 1500 } },
+  assets: { enemies: ['SCOUT', 'STANDARD', 'ARMOR', 'HOVER', 'JAMMER', 'STRIKER', 'HOWITZER', 'BOSS_MAMMOTH'] },
+  entry: () => import('./index.js'),
 };
 ```
 
+| Field | Meaning |
+|---|---|
+| `id`, `category`, `profile`, `title`, `maps` | Required. `maps` is empty only for the Workshop scenario, which runs every custom map. A map belongs to one scenario. |
+| `entry` | The lazy gameplay module. Every built-in scenario has one. |
+| `objective`, `description` | `N_()` text. The results screen shows the objective; maps in the contract mode also open with it. |
+| `reward` | What progression pays: `credits` on victory, `medalMultiplier` per medal, `objectives` credits per reported fact kind. |
+| `sectors` | Per-map data by map ID, e.g. Campaign's `{ 'campaign-01': { reward: { credits: 240 } } }`; a map's `reward` replaces the manifest's. |
+| `rules` | Engine rules for the attempt: `fieldRearm: 'survival'`, `noVictoryShot`, `airDropRepairKits`. No other keys. |
+| `assets.enemies` | Enemy types the scenario spawns itself; the loader preloads them with the map and lists them on the loading screen. Encounter enemies authored in the map are added automatically. |
+
 - A manifest imports only the API and `i18n/index.js`, plus `import()` of its own entry.
-- The registry validates every manifest when it loads and throws one error that lists all problems: missing or wrong fields, a duplicate ID, or a map claimed by two scenarios.
-- **Without `entry`, the map keeps its legacy engine path.** With `entry`, the engine skips its legacy mode setup for that map, and the runtime runs the scenario instead: exactly one implementation per attempt.
-- Optional fields planned for later phases: `description`, preview, difficulties, availability, assets, starting loadout and credits. Validation accepts `description` now; the others are added when a migrated scenario needs them.
+- The registry validates every manifest when it loads and throws one error that lists every problem: missing or wrong fields, a duplicate ID, a map claimed twice, `sectors` for an unlisted map.
+- With a registry, a map without a scenario fails to load. The showcase runs the engine without a registry and stages its own scene.
 
 ## Gameplay module
 
@@ -51,7 +67,7 @@ export default defineScenario({
     // Build the attempt. Play starts when setup returns or its promise resolves.
   },
   update(ctx, dt) {
-    // Every simulation step. dt is simulation seconds: pause never counts, game speed applies.
+    // Optional: every simulation step. dt is simulation seconds: pause never counts.
   },
   dispose(ctx) {
     // Optional: release anything created outside the context.
@@ -61,30 +77,60 @@ export default defineScenario({
 
 ## Context
 
+**Core** (every scenario)
+
 | Member | Meaning |
 |---|---|
 | `ctx.attempt` | Frozen `{ id, scenarioId, mapId, difficulty }`. A restart is a new attempt with a new `id`. |
 | `ctx.state` | Mutable object owned by this attempt only. Keep attempt state here, never in module globals. |
-| `ctx.events.on(type, fn)` | Subscribes for the life of the current scope; returns `off()`. |
-| `ctx.events.once(type, fn)` | One call, then unsubscribed. |
-| `ctx.events.emit(type, payload)` | Attempt-local custom event. Handlers run synchronously in subscription order; one added during a dispatch starts with the next emit. |
-| `ctx.events.next(type, filter?)` | Promise of the next matching payload. |
-| `ctx.time.now()` | Simulation seconds since play started. |
-| `ctx.time.after(s, fn)` / `every(s, fn)` | Timers on simulation time; return `{ cancel() }`. `every` needs `s > 0` and fires at most once per step. |
-| `ctx.time.wait(s)` | Promise resolved on the step that reaches the time. |
-| `ctx.onUpdate(fn)` | Per-step callback `(ctx, dt)` for the life of the current scope; returns `off()`. |
-| `ctx.run(async (ctx) => …)` | Starts a sequence. An error inside it ends the attempt in the error state; cancellation is silent. |
-| `ctx.scope()` | Child context for a phase. `close()` removes its subscriptions, timers, waits, update callbacks and child scopes. |
-| `ctx.finish({ outcome, banner?, reason? })` | Ends the attempt once (`'victory'` or `'defeat'`); later calls do nothing. `banner` and `reason` are English source text in `N_()`. |
+| `ctx.events.on / once / emit / next` | Attempt-local events; handlers run synchronously in subscription order. Engine events below arrive here too. |
+| `ctx.time.now / after / every / wait` | Simulation time and timers. Timers due on one step fire in due-time order, then creation order; one created while timers fire waits for the next step. |
+| `ctx.onUpdate(fn)` | Per-step callback `(ctx, dt)` for the life of the current scope. |
+| `ctx.run(async (ctx) => …)` | A sequence. An error ends the attempt in the error state; cancellation is silent (`isCancellation(error)`). |
+| `ctx.scope()` | Child context for a phase; `close()` removes everything it registered. |
+| `ctx.random()` | A number in [0, 1) for this attempt. |
+| `ctx.finish({ outcome, banner?, reason?, medal?, focus? })` | Ends the attempt once. A victory reported inside an `enemy:killed` or `enemyBase:destroyed` handler focuses that kill and explodes it in the victory shot. |
 
-**Timing rules**
-- Timers due on the same step fire in due-time order, then in creation order.
-- A timer created while timers are firing waits for the next step.
-- Summed step times are compared with a 1e-6 s tolerance.
+**World and actors**
 
-**Sequences**
-- A promise continuation runs right after the frame, not inside the step. Phase 1 has no world commands. When they arrive, a command issued outside a step will be queued for the next step, so world changes always happen on active simulation steps.
-- `isCancellation(error)` tells a cancelled wait from a failure, for code that catches errors itself.
+| Area | Members | Used by |
+|---|---|---|
+| Map rules and encounters | `map.rules()`, `encounters.start()`, `encounters.status()`, `enemies.spawnBoss()` | `shared/skirmish.js`, Vltava |
+| World | `world.point`, `require` (load-time location check), `surface`, `setSurface`, `nearest`, `clear`, `reinforceBase` | The Flood, Survival |
+| Player | `player.pose()` (live view), `damage`, `moveTo` | most contracts |
+| Zones | `zones.define(id, spec)` → handle with `showDamage`, `destroy`; events `zone:hit`, `zone:damaged` | The Italian Job |
+| Enemies | `enemies.spawn(type, cell, { boss })` → `EnemyHandle` (`setGoal`, `setArmed`, `mark`, `leaveTracks`); `enemies.each` | The Italian Job, Black Box |
+| Enemy groups | `groups.setup`, `define`, `queue`, `setLiveCap`: gate-and-packet scheduler | every cargo contract |
+| Waves | `waves.start(spec)`, `preload`, `status`; events `wave:started`, `wave:cleared` | Survival |
+| Cargo and pad | `pad.set`, `playerOn`; `cargo.start`, `reveal`, `strain`, `status`, `each`, `destroy`, `revealReal`; events `cargo:*` | Last Cargo, The Italian Job, The Flood |
+| Controls and markers | `controls.add(cell, { label, model })` → handle (`setLook`), event `control:use`; `markers.add('pod', point)` | The Flood, Dead Man's Train, Black Box |
+| Rail | `rail.track(spec)`, `rail.train()` → `TrainHandle` | Dead Man's Train |
+| Ships | `ships.*` (section below) | map ships |
+| Air and economy | `air.raid`, `air.drop`; `economy.grant` (run credits); `stats.set` (run records) | Survival |
+
+**Presentation and results**
+
+| Area | Members |
+|---|---|
+| HUD | `hud.banner(text, seconds, params)`, `hud.telemetry(panel)` (contract panel and minimap marks), `hud.hostiles({ total })` (hostile counter total for scenarios that spawn their own enemies), `hud.wavePanel(panel)` (Survival) |
+| Input | `input.enable('call-wave')` → event `input:call-wave` |
+| Audio and effects | `audio.play(name, at)`; `fx.sparks`, `smoke`, `weather`, `wreck` |
+| Facts | `objectives.complete(kind, id)` reports a fact once per attempt and returns what progression paid for it. Medals and the outcome go through `finish`. |
+
+**Engine events**
+
+| Event | Payload | When |
+|---|---|---|
+| `enemy:spawned` | `{ enemy, group }` | An enemy appears (`group`: its group ID or null). |
+| `enemy:killed` | `{ enemy }` | An enemy dies, after its bounty. |
+| `enemyBase:destroyed` | `{ x, z }` | The enemy stronghold falls. |
+| `base:destroyed` | `{}` | The player's base is lost. |
+| `player:destroyed` | `{}` | Before the engine ends the attempt as a defeat. |
+| `player:interact` | `{}` | [F] on a map without cargo, away from controls. |
+| `train:destroyed` | `{ id, faction, defeatOnLoss }` | A locomotive is destroyed. |
+| `train:wrecked` | `{ id, faction, requiredForVictory }` | Every car of a train is gone (once). |
+| `encounters:wave`, `encounters:cleared` | `{ index, label }`, `{}` | A map encounter wave starts; the field becomes clear (re-fires after hostiles return). |
+| `ship:*` | `{ id, kind, … }` | See Ships. |
 
 ## Ships
 
@@ -158,14 +204,33 @@ ships.moveTo('barge-1', { row: 12, col: 18 });
 
 ## Lifecycle and errors
 
-1. **Start.** On map load the engine ends any previous attempt. If the map's manifest has an `entry`, the runtime lazy-loads it, checks the default export with `defineScenario`, creates the attempt and runs `setup`. A newer start or an `end()` during loading or setup discards the older attempt, so its late results never reach the new match.
+1. **Start.** On map load the engine ends any previous attempt and resolves the map's manifest (`resolveScenario(sector)`). The save profile comes from `manifest.profile`. The runtime lazy-loads `entry`, checks the default export with `defineScenario`, creates the attempt and runs `setup`. A newer start or an `end()` during loading or setup discards the older attempt, so its late results never reach the new match.
 2. **Play.** The engine calls `runtime.step(dt)` only while the match is playing, so pause, the garage and ads freeze scenario time.
-3. **Finish.** `ctx.finish(result)` closes the attempt's scope, stops its logic and hands the result to the engine. Victory uses the standard victory flow and banner. Defeat uses `triggerMissionDefeat(reason)`, the defeat flow extracted from the legacy contract code. Until Phase 2, settlement still runs through the legacy `settleMission`. Phase 2 moves it to central progression and fixes D1 and D2 there.
+3. **Finish.** `ctx.finish(result)` closes the attempt's scope and hands the result to the engine: the victory flow (cinematics, banner) or the defeat flow. Central progression (`sim/progression.js`, `settleScenarioAttempt`) settles the attempt once: reward, medal, reported facts, records, completion. Player death and exit to the menu settle as a defeat. Workshop attempts have no mission run and settle nothing.
 4. **Errors.** An exception in loading, setup, an update, an event handler, a timer or a sequence ends the attempt in the error state:
    - the runtime logs the scenario ID, phase and stack, and disposes the attempt;
    - the engine stops play without settling, so a failed attempt never writes progress;
    - the application shows "Mission aborted: scenario error." and returns to that mode's menu.
 5. **Dispose.** Exit, restart, map change and engine disposal call `runtime.end()`. It closes the scope (subscriptions, timers, waits, phases) and calls the module's `dispose`.
+
+## Reference scenarios
+
+Read the closest existing scenario before writing a new one. Each file opens with its rules.
+
+| Scenario | Shows |
+|---|---|
+| `contracts/italian-job/` (the pilot) | Zones on map cells, enemy handles and goals, a boss with its own rules, groups, hidden cargo, objective facts, medals. The agent reference. |
+| `contracts/vltava-rail-escort/` | The smallest scenario: map encounters, a train event, victory and defeat. |
+| `contracts/last-cargo/` | Decoy cargo, a marked enemy with a drop, repeatable alarm groups. |
+| `contracts/the-flood/` | Timed stages, live surface changes, controls, a late boss. |
+| `contracts/black-box/` | Markers, jammers and a carrier race. |
+| `contracts/dead-mans-train/` | Rail track, junction switches, train handle. |
+| `survival/` | Waves, intermissions, call-wave input, air raids and drops, run credits, records. |
+| `shared/skirmish.js` (Campaign, Workshop) | Map rules and encounters turned into the outcome; a shared module two scenarios use. |
+
+## Change history
+
+Each section below is the approval record of one phase: the use case, what was approved and what changed while implementing it. The reference above is the current state; where they differ, the reference and the typedefs win.
 
 ## Phase 1 status
 
@@ -460,3 +525,18 @@ Items 1-16 are in place as proposed. Typedefs for every new member are in `scena
 - **Workshop:** profile `'workshop'` sets `engine.workshopRun`. The run starts with a stock tank and 0 credits and has no mission run (so no settlement), no medals, no garage and no credit banners. `main.js` turns persistence off for Workshop battles (`persistence: !state.customBattle`), and `startMission` refuses a Workshop scenario while persistence is on. The engine has no `customBattle` option any more.
 - **Profiles:** the loader takes the save profile from `manifest.profile`. Survival and contract runs still start from their own stock tank. The showcase keeps its current profile.
 - **Retired:** legacy `settleMission` (and its hard-mode bonus constant) from `sim/garage.js`; `scenarioOwnsOutcome`; `checkMapVictory`/`checkMapDefeat` in the engine (the projectile victory-shot prediction still reads the map rules); `countRequiredActiveTrains`; the legacy encounter, `fixedSpawns` and `enemyPool` start in the loader, and the legacy boss/victory spawner block; `completionReward` in `levels.js` and the Workshop override in `app/custom-battle.js`.
+
+## Phase 7 extensions (approved 13 December 2026, implemented)
+
+**Use case:** cleanup. The contract HUD's "HOSTILES live/total" read its total from each contract map's `enemyPool`, a list no scenario used any more (they spawn their own groups). Removing that map data needed a way for a scenario to state its total.
+
+### A. Scenario API (public)
+
+1. **`ctx.hud.hostiles({ total })`**: the total of the HUD hostile counter, a non-negative integer. Maps with encounters, and Survival waves, count by themselves. The five cargo contracts report everything they spawn: their group rosters plus the Mammoth (The Italian Job, 13), the carrier (Black Box, 9) and Hydra (The Flood, 12); Dead Man's Train has 16 and Last Cargo 20 (four groups plus two alarm teams). The old map totals left the boss and carrier out, so The Italian Job opened at "13/12".
+
+### B. Engine and cleanup (not public API)
+
+2. **Preload from the manifest:** contract manifests declare `assets.enemies` (approved in Phase 5); the loader's contract-ID branches (Mammoth, Hydra, carrier) are gone. The loading screen's recon list reads the same field.
+3. **Map data removed:** `enemyPool` from the five contract maps. `levels.js` keeps `enemyPool` only as the list of encounter enemies and no longer reads `fixedSpawns`; the queue-less spawn fallback is gone.
+4. **Retired:** the temporary fact log (`game/engine/fact-log.js`, `?factlog=1`). `mode-directors.js` / `ContractDirector` is now `cargo-services.js` / `CargoServices` (`engine.cargoServices`), the services behind `ctx.cargo` and `ctx.groups`. The ship preload no longer checks for contract maps; maps declare their ships.
+5. **Enforcement:** lint rule 8 also forbids scenario IDs in `game/engine/` and the runtime, imports of `scenarios/` from `sim/`, and manifests missing from the registry.

@@ -9,5 +9,6 @@ export default {
   objective: N_('Protect the train until the brakes are repaired. Keep SW-3 off the station spur.'),
   maps: ['contract-dead-mans-train'],
   reward: { credits: 4000 },
+  assets: { enemies: ['SCOUT', 'ENGINEER', 'STANDARD', 'HOWITZER', 'HOVER', 'SAPPER', 'STRIKER', 'ARMOR'] },
   entry: () => import('./index.js'),
 };

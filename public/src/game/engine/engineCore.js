@@ -13,13 +13,12 @@ import {
   normalizeDifficulty,
 } from '../difficulty.js';
 import * as THREE from 'three';
-import { ContractDirector } from './mode-directors.js';
+import { CargoServices } from './cargo-services.js';
 import { WaveDirector } from './wave-director.js';
 import { AiDebugOverlay } from './ai-debug-overlay.js';
 import { getHqBonuses, normalizeHqTree } from '../../sim/hq-tree.js';
 import { GarageOps } from './garage-ops.js';
 import { PerfMonitor } from './perfMonitor.js';
-import { factLog } from './fact-log.js';
 import { ScenarioRuntime } from '../scenario-runtime/runtime.js';
 import { ScenarioHost } from './scenario-host.js';
 import { BossCombat } from './boss-combat.js';
@@ -63,7 +62,6 @@ import {
   GRID_SIZE,
   SECTORS,
   TILE_SIZE,
-  isContractMap,
 } from '../levels.js';
 import { ModelFactory } from '../render/models.js';
 import { TileBatcher } from '../render/tile-batcher.js';
@@ -340,7 +338,6 @@ export class TankGameEngine {
     this.enemiesRemainingToSpawn = 0;
     this._inUpdateStep = false;
     this._hudDirty = false;
-    this.spawnPoolCursor = 0;
     this.spawnTimer = 0;
     this.bossSpawned = false;
     this.bossApproach = null;
@@ -511,7 +508,7 @@ export class TankGameEngine {
     return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector)), {
       landmarks: sectorLandmarkKinds(sector),
       structures: sector.structures?.length > 0,
-      ships: sector.ships?.length > 0 || isContractMap(sector),
+      ships: sector.ships?.length > 0,
     });
   }
 
@@ -1067,7 +1064,7 @@ export class TankGameEngine {
   }
 
   get waveDirector() { return (this._waveDirector ||= new WaveDirector(this)); }
-  get contractDirector() { return (this._contractDirector ||= new ContractDirector(this)); }
+  get cargoServices() { return (this._cargoServices ||= new CargoServices(this)); }
   get aiDebugOverlay() { return (this._aiDebugOverlay ||= new AiDebugOverlay(this)); }
   get garageOps() { return (this._garageOps ||= new GarageOps(this)); }
   get bossCombat() { return (this._bossCombat ||= new BossCombat(this)); }
@@ -1634,8 +1631,6 @@ export class TankGameEngine {
   }
 
   update(dt) {
-    // TEMPORARY scenario-migration baseline log; a no-op unless `?factlog=1`.
-    if (factLog.enabled) factLog.step(this, dt);
     const elapsed = this.clock.getElapsed();
     if (this.garageOps.stepOpenFrame(dt, elapsed)) {
       return;
@@ -1692,7 +1687,7 @@ export class TankGameEngine {
         t = perf ? performance.now() : 0;
         this.updateSpawnerLogic(dt);
         if (this.contractState) {
-          this.contractDirector.update(dt, elapsed);
+          this.cargoServices.update(dt, elapsed);
         }
         this.scenarioHost.update(dt);
         this.scenarioRuntime.step(dt);
@@ -1821,9 +1816,9 @@ export class TankGameEngine {
   tryPlayerFire() { this.playerController.tryPlayerFire(); }
   queueTapShot() { this.playerController.queueTapShot(); }
 
-  contractInteract() { return this.contractState ? this.contractDirector.interactObjective() : false; }
+  contractInteract() { return this.contractState ? this.cargoServices.interactObjective() : false; }
 
-  contractScan() { return this.contractState ? this.contractDirector.scan() : false; }
+  contractScan() { return this.contractState ? this.cargoServices.scan() : false; }
 
   updateSpawnerLogic(dt) {
     this.enemySpawner.updateSpawnerLogic(dt);

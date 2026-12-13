@@ -227,7 +227,7 @@ export function buildHudSnapshot(engine) {
           : 0),
     totalEnemiesInSector: engine.waveState
       ? engine.waveState.totalHostiles || 1
-      : (engine.initialEnemyCount || sector.enemyCount) +
+      : engine.scenarioHost.hostilesTotal ?? (engine.initialEnemyCount || sector.enemyCount) +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
             ? sector.bossSequence.reduce((s, st) => s + st.length, 0)

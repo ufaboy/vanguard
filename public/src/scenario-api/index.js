@@ -12,7 +12,8 @@
  * markers and attempt randomness (Phase 4); waves and the wave panel, the call-wave input, air
  * raids and drops, run credits, base reinforcement, run statistics and manifest rules and assets
  * (Phase 5); map rules, encounter status, the sector boss, base, enemy-base and train-wreck
- * events, the victory focus on a kill, per-map manifest data and the Workshop profile (Phase 6).
+ * events, the victory focus on a kill, per-map manifest data and the Workshop profile (Phase 6);
+ * the HUD hostile total (Phase 7).
  * Every further capability needs the user's approval first (plan, section 4).
  */
 
@@ -239,6 +240,9 @@
  *   Standard status banner. `text` and string `params` are English source text (`N_()`),
  *   translated on display.
  * @property {(panel: Telemetry) => void} hud.telemetry
+ * @property {(counter: { total: number }) => void} hud.hostiles  Total of the HUD hostile counter
+ *   ("HOSTILES live/total") for scenarios that spawn their own enemies; maps with encounters count
+ *   them by themselves. `total` is a non-negative integer.
  * @property {(panel: object) => void} hud.wavePanel  The Survival wave panel (`hud.survival`):
  *   wave, attackEdge, wavesCleared, phase, title, isBossWave, bossName, waveTimer, waveDuration,
  *   nextWaveCountdown, intermissionTimer, intermissionDuration, waveClearBonus, elapsedSec,

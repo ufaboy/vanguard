@@ -454,3 +454,34 @@ You approved the Phase 6 extensions ([api.md](api.md), "Phase 6 extensions"), de
   - **The showcase** loads and stages its scene.
 
 **Not verified:** a manual playthrough and the rendered results screens; difficulty levels other than Normal; Campaign sectors other than those listed; the Workshop and editor "Play" buttons clicked from their own pages (the battle was opened by URL).
+
+## 20. Phase 7 status (13 December 2026)
+
+You approved `ctx.hud.hostiles({ total })` and one combined skill. The migration plan is complete: no legacy mode path, adapter or temporary log remains, and lint enforces the boundaries.
+
+**Delivered**
+- **API:** `ctx.hud.hostiles({ total })`. The five cargo contracts report everything they spawn. This fixes The Italian Job's opening "13/12": the old total left the Mammoth out.
+- **Removed:**
+  - the fact log (`fact-log.js`, `?factlog=1`), so the baseline method of section 13 is retired;
+  - the loader's contract-ID preload branches (now each manifest's `assets.enemies`);
+  - the map `enemyPool` of the five contracts;
+  - `fixedSpawns` and the raw-map `enemyPool` in `levels.js`;
+  - the pool fallback in `spawnEnemy`;
+  - the contract check in the ship preload.
+- **Renamed:** `mode-directors.js` / `ContractDirector` → `cargo-services.js` / `CargoServices`.
+- **Enforcement:** lint rule 8 also rejects scenario IDs in `game/engine/` and the runtime, `scenarios/` imports from `sim/`, and manifests missing from the registry. Both new checks were seen to fire on a planted violation.
+- **Documentation:**
+  - `api.md` now opens with the complete reference: layout, lint rules, manifest fields, every `ctx` area, engine events, lifecycle and a table of reference scenarios, with Italian Job as the pilot. The phase sections follow as the change history.
+  - New skill `scenario-authoring` (`.agents/skills/`, with the `.claude/skills/` pointer).
+  - AGENTS.md rule 11 (Scenario System).
+  - `create-map` and `map-integration.md` no longer put objectives, rewards or enemy pools in maps.
+- **Loading screen:** the recon list reads the manifest's `assets.enemies`, so contracts and Survival list their real enemy types.
+
+**Verified**
+- `pnpm run build` passes.
+- In the browser: all six contracts, Survival and Campaign 01 start on the runtime without errors.
+  - Contract HUD totals: Italian Job 13/13, Black Box 9/9, The Flood 11/12 before Hydra arrives, Dead Man's Train 16, Last Cargo 20; a kill lowers the count.
+  - Contracts preload their declared enemies, and the Italian Job loading screen lists its seven enemy types.
+  - The showcase runs.
+
+**Not verified:** a manual playthrough; the rendered HUD of every contract to the end.

@@ -1,11 +1,13 @@
 import { GRID_SIZE, SECTORS, isContractMap } from '../game/levels.js';
 import {
+  EnemyClass,
   SECTOR_BOSS_CONFIGS,
   TANK_CONFIGS,
   TileType,
   resolveMapRules,
 } from '../game/types.js';
 import { N_, t } from '../i18n/index.js';
+import { scenarioForSector } from '../scenarios/registry.js';
 import { escapeHtml, setHtml } from './dom-helpers.js';
 
 const LOADER_STAGES = Object.freeze([
@@ -135,7 +137,7 @@ function getSectorIntel(sector) {
 
   const classes = new Set([
     ...(sector.enemyPool || []),
-    ...(sector.fixedSpawns || []).map((sp) => sp.enemyClass),
+    ...(scenarioForSector(sector)?.assets?.enemies || []).map((type) => EnemyClass[type]).filter(Boolean),
   ]);
   const enemies = [...classes]
     .map((cls) => {

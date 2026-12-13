@@ -1371,7 +1371,7 @@ export class ProjectilesController {
           continue;
         }
       } else {
-        if (engine.contractState && engine.contractDirector.tryProjectileHitContainer(p)) {
+        if (engine.contractState && engine.cargoServices.tryProjectileHitContainer(p)) {
           engine.removeProjectile(i);
           continue;
         }

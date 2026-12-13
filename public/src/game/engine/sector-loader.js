@@ -50,12 +50,8 @@ export function getSectorEnemyClasses(sector, scenario = null) {
   if (!sector) return [];
   const classes = new Set([
     ...(sector.enemyPool || []),
-    ...(sector.fixedSpawns || []).map((sp) => sp.enemyClass),
     ...(scenario?.assets?.enemies || []).map((type) => EnemyClass[type]).filter(Boolean),
   ]);
-  if (sector.contractId === 'contract-italian-job') classes.add(EnemyClass.BOSS_MAMMOTH);
-  if (sector.contractId === 'contract-the-flood') classes.add(EnemyClass.BOSS_HYDRA);
-  if (sector.contractId === 'contract-black-box') classes.add(EnemyClass.ARMOR);
   if (sector.rules?.spawnSectorBossOnClear) {
     const bosses = [
       ...(sector.bossClass ? [sector.bossClass] : []),
@@ -1072,7 +1068,6 @@ export class SectorLoaderController {
       : [];
     engine.airDropElapsed = 0;
     engine.enemyBaseClearAirDropTriggered = false;
-    engine.spawnPoolCursor = 0;
     engine.spawnerRoundRobinIdx = 0;
     engine.sectorEntrances = Array.isArray(sector.entrances) ? sector.entrances : [];
     engine.bossSpawned = false;

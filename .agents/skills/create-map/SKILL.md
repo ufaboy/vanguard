@@ -14,7 +14,7 @@ Follow the repository's AGENTS.md. Treat current code as the runtime contract; d
 - **Theme** (required): a real place or a generic setting.
 - **Game mode** (required): `extermination`, `stronghold_assault` or `base_defense`. If the user did not give one, **ask** in the brief step — never guess.
 - **Output path** (optional): default `public/maps/drafts/<slug>.json` (kebab-case slug of the map name).
-- **Rewrite of an existing map** (only when the user asks): the output path is that map's file. Keep its `mapId`, `id`, `name`, `subtitle`, `objective`, `gameMode` and reward unless the user asks otherwise. Keep the encounter `label` texts when they still fit (they are translated in `public/src/i18n/locales/*/maps.js`; changed text needs new entries). Match the roster and deployment to the mission's `enemyRoster` / `deploymentPlan` in `public/src/game/campaign.js` (`check-map.mjs` checks this). If the mission's `briefing` / `layout` text in `campaign.js` describes the old layout, say so and offer to update it in English and every locale.
+- **Rewrite of an existing map** (only when the user asks): the output path is that map's file. Keep its `mapId`, `id`, `name`, `subtitle` and `gameMode` unless the user asks otherwise. Objectives and rewards are not map data: Campaign objectives live in `public/src/game/campaign.js` and payouts in `public/src/scenarios/campaign/manifest.js`. Keep the encounter `label` texts when they still fit (they are translated in `public/src/i18n/locales/*/maps.js`; changed text needs new entries). Match the roster and deployment to the mission's `enemyRoster` / `deploymentPlan` in `public/src/game/campaign.js` (`check-map.mjs` checks this). If the mission's `briefing` / `layout` text in `campaign.js` describes the old layout, say so and offer to update it in English and every locale.
 
 ## Map file formats
 
@@ -63,7 +63,7 @@ Write the draft's `surfaceLayout` and `objectLayout` (40 strings of 40 character
 6. Context objects (barrels, oil, crates, water tower) and the **war layer** (defence lines, hedgehogs, rubble, damaged blocks; do not place `crater` tiles in map files—craters are created dynamically by combat explosions). Hedgehogs (`X`) stop tanks but **not shells**, and forest stops neither: only walls, buildings, barrels, crates, containers and landmarks break a sightline. Keep all of them off the carriageway, including at intersections and road ends.
 7. Player base, player spawn, enemy entrances, enemy base (stronghold mode), BOX caches.
 8. Labels and markings as draft `decals` (stored in `terrain.decal`), `decoration` (`paths`, `landmarks`, `exclusions`) with a unique `seed`, and `landmarks3d` only when an existing kind fits.
-9. `enemies`, `design`, `environment`, `rules`, `completionReward`.
+9. `enemies`, `design`, `environment`, `rules`. No `objective` or `completionReward`: the Campaign scenario holds the payout (`scenarios/campaign/manifest.js`).
 
 Fill in `design` with `enemySide: "north"`, `tacticalIdentity`, `breaches`, and a `reference` object: `{ "place": "...", "kind": "real" | "generic", "kept": [...], "simplified": [...] }`.
 

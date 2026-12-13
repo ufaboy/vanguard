@@ -192,32 +192,9 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     ),
   }));
 
-  const rawPool = encounters.length
-    ? encounters.flatMap((encounter) => encounter.enemies)
-    : Array.isArray(rawMap.enemyPool)
-    ? rawMap.enemyPool
-    : Array.isArray(enemiesCfg.enemyPool)
-    ? enemiesCfg.enemyPool
-    : ['SCOUT'];
-
-  const enemyPool = rawPool.map(
-    (cls) =>
-      EnemyClass[cls] ||
-      EnemyClass[String(cls).toUpperCase()] ||
-      String(cls).toLowerCase()
-  );
-
-  const fixedSpawns = Array.isArray(enemiesCfg.fixedSpawns)
-    ? enemiesCfg.fixedSpawns.map((sp) => ({
-        enemyClass:
-          EnemyClass[sp.enemyClass] ||
-          EnemyClass[String(sp.enemyClass).toUpperCase()] ||
-          sp.enemyClass ||
-          EnemyClass.SCOUT,
-        row: Number(sp.row ?? 4),
-        col: Number(sp.col ?? 17),
-      }))
-    : [];
+  // Enemy classes the map's encounters bring (model preload and the loading-screen recon list).
+  // Scenarios that spawn their own enemies declare them in their manifest's `assets.enemies`.
+  const enemyPool = encounters.flatMap((encounter) => encounter.enemies);
 
   const rules = resolveMapRules(rawMap);
   const {
@@ -348,7 +325,6 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     ),
     maxAttackers: Number(enemiesCfg.maxAttackers ?? rawMap.maxAttackers ?? 3),
     enemyPool,
-    fixedSpawns,
     theme: decoration?.theme || envCfg.theme || 'default',
     urbanRoads: envCfg.roads || [],
     districts: envCfg.districts || [],

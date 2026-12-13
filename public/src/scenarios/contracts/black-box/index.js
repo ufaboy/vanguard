@@ -55,6 +55,7 @@ export default defineScenario({
 
     ctx.groups.setup({ intercepts: INTERCEPTS });
     WAVES.forEach((units, i) => ctx.groups.define('G' + i, { units, label: NAME }));
+    ctx.hud.hostiles({ total: WAVES.flat().length + 1 }); // the waves and the carrier
     ctx.pad.set(PAD);
     ctx.groups.queue('G0');
 

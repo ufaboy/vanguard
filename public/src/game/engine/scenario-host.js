@@ -249,6 +249,8 @@ export class ScenarioHost {
     this.killFocus = null;
     /** Survival HUD panel set through `ctx.hud.wavePanel()`, or null. */
     this.wavePanel = null;
+    /** HUD hostile total set through `ctx.hud.hostiles()`, or null (count the map's encounters). */
+    this.hostilesTotal = null;
     /** Run statistics for progression (`ctx.stats.set()`), or null. */
     this.stats = null;
     /** [N] call-wave input enabled by the scenario. */
@@ -296,7 +298,7 @@ export class ScenarioHost {
       get z() { return engine.playerZ; },
       get hullAngle() { return engine.playerHullAngle; },
       get forwardSpeed() { return engine.playerForwardSpeed || 0; },
-      get moving() { return engine.contractDirector.isPlayerMoving(); },
+      get moving() { return engine.cargoServices.isPlayerMoving(); },
       get hp() { return engine.playerHp; },
       get maxHp() { return engine.playerMaxHp; },
       get canCrossWater() { return Boolean(engine.playerStats?.canCrossWater); },
@@ -661,7 +663,7 @@ export class ScenarioHost {
     });
     state.cargoHidden = Boolean(hidden);
     state.extractAfter = Number.isInteger(extractAfter) ? extractAfter : decoys ? Infinity : containers.length;
-    engine.contractDirector.buildCargoScene(barge);
+    engine.cargoServices.buildCargoScene(barge);
     if (engine.activeMissionRun) engine.activeMissionRun.cargoTotal = state.requiredDeliveries;
   }
 
@@ -677,7 +679,7 @@ export class ScenarioHost {
 
   strainCargo(amount) {
     this.requireCargo('cargo.strain()');
-    this.engine.contractDirector.onPlayerDamaged(amount);
+    this.engine.cargoServices.onPlayerDamaged(amount);
   }
 
   cargoStatus() {
@@ -735,7 +737,7 @@ export class ScenarioHost {
   interact() {
     const engine = this.engine;
     const state = engine.contractState;
-    const director = engine.contractDirector;
+    const director = engine.cargoServices;
     const busy = state.towedId || state.hookingId;
     if (!busy && this.canExtract(state) && isOnDeliveryPad(state, engine.playerX, engine.playerZ)) {
       if (!director.isPlayerMoving()) {
@@ -765,7 +767,7 @@ export class ScenarioHost {
     if (engine.status !== GameStatus.PLAYING) return;
     const { lines, marks, action, bearing, cargoRows } = this.telemetry;
     const extract = this.canExtract(state);
-    const ready = extract && isOnDeliveryPad(state, engine.playerX, engine.playerZ) && !engine.contractDirector.isPlayerMoving();
+    const ready = extract && isOnDeliveryPad(state, engine.playerX, engine.playerZ) && !engine.cargoServices.isPlayerMoving();
     state.telemetry = {
       kind: 'runtime',
       lines: extract ? [...lines, [N_('Extract'), '✓']] : lines,
@@ -993,7 +995,7 @@ export class ScenarioHost {
       modeSave: engine.playerSave, missionRun: engine.activeMissionRun,
       reward: engine.activeScenario?.reward, kind: String(kind), id: String(id),
     });
-    if (amount > 0) engine.contractDirector.creditPayout(amount);
+    if (amount > 0) engine.cargoServices.creditPayout(amount);
     return amount;
   }
 

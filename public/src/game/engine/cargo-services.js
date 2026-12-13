@@ -1,6 +1,7 @@
 /**
- * Contract services (recon, towing, delivery, enemy groups) that contract scenarios drive through
- * scenario-host.js.
+ * Cargo and enemy-group services (recon, towing, delivery, packets) behind the Scenario API: scenarios
+ * reach them through `ctx.cargo` and `ctx.groups` (scenario-host.js). Active while
+ * `engine.contractState` exists.
  */
 
 import { ENEMY_VISIBILITY } from '../constants.js';
@@ -24,7 +25,7 @@ import {
 } from '../../sim/contract.js';
 import { t } from '../../i18n/index.js';
 
-export class ContractDirector {
+export class CargoServices {
   constructor(engine) {
     this.engine = engine;
   }

@@ -9,5 +9,6 @@ export default {
   objective: N_('Tow at least three assets to the dike. Use pumps and sluices to drain flooded streets.'),
   maps: ['contract-the-flood'],
   reward: { credits: 4000, objectives: { cargo: 1500 } },
+  assets: { enemies: ['STANDARD', 'SCOUT', 'SAPPER', 'HOVER', 'BOSS_HYDRA'] },
   entry: () => import('./index.js'),
 };

@@ -42,7 +42,6 @@
       {"id":"east","row":0,"col":35,"label":"EAST GATE"}
     ]
   },
-  "enemyPool": ["STANDARD","SCOUT","SAPPER","SAPPER","STANDARD","HOVER","HOVER","HOVER","SAPPER","HOVER","HOVER"],
   "decoration": {
     "version": 1,
     "seed": 82543,

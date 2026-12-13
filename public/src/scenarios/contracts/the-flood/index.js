@@ -88,6 +88,7 @@ export default defineScenario({
 
     ctx.groups.setup({ intercepts: INTERCEPTS });
     WAVES.forEach((units, i) => ctx.groups.define('G' + i, { units, label: NAME }));
+    ctx.hud.hostiles({ total: WAVES.flat().length + 1 }); // the waves and Hydra
     ctx.pad.set(PAD);
     ctx.cargo.start({ containers: CONTAINERS, extractAfter: EXTRACT_AFTER });
     ctx.groups.queue('G0');

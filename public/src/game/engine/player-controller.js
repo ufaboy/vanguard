@@ -637,7 +637,7 @@ export class PlayerController {
     // Rough ground (STONE) caps the top speed in cells per second instead of scaling it.
     const terrainSpeedCap = (tileMove?.maxSpeedCells ?? Infinity) * TILE_SIZE;
     // Contract towing slows the tank; a booby-trap blast stuns it briefly.
-    const contractMods = engine.contractState ? engine.contractDirector.movementModifiers() : null;
+    const contractMods = engine.contractState ? engine.cargoServices.movementModifiers() : null;
     engine.playerWreckSlowTimer = Math.max(0, (engine.playerWreckSlowTimer || 0) - dt);
     const wreckSlowMult = engine.playerWreckSlowTimer > 0 ? WRECK_SLOW_MULTIPLIER : 1.0;
     engine.playerHedgehogSlowTimer = Math.max(0, (engine.playerHedgehogSlowTimer || 0) - dt);
@@ -1309,7 +1309,7 @@ export class PlayerController {
       engine.playerHp = Math.max(engine.playerHp, engine.playerMaxHp * engine.playerHpFloorRatio);
     }
     engine.medalTracker?.recordPlayerDamage({ amount: dmg, sourceWeapon });
-    if (engine.contractState) engine.contractDirector.onPlayerDamaged(dmg);
+    if (engine.contractState) engine.cargoServices.onPlayerDamaged(dmg);
     if (componentHit) engine.tryDamageComponent(dmg, componentHit);
     if (sourceWeapon !== 'fire') {
       engine.screenShake = Math.max(engine.screenShake, 0.4);

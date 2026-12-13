@@ -638,7 +638,7 @@ export class ExplosionsController {
       }
     }
     if (!fromPlayer) {
-      if (engine.contractState) engine.contractDirector.onEnemyBlast(x, z, radius);
+      if (engine.contractState) engine.cargoServices.onEnemyBlast(x, z, radius);
       const dist = Math.hypot(engine.playerX - x, engine.playerZ - z);
       if (dist <= radius + 0.65) {
         const edgeRatio =

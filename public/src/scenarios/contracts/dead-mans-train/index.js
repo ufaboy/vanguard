@@ -82,6 +82,7 @@ export default defineScenario({
 
     ctx.groups.setup({ intercepts: INTERCEPTS });
     WAVES.forEach((units, i) => ctx.groups.define('G' + i, { units, label: NAME }));
+    ctx.hud.hostiles({ total: WAVES.flat().length });
     ctx.groups.queue('G0');
 
     const switches = SWITCHES.map((cell, i) => ({

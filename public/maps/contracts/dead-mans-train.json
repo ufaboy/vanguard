@@ -47,24 +47,6 @@
       {"id":"east","row":0,"col":36,"label":"EAST GATE"}
     ]
   },
-  "enemyPool": [
-    "SCOUT",
-    "ENGINEER",
-    "STANDARD",
-    "HOWITZER",
-    "SCOUT",
-    "HOWITZER",
-    "HOVER",
-    "SAPPER",
-    "SCOUT",
-    "ENGINEER",
-    "HOWITZER",
-    "STRIKER",
-    "SCOUT",
-    "ARMOR",
-    "ENGINEER",
-    "SCOUT"
-  ],
   "decoration": {
     "version": 1,
     "seed": 64922,

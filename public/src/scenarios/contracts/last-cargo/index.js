@@ -57,6 +57,9 @@ export default defineScenario({
 
     ctx.groups.setup({ intercepts: INTERCEPTS });
     for (const [id, group] of Object.entries(GROUPS)) ctx.groups.define(id, group);
+    // The four groups plus two alarm teams (the alarm repeats on each tripped decoy).
+    const groupUnits = ['G0', 'G1', 'G2', 'G3'].reduce((sum, id) => sum + GROUPS[id].units.length, 0);
+    ctx.hud.hostiles({ total: groupUnits + 2 * GROUPS.ALARM.units.length });
     ctx.pad.set(PAD);
     ctx.cargo.start({ containers: CONTAINERS, decoys: { real: REAL_CONTAINERS } });
     ctx.groups.queue('G0');

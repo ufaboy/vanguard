@@ -9,5 +9,6 @@ export default {
   objective: N_('Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.'),
   maps: ['contract-italian-job'],
   reward: { credits: 4000, medalMultiplier: { 2: 1.25, 3: 1.5 }, objectives: { cargo: 1500 } },
+  assets: { enemies: ['SCOUT', 'STANDARD', 'ARMOR', 'HOVER', 'JAMMER', 'STRIKER', 'HOWITZER', 'BOSS_MAMMOTH'] },
   entry: () => import('./index.js'),
 };

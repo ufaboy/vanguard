@@ -238,23 +238,15 @@ export class EnemySpawnerController {
     const targetPos = engine.getSpawnPosition();
     if (!targetPos) return false;
     const cell = engine.worldToGrid(targetPos.x, targetPos.z);
-    const pool = sector.enemyPool || [];
-    const hasQueue = engine.enemySpawnQueue && engine.enemySpawnQueue.length > 0;
-    const enemyClass = hasQueue
-      ? engine.enemySpawnQueue[0]
-      : pool[engine.spawnPoolCursor % Math.max(1, pool.length)];
+    // The wave service fills the queue; nothing else spawns through here.
+    const enemyClass = engine.enemySpawnQueue?.[0];
+    if (!enemyClass) return false;
     const spawn = engine.resolveBorderSpawn(cell, { enemyClass });
     if (!spawn) return false;
 
-    if (hasQueue) {
-      engine.enemySpawnQueue.shift();
-    }
-    engine.spawnPoolCursor++;
-
+    engine.enemySpawnQueue.shift();
     engine.createEnemyAt(enemyClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
-    engine.enemiesRemainingToSpawn = engine.enemySpawnQueue
-      ? engine.enemySpawnQueue.length
-      : Math.max(0, engine.enemiesRemainingToSpawn - 1);
+    engine.enemiesRemainingToSpawn = engine.enemySpawnQueue.length;
     return true;
   }
 

@@ -48,7 +48,6 @@
       {"id":"east","row":0,"col":31,"label":"EAST GATE"}
     ]
   },
-  "enemyPool": ["SCOUT","STANDARD","ARMOR","SCOUT","STANDARD","HOVER","JAMMER","STRIKER","HOWITZER","ARMOR","HOVER","STRIKER"],
   "decoration": {
     "version": 1,
     "seed": 42717,

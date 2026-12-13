@@ -71,6 +71,7 @@ export default defineScenario({
 
     ctx.groups.setup({ intercepts: INTERCEPTS });
     GROUPS.forEach((units, i) => ctx.groups.define('G' + i, { units, label: NAME }));
+    ctx.hud.hostiles({ total: GROUPS.flat().length + 1 }); // the groups and the Mammoth
     ctx.pad.set(PAD);
     ctx.cargo.start({ containers: CONTAINERS, hidden: true, extractAfter: 1 });
     ctx.groups.queue('G0');

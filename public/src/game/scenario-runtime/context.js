@@ -370,6 +370,10 @@ export function createContext(attempt, scope) {
       telemetry(panel) {
         if (live()) host.setTelemetry(panel);
       },
+      hostiles({ total } = {}) {
+        if (!Number.isInteger(total) || total < 0) throw new TypeError('hud.hostiles(): total must be a non-negative integer');
+        if (live()) host.hostilesTotal = total;
+      },
     },
 
     audio: {
