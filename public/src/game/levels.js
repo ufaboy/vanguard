@@ -38,14 +38,15 @@ import mission35 from '../../maps/campaign/mission-35-montserrat.json' with { ty
 import mission36 from '../../maps/campaign/mission-36-barcelona-gothic-sagrada.json' with { type: 'json' };
 import mission37 from '../../maps/campaign/mission-37-barcelona-montjuic.json' with { type: 'json' };
 import mission38 from '../../maps/campaign/mission-38-barcelona-port.json' with { type: 'json' };
-import remagenBridgehead from '../../maps/contracts/remagen-bridgehead.json' with { type: 'json' };
-import brussels from '../../maps/contracts/brussels.json' with { type: 'json' };
-import versailles from '../../maps/contracts/versailles.json' with { type: 'json' };
-import brandenburgGate from '../../maps/contracts/brandenburg-gate.json' with { type: 'json' };
 import vltavaRailEscort from '../../maps/contracts/vltava-rail-escort.json' with { type: 'json' };
+import raid0 from '../../maps/contracts/italian-job.json' with { type: 'json' };
+import raid1 from '../../maps/contracts/dead-mans-train.json' with { type: 'json' };
+import raid2 from '../../maps/contracts/the-flood.json' with { type: 'json' };
+import raid3 from '../../maps/contracts/black-box.json' with { type: 'json' };
 import lastCargo from '../../maps/contracts/last-cargo.json' with { type: 'json' };
 import parisLastStand from '../../maps/survival/paris-last-stand.json' with { type: 'json' };
 import { EnemyClass, TileType } from './types.js';
+import { normalizeShips } from './vehicles/ships.js';
 import { resolveMapRules } from './mapRules.js';
 import { normalizeDecoration } from './render/decoration.js';
 import { POWERUP, POWERUP_TYPES, POWERUP_MAX_ON_MAP } from './powerups.js';
@@ -191,32 +192,9 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     ),
   }));
 
-  const rawPool = encounters.length
-    ? encounters.flatMap((encounter) => encounter.enemies)
-    : Array.isArray(rawMap.enemyPool)
-    ? rawMap.enemyPool
-    : Array.isArray(enemiesCfg.enemyPool)
-    ? enemiesCfg.enemyPool
-    : ['SCOUT'];
-
-  const enemyPool = rawPool.map(
-    (cls) =>
-      EnemyClass[cls] ||
-      EnemyClass[String(cls).toUpperCase()] ||
-      String(cls).toLowerCase()
-  );
-
-  const fixedSpawns = Array.isArray(enemiesCfg.fixedSpawns)
-    ? enemiesCfg.fixedSpawns.map((sp) => ({
-        enemyClass:
-          EnemyClass[sp.enemyClass] ||
-          EnemyClass[String(sp.enemyClass).toUpperCase()] ||
-          sp.enemyClass ||
-          EnemyClass.SCOUT,
-        row: Number(sp.row ?? 4),
-        col: Number(sp.col ?? 17),
-      }))
-    : [];
+  // Enemy classes the map's encounters bring (model preload and the loading-screen recon list).
+  // Scenarios that spawn their own enemies declare them in their manifest's `assets.enemies`.
+  const enemyPool = encounters.flatMap((encounter) => encounter.enemies);
 
   const rules = resolveMapRules(rawMap);
   const {
@@ -290,6 +268,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     code: rawMap.code || `SECTOR 0${index + 1} // 36×36`,
     name: rawMap.name || `Sector ${index + 1}`,
     subtitle: rawMap.subtitle || '',
+    objective: rawMap.objective || '',
     contractId: rawMap.contractId || null,
     contract: rawMap.contract || null,
     rules,
@@ -346,17 +325,14 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     ),
     maxAttackers: Number(enemiesCfg.maxAttackers ?? rawMap.maxAttackers ?? 3),
     enemyPool,
-    fixedSpawns,
     theme: decoration?.theme || envCfg.theme || 'default',
     urbanRoads: envCfg.roads || [],
     districts: envCfg.districts || [],
     decoration,
     defaultSurface: rawMap.defaultSurface || 'asphalt',
-    completionReward: {
-      credits: Number(rawMap.completionReward?.credits ?? 400),
-    },
     powerups,
     encounters,
+    ships: normalizeShips(rawMap.ships, grid, rawMap.mapId),
     trains: Array.isArray(rawMap.trains) ? rawMap.trains : [],
     helicopterRaid: rawMap.helicopterRaid
       ? Object.freeze({
@@ -422,7 +398,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
   };
 }
 
-export const SECTORS = [mission01, mission02, mission03, mission04, mission05, mission06, mission07, mission08, mission09, mission10, mission11, mission12, mission13, mission14, mission15, mission16, mission17, mission18, mission19, mission20, mission21, mission22, mission23, mission24, mission25, mission26, mission27, mission28, mission29, mission30, mission31, mission32, mission33, mission34, mission35, mission36, mission37, mission38, lastCargo, vltavaRailEscort, brandenburgGate, versailles, brussels, remagenBridgehead, parisLastStand].map(normalizeMapDefinition);
+export const SECTORS = [mission01, mission02, mission03, mission04, mission05, mission06, mission07, mission08, mission09, mission10, mission11, mission12, mission13, mission14, mission15, mission16, mission17, mission18, mission19, mission20, mission21, mission22, mission23, mission24, mission25, mission26, mission27, mission28, mission29, mission30, mission31, mission32, mission33, mission34, mission35, mission36, mission37, mission38, lastCargo, vltavaRailEscort, raid0, raid1, raid2, raid3, parisLastStand].map(normalizeMapDefinition);
 
 /**
  * True for every map launched from the Contracts board: the cargo / sabotage raids

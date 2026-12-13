@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mapGrids, toTerrainMap } from './layered-layout.mjs';
 import { unpackTerrain } from '../../../../public/src/game/terrains/terrain-format.js';
-import { formatMapJson } from '../../../../editor/src/terrain-pack.js';
+import { formatMapJson } from '../../../../public/editor/src/terrain-pack.js';
 import { TileType } from '../../../../public/src/game/terrains/surfaces.js';
 import { SURFACE_TOKENS, OBJECT_TOKENS } from './layered-layout.mjs';
 

@@ -4,7 +4,6 @@
   "code": "SECTOR 04 // 40×40",
   "name": "Berlin: Reichstag & Spree",
   "subtitle": "SECTOR 17 // BERLIN: STORM THE GOVERNMENT QUARTER",
-  "objective": "Cross the Spree and destroy the Consortium command post in the Reichstag",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -12,7 +11,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":4,"col":20},"name":"Consortium Reichstag Command","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":820},
   "environment": {"theme":"capital","tint":"#eadbc0","fogColor":"#1d2825","groundColor":"#676b5e"},
   "design": {
     "enemySide": "north",

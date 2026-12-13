@@ -15,10 +15,14 @@ This is a navigation guide to the current repository, not a promise that every A
 | Campaign buttons, labels, statuses | `public/src/views/campaign.js`, `public/src/main.js`, `public/src/menu.js` |
 | Component-defined stats and canonical enemy IDs | `public/src/game/components.js`, `public/src/game/tanks.js` |
 | Ground/dressing/FX and batch lifecycle | `urban-ground.js`, `models.js`, `fx.js`, `tile-batcher.js`, `dispose.js` under `public/src/game/` |
-| Completion saves and loot settlement | `public/src/sim/garage.js`, engine victory/abort methods |
+| Win and loss rules from the map (shared by Campaign and Workshop) | `public/src/scenarios/shared/skirmish.js` |
+| Campaign payout per sector, scenario registry | `public/src/scenarios/campaign/manifest.js`, `public/src/scenarios/registry.js` |
+| Completion saves and settlement | `public/src/sim/progression.js` (`settleScenarioAttempt`) |
 | Existing behavioral tests | `tests/` |
 
-Initial cells in authored encounter maps consume the first group's roster; do not add their counts again. Authored encounter maps define their roster only in `enemies.encounters` (no separate `enemyPool`, which is derived at load time); `enemyPool` is only for non-encounter modes (survival / cargo contracts). Fixed spawns have different legacy semantics; inspect their accounting rather than assuming they consume a queue.
+Initial cells in authored encounter maps consume the first group's roster; do not add their counts again. Authored encounter maps define their roster only in `enemies.encounters` (the loader derives `enemyPool` from it for preloading). The game reads no `enemyPool` or `fixedSpawns` from map JSON: Survival and contract scenarios spawn their own enemies and declare them in their manifest's `assets.enemies`.
+
+A new Campaign sector needs its payout in the `CREDITS` table of `scenarios/campaign/manifest.js` (the registry rejects a map no scenario lists) and its catalog entry in `game/campaign.js`. Maps carry no `objective` or `completionReward`. For contracts, follow the `scenario-authoring` skill.
 
 The catalog's whole-mission budget includes bosses and escorts. Do not copy the default sector boss into ordinary missions. Conversely, do not route a planned boss map through a no-boss encounter-completion branch: implement and test the specific boss phase and reserved escorts when that mission is requested. Stronghold success may occur before all reserved enemies deploy.
 

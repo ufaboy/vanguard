@@ -13,13 +13,17 @@ import {
   normalizeDifficulty,
 } from '../difficulty.js';
 import * as THREE from 'three';
-import { SurvivalDirector, ContractDirector } from './mode-directors.js';
+import { CargoServices } from './cargo-services.js';
+import { WaveDirector } from './wave-director.js';
 import { AiDebugOverlay } from './ai-debug-overlay.js';
 import { getHqBonuses, normalizeHqTree } from '../../sim/hq-tree.js';
 import { GarageOps } from './garage-ops.js';
 import { PerfMonitor } from './perfMonitor.js';
+import { ScenarioRuntime } from '../scenario-runtime/runtime.js';
+import { ScenarioHost } from './scenario-host.js';
 import { BossCombat } from './boss-combat.js';
 import { DefenseTurretsController } from './defense-turrets.js';
+import { ShipController } from './ship-controller.js';
 import { TrainController } from './trains-controller.js';
 import { buildHudSnapshot } from './hud-snapshot.js';
 import { ForestFireController } from '../terrains/forest-fire.js';
@@ -58,7 +62,6 @@ import {
   GRID_SIZE,
   SECTORS,
   TILE_SIZE,
-  isContractMap,
 } from '../levels.js';
 import { ModelFactory } from '../render/models.js';
 import { TileBatcher } from '../render/tile-batcher.js';
@@ -68,8 +71,8 @@ import { sound } from '../sound.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { ARMOR_PANEL_CATALOG, TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
-import { getSafeStorage, resolveAssembledTank, SaveRepository, settleMission } from '../../sim/garage.js';
-import { recordSurvivalRun } from '../../sim/survival.js';
+import { getSafeStorage, resolveAssembledTank, SaveRepository } from '../../sim/garage.js';
+import { settleScenarioAttempt } from '../../sim/progression.js';
 import { t } from '../../i18n/index.js';
 
 /** Upper bound for the loading-screen shader warmup; past it the mission starts anyway. */
@@ -135,14 +138,29 @@ export class TankGameEngine {
     this.events.addEventListener('boss-approach', () => sound.playBossIntro());
     this.events.addEventListener('boss-approach-cancelled', () => sound.stopBossIntro());
     this.scriptedMode = Boolean(options.scriptedMode);
-    // Custom battles never open career or session storage, even on restart.
-    this.customBattle = Boolean(options.customBattle);
-    this.persistence = !this.customBattle && options.persistence !== false;
+    // Off for Workshop battles and the showcase: never open career or session storage.
+    this.persistence = options.persistence !== false;
+    /** True on a Workshop attempt (profile 'workshop'): stock tank, no economy, medals or garage. */
+    this.workshopRun = false;
     /** Scenario safety net (showcase): damage never takes the player below this share of max HP; 0 = off. */
     this.playerHpFloorRatio = 0;
     /** Scenario override (showcase): rank id used instead of the saved rank, e.g. to unlock every air strike. */
     this.playerRankOverride = null;
     this.onBeforeStep = typeof options.onBeforeStep === 'function' ? options.onBeforeStep : null;
+    /** Application lookup of the scenario manifest for a map ID (scenarios/registry.js); none in dev tools. */
+    this.resolveScenario = typeof options.resolveScenario === 'function' ? options.resolveScenario : null;
+    /** Application callback when a scenario-runtime attempt fails; it returns the player to the menu. */
+    this.onScenarioError = typeof options.onScenarioError === 'function' ? options.onScenarioError : null;
+    /** Engine services behind the Scenario API (zones, enemy handles, cargo, HUD, objectives). */
+    this.scenarioHost = new ScenarioHost(this);
+    this.scenarioRuntime = new ScenarioRuntime(this.scenarioHost);
+    /** Manifest of the scenario running the attempt, or null (the showcase runs none). */
+    this.activeScenario = null;
+    /** Manifest `rules` of the running scenario (field rearm, victory shot, air-drop kits); {} otherwise. */
+    this.modeRules = {};
+    /** Live wave of the wave service (wave-director.js), or null. */
+    this.waveState = null;
+    this.encountersClearedSent = false;
     this.frameId = 0;
     this.isDisposed = false;
     this.perfMonitor = new PerfMonitor(options);
@@ -320,7 +338,6 @@ export class TankGameEngine {
     this.enemiesRemainingToSpawn = 0;
     this._inUpdateStep = false;
     this._hudDirty = false;
-    this.spawnPoolCursor = 0;
     this.spawnTimer = 0;
     this.bossSpawned = false;
     this.bossApproach = null;
@@ -331,7 +348,7 @@ export class TankGameEngine {
     this.blocksDestroyed = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.medalTracker = this.customBattle ? null : createBattleMedalTracker();
+    this.medalTracker = createBattleMedalTracker();
     this.hudSyncAccumulator = 0;
 
     this.profileSave.loadSavedProgress();
@@ -488,9 +505,10 @@ export class TankGameEngine {
 
   waitForSectorModels(sectorIdx) {
     const sector = SECTORS[sectorIdx];
-    return this.modelFactory.waitForModels(getSectorEnemyClasses(sector), {
+    return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector)), {
       landmarks: sectorLandmarkKinds(sector),
       structures: sector.structures?.length > 0,
+      ships: sector.ships?.length > 0,
     });
   }
 
@@ -501,7 +519,7 @@ export class TankGameEngine {
     const keptScale = this.resolutionScale ?? 1;
     this.resetDynamicResolution();
     this.resolutionScale = keptScale;
-    this.profileSave.startSector(sectorIdx);
+    return this.startMission(sectorIdx);
   }
 
   /**
@@ -511,19 +529,17 @@ export class TankGameEngine {
    * first combat frame compiles the whole map synchronously (seconds on ANGLE / D3D).
    */
   async startSectorWarm(sectorIdx, { onStage } = {}) {
-    if (this.isSoftwareGl) {
-      onStage?.('sector');
-      this.startSector(sectorIdx);
-      onStage?.('ready');
-      return;
-    }
     this.isWarmingUp = true;
     try {
       onStage?.('sector');
-      this.startSector(sectorIdx);
-      onStage?.('shaders');
-      await this.prewarmScene();
+      if (!await this.startSector(sectorIdx)) return false;
+      if (!this.isSoftwareGl) {
+        onStage?.('shaders');
+        await this.prewarmScene();
+      }
+      if (this.isDisposed || this.status !== GameStatus.PLAYING) return false;
       onStage?.('ready');
+      return true;
     } finally {
       this.isWarmingUp = false;
       this.emitHudUpdate();
@@ -874,7 +890,7 @@ export class TankGameEngine {
       if (previous && previous !== rig.root) disposeOwned(previous);
       keepAlive.set(model, rig.root);
     }
-    // Read by SurvivalDirector.preloadWave to hold a wave until its models are warm.
+    // Read by WaveDirector.preloadClasses to hold a wave until its models are warm.
     (this._tankWarmupPromises ||= new Map()).set(model, warmup);
     return warmup;
   }
@@ -1045,12 +1061,13 @@ export class TankGameEngine {
     this.scene.add(this.perimeterMesh);
   }
 
-  get survivalDirector() { return (this._survivalDirector ||= new SurvivalDirector(this)); }
-  get contractDirector() { return (this._contractDirector ||= new ContractDirector(this)); }
+  get waveDirector() { return (this._waveDirector ||= new WaveDirector(this)); }
+  get cargoServices() { return (this._cargoServices ||= new CargoServices(this)); }
   get aiDebugOverlay() { return (this._aiDebugOverlay ||= new AiDebugOverlay(this)); }
   get garageOps() { return (this._garageOps ||= new GarageOps(this)); }
   get bossCombat() { return (this._bossCombat ||= new BossCombat(this)); }
   get defenseTurretsCtrl() { return (this._defenseTurretsCtrl ||= new DefenseTurretsController(this)); }
+  get shipController() { return (this._shipController ||= new ShipController(this)); }
   get trainController() { return (this._trainController ||= new TrainController(this)); }
   get forestFire() { return (this._forestFire ||= new ForestFireController(this)); }
 
@@ -1095,7 +1112,7 @@ export class TankGameEngine {
   }
 
   loadSector(sectorIdx, startPlaying = true) {
-    this.sectorLoader.loadSector(sectorIdx, startPlaying);
+    return this.sectorLoader.loadSector(sectorIdx, startPlaying);
   }
 
   clearGroup(group) {
@@ -1139,7 +1156,8 @@ export class TankGameEngine {
     return this.enemySpawner.spawnEnemy();
   }
 
-  callNextSurvivalWave() { return this.survivalDirector.callNextWave(); }
+  /** [N] or the HUD button: asks the scenario for its next wave, when it enabled the call. */
+  callNextWave() { return this.scenarioHost.callWave(); }
 
   spawnSpecificEnemy(enemyClass) {
     this.enemySpawner.spawnSpecificEnemy(enemyClass);
@@ -1177,7 +1195,7 @@ export class TankGameEngine {
 
   isSegmentInSmoke(x0, z0, x1, z1) { return this.playerController.isSegmentInSmoke(x0, z0, x1, z1); }
 
-  setGarageOpen(open) { return this.customBattle && open ? false : this.garageOps.setOpen(open); }
+  setGarageOpen(open) { return this.workshopRun && open ? false : this.garageOps.setOpen(open); }
 
   preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
@@ -1225,44 +1243,15 @@ export class TankGameEngine {
     // Players usually quit from the pause menu, so a paused mission counts as an abort too.
     if (this.status === GameStatus.PLAYING || this.status === GameStatus.PAUSED) {
       analyticsManager.trackEvent('mission_abort', {
-        mode: this.survivalState ? 'survival' : (this.activeMissionRun?.mode || 'campaign'),
+        mode: this.activeMissionRun?.isSurvival ? 'survival' : (this.activeMissionRun?.mode || 'campaign'),
         sector_id: this.currentSectorIndex,
         fps_avg: this.getAverageFps(),
         fps_cap: this.fpsCap,
       });
     }
-    if (this.survivalState) {
-      this.rollbackBattlePurchases();
-      const campaignSave = this.campaignSaveRepo?.loadPlayerSave();
-      if (campaignSave && !this.survivalState.recordSummary) {
-        this.survivalState.recordSummary = recordSurvivalRun(
-          campaignSave,
-          this.survivalState,
-          this.kills
-        );
-        this.campaignSaveRepo.savePlayerSave(campaignSave);
-      }
-      this.survivalState = null;
-      this.setProfileMode('campaign');
-      this.status = GameStatus.MENU;
-      sound.stopEngineLoop();
-      this.syncAudioPauseState();
-      this.emitHudUpdate();
-      return;
-    }
     this.rollbackBattlePurchases();
-    if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
-      const summary = settleMission({
-        playerSave: this.playerSave,
-        missionRun: this.activeMissionRun,
-        outcome: 'defeat',
-      });
-      this.lastSettlementSummary = summary;
-      this.saveRepo.savePlayerSave(this.playerSave);
-      this.saveRepo.recordMissionRun(this.activeMissionRun);
-      this.syncCampaignCredits();
-      this.saveProgress();
-    }
+    this.settleMissionDefeat();
+    this.scenarioRuntime.end();
     if (this.profileMode !== 'campaign') {
       this.setProfileMode('campaign');
     }
@@ -1306,15 +1295,16 @@ export class TankGameEngine {
   startMission(sectorIdx) {
     const index = typeof sectorIdx === 'number' ? sectorIdx : this.currentSectorIndex;
     const targetSector = SECTORS[index];
+    const scenario = this.resolveScenario?.(targetSector) ?? null;
     if (
       !Number.isInteger(index) ||
       !targetSector ||
-      Boolean(targetSector.isCustomMap) !== this.customBattle ||
-      (!this.customBattle && !isContractMap(targetSector) &&
-        targetSector.gameMode !== 'survival' &&
+      // A Workshop run never touches saves; Campaign sectors must be unlocked.
+      (scenario?.profile === 'workshop' && this.persistence) ||
+      (scenario?.category === 'campaign' &&
         !isCampaignMissionUnlocked(targetSector.mapId, this.playerSave.completedMissions))
     ) {
-      return;
+      return false;
     }
     if (this.status === GameStatus.GAME_OVER || this.wasDefeated) {
       this.restoreAllComponents();
@@ -1327,8 +1317,8 @@ export class TankGameEngine {
     this.blocksDestroyed = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.medalTracker = this.customBattle ? null : createBattleMedalTracker();
-    this.loadSector(this.currentSectorIndex, true);
+    this.medalTracker = scenario?.profile === 'workshop' ? null : createBattleMedalTracker();
+    return this.loadSector(this.currentSectorIndex, true);
   }
 
   syncAudioPauseState() {
@@ -1355,7 +1345,7 @@ export class TankGameEngine {
 
   /** Grants bonus credits (e.g. from voluntary rewarded ads) and persists to save. */
   grantCredits(amount) {
-    if (this.customBattle) return 0;
+    if (this.workshopRun) return 0;
     return this.profileSave.grantCredits(amount);
   }
 
@@ -1384,7 +1374,7 @@ export class TankGameEngine {
 
   /** Adds earned battle credits to temporaryCredits without touching persistent credits until victory. */
   addBattleCredits(amount) {
-    if (this.customBattle) return 0;
+    if (this.workshopRun) return 0;
     const delta = Math.max(0, Math.floor(Number(amount) || 0));
     if (!delta) return 0;
     this.temporaryCredits = Math.max(0, Math.floor(this.temporaryCredits ?? 0)) + delta;
@@ -1682,6 +1672,7 @@ export class TankGameEngine {
     const perf = this.perfMonitor.enabled ? this.perfMonitor : null;
     this._inUpdateStep = true;
     try {
+      if (this.status === GameStatus.VICTORY) this._shipController?.update(dt, true);
       if (this.status === GameStatus.PLAYING) {
         let t = perf ? performance.now() : 0;
         this.onBeforeStep?.(dt, elapsed);
@@ -1694,11 +1685,14 @@ export class TankGameEngine {
         t = perf ? performance.now() : 0;
         this.updateSpawnerLogic(dt);
         if (this.contractState) {
-          this.contractDirector.update(dt, elapsed);
+          this.cargoServices.update(dt, elapsed);
         }
+        this.scenarioHost.update(dt);
+        this.scenarioRuntime.step(dt);
         this.updateEnemies(dt, elapsed);
         this.defenseTurretsCtrl.update(dt, elapsed);
         this.trainController.update(dt, elapsed);
+        this.shipController.update(dt);
         this.modelFactory?.worldObjectModels?.update?.(elapsed);
         this._ambientBirds?.update?.(elapsed);
         if (perf) perf.recordUpdatePhase('enemies', performance.now() - t);
@@ -1820,9 +1814,9 @@ export class TankGameEngine {
   tryPlayerFire() { this.playerController.tryPlayerFire(); }
   queueTapShot() { this.playerController.queueTapShot(); }
 
-  contractInteract() { return this.contractState ? this.contractDirector.interactObjective() : false; }
+  contractInteract() { return this.contractState ? this.cargoServices.interactObjective() : false; }
 
-  contractScan() { return this.contractState ? this.contractDirector.scan() : false; }
+  contractScan() { return this.contractState ? this.cargoServices.scan() : false; }
 
   updateSpawnerLogic(dt) {
     this.enemySpawner.updateSpawnerLogic(dt);
@@ -2040,8 +2034,86 @@ export class TankGameEngine {
     return this.explosions.blastSideArmor(stats, tankX, tankZ, hullYaw, blastX, blastZ);
   }
 
-  triggerMissionVictory(bannerText, focusTarget = null) {
-    if (this.status === GameStatus.VICTORY) return;
+  /** Presents and settles the result of a scenario-runtime attempt. */
+  finishScenarioAttempt(result) {
+    if (this.status === GameStatus.VICTORY || this.status === GameStatus.GAME_OVER) return;
+    if (result.outcome === 'victory') {
+      const banner = t(result.banner || 'Victory') + (result.medal ? ' ' + ['', '🥉', '🥈', '🥇'][result.medal] : '');
+      // A win reported on a kill or the enemy stronghold focuses it and explodes it in the shot.
+      const focus = result.focus ? { x: result.focus.x, z: result.focus.z } : this.scenarioHost.killFocus ? { ...this.scenarioHost.killFocus }
+        : this.contractState?.deliveryPad
+        ? { x: this.contractState.deliveryPad.centerX, z: this.contractState.deliveryPad.centerZ } : null;
+      this.triggerMissionVictory(banner, focus, { scenarioResult: result });
+    } else {
+      // The contract results screen shows the reason as the defeat cause.
+      if (this.contractState) this.contractState.failure = result.reason || null;
+      this.triggerMissionDefeat(result.reason || 'DEFEAT', result);
+    }
+  }
+
+  /** Settles a runtime attempt through central progression; returns the settlement summary. */
+  settleScenarioResult(result) {
+    if (!this.activeMissionRun) return null;
+    const careerSave = this.profileMode === 'campaign' ? this.playerSave : this.campaignSaveRepo.loadPlayerSave();
+    const summary = settleScenarioAttempt({
+      modeSave: this.playerSave,
+      careerSave,
+      missionRun: this.activeMissionRun,
+      result,
+      reward: this.activeScenario?.sectors?.[this.activeMissionRun.missionId]?.reward ?? this.activeScenario?.reward,
+      stats: this.scenarioHost.stats,
+      kills: this.kills,
+      now: Date.now(),
+    });
+    if (careerSave && careerSave !== this.playerSave) this.campaignSaveRepo.savePlayerSave(careerSave);
+    return summary;
+  }
+
+  /**
+   * Settles the current attempt as lost (player destroyed, scenario defeat, abort) through central
+   * progression. Battle purchases must be rolled back first.
+   */
+  settleMissionDefeat(result = { outcome: 'defeat' }) {
+    if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
+      this.lastSettlementSummary = this.settleScenarioResult({ ...result, outcome: 'defeat' });
+      this.saveRepo.savePlayerSave(this.playerSave);
+      this.saveRepo.recordMissionRun(this.activeMissionRun);
+    }
+    this.syncCampaignCredits();
+    this.saveProgress();
+  }
+
+  /** The player tank was destroyed on a runtime attempt: tell the scenario, then end its logic. */
+  endScenarioOnPlayerDestroyed() {
+    this.scenarioRuntime.emit('player:destroyed', {});
+    this.scenarioRuntime.end();
+  }
+
+  /** A scenario-runtime attempt failed: stop play without settling; the application leaves to the menu. */
+  abortScenarioAttempt(info) {
+    this.status = GameStatus.MENU;
+    sound.stopEngineLoop();
+    this.rollbackBattlePurchases();
+    this.syncAudioPauseState();
+    this.onScenarioError?.(info);
+  }
+
+  /** Mission defeat with a reason banner: rolls back battle purchases and settles the attempt as lost. */
+  triggerMissionDefeat(reason, scenarioResult = undefined) {
+    this.status = GameStatus.GAME_OVER;
+    this.defeatCinematicsTimer = 2.6;
+    this.wasDefeated = true;
+    sound.stopEngineLoop();
+    this.rollbackBattlePurchases();
+    this.restoreAllComponents();
+    this.settleMissionDefeat(scenarioResult);
+    this.setStatusBanner(t(reason), 4);
+    this.emitHudUpdate();
+  }
+
+  /** Mission victory reported by the scenario: cinematics, settlement and banner. */
+  triggerMissionVictory(bannerText, focusTarget = null, { scenarioResult = null } = {}) {
+    if (this.status === GameStatus.VICTORY || !scenarioResult) return;
     this.status = GameStatus.VICTORY;
     const baseFrustum = this.victoryCinematics?.baseFrustum ?? (this.frustumSize || 32);
     this.victoryCinematics = createVictoryCinematics({
@@ -2058,20 +2130,8 @@ export class TankGameEngine {
       if (this.profileMode === 'campaign') {
         this.playerSave.hqTree = normalizeHqTree(this.hqTree);
       }
-      this.lastSettlementSummary = settleMission({
-        playerSave: this.playerSave,
-        missionRun: this.activeMissionRun,
-        outcome: 'victory',
-      });
+      this.lastSettlementSummary = this.settleScenarioResult(scenarioResult);
       this.syncTemporaryCredits();
-      this.playerSave.completedMissions ||= {};
-      const prevCompletion = this.playerSave.completedMissions[this.activeMissionRun.missionId];
-      const prevHardMode = Boolean(prevCompletion?.hardMode);
-      this.playerSave.completedMissions[this.activeMissionRun.missionId] = {
-        ...(prevCompletion && typeof prevCompletion === 'object' ? prevCompletion : {}),
-        completedAt: Date.now(),
-        hardMode: prevHardMode || Boolean(this.activeMissionRun.hardMode),
-      };
       this.cannonAmmo = this.getPlayerMaxCannonAmmo();
       this.missileAmmo = this.atgmOwned ? this.getPlayerMaxMissileAmmo() : 0;
       this.smokeCharges = this.smokeOwned ? this.getPlayerMaxSmokeCharges() : 0;
@@ -2087,7 +2147,7 @@ export class TankGameEngine {
     }
     this.syncCampaignCredits();
     this.setStatusBanner(
-      this.customBattle ? t('Victory') : t(bannerText || this.activeMapRules?.victoryBanner || 'SECTOR SECURED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
+      t(bannerText || this.activeMapRules?.victoryBanner || 'SECTOR SECURED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
       5.0
     );
     this.saveProgress();
@@ -2213,7 +2273,9 @@ export class TankGameEngine {
   checkAndIgniteForestOnEnemyKill(enemy) { this.forestFire.checkAndIgniteOnEnemyKill(enemy); }
 
   dispose() {
+    this._shipController?.reset();
     this.isDisposed = true;
+    this.scenarioRuntime.end();
     this._helicopterController?.clear?.();
     this._wreckController?.dispose?.();
     this._ambientBirds?.dispose?.();

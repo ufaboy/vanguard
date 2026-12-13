@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { determineHitAspect } from '../../sim/ballistics.js';
-import { settleMission } from '../../sim/garage.js';
 import { applySubsystemDamage } from '../../sim/subsystems.js';
-import { recordSurvivalRun } from '../../sim/survival.js';
 import {
   CIVILIAN_CAR_EXPLOSION,
   DURABILITY,
@@ -18,7 +16,7 @@ import { breachPointToward } from '../terrains/breach-models.js';
 import { buildingDamageState } from '../terrains/building-models.js';
 import { HIP_ROOF_MIN_STATE, roofCapSides } from '../terrains/house-roofs.js';
 import { canPlaceOnSurface, setCellObject, syncCellType } from '../terrains/layers.js';
-import { GameStatus, TileType, checkMapDefeat, checkMapVictory } from '../types.js';
+import { GameStatus, TileType } from '../types.js';
 import { t } from '../../i18n/index.js';
 
 /** Facilities a sand conversion (thermobaric blast, boss dozer) must never erase. */
@@ -156,7 +154,7 @@ export class TerrainDestructionController {
    */
   convertCellToSand(cell) {
     const { engine } = this;
-    if (!cell) return;
+    if (!cell || engine.scenarioHost.isIndestructible(cell)) return;
     syncCellType(cell);
     if (cell.surface === TileType.ASH && cell.object == null) return;
     if (SAND_PROOF_OBJECTS.has(cell.object) || cell.railWreck) return;
@@ -222,33 +220,8 @@ export class TerrainDestructionController {
         engine.fx.tankDestroyed(x, z, { boss: true, tint: 0xff5a2a });
       };
 
-      if (engine.activeMapRules?.spawnSectorBossOnClear && !engine.bossSpawned) {
-        detonateEnemyBase();
-        engine.spawnSectorBoss();
-        engine.setStatusBanner(
-          t('ENEMY COMMAND CORE DESTROYED! ELIMINATE THE SECTOR BOSS!'),
-          4.0
-        );
-      }
-
-      const victoryRes = checkMapVictory(engine.activeMapRules, {
-        enemyBaseDestroyed: true,
-        enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
-        activeEnemiesCount: engine.enemies.length,
-        bossDefeated: engine.bossSpawned && !engine.enemies.some((u) => u.isBoss),
-        requiredTrainsRemaining: engine.trainController?.countRequiredActiveTrains?.() ?? 0,
-      });
-      if (victoryRes.isVictory) {
-        engine.triggerMissionVictory(victoryRes.banner, {
-          x,
-          z,
-          onDetonate: detonateEnemyBase,
-        });
-        return;
-      }
-      if (!(engine.activeMapRules?.spawnSectorBossOnClear && !engine.bossSpawned)) {
-        detonateEnemyBase();
-      }
+      // The scenario decides the outcome; a win here explodes the stronghold during the victory shot.
+      if (engine.scenarioHost.emitWithKillFocus('enemyBase:destroyed', { x, z }, { x, z, onDetonate: detonateEnemyBase })) return;
     }
     engine.emitHudUpdate();
   }
@@ -256,7 +229,7 @@ export class TerrainDestructionController {
   damageCommandBase(dmg = 1, hitX = null, hitZ = null) {
     const { engine } = this;
     if (!engine.baseAlive) return;
-    if (engine.activeMapRules?.baseInvulnerable || engine.survivalState) {
+    if (engine.activeMapRules?.baseInvulnerable) {
       const basePos = engine.sectorLoader.getCommandBaseCenter();
       const hx = hitX ?? basePos.x;
       const hz = hitZ ?? basePos.z;
@@ -284,7 +257,7 @@ export class TerrainDestructionController {
 
   destroyCommandBase() {
     const { engine } = this;
-    if (!engine.baseAlive || engine.activeMapRules?.baseInvulnerable || engine.survivalState) return;
+    if (!engine.baseAlive || engine.activeMapRules?.baseInvulnerable) return;
     engine.baseAlive = false;
     engine.baseHp = 0;
     engine.inBaseRepairZone = false;
@@ -304,47 +277,12 @@ export class TerrainDestructionController {
     engine.fx.tankDestroyed(basePos.x, basePos.z, { boss: true, tint: 0xff7a2a });
     sound.playExplosion(1.6);
 
-    const defeatRes = checkMapDefeat(engine.activeMapRules, {
-      playerHp: engine.playerHp,
-      baseAlive: false,
-    });
-    if (defeatRes.isDefeat) {
-      engine.status = GameStatus.GAME_OVER;
-      engine.defeatCinematicsTimer = 2.6;
-      engine.screenShake = Math.max(engine.screenShake || 0, 1.0);
-      sound.stopEngineLoop();
-      engine.wasDefeated = true;
-      if (engine.survivalState) {
-        engine.rollbackBattlePurchases?.();
-        const campaignSave = engine.campaignSaveRepo?.loadPlayerSave();
-        if (campaignSave) {
-          engine.survivalState.recordSummary = recordSurvivalRun(
-            campaignSave,
-            engine.survivalState,
-            engine.kills
-          );
-          engine.campaignSaveRepo.savePlayerSave(campaignSave);
-        }
-      } else {
-        engine.rollbackBattlePurchases?.();
-        engine.restoreAllComponents();
-        if (engine.activeMissionRun && !engine.activeMissionRun.rewardsCommitted) {
-          engine.lastSettlementSummary = settleMission({
-            playerSave: engine.playerSave,
-            missionRun: engine.activeMissionRun,
-            outcome: 'defeat',
-          });
-          engine.saveRepo.savePlayerSave(engine.playerSave);
-          engine.saveRepo.recordMissionRun(engine.activeMissionRun);
-        }
-      }
-      engine.setStatusBanner(t(defeatRes.banner), 5.0);
-    } else {
-      engine.setStatusBanner(
-        t(engine.activeMapRules?.baseLostBanner || 'REPAIR BASE DESTROYED! FIELD REPAIR BAY OFFLINE — CONTINUE THE ASSAULT!'),
-        4.5
-      );
-    }
+    engine.setStatusBanner(
+      t(engine.activeMapRules?.baseLostBanner || 'REPAIR BASE DESTROYED! FIELD REPAIR BAY OFFLINE — CONTINUE THE ASSAULT!'),
+      4.5
+    );
+    // The scenario decides what losing the base means (defeat on base-defense maps).
+    engine.scenarioHost.emit('base:destroyed', {});
     engine.saveProgress();
     engine.emitHudUpdate();
   }
@@ -376,6 +314,8 @@ export class TerrainDestructionController {
   /** `fromPlayer`: only crates the player breaks yield loot; enemy fire just destroys their contents. */
   damageTileCell(cell, dmg, hitX, hitZ, fromPlayer = false) {
     const { engine } = this;
+    if (engine.scenarioHost.isIndestructible(cell)) return;
+    if (dmg > 0) engine.scenarioHost.onCellDamaged(cell, fromPlayer);
     // The concrete under a live turret is its barbette; only the turret itself takes damage.
     if (cell.defenseTurret?.alive) return;
     // A burnt rolling-stock hulk is permanent cover: hits only spark off it.
@@ -485,7 +425,8 @@ export class TerrainDestructionController {
 
   destroyTileCell(cell) {
     const { engine } = this;
-    if (!cell || cell.type === TileType.EMPTY || cell.railWreck) return;
+    if (!cell || engine.scenarioHost.isIndestructible(cell) || cell.type === TileType.EMPTY || cell.railWreck) return;
+    engine.scenarioHost.onCellDamaged(cell, false);
     if (cell.type === TileType.BARREL) {
       engine.explodeBarrel(cell, true);
       return;

@@ -4,7 +4,6 @@
   "code": "SECTOR 04 // 40×40",
   "name": "Remagen Bridgehead",
   "subtitle": "SECTOR 05 // HOLD THE LUDENDORFF BRIDGEHEAD",
-  "objective": "Hold the Remagen bridgehead",
   "gameMode": "base_defense",
   "gridSize": 40,
   "tileSize": 2,
@@ -12,7 +11,6 @@
   "baseCell": {"row":39,"col":20},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
   "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
-  "completionReward": {"credits":450},
   "environment": {"theme":"urban","tint":"#c9b99a","fogColor":"#262a30","groundColor":"#6a6e68"},
   "design": {
     "enemySide": "north",

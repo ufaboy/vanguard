@@ -60,6 +60,7 @@ import {
   isCampaignHardModeComplete,
 } from './sim/medals.js';
 import { getLocale, t } from './i18n/index.js';
+import { scenarioForSector } from './scenarios/registry.js';
 import { DEFAULT_DIFFICULTY, isHardModeDifficulty, normalizeDifficulty } from './game/difficulty.js';
 
 const INITIAL_STATS = computeTankStats({
@@ -332,8 +333,9 @@ function initApp() {
     const liveMedalSession = state.customBattle ? null : createLiveMedalSession();
     const resolveCareerSaveContext = (snapshot) => {
       const playerSave = snapshot.playerSave || engine?.playerSave;
-      const isNonCampaignMode =
-        snapshot.gameMode === 'survival' || snapshot.gameMode === 'contract';
+      const isNonCampaignMode = snapshot.profileMode
+        ? snapshot.profileMode !== 'campaign'
+        : snapshot.gameMode === 'survival' || snapshot.gameMode === 'contract';
       const careerSave = isNonCampaignMode
         ? (engine?.campaignSaveRepo?.loadPlayerSave?.() || playerSave)
         : playerSave;
@@ -522,7 +524,14 @@ function initApp() {
       renderUI(statusChanged);
     }, {
       quality: state.graphicsQuality, fpsCap: state.fpsCap, pregenerated, deferInitialLoad: true,
-      customBattle: Boolean(state.customBattle),
+      // Workshop battles never read or write saves.
+      persistence: !state.customBattle,
+      resolveScenario: scenarioForSector,
+      // A failed scenario attempt saves nothing; tell the player and return to that mode's menu.
+      onScenarioError: ({ category }) => {
+        window.alert(t('Mission aborted: scenario error.'));
+        location.href = state.customBattle?.returnUrl || pageUrl(category === 'contract' ? 'contracts' : category);
+      },
     });
     engine.applyUpgrades(state.upgrades);
     engine.setCameraPreset(state.cameraPreset);
@@ -793,9 +802,10 @@ async function startSector(sectorIndex) {
     }
     setLoaderStage('assets', sectorIndex);
     await engine?.waitForSectorModels?.(sectorIndex);
-    await engine?.startSectorWarm(sectorIndex, {
+    const started = await engine?.startSectorWarm(sectorIndex, {
       onStage: (stage) => setLoaderStage(stage, sectorIndex),
     });
+    if (!started) return;
     // Battle map is running: warm models that are needed only later, when the browser is idle
     const preloadDeferredModels = () => {
       engine?.airSupportController?.preloadGlbModels?.();
@@ -814,13 +824,13 @@ async function startSector(sectorIndex) {
       gameReadyTracked = true;
       analyticsManager.trackEvent('game_ready', {
         load_ms: Math.round(missionStartedAt),
-        mode: state.customBattle ? 'custom' : targetSector.gameMode,
+        mode: state.customBattle ? 'custom' : state.hud.gameMode,
         quality: state.graphicsQuality,
         is_software_gl: Boolean(engine?.isSoftwareGl),
       });
     }
     analyticsManager.trackEvent('mission_start', {
-      mode: state.customBattle ? 'custom' : targetSector.gameMode,
+      mode: state.customBattle ? 'custom' : state.hud.gameMode,
       sector_id: sectorIndex,
       map_id: targetSector.mapId,
     });

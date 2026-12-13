@@ -7,12 +7,13 @@ import {
   TRAIN_UNIT_TYPES,
 } from '../vehicles/trains.js';
 import { BULLET_POWER, computeEffectiveDamage } from '../constants.js';
-import { GameStatus, TileType, checkMapDefeat, checkMapVictory } from '../types.js';
+import { TileType } from '../types.js';
 import { setCellObject } from '../terrains/layers.js';
 import { extractRailTracks, sampleTrackAt } from '../terrains/rail-paths.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { t } from '../../i18n/index.js';
+
 
 function cellCenterWorld(r, c) {
   const half = (GRID_SIZE * TILE_SIZE) / 2;
@@ -115,6 +116,19 @@ export class TrainController {
       }
     }
     return this.movingTrackCellSet;
+  }
+
+  /**
+   * Replaces the map's tracks for this attempt (scenario `rail.track()`): removes the trains
+   * spawned on the map's rails and spawns them again on `tracks`.
+   */
+  replaceTracks(tracks, sector) {
+    this.clear();
+    this.tracks = tracks;
+    for (const track of tracks) {
+      if (isMovingTrack(track)) for (const k of track.cellSet) this.movingTrackCellSet.add(k);
+    }
+    this.setup(sector);
   }
 
   /** Spawns moving trains on all `loop`, `transit` and `spur` tracks after `engine.grid` is built. */
@@ -556,6 +570,7 @@ export class TrainController {
       if (train.locomotiveAlive && !empStunned) this._checkHornWarning(train);
       this._checkTankCollisions(train, empStunned);
       if (train.isArmored) {
+        if (train.inTunnel) continue;
         if (empStunned) {
           if (Math.random() < 0.16) {
             const live = train.units.filter((u) => u.alive);
@@ -826,21 +841,12 @@ export class TrainController {
     return null;
   }
 
-  /** Returns the number of live required trains (for mission victory gating). */
-  countRequiredActiveTrains() {
-    let count = 0;
-    for (const train of this.trains) {
-      if (train.requiredForVictory && !train.destroyed) count++;
-    }
-    return count;
-  }
-
   /** Finds the nearest live allied armored train unit within `maxRange` (for enemy AI targeting). */
   findNearestAlliedTrainTarget(x, z, maxRange = 28) {
     let best = null;
     let bestDist = maxRange;
     for (const train of this.trains) {
-      if (train.offscreen || train.destroyed || train.faction !== TRAIN_FACTIONS.ALLY) continue;
+      if (train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ALLY) continue;
       for (const unit of train.units) {
         if (!unit.alive) continue;
         const d = Math.hypot(unit.x - x, unit.z - z);
@@ -1016,7 +1022,7 @@ export class TrainController {
 
   /** Applies shell/missile/splash damage to a train unit and triggers modular or full wreck on 0 HP. */
   damageUnit(train, unit, amount, hitX = unit.x, hitZ = unit.z, penetration = 0, options = {}) {
-    if (!unit.alive || train.destroyed) return;
+    if (!unit.alive || train.destroyed || train.inTunnel) return;
     const fromPlayer = Boolean(options?.fromPlayer);
     const rawAmount = Number(amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
@@ -1068,7 +1074,7 @@ export class TrainController {
 
     if (fromPlayer && train.faction === TRAIN_FACTIONS.ENEMY) {
       const bounty = Number(destroyedUnit.cfg?.creditReward) || 0;
-      if (!engine.customBattle && bounty > 0) {
+      if (!engine.workshopRun && bounty > 0) {
         if (engine.addBattleCredits) {
           engine.addBattleCredits(bounty);
         } else if (engine.playerSave) {
@@ -1102,37 +1108,13 @@ export class TrainController {
     if (destroyedUnit.isLocomotive) {
       train.locomotiveAlive = false;
       train.motion = 0;
-      if (train.defeatOnLoss) {
-        const defeatRes = checkMapDefeat(engine.activeMapRules, {
-          playerHp: engine.playerHp,
-          baseAlive: engine.baseAlive,
-          alliedTrainLost: true,
-        });
-        if (defeatRes.isDefeat) {
-          engine.status = GameStatus.GAME_OVER;
-          engine.defeatCinematicsTimer = 2.6;
-          engine.wasDefeated = true;
-          sound.stopEngineLoop?.();
-          engine.setStatusBanner?.(defeatRes.banner, 4.0);
-          return;
-        }
-      }
+      engine.scenarioRuntime.emit('train:destroyed', { id: train.id, faction: train.faction, defeatOnLoss: train.defeatOnLoss });
     }
 
-    if (train.units.every((u) => !u.alive)) {
+    if (!train.wreckReported && train.units.every((u) => !u.alive)) {
       train.destroyed = true;
-      if (train.requiredForVictory && typeof engine.triggerMissionVictory === 'function') {
-        const victoryRes = checkMapVictory(engine.activeMapRules, {
-          enemyBaseDestroyed: !engine.enemyBaseAlive,
-          enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
-          activeEnemiesCount: engine.enemies?.length ?? 0,
-          bossDefeated: !engine.activeMapRules?.spawnSectorBossOnClear || (engine.bossSpawned && !engine.enemies?.some((u) => u.isBoss)),
-          requiredTrainsRemaining: this.countRequiredActiveTrains(),
-        });
-        if (victoryRes.isVictory) {
-          engine.triggerMissionVictory(victoryRes.banner, { x: destroyedUnit.x, z: destroyedUnit.z });
-        }
-      }
+      train.wreckReported = true;
+      engine.scenarioRuntime.emit('train:wrecked', { id: train.id, faction: train.faction, requiredForVictory: Boolean(train.requiredForVictory) });
     }
   }
 

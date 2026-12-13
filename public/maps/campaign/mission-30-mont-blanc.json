@@ -3,7 +3,6 @@
   "id": 30,
   "name": "Mont Blanc",
   "subtitle": "SECTOR 30 // MONT BLANC HIGH COL",
-  "objective": "Destroy the Consortium radar station on the high col",
   "gameMode": "stronghold_assault",
   "gridSize": 40,
   "tileSize": 2,
@@ -11,7 +10,6 @@
   "baseCell": {"row":39,"col":19},
   "enemyBase": {"cell":{"row":4,"col":20},"name":"Consortium High Col Radar","maxHp":48,"fortifyPerimeter":true},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
-  "completionReward": {"credits":1200},
   "environment": {"theme":"alpine","tint":"#c5dcf2","fogColor":"#435366","groundColor":"#7d8891"},
   "design": {
     "enemySide": "north",

@@ -3,7 +3,6 @@
   "id": 26,
   "name": "Scheldt Delta Dams",
   "subtitle": "SECTOR 26 // DELTA STORM-SURGE BARRIER",
-  "objective": "Clear the delta barrier defenses and defeat Hydra",
   "gameMode": "extermination",
   "gridSize": 40,
   "tileSize": 2,
@@ -16,7 +15,6 @@
     "title": "Amphibious Rocket-Artillery Cruiser",
     "spawnCell": {"row":4,"col":14}
   },
-  "completionReward": {"credits":1150},
   "environment": {"theme":"coast","tint":"#8ec5d6","fogColor":"#27414e","groundColor":"#53676c"},
   "design": {
     "enemySide": "north",

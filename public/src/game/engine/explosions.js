@@ -409,6 +409,7 @@ export class ExplosionsController {
         }
       }
     }
+    engine.shipController?.damage.blast(x, z, radius, damage, fromPlayer);
     if (engine.trainController) {
       for (const train of engine.trainController.trains || []) {
         if (train.offscreen || train.destroyed) continue;
@@ -575,6 +576,7 @@ export class ExplosionsController {
         }
       }
     }
+    engine.shipController?.damage.blast(x, z, radius, damage, fromPlayer, penetration, isEnvironmental || options?.damageAll);
     if (engine.trainController) {
       for (const train of engine.trainController.trains || []) {
         if (train.offscreen || train.destroyed) continue;
@@ -636,7 +638,7 @@ export class ExplosionsController {
       }
     }
     if (!fromPlayer) {
-      if (engine.contractState) engine.contractDirector.onEnemyBlast(x, z, radius);
+      if (engine.contractState) engine.cargoServices.onEnemyBlast(x, z, radius);
       const dist = Math.hypot(engine.playerX - x, engine.playerZ - z);
       if (dist <= radius + 0.65) {
         const edgeRatio =

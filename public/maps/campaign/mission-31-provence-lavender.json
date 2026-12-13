@@ -4,7 +4,6 @@
   "code": "SECTOR 06 // 40×40",
   "name": "Provence Lavender",
   "subtitle": "SECTOR 31 // PROVENCE UPLANDS",
-  "objective": "Hunt down enemy snipers and scouts across the lavender fields",
   "gameMode": "extermination",
   "gridSize": 40,
   "tileSize": 2,
@@ -12,7 +11,6 @@
   "baseCell": {"row":39,"col":19},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
   "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
-  "completionReward": {"credits":1150},
   "environment": {"theme":"desert","tint":"#dec491","fogColor":"#6b6251","groundColor":"#b5a37b"},
   "design": {
     "enemySide": "north",

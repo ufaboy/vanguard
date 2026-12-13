@@ -34,7 +34,7 @@ import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
-import { EnemyClass, TANK_CONFIGS, TileType, checkMapVictory } from '../types.js';
+import { EnemyClass, TANK_CONFIGS, TileType } from '../types.js';
 import { t } from '../../i18n/index.js';
 
 export const HEDGEHOG_CRUSH_SLOW_DURATION = 0.5;
@@ -667,7 +667,7 @@ export class EnemyCombatController {
   }
 
   /** Enemy missile; `homing` missiles steer toward the player after launch. */
-  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true) {
+  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true, mammothSalvo = false) {
     const { engine } = this;
     const mesh = createMissileVisual('enemy', 1.0);
     mesh.position.set(x, 0.9, z);
@@ -696,6 +696,7 @@ export class EnemyCombatController {
       isHeavy: true,
       isMissile: true,
       isHoming: homing,
+      mammothSalvo,
       soundHandle,
       mesh,
     });
@@ -780,7 +781,7 @@ export class EnemyCombatController {
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
       const start = engine.traceMuzzle(e.x, e.z, dx, dz, 1.8, false);
-      engine.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing);
+      this.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing, e.enemyClass === EnemyClass.BOSS_MAMMOTH);
     }
     sound.playMissileLaunch(e);
     engine.setStatusBanner(t('{name}: HOMING ATGM SALVO INBOUND', { name: t(e.name).toUpperCase() }), 1.6);
@@ -910,7 +911,6 @@ export class EnemyCombatController {
       engine.clearInfernoDashBeam(enemy);
       engine.sensorContacts.delete(enemy.id);
       engine.kills++;
-      if (enemy.isHarborMaster && engine.contractState) engine.contractDirector.onHarborMasterKilled(enemy);
       const playerGrid = engine.worldToGrid?.(engine.playerX, engine.playerZ);
       const playerCell = playerGrid ? engine.grid?.[playerGrid.row]?.[playerGrid.col] : null;
       const playerInForest = playerCell?.type === TileType.FOREST;
@@ -954,7 +954,7 @@ export class EnemyCombatController {
         engine.syncCampaignCredits();
         engine.saveRepo.savePlayerSave(engine.playerSave);
       }
-      if (!engine.customBattle) engine.setStatusBanner(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 1.8);
+      if (!engine.workshopRun) engine.setStatusBanner(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 1.8);
       if (enemy.isBoss) {
         analyticsManager.trackEvent('boss_defeated', {
           boss_id: enemy.enemyClass,
@@ -982,72 +982,31 @@ export class EnemyCombatController {
         }
       };
 
-      if (engine.survivalState) {
-        detonateEnemy();
-        if (enemy.isBoss) {
-          engine.survivalState.bossesDefeated = (engine.survivalState.bossesDefeated || 0) + 1;
-        }
-        const spec = engine.survivalState.waveSpec;
-        if (
-          engine.enemiesRemainingToSpawn === 0 &&
-          (!spec?.isBossWave || engine.bossSpawned) &&
-          engine.enemies.length === 0
-        ) {
-          engine.survivalDirector.onWaveCleared();
-        } else if (enemy.isBoss) {
-          engine.setStatusBanner(
-            t('{unitName} DESTROYED! ELIMINATE REMAINING ESCORT!', { unitName: unitName.toUpperCase() }),
-            3.2
-          );
-        }
-      } else {
-        const sector = SECTORS[engine.currentSectorIndex];
-        const hasPendingBossStage =
-          enemy.isBoss &&
-          Array.isArray(sector?.bossSequence) &&
-          engine.bossStageIndex + 1 < sector.bossSequence.length &&
-          !engine.enemies.some((u) => u.isBoss);
-        if (hasPendingBossStage && engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
-          detonateEnemy();
-          engine.enemySpawner.spawnBossStage(engine.bossStageIndex + 1);
-          engine.saveProgress();
-          return;
-        }
-        const allSequenceStagesDone =
-          !Array.isArray(sector?.bossSequence) ||
-          sector.bossSequence.length === 0 ||
-          (engine.bossSequenceStarted && engine.bossStageIndex + 1 >= sector.bossSequence.length);
-        const victoryRes = checkMapVictory(engine.activeMapRules, {
-          enemyBaseDestroyed: !engine.enemyBaseAlive,
-          enemiesRemainingToSpawn: engine.enemiesRemainingToSpawn,
-          activeEnemiesCount: engine.enemies.length,
-          bossDefeated:
-            allSequenceStagesDone &&
-            engine.bossSpawned &&
-            !engine.enemies.some((u) => u.isBoss),
-          requiredTrainsRemaining: engine.trainController?.countRequiredActiveTrains?.() ?? 0,
-        });
-        if (victoryRes.isVictory) {
-          engine.triggerMissionVictory(
-            enemy.isBoss ? t('SECTOR BOSS DESTROYED! CREDITS SECURED!') : victoryRes.banner,
-            {
-              x: enemy.x,
-              z: enemy.z,
-              onDetonate: detonateEnemy,
-            }
-          );
-        } else {
-          detonateEnemy();
-          if (enemy.isBoss) {
-            const msg =
-              engine.activeMapRules?.victoryOnEnemyBaseDestroyed && engine.enemyBaseAlive
-                ? t('{unitName} DESTROYED! DESTROY THE ENEMY COMMAND CORE!', { unitName: unitName.toUpperCase() })
-                : t('{unitName} DESTROYED! ELIMINATE REMAINING ESCORT!', { unitName: unitName.toUpperCase() });
-            engine.setStatusBanner(msg, 3.2);
-          }
-          engine.powerupsController?.checkEnemyBaseClearAirDrop?.();
-        }
+      // The scenario decides the outcome; a win on this kill explodes it during the victory shot.
+      if (engine.scenarioHost.enemyKilled(enemy, detonateEnemy)) return;
+      if (engine.waveState) {
+        engine.waveDirector.enemyDestroyed(enemy, unitName);
+        return;
       }
+      const sector = SECTORS[engine.currentSectorIndex];
+      const hasPendingBossStage =
+        enemy.isBoss &&
+        Array.isArray(sector?.bossSequence) &&
+        engine.bossStageIndex + 1 < sector.bossSequence.length &&
+        !engine.enemies.some((u) => u.isBoss);
+      if (hasPendingBossStage && engine.enemiesRemainingToSpawn === 0 && engine.enemies.length === 0) {
+        engine.enemySpawner.spawnBossStage(engine.bossStageIndex + 1);
+        engine.saveProgress();
+        return;
+      }
+      if (enemy.isBoss) {
+        const msg =
+          engine.activeMapRules?.victoryOnEnemyBaseDestroyed && engine.enemyBaseAlive
+            ? t('{unitName} DESTROYED! DESTROY THE ENEMY COMMAND CORE!', { unitName: unitName.toUpperCase() })
+            : t('{unitName} DESTROYED! ELIMINATE REMAINING ESCORT!', { unitName: unitName.toUpperCase() });
+        engine.setStatusBanner(msg, 3.2);
+      }
+      engine.powerupsController?.checkEnemyBaseClearAirDrop?.();
     } else if (!engine.inSmoke && !engine.isSegmentInSmoke(enemy.x, enemy.z, engine.playerX, engine.playerZ)) {
       enemy.alertTarget = { x: engine.playerX, z: engine.playerZ };
       enemy.alertTimer = ENEMY_VISIBILITY.MEMORY_DURATION_SEC;

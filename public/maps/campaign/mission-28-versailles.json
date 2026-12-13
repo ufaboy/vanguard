@@ -4,7 +4,6 @@
   "code": "SECTOR 06 // 40×40",
   "name": "Versailles",
   "subtitle": "SECTOR 03 // VERSAILLES: DEFEND THE PALACE HQ",
-  "objective": "Defend the palace HQ",
   "gameMode": "base_defense",
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
   "gridSize": 40,
@@ -12,7 +11,6 @@
   "baseCell": {"row":39,"col":19},
   "playerSpawnCell": {"row":36,"col":20},
   "environment": {"theme":"capital","tint":"#f4e8c6","fogColor":"#1c2a22","groundColor":"#6f7058"},
-  "completionReward": {"credits":350},
   "design": {
     "enemySide": "north",
     "tacticalIdentity": "A light defence of the Palace of Versailles in late spring: columns cross the park around the Grand Canal, the bosquets and the Trianon and must go around the palace to reach the HQ in the Marble Court. Each wave brings one new enemy kind: a sapper, a flamethrower and a stealth tank in the groves, a jammer, then a kamikaze.",

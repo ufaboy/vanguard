@@ -4,7 +4,6 @@
   "code": "SECTOR 05 // 40×40",
   "name": "Brussels: Cinquantenaire",
   "subtitle": "SECTOR 04 // BRUSSELS: STORM THE CINQUANTENAIRE",
-  "objective": "Destroy the enemy HQ behind the arch",
   "gameMode": "stronghold_assault",
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "gridSize": 40,
@@ -13,7 +12,6 @@
   "playerSpawnCell": {"row":36,"col":20},
   "enemyBase": {"cell":{"row":3,"col":19},"name":"Cinquantenaire Command Post","maxHp":40,"fortifyPerimeter":true},
   "environment": {"theme":"capital","tint":"#f1e6cf","fogColor":"#1f2630","groundColor":"#6c7462"},
-  "completionReward": {"credits":450},
   "design": {
     "enemySide": "north",
     "tacticalIdentity": "A light assault across Brussels on a clear autumn day: leave the Grand-Place, cross the Parc de Bruxelles past the Royal Palace and storm the command post hidden behind the Cinquantenaire arch. Mostly light tanks; a heavy guard and a howitzer hold the arch.",

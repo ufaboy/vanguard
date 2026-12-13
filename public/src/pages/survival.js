@@ -2,7 +2,9 @@ import { SURVIVAL_MAP_ID, battlefieldUrl } from '../app/routes.js';
 import { attachSettingsModal } from '../app/shell.js';
 import { mountDifficultySelectors } from '../ui/difficulty-selector.js';
 import { loadPlayerSave } from '../app/state.js';
-import { buildSurvivalWaveSpec, createDefaultSurvivalRecords } from '../sim/survival.js';
+import { createDefaultSurvivalRecords } from '../sim/survival.js';
+import survivalManifest from '../scenarios/survival/manifest.js';
+import { EnemyClass } from '../game/vehicles/tanks.js';
 import { renderChallengeBannerIfPresent } from '../ui/challenge-banner.js';
 import {
   getCoreAssets,
@@ -50,11 +52,8 @@ if (root) {
     records?.querySelector('.sv-records-empty')?.setAttribute('hidden', '');
   }
 
-  const wave1 = buildSurvivalWaveSpec(1);
-  const wave1Classes = [
-    ...(wave1.roster || []),
-    ...(wave1.bossClass ? [wave1.bossClass] : []),
-  ];
+  // Wave 1 tanks, as the scenario manifest declares them for the loading screen.
+  const wave1Classes = survivalManifest.assets.enemies.map((type) => EnemyClass[type]);
   preloadBattlefieldAssets([
     ...getCoreAssets({ includeTerrain: true }),
     ...getSurvivalAssets(wave1Classes),

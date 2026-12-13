@@ -15,7 +15,6 @@ const AUDIO_ASSETS = {
   howitzer: 'audio/howitzer_heavy_shot.ogg',
   armor_hit: 'audio/shell_impact_explosion.ogg',
   brick_hit: 'audio/brick_wall_impact.ogg',
-  object_hit: 'audio/object_impact.ogg',
   aps_intercept: 'audio/aps_intercept_burst.ogg',
   explosion_std: 'audio/distant_explosion.ogg',
   explosion_large: 'audio/loud_explosion.ogg',
@@ -389,8 +388,7 @@ export class SoundManager {
   // Default shell impact for vehicles' armour ricochets and objects without a dedicated sound
   playObjectHit(pos = null) {
     if (this.shouldThrottle('object_hit', 0.035)) return;
-    const key = this.buffers?.object_hit ? 'object_hit' : 'armor_hit';
-    this.playBuffer(key, { volume: 0.45, pitchVariation: 0.1, pos });
+    this.playBuffer('armor_hit', { volume: 0.45, pitchVariation: 0.1, pos });
   }
 
   playApsIntercept(pos = null) {
@@ -616,7 +614,7 @@ export class SoundManager {
       return;
     }
     const clampedRatio = Math.min(1.0, Math.max(0, speedRatio));
-    const targetVol = clampedRatio * 0.11;
+    const targetVol = clampedRatio * 0.077;
     const targetRate = 0.85 + clampedRatio * 0.25;
 
     this.engineGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.12);

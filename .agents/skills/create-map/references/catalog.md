@@ -38,7 +38,7 @@ Snapshot of the runtime contract. Before relying on a value, confirm it in `publ
 | `P` | 2-storey building (`house2`) | yes | yes | 70 | apartment blocks, offices, factory halls |
 | `U` | Rubble (`rubble`) | no | no | – | very slow, slows all-terrain hulls too; collapsed buildings, ruined walls, bombed streets |
 | `F` | Forest canopy (`forest`) | no | no | – | woods, tree lines, parks; hides tanks |
-| `X` / `Z` | Czech hedgehog (`hedgehog`) | yes | no | – | defence lines beside or across roads (leave a gap) |
+| `X` / `Z` | Czech hedgehog (`hedgehog`) | yes | no | – | defence lines beside roads, never on them |
 | `D` / `O` | Fuel barrel (`barrel`) | yes | yes | 1 | explodes with chain reactions |
 | `L` | Oil slick (`oil`) | no (slightly slow) | no | – | flammable, chain-ignites; spills at depots, around barrels and wrecks. A draft may also write `L` in `surfaceLayout`: packing moves it to this layer (dropped under another object) |
 | `Q` | Supply boxes, BOX (`boxes`) | yes | yes | 2 | loot caches; release random power-ups |
