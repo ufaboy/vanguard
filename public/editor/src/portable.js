@@ -199,7 +199,7 @@ export async function shareUrl(map) {
   const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
   check(bytes.length <= MAX_LINK * 3 / 4);
   const token = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-  return location.origin + '/workshop/#map=v1.' + token;
+  return location.origin + '/workshop#map=v1.' + token;
 }
 
 export async function fromFragment(hash) {

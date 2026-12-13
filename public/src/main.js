@@ -967,7 +967,7 @@ if (battleParams.has('customMap')) {
   } catch (error) {
     console.error(error);
     // Go back where the battle was started from; the page there explains the failure.
-    const origin = battleParams.get('from') === 'editor' ? '/editor/' : '/workshop/';
+    const origin = battleParams.get('from') === 'editor' ? '/editor/' : '/workshop';
     location.replace(origin + '?id=' + encodeURIComponent(battleParams.get('customMap')) + '&battleError=1');
   }
 }

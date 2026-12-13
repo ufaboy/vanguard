@@ -31,6 +31,7 @@ export const STATIC_LOCALIZED_SLUGS = Object.freeze([
   'campaign/walkthrough',
   'survival',
   'contracts',
+  'workshop',
   'how-to-play',
   'arsenal',
   'destructible-terrain',

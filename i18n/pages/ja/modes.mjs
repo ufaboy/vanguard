@@ -593,4 +593,8 @@ export default {
   "Pick a contract scenario and jump straight into standalone 3D tank missions in your browser.": "契約シナリオを選んで、ブラウザでそのまま独立3D戦車ミッションに出撃しよう。",
   "BATTLE TANK contracts": "BATTLE TANK 契約",
   "Scenarios": "シナリオ",
+  // Workshop
+  "Workshop: Create & Play Custom Maps — BATTLE TANK": "ワークショップ: カスタムマップの作成＆プレイ — BATTLE TANK",
+  "Build, import, share and play custom 40×40 tank battle maps in the BATTLE TANK Workshop directly in your browser.": "ブラウザ上の BATTLE TANK ワークショップで 40×40 のカスタム戦車バトルマップを作成・インポート・共有・プレイできます。",
+  "You don't have any maps yet": "まだマップがありません",
 };

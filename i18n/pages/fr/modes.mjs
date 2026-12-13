@@ -591,4 +591,8 @@ export default {
   "Pick a contract scenario and jump straight into standalone 3D tank missions in your browser.": "Choisissez un contrat et lancez-vous dans des missions 3D de chars indépendantes directement dans votre navigateur.",
   "BATTLE TANK contracts": "Contrats BATTLE TANK",
   "Scenarios": "Scénarios",
+  // Workshop
+  "Workshop: Create & Play Custom Maps — BATTLE TANK": "Atelier : Créez et jouez des cartes personnalisées — BATTLE TANK",
+  "Build, import, share and play custom 40×40 tank battle maps in the BATTLE TANK Workshop directly in your browser.": "Créez, importez, partagez et jouez à des cartes de chars 40×40 personnalisées dans l'Atelier de BATTLE TANK directement dans votre navigateur.",
+  "You don't have any maps yet": "Vous n'avez encore aucune carte",
 };
