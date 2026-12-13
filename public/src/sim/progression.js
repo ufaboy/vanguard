@@ -43,7 +43,7 @@ export function payObjective({ modeSave, missionRun, reward, kind, id }) {
  * @param {object} args.modeSave  save of the attempt's profile (credits are paid here)
  * @param {object | null} args.careerSave  career save; the same object as `modeSave` in Campaign
  * @param {object} args.missionRun  the engine's attempt record (`activeMissionRun`)
- * @param {{ outcome: 'victory' | 'defeat', medal?: number }} args.result  scenario facts
+ * @param {{ outcome: 'victory' | 'defeat', medal?: number, reason?: string }} args.result  scenario facts
  * @param {{ credits?: number, medalMultiplier?: Record<number, number> } | undefined} args.reward
  *   manifest reward: completion credits, scaled by the multiplier of the medal earned
  * @param {{ wave?: number, wavesCleared?: number, timeSec?: number, bossesDefeated?: number } | null} [args.stats]
@@ -81,6 +81,7 @@ export function settleScenarioAttempt({ modeSave, careerSave, missionRun, result
     .reduce((sum, fact) => sum + (fact.kind === 'manifest' ? fact.amount : 0), 0);
   const summary = {
     outcome: result.outcome,
+    reason: result.reason ?? null,
     creditsGained,
     difficulty: missionRun.difficulty || 'normal',
     hardMode: Boolean(missionRun.hardMode),

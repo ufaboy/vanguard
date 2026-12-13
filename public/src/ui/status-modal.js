@@ -413,7 +413,8 @@ function renderGameOverModal(state, hud, currentSector, accuracy) {
   const isContractRun = isContract || isContractMap(currentSector);
   // Cargo contracts: containers from the map (legacy) or from the live contract (scenario runtime).
   const cargoCount = currentSector.contract?.containers?.length || hud.contract?.requiredDeliveries || 0;
-  const defeatReason = hud.contract?.failure ? t(hud.contract.failure) :
+  const reason = s?.reason || hud.contract?.failure;
+  const defeatReason = reason ? t(reason) :
     currentSector?.defeatOnBaseLoss && !hud.baseAlive
       ? t('DEFENSE OBJECTIVE LOST')
       : t('PLAYER TANK DESTROYED IN ACTION');

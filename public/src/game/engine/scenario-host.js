@@ -66,6 +66,8 @@ export class ScenarioHost {
     this.wavePanel = null;
     /** HUD hostile total set through `ctx.hud.hostiles()`, or null (count the map's encounters). */
     this.hostilesTotal = null;
+    this.directSpawns = 0;
+    this.escortSpawns = 0;
     /** Run statistics for progression (`ctx.stats.set()`), or null. */
     this.stats = null;
     /** [N] call-wave input enabled by the scenario. */
@@ -336,6 +338,7 @@ export class ScenarioHost {
     if (!(type in EnemyClass)) throw new TypeError(`enemies.spawn(): unknown type "${type}"`);
     const p = this.engine.gridToWorld(cell.row, cell.col);
     const enemy = this.engine.createEnemyAt(EnemyClass[type], p.x, p.z, Boolean(boss));
+    if (enemy) this.directSpawns++;
     return enemy ? this.handle(enemy) : null;
   }
 

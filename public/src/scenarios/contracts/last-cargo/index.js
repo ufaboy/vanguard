@@ -35,8 +35,8 @@ const GROUPS = {
   G1: { label: N_('G1 // CARGO MISSING — HUNTERS INBOUND'), assignment: 'tow_hunt', units: ['SCOUT', 'HOVER', 'STANDARD', 'ARMOR'] },
   G2: { label: N_('G2 // BRIDGE BLOCKADE INBOUND'), assignment: 'bridge_intercept', units: ['ARMOR', 'STANDARD', 'JAMMER', 'STRIKER'] },
   G3: { label: N_('G3 // QUAYSIDE STRIKE GROUP INBOUND'), assignment: 'bridge_intercept', units: ['ARMOR', 'STRIKER', 'HOVER'] },
-  ALARM: { label: N_('ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND'), assignment: 'alarm_search', units: ['SCOUT', 'HOVER'] },
 };
+const ALARM = { label: N_('ALARM // BOOBY TRAP TRIPPED — RESPONSE TEAM INBOUND'), assignment: 'alarm_search', units: ['SCOUT', 'HOVER'] };
 
 const TEXT = {
   hookedHunters: N_('CONTAINER {code} HOOKED — REAL CARGO! TOW IT TO THE BARGE · HUNTERS ALERTED'),
@@ -57,9 +57,10 @@ export default defineScenario({
 
     ctx.groups.setup({ intercepts: INTERCEPTS });
     for (const [id, group] of Object.entries(GROUPS)) ctx.groups.define(id, group);
-    // The four groups plus two alarm teams (the alarm repeats on each tripped decoy).
-    const groupUnits = ['G0', 'G1', 'G2', 'G3'].reduce((sum, id) => sum + GROUPS[id].units.length, 0);
-    ctx.hud.hostiles({ total: groupUnits + 2 * GROUPS.ALARM.units.length });
+    // Budget each possible alarm team up front so difficulty scales both teams.
+    for (let i = 0; i < MAX_ALARMS; i++) ctx.groups.define('ALARM' + i, ALARM);
+    const groupUnits = Object.values(GROUPS).reduce((sum, group) => sum + group.units.length, 0);
+    ctx.hud.hostiles({ total: groupUnits + MAX_ALARMS * ALARM.units.length });
     ctx.pad.set(PAD);
     ctx.cargo.start({ containers: CONTAINERS, decoys: { real: REAL_CONTAINERS } });
     ctx.groups.queue('G0');
@@ -88,8 +89,7 @@ export default defineScenario({
       ctx.audio.play('alarm');
       const alarm = state.alarms < MAX_ALARMS;
       if (alarm) {
-        state.alarms++;
-        ctx.groups.queue('ALARM', { near: cargoPoint(ctx, id), repeatable: true });
+        ctx.groups.queue('ALARM' + state.alarms++, { near: cargoPoint(ctx, id) });
       }
       ctx.hud.banner(alarm ? TEXT.trapAlarm : TEXT.trap, 3.4, { code });
     });

@@ -291,7 +291,8 @@ export class BossCombat {
       const cell = engine.worldToGrid(targetPos.x, targetPos.z);
       const spawn = engine.resolveBorderSpawn(cell, { enemyClass: escortClass });
       if (spawn) {
-        engine.createEnemyAt(escortClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
+        const escort = engine.createEnemyAt(escortClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
+        if (escort) engine.scenarioHost.escortSpawns++;
       }
     });
     engine.emitHudUpdate?.();

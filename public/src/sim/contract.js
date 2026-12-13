@@ -161,6 +161,7 @@ export function createRuntimeContractState({ id, name, gates, difficulty = DEFAU
       queue: [],
       postDeliveryPause: 0,
       totalBudget: 0,
+      authoredBudget: 0,
       totalSpawned: 0,
       waitingAtCap: false,
     },
@@ -170,11 +171,12 @@ export function createRuntimeContractState({ id, name, gates, difficulty = DEFAU
 /** Adds an enemy group from enemy class keys, scaled by the attempt's difficulty. */
 export function addContractGroup(state, id, unitKeys, label, assignment = 'bridge_intercept') {
   const group = scaleContractGroup(
-    { id, label, assignment, packets: [unitKeys.map((key) => EnemyClass[key])] },
+    { id, label, assignment, authoredCount: unitKeys.length, packets: [unitKeys.map((key) => EnemyClass[key])] },
     state.scheduler.difficulty
   );
   const previous = state.groupsCatalog[id];
   state.groupsCatalog[id] = group;
+  state.scheduler.authoredBudget += unitKeys.length - (previous?.authoredCount ?? 0);
   state.scheduler.totalBudget += unitCount(group) - (previous ? unitCount(previous) : 0);
 }
 

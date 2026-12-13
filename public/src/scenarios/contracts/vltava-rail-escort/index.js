@@ -16,7 +16,13 @@ const TRAIN_LOST = N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!');
 
 export default defineScenario({
   setup(ctx) {
-    ctx.events.once('encounters:cleared', () => ctx.finish({ outcome: 'victory', banner: VICTORY_BANNER }));
+    const win = () => ctx.finish({ outcome: 'victory', banner: VICTORY_BANNER });
+    // Finish while the last kill still owns the camera focus. A unit can also leave without a kill.
+    ctx.events.on('enemy:killed', () => {
+      const { live, toSpawn } = ctx.encounters.status();
+      if (!live && !toSpawn) win();
+    });
+    ctx.events.once('encounters:cleared', win);
     ctx.events.on('train:destroyed', ({ defeatOnLoss }) => {
       if (defeatOnLoss) ctx.finish({ outcome: 'defeat', reason: TRAIN_LOST });
     });

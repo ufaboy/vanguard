@@ -21,6 +21,19 @@ import { N_ } from '../../i18n/index.js';
 import { isActiveAirStrikeMission } from './air-support-controller.js';
 
 export function buildHudSnapshot(engine) {
+  // Replace the authored groups in the scenario total with their difficulty-scaled budget.
+  // Standalone enemies such as the carrier and bosses are already included in the total.
+  const scheduler = engine.contractState?.scheduler;
+  const scenarioTotal = engine.scenarioHost.hostilesTotal;
+  const plannedTotal = scheduler && scenarioTotal != null
+    ? scenarioTotal - scheduler.authoredBudget + scheduler.totalBudget
+    : scenarioTotal;
+  // Include delayed standalone spawns until they join the live enemy list.
+  const pendingHostiles = scheduler && plannedTotal != null
+    ? Math.max(0, plannedTotal - scheduler.totalSpawned - engine.scenarioHost.directSpawns)
+    : engine.enemiesRemainingToSpawn;
+  // Boss escorts are extra reinforcements, counted only once they arrive.
+  const hostileTotal = plannedTotal == null ? null : plannedTotal + engine.scenarioHost.escortSpawns;
   const sector = SECTORS[engine.currentSectorIndex];
   const boss = engine.enemies.find((e) => e.isBoss);
 
@@ -216,7 +229,7 @@ export function buildHudSnapshot(engine) {
         engine.enemiesRemainingToSpawn +
         (engine.waveState.boss && !engine.bossSpawned ? 1 : 0)
       : engine.enemies.length +
-        engine.enemiesRemainingToSpawn +
+        pendingHostiles +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
             ? engine.bossSequenceStarted
@@ -228,7 +241,7 @@ export function buildHudSnapshot(engine) {
           : 0),
     totalEnemiesInSector: engine.waveState
       ? engine.waveState.totalHostiles || 1
-      : engine.scenarioHost.hostilesTotal ?? (engine.initialEnemyCount || sector.enemyCount) +
+      : hostileTotal ?? (engine.initialEnemyCount || sector.enemyCount) +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
             ? sector.bossSequence.reduce((s, st) => s + st.length, 0)
