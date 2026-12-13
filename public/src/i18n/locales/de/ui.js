@@ -1,5 +1,8 @@
 /** German (de): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Barge": "Lastkahn",
+  "Corvette": "Korvette",
+  "Ships need clear deep water across their entire footprint.": "Schiffe benötigen auf ihrer gesamten Fläche freies Tiefwasser.",
   "Map details": "Kartendetails",
   "Map name": "Kartenname",
   "Description": "Beschreibung",

@@ -26,7 +26,6 @@ const CONTAINERS = [
   { id: 'cargo-g', row: 26, col: 9, realWeight: 1 },
 ];
 const PAD = { rowMin: 33, rowMax: 35, colMin: 8, colMax: 11 };
-const BARGE = { row: 34, col: 4, lengthCells: 6, widthCells: 2.5, rotDeg: 0 };
 const INTERCEPTS = [{ row: 22, col: 5 }, { row: 22, col: 19 }, { row: 22, col: 31 }, { row: 14, col: 9 }, { row: 14, col: 25 }];
 const REAL_CONTAINERS = 3;
 const MAX_ALARMS = 2;
@@ -59,7 +58,7 @@ export default defineScenario({
     ctx.groups.setup({ intercepts: INTERCEPTS });
     for (const [id, group] of Object.entries(GROUPS)) ctx.groups.define(id, group);
     ctx.pad.set(PAD);
-    ctx.cargo.start({ containers: CONTAINERS, barge: BARGE, decoys: { real: REAL_CONTAINERS } });
+    ctx.cargo.start({ containers: CONTAINERS, decoys: { real: REAL_CONTAINERS } });
     ctx.groups.queue('G0');
 
     ctx.events.on('enemy:spawned', ({ enemy, group }) => {

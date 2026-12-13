@@ -1,5 +1,8 @@
 /** Polish: battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Barge": "Barka",
+  "Corvette": "Korweta",
+  "Ships need clear deep water across their entire footprint.": "Cały statek musi znajdować się na głębokiej wodzie bez przeszkód.",
   "Map details": "Szczegóły mapy",
   "Map name": "Nazwa mapy",
   "Description": "Opis",

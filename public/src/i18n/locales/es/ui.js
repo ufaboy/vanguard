@@ -1,5 +1,8 @@
 /** Spanish: battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Barge": "Barcaza",
+  "Corvette": "Corbeta",
+  "Ships need clear deep water across their entire footprint.": "Toda la superficie del barco debe estar en aguas profundas despejadas.",
   "Map details": "Detalles del mapa",
   "Map name": "Nombre del mapa",
   "Description": "Descripción",

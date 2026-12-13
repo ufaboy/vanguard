@@ -1,5 +1,8 @@
 /** Korean (ko): HUD, garage, menus, modals, air support, HQ, settings and labels. */
 export default {
+  "Barge": "바지선",
+  "Corvette": "초계함",
+  "Ships need clear deep water across their entire footprint.": "선박 전체를 장애물이 없는 깊은 물에 배치하세요.",
   "Map details": "지도 정보",
   "Map name": "지도 이름",
   "Description": "설명",

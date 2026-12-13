@@ -511,6 +511,7 @@ export class TankGameEngine {
     return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector.mapId)), {
       landmarks: sectorLandmarkKinds(sector),
       structures: sector.structures?.length > 0,
+      ships: sector.ships?.length > 0 || isContractMap(sector),
     });
   }
 

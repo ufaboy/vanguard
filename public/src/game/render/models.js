@@ -14,6 +14,7 @@ import { BrickModels } from '../terrains/brick-models.js';
 import { BuildingModels, buildingDamageState } from '../terrains/building-models.js';
 import { ConcreteModels, concreteDamageState } from '../terrains/concrete-models.js';
 import { HqModels } from '../terrains/hq-models.js';
+import { ShipModels } from './ship-models.js';
 import { PropModels } from '../terrains/prop-models.js';
 import { LandmarkModels } from '../terrains/landmarks.js';
 import { WorldObjectModels } from '../terrains/world-objects.js';
@@ -512,6 +513,7 @@ export class ModelFactory extends TextureGenerator {
         ? this.loadTileModels(this.hqModels)
         : Promise.resolve(false)
     );
+    this.shipModels = new ShipModels(renderer, headless);
     this.propModels = options.propModels || new PropModels(renderer);
     this.propModelsPromise = options.propModelsPromise ?? (
       !headless
@@ -668,6 +670,7 @@ export class ModelFactory extends TextureGenerator {
   waitForModels(enemyClasses = [], options = {}) {
     // HQ bases, arena props and rail stock exist only as GLBs, so every renderer waits for them.
     const tasks = [this.hqModelsPromise, this.propModelsPromise, this.tacticalModelsPromise];
+    if (options.ships) tasks.push(this.shipModels.load());
     if (this.isSoftwareGl) return Promise.all(tasks);
     tasks.push(
       this.playerGlbPromise,
@@ -2142,6 +2145,7 @@ export class ModelFactory extends TextureGenerator {
     this.powerUpBeamTex = null;
 
     this.hqModels?.dispose?.();
+    this.shipModels.dispose();
     this.propModels?.dispose?.();
     this.tacticalModels?.dispose?.();
     disposeBag(this.groundTex);
@@ -4850,26 +4854,6 @@ export class ModelFactory extends TextureGenerator {
     sprite.scale.set(1.3, 1.3, 1);
     sprite.renderOrder = 3;
     return markOwned(sprite, { geometries: false });
-  }
-
-  /** Moored river barge for contract delivery (CARGO_BARGE from props.glb). */
-  createCargoBargeMesh(barge, gridToWorld) {
-    const group = new THREE.Group();
-    const center = gridToWorld(barge.row, barge.col);
-    const length = (barge.lengthCells ?? 6) * TILE_SIZE;
-    const width = (barge.widthCells ?? 2) * TILE_SIZE * 0.9;
-    group.position.set(
-      center.x + (barge.offsetX ?? 0) * TILE_SIZE,
-      0,
-      center.z + (barge.offsetZ ?? 0) * TILE_SIZE
-    );
-    group.rotation.y = THREE.MathUtils.degToRad(barge.rotDeg ?? 0);
-
-    const modelGroup = new THREE.Group();
-    this.propModels?.apply(modelGroup, 'CARGO_BARGE');
-    modelGroup.scale.set(width / 3.6, 1, length / 12);
-    group.add(modelGroup);
-    return markOwned(group, { materials: false });
   }
 
   /**

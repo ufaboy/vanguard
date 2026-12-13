@@ -7,6 +7,7 @@
   "gameMode": "contract",
   "contractId": "contract-italian-job",
   "gridSize": 40,
+  "ships": [{"kind":"BARGE","row":29,"col":33}],
   "tileSize": 2,
   "playerSpawnCell": {"row":35,"col":6},
   "baseCell": {"row":39,"col":6},

@@ -34,7 +34,6 @@ const BANK = { rows: [9, 16], cols: [12, 26], kinds: ['CONCRETE', 'HOUSE_2'] };
 const CONTAINERS = [{ row: 11, col: 17 }, { row: 11, col: 21 }, { row: 14, col: 17 }, { row: 14, col: 21 }];
 const PAD = { rowMin: 32, rowMax: 34, colMin: 28, colMax: 31 };
 const INTERCEPTS = [{ row: 18, col: 7 }, { row: 18, col: 31 }, { row: 24, col: 19 }];
-const BARGE = { row: 33, col: 34, lengthCells: 6, widthCells: 2.5, rotDeg: 0 };
 
 const GROUPS = [
   ['SCOUT', 'STANDARD'],
@@ -73,7 +72,7 @@ export default defineScenario({
     ctx.groups.setup({ intercepts: INTERCEPTS });
     GROUPS.forEach((units, i) => ctx.groups.define('G' + i, { units, label: NAME }));
     ctx.pad.set(PAD);
-    ctx.cargo.start({ containers: CONTAINERS, barge: BARGE, hidden: true, extractAfter: 1 });
+    ctx.cargo.start({ containers: CONTAINERS, hidden: true, extractAfter: 1 });
     ctx.groups.queue('G0');
 
     const breach = () => {

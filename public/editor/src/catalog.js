@@ -1,4 +1,6 @@
 /** Editor palette catalog and char/TileType mappings matching public/src/game/levels.js. */
+import { t } from '../../src/i18n/index.js';
+import { SHIP_CONFIGS } from '../../src/game/vehicles/ships.js';
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { PLACEABLE_LANDMARKS, WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 
@@ -64,6 +66,12 @@ export const OBJECTS = sortPalette([
   { tile: 'prop:barricade', char: 'PB', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
   { tile: 'mine', char: 'MN', name: 'Land Mine', sub: 'Hidden mine, click again to remove', color: '#dc2626' },
   { tile: 'mine_sign', char: 'MS', name: 'Mine Warning Sign', sub: 'Rotatable sign, click again to remove', color: '#facc15' },
+  ...Object.entries(SHIP_CONFIGS).map(([kind, spec]) => ({
+    tile: `ship:${kind}`,
+    name: kind === 'BARGE' ? t('Barge') : t('Corvette'),
+    sub: `${spec.lengthCells} × ${spec.widthCells}`,
+    color: kind === 'BARGE' ? '#327775' : '#a4b3be',
+  })),
   ...Object.entries(WORLD_OBJECT_SPECS).map(([kind, spec]) => ({
     tile: `structure:${kind}`,
     char: 'ST',

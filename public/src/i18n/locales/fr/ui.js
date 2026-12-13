@@ -1,5 +1,8 @@
 /** French (fr): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Barge": "Barge",
+  "Corvette": "Corvette",
+  "Ships need clear deep water across their entire footprint.": "Le navire doit être entièrement en eau profonde et libre de tout obstacle.",
   "Map details": "Détails de la carte",
   "Map name": "Nom de la carte",
   "Description": "Description",

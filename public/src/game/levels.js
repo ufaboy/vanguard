@@ -46,6 +46,7 @@ import raid3 from '../../maps/contracts/black-box.json' with { type: 'json' };
 import lastCargo from '../../maps/contracts/last-cargo.json' with { type: 'json' };
 import parisLastStand from '../../maps/survival/paris-last-stand.json' with { type: 'json' };
 import { EnemyClass, TileType } from './types.js';
+import { normalizeShips } from './vehicles/ships.js';
 import { resolveMapRules } from './mapRules.js';
 import { normalizeDecoration } from './render/decoration.js';
 import { POWERUP, POWERUP_TYPES, POWERUP_MAX_ON_MAP } from './powerups.js';
@@ -358,6 +359,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     },
     powerups,
     encounters,
+    ships: normalizeShips(rawMap.ships, grid, rawMap.mapId),
     trains: Array.isArray(rawMap.trains) ? rawMap.trains : [],
     helicopterRaid: rawMap.helicopterRaid
       ? Object.freeze({

@@ -7,6 +7,7 @@
   "gameMode": "contract",
   "contractId": "contract-last-cargo",
   "gridSize": 40,
+  "ships": [{"kind":"BARGE","row":30,"col":5}],
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":24},
   "baseCell": {"row":39,"col":24},

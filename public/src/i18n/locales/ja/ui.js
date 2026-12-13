@@ -1,5 +1,8 @@
 /** Japanese (ja): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Barge": "はしけ",
+  "Corvette": "コルベット",
+  "Ships need clear deep water across their entire footprint.": "船全体を障害物のない深い水域に配置してください。",
   "Map details": "マップの詳細",
   "Map name": "マップ名",
   "Description": "説明",

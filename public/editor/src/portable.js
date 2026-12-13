@@ -1,3 +1,5 @@
+import { normalizeShips } from '../../src/game/vehicles/ships.js';
+import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 import { LANDMARKS, PROPS, DECORATIONS, GRID_SIZE } from './catalog.js';
 import { portableEnemies } from './waves.js';
@@ -148,6 +150,23 @@ export function portableMap(input) {
     map.terrain[key] = tuples;
   }
   Object.assign(map, portableEnemies(input));
+  if (input.ships?.length) {
+    check(Array.isArray(input.ships) && input.ships.length <= GRID_SIZE ** 2 / 24);
+    map.ships = input.ships.map(({ kind, row, col, rotation, turretYaw, cargo }) => {
+      const entry = { kind, row, col, rotation, turretYaw };
+      if (cargo) {
+        check(Array.isArray(cargo) && cargo.length <= 24);
+        entry.cargo = cargo.map(({ model, x = 0, z = 0, rotation = 0 }) => {
+          check(typeof model === 'string' && /^[A-Z0-9_]{1,64}$/.test(model));
+          check([x, z, rotation].every(Number.isFinite) && Math.abs(x) <= 1.2 && Math.abs(z) <= 3.4);
+          return { model, x, z, rotation };
+        });
+      }
+      return entry;
+    });
+    const { surfaceGrid, objectGrid } = unpackTerrain(map.terrain, GRID_SIZE);
+    normalizeShips(map.ships, surfaceGrid, map.mapId, objectGrid);
+  }
   if (input.trains) {
     check(Array.isArray(input.trains) && input.trains.length <= 16);
     map.trains = input.trains.map(train => {

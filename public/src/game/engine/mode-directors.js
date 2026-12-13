@@ -292,7 +292,7 @@ export class ContractDirector {
   buildCargoScene(barge) {
     const e = this.engine;
     const state = e.contractState;
-    if (barge) e.mapGroup.add(e.modelFactory.createCargoBargeMesh(barge, (r, c) => e.gridToWorld(r, c)));
+    if (barge) e.sectorLoader.placeShip({ ...barge, kind: 'BARGE' });
     e.contractCargoMeshes = new Map();
     for (const c of state.containers) {
       const mesh = e.modelFactory.createTowContainerMesh(c.code);
