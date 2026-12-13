@@ -24,10 +24,13 @@ export const CHANGELOG_ENTRIES = [
     "tag": "CONTRACTS",
     "title": "Four New Contracts, Ships and a Redesigned Contracts Page",
     "paragraphs": [
-      "Four new contracts, each on its own map: <em>The Italian Job</em> (lure the Mammoth into cracking a bank vault, then tow the gold to the quay), <em>Dead Man’s Train</em> (escort a brakeless train and throw the rail switches), <em>The Flood</em> (tow assets to the dike while the water rises and keep the pumps and sluices running) and <em>Black Box</em> (track a crashed recorder by its signal before the enemy carrier escapes with it). <em>Last Cargo</em> and <em>Vltava Rail Escort</em> stay; five unused contract maps were retired.",
-      "The Contracts page is now a tactical workspace with each operation's briefing, objective and progress.",
-      "Barges and corvettes are now real 3D vessels. The map editor places them on water, and contract cargo is loaded onto a barge.",
-      "Every mode now runs on a new scenario system that keeps each mode's rules out of the game engine. The last enemy now explodes in the victory shot instead of staying on the field, and the contract hostile counter includes bosses and the enemy carrier. The editor palette has Gravel again."
+      "Four new contracts each have their own map. Lure the Mammoth into breaking open a vault in <em>The Italian Job</em>, switch tracks for a runaway train in <em>Dead Man’s Train</em>, operate pumps and sluices to save cargo in <em>The Flood</em>, and recover a flight recorder before the enemy carrier escapes in <em>Black Box</em>.",
+      "The redesigned Contracts page shows each operation’s briefing, objective and progress. <em>Last Cargo</em> and <em>Vltava Rail Escort</em> return alongside the four new missions. Five unused contract maps were retired.",
+      "Map authors can place 3D barges and corvettes on water. Both can back through narrow channels, reverse on patrol and follow a convoy in reverse. Barges can carry cargo.",
+      "The Producer Editor now lets you edit waves on custom maps, Campaign maps and <em>Vltava Rail Escort</em> while preserving patrol routes, starting positions and spawn order. Workshop saves retain individual entrances and unit order. Workshop maps without waves start with a scout again. Gravel is back in the editor palette.",
+      "Every mode now runs on the scenario system. Combat waits for setup to finish, and Survival waves can no longer skip a pending boss. Contract enemy totals account for difficulty, bosses, the carrier and reinforcements.",
+      "The victory camera now catches the final enemy’s explosion. In <em>Vltava Rail Escort</em>, the defeat screen correctly reports the loss of the allied train.",
+      "Tanks are less likely to snag on tile boundaries. The tank engine is quieter, and objects without a dedicated impact sound now use the armor hit sound."
     ]
   },
   {
