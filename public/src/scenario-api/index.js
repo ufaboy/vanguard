@@ -402,7 +402,7 @@
  * @typedef {object} CargoSpec
  * @property {Array<Cell & { id?: string, realWeight?: number }>} containers  `realWeight` biases
  *   which ones are real when there are decoys.
- * @property {{ row: number, col: number, lengthCells?: number, widthCells?: number, rotDeg?: number, offsetX?: number, offsetZ?: number }} [barge]  Barge placement.
+ * @property {{ row: number, col: number, rotDeg?: number, offsetX?: number, offsetZ?: number }} [barge]  Barge placement.
  * @property {{ real: number }} [decoys]  That many containers are real, the rest booby-trapped
  *   decoys; enables scan [T] and recon-drone reveal.
  * @property {boolean} [hidden]  Invisible and unhookable until `cargo.reveal()`.
