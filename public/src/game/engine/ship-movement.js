@@ -141,10 +141,14 @@ export class ShipMovement {
     }
     const dx = goal ? goal.x-ship.x : 0, dz = goal ? goal.z-ship.z : 0;
     const distance = Math.hypot(dx,dz);
-    const passing = motion?.mode === 'PATROL' || motion?.index < motion?.points?.length-1;
+    const next = motion?.points?.[motion.index+1] ?? (motion?.mode === 'PATROL' ? motion.points[0] : null);
+    // A return leg needs a full stop at the waypoint, including on a looping patrol.
+    const passing = next && dx*(next.x-goal.x) + dz*(next.z-goal.z) >= 0;
     if (goal && distance <= (passing ? CELL*.45 : .08)) {
-      if (passing) motion.index = (motion.index+1) % motion.points.length;
-      else {
+      if (next) {
+        if (!passing) ship.speed = 0;
+        motion.index = (motion.index+1) % motion.points.length;
+      } else {
         ship.speed = 0;
         ship.state = 'IDLE';
         if (motion.mode !== 'FOLLOW') {
@@ -154,14 +158,23 @@ export class ShipMovement {
       }
       return;
     }
-    const diff = goal ? Math.atan2(-dx,-dz)-ship.yaw : 0;
+    // Back toward targets within 45 degrees of the stern. Keep that choice until
+    // the target moves abeam so a moving waypoint cannot flip direction every frame.
+    let diff = goal ? Math.atan2(-dx,-dz)-ship.yaw : 0;
+    const reverse = goal && Math.cos(diff) < (motion.reverse ? 0 : -Math.SQRT1_2);
+    if (motion) motion.reverse = reverse;
+    if (reverse) diff += Math.PI;
     const angle = Math.atan2(Math.sin(diff),Math.cos(diff));
     const limit = spec.turnRate*dt;
     const yaw = ship.yaw + Math.max(-limit,Math.min(limit,angle));
     const cruise = spec.speed*CELL*Math.max(.08,Math.cos(angle));
     const braking = spec.braking*CELL;
-    const wanted = !goal ? 0 : passing ? cruise : Math.min(cruise,Math.sqrt(2*braking*distance));
-    const speed = ship.speed + Math.max(-braking*dt,Math.min(spec.acceleration*CELL*dt,wanted-ship.speed));
+    const magnitude = !goal ? 0 : passing ? cruise : Math.min(cruise,Math.sqrt(2*braking*distance));
+    const wanted = reverse ? -magnitude : magnitude;
+    // Brake to a standstill before applying thrust in the opposite direction.
+    const target = ship.speed * wanted < 0 ? 0 : wanted;
+    const change = (Math.abs(target) < Math.abs(ship.speed) ? braking : spec.acceleration*CELL)*dt;
+    const speed = ship.speed + Math.max(-change,Math.min(change,target-ship.speed));
     const pose = { ...localPoint(ship,0,-speed*dt), yaw, halfWidth: ship.halfWidth, halfLength: ship.halfLength };
     const boundary = !ship.inside || motion?.exit || ship.entering;
     // Recheck the actual obstruction before restarting at a smaller acceleration step.
@@ -171,6 +184,8 @@ export class ShipMovement {
     if (!navigable(this.fleet, ship, pose, boundary) || !displace(this.fleet, ship, pose)) {
       ship.speed = 0;
       if (!motion) { ship.state = 'IDLE'; return; }
+      // An obstacle hit while coasting in the old direction must not pin a reversing ship.
+      if (speed * wanted < 0) return;
       motion.obstruction = { pose, angle };
       if (ship.state !== 'BLOCKED') {
         ship.state = 'BLOCKED';
@@ -181,7 +196,11 @@ export class ShipMovement {
     const resumed = ship.state === 'BLOCKED';
     if (resumed) motion.obstruction = null;
     const previous = ship.trail.at(-1);
-    if (!previous || Math.hypot(ship.x-previous.x,ship.z-previous.z) > .25) {
+    // While backing, old positions lie ahead of the bow. An empty trail makes
+    // followers aim behind the current stern until the leader moves forward again.
+    if (speed < 0) {
+      ship.trail.length = 0;
+    } else if (!previous || Math.hypot(ship.x-previous.x,ship.z-previous.z) > .25) {
       ship.trail.push({ x: ship.x, z: ship.z, yaw: ship.yaw });
       if (ship.trail.length > 160) ship.trail.shift();
     }

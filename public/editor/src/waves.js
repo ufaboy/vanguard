@@ -69,6 +69,45 @@ function bossOf(map) {
   return Object.hasOwn(BOSSES, key) ? key : 'BOSS_MAMMOTH';
 }
 
+/** Producer edits the original encounter records, including their ordered enemy slots. */
+export function producerWaves(map) {
+  if (map.gameMode === 'survival' || map.gameMode === 'contract') return null;
+  const config = map.enemies;
+  if (config && !Array.isArray(config.encounters)) return null;
+  const custom = !config || (config.initialSpawnCount === 0 && wavesFromMap(map) !== null);
+  return {
+    config: config ? structuredClone(config) : {
+      initialSpawnCount: 0,
+      maxConcurrent: DEFAULTS.maxConcurrent,
+      spawnIntervalSec: DEFAULTS.spawnIntervalSec,
+      nextWave: { when: 'cleared', delaySec: DEFAULTS.delaySec },
+      entrances: structuredClone(ENTRANCES),
+      encounters: [],
+    },
+    // Campaign bosses may have custom names, spawn cells and multi-stage sequences.
+    boss: custom && !map.bossSequence && !config?.boss && !map.bossClass ? bossOf(map) : null,
+  };
+}
+
+function applyProducerWaves(out, model) {
+  const { config, boss } = model;
+  const original = out.enemies;
+  if (config.encounters.length || original) {
+    out.enemies = structuredClone(config);
+    const count = groups => groups.reduce((sum, group) => sum + group.enemies.length, 0);
+    const total = count(config.encounters);
+    if (total !== count(original?.encounters ?? [])) {
+      if (original?.enemyCount != null) out.enemies.enemyCount = total;
+      else if (out.enemyCount != null) out.enemyCount = total;
+    }
+  }
+  if (boss && boss !== bossOf(out)) {
+    out.rules = { ...out.rules, spawnSectorBossOnClear: boss !== 'none' };
+    if (boss !== 'none') out.boss = { ...out.boss, enabled: true, enemyClass: boss, name: BOSSES[boss] };
+  }
+  return out;
+}
+
 /**
  * Reads the wave model from a map, or returns null when its `enemies` block uses anything
  * beyond the public format (campaign maps in the producer editor keep their own waves).
@@ -89,6 +128,9 @@ export function wavesFromMap(map) {
     const counts = {};
     for (const type of group.enemies) counts[type] = (counts[type] || 0) + 1;
     return {
+      // Counts and edge checkboxes alone cannot reconstruct interleaved units or individual gates.
+      originalUnits: [...group.enemies],
+      originalGates: [...group.entrances],
       edges: EDGES.filter(edge => group.entrances.some(id => edgeOf(id) === edge)),
       delaySec: clamp(group.delaySec, LIMITS.delaySec, DEFAULTS.delaySec),
       enemies: counts,
@@ -97,8 +139,32 @@ export function wavesFromMap(map) {
   return model;
 }
 
+function workshopUnits(wave) {
+  const remaining = { ...wave.enemies };
+  const units = [];
+  for (const type of wave.originalUnits ?? []) {
+    if (remaining[type] > 0) {
+      units.push(type);
+      remaining[type]--;
+    }
+  }
+  for (const type of ENEMY_TYPES) {
+    for (let i = 0; i < remaining[type]; i++) units.push(type);
+  }
+  return units;
+}
+
+function workshopGates(wave) {
+  const gates = (wave.originalGates ?? []).filter(id => wave.edges.includes(edgeOf(id)));
+  for (const edge of wave.edges) {
+    if (!gates.some(id => edgeOf(id) === edge)) gates.push(...edgeIds(edge));
+  }
+  return gates;
+}
+
 /** Writes the wave model into a serialized map, replacing its `enemies`, `boss` and boss rule. */
 export function applyWaves(out, model) {
+  if (model.config) return applyProducerWaves(out, model);
   const rules = { ...(out.rules || {}) };
   delete rules.spawnSectorBossOnClear;
   delete out.boss;
@@ -118,9 +184,9 @@ export function applyWaves(out, model) {
     nextWave: { when: 'cleared', delaySec: DEFAULTS.delaySec },
     entrances: ENTRANCES.map(entry => ({ ...entry })),
     encounters: waves.map(wave => ({
-      entrances: wave.edges.flatMap(edgeIds),
+      entrances: workshopGates(wave),
       delaySec: wave.delaySec,
-      enemies: ENEMY_TYPES.flatMap(type => Array(Math.max(0, wave.enemies[type] | 0)).fill(type)),
+      enemies: workshopUnits(wave),
     })),
   };
   return out;

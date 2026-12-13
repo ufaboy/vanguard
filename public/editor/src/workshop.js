@@ -3,14 +3,12 @@ import { isImported, library } from './storage.js';
 import { exportMap, importMap, MAX_BYTES, portableMap, shareUrl } from './portable.js';
 import { downloadJson, parseMapState, serializeMapState } from './map-io.js';
 import { templateWaves } from './waves.js';
-import { WavesPanel } from './waves-panel.js';
 
 const byId = id => document.getElementById(id);
 
 export class Workshop {
   constructor(editor) {
     this.editor = editor;
-    this.wavesPanel = new WavesPanel(editor);
     this.revision = 0;
     const bar = byId('workshop');
     const link = document.createElement('a');

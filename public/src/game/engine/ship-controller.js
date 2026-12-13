@@ -68,7 +68,7 @@ export class ShipController {
     }
     return Object.freeze({
       id, kind: ship.kind, state: ship.state, mode: ship.motion?.mode ?? null,
-      row: coord(ship.z), col: coord(ship.x), rotation: ship.yaw/degrees, speed: ship.speed/CELL,
+      row: coord(ship.z), col: coord(ship.x), rotation: ship.yaw/degrees, speed: Math.abs(ship.speed)/CELL,
       faction: ship.faction, hp: ship.hp, maxHp: ship.maxHp, armor: ship.armor,
       effects: Object.freeze({ ...ship.effects }), boss: ship.boss, visible: ship.mesh.visible, turrets: Object.freeze(parts),
       cargo: Object.freeze(ship.cargo.map(o => this.deck.snapshot(o))),

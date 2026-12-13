@@ -133,6 +133,13 @@ export function parseMapState(rawJson) {
 
 export function serializeMapState(state) {
   const out = structuredClone(state.raw);
+  // A Producer wave edit must not repack the map's terrain or assign IDs to existing ships.
+  if (state.waves?.config) {
+    const original = parseMapState(state.raw);
+    const unchanged = Object.keys(state).every(key => key === 'raw' || key === 'waves' ||
+      JSON.stringify(state[key]) === JSON.stringify(original[key]));
+    if (unchanged) return formatMapJson(applyWaves(out, state.waves));
+  }
   out.gridSize = state.size;
   out.name = state.meta.name;
   out.code = state.meta.code;

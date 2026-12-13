@@ -1,7 +1,8 @@
 import { t } from '../../src/i18n/index.js';
 import { Workshop } from './workshop.js';
 import { cleanText } from './portable.js';
-import { emptyWaves, wavesFromMap } from './waves.js';
+import { emptyWaves, producerWaves, wavesFromMap } from './waves.js';
+import { WavesPanel } from './waves-panel.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
 import { identifyShips, validShipId, SHIP_CONFIGS, shipExtent, normalizeShips } from '../../src/game/vehicles/ships.js';
@@ -170,6 +171,7 @@ class MapEditorApp {
     $('inspector').prepend($('meta-title').parentElement);
     this._bindUI();
     if (!document.body.hasAttribute('data-producer')) this.workshop = new Workshop(this);
+    this.wavesPanel = new WavesPanel(this);
     this._renderPalette();
     this._loadState(this.state, { resetHistory: true, fileName: 'custom-map.json' });
     this._loadCatalog();
@@ -370,8 +372,9 @@ class MapEditorApp {
   _loadState(newState, { resetHistory = false, fileName = 'map.json', relPath = null, id, catalogUrl = '' } = {}) {
     if (this.dirty && !confirm(t('Discard unsaved changes?'))) return false;
     this.revision++;
-    // Workshop maps always use the public wave format; producer maps keep their own enemies block.
-    if (this.workshop) newState.waves = wavesFromMap(newState.raw) ?? emptyWaves();
+    newState.waves = this.workshop
+      ? wavesFromMap(newState.raw) ?? emptyWaves()
+      : producerWaves(newState.raw);
     this.state = newState;
     this.currentFileName = fileName;
     this.currentMapRelPath = relPath;
@@ -2447,7 +2450,7 @@ class MapEditorApp {
     $('env-theme').value = this.state.environment.theme;
     $('env-fog').value = this.state.environment.fogColor;
     this._syncLists();
-    this.workshop?.wavesPanel.render();
+    this.wavesPanel.render();
   }
 
   _syncLists() {
