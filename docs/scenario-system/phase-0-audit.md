@@ -257,3 +257,31 @@ Checked in the browser on 13 December 2026:
 The `victory` and `defeat` facts were not reached in those runs.
 
 **Recording baselines (next step, needs play):** per mode, play a few runs with `?factlog=1` and save `__factLog.download()` output. Keep the files outside the repository and share them, or say where they are kept.
+
+## 14. Phase 1 status (13 December 2026)
+
+You asked to run Phase 1 without play baselines. That request is taken as approval of the Phase 1 surface only: lifecycle, events, time, sequences, scopes and finish. It does not approve the rest of the section 10 inventory, which still needs approval capability by capability. The reference is [api.md](api.md).
+
+**Delivered**
+- **Scenario API:** `scenario-api/index.js`.
+- **Runtime:** `game/scenario-runtime/` (`runtime.js`, `context.js`, `events.js`, `clock.js`, `scope.js`).
+- **Registry:** `scenarios/registry.js`, with manifests for Campaign, Survival and all six contracts, none with `entry` yet.
+- **Engine wiring:**
+  - `resolveScenario` and `onScenarioError` options;
+  - the runtime is stepped only while playing and ended on load and on dispose;
+  - in `sector-loader.js`, a map whose manifest has an `entry` skips the legacy mode setup, so each attempt runs exactly one implementation;
+  - `triggerMissionDefeat(reason)` is the defeat flow moved out of `ContractScenario.fail`, a mechanical move.
+- **Error message:** "Mission aborted: scenario error." in all locales.
+- **Lint rule 8:** scenario import boundaries, manifest imports, no wall clocks in scenario code and the runtime, no DOM in scenarios, and no engine imports of `scenarios/`.
+
+**Verified**
+- `pnpm run build` passes.
+- A throwaway runtime script outside the repository passed all 16 checks:
+  - timer order, repeats and pause;
+  - waits, filtered `events.next` and scope cancellation;
+  - handler, setup and load errors, with no finish after a failure;
+  - finish once, discarding stale starts, removal during an update pass, and `dispose`.
+- A planted file confirmed that every lint-rule-8 violation is reported.
+- In the browser, Vltava, The Flood, Survival and Campaign sector 1 load and play with no scenario errors. The Survival fact log matches the pre-Phase-1 run.
+
+**Not verified:** the new-path code in the engine (it can't run until a manifest has an `entry`, from Phase 2), the error alert and redirect, and `triggerMissionDefeat` in play (the contract defeats that now go through it).

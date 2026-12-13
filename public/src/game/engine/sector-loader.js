@@ -190,6 +190,14 @@ export class SectorLoaderController {
     engine.squadFrame = null;
     engine.playerTrail = [];
     const sector = SECTORS[engine.currentSectorIndex];
+    // Exactly one implementation per attempt: the scenario runtime when the manifest has an
+    // `entry`, otherwise the legacy mode code below. Ending first drops any previous attempt.
+    engine.scenarioRuntime.end();
+    const scenario = engine.resolveScenario?.(sector.mapId) ?? null;
+    if (engine.resolveScenario && !scenario && !sector.isCustomMap && !engine.customBattle) {
+      console.error(`[scenario] map "${sector.mapId}" is not listed in scenarios/registry.js`);
+    }
+    const runsOnRuntime = Boolean(scenario?.entry);
 
     engine.scene.background = new THREE.Color(sector.fogColor);
     engine.scene.fog = new THREE.FogExp2(sector.fogColor, sector.contract?.sites ? 0.02 : 0.012);
@@ -1092,7 +1100,9 @@ export class SectorLoaderController {
     engine.contractTowCable = null;
     engine.contractElapsed = 0;
 
-    if (isSurvivalSector) {
+    if (runsOnRuntime) {
+      // The scenario sets up its enemies, objectives and rules once the runtime starts it.
+    } else if (isSurvivalSector) {
       engine.survivalState = createSurvivalState();
       engine.survivalDirector.startWave(1, false);
     } else if (isCargoContract) {
@@ -1215,6 +1225,7 @@ export class SectorLoaderController {
 
     engine.wreckController?.preloadGlbModel?.();
     engine.modelFactory?.prewarmCombatAssets?.();
+    if (runsOnRuntime && startPlaying) engine.scenarioRuntime.start(scenario, { mapId: sector.mapId, difficulty });
     engine.emitHudUpdate();
   }
 }

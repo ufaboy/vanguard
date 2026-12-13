@@ -656,4 +656,5 @@ export default {
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "Usuwa cały postęp kampanii, kredyty, ulepszenia, rekordy, medale i ustawienia na tym urządzeniu.",
   "Smoke capacity": "Pojemność dymu",
   "MEDAL EARNED: {name} ({grade})": "ZDOBYTO MEDAL: {name} ({grade})",
+  "Mission aborted: scenario error.": "Misja przerwana: błąd scenariusza.",
 };

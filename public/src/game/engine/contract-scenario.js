@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { EnemyClass, GameStatus, TileType } from '../types.js';
 import { sound } from '../sound.js';
-import { settleMission } from '../../sim/garage.js';
 import { t } from '../../i18n/index.js';
 import { isOnDeliveryPad, queueContractGroup } from '../../sim/contract.js';
 import { updateRail } from './contract-rail.js';
@@ -291,25 +290,8 @@ export class ContractScenario {
   }
 
   fail(reason) {
-    const e = this.engine;
     this.state.failure = reason;
-    e.status = GameStatus.GAME_OVER;
-    e.defeatCinematicsTimer = 2.6;
-    e.wasDefeated = true;
-    sound.stopEngineLoop();
-    e.rollbackBattlePurchases();
-    e.restoreAllComponents();
-    if (e.activeMissionRun && !e.activeMissionRun.rewardsCommitted) {
-      e.lastSettlementSummary = settleMission({
-        playerSave: e.playerSave, missionRun: e.activeMissionRun, outcome: 'defeat',
-      });
-      e.saveRepo.savePlayerSave(e.playerSave);
-      e.saveRepo.recordMissionRun(e.activeMissionRun);
-      e.syncCampaignCredits();
-      e.saveProgress();
-    }
-    e.setStatusBanner(t(reason),4);
-    e.emitHudUpdate();
+    this.engine.triggerMissionDefeat(reason);
     return true;
   }
 }

@@ -659,4 +659,5 @@ export default {
   "Clears all campaign progress, credits, upgrades, records, medals, and settings on this device.": "Efface toute la progression de campagne, crédits, améliorations, records, médailles et paramètres sur cet appareil.",
   "Smoke capacity": "Capacité fumigène",
   "MEDAL EARNED: {name} ({grade})": "MÉDAILLE OBTENUE : {name} ({grade})",
+  "Mission aborted: scenario error.": "Mission annulée : erreur de scénario.",
 };

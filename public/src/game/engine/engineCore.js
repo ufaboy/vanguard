@@ -19,6 +19,7 @@ import { getHqBonuses, normalizeHqTree } from '../../sim/hq-tree.js';
 import { GarageOps } from './garage-ops.js';
 import { PerfMonitor } from './perfMonitor.js';
 import { factLog } from './fact-log.js';
+import { ScenarioRuntime } from '../scenario-runtime/runtime.js';
 import { BossCombat } from './boss-combat.js';
 import { DefenseTurretsController } from './defense-turrets.js';
 import { TrainController } from './trains-controller.js';
@@ -144,6 +145,14 @@ export class TankGameEngine {
     /** Scenario override (showcase): rank id used instead of the saved rank, e.g. to unlock every air strike. */
     this.playerRankOverride = null;
     this.onBeforeStep = typeof options.onBeforeStep === 'function' ? options.onBeforeStep : null;
+    /** Application lookup of the scenario manifest for a map ID (scenarios/registry.js); none in dev tools. */
+    this.resolveScenario = typeof options.resolveScenario === 'function' ? options.resolveScenario : null;
+    /** Application callback when a scenario-runtime attempt fails; it returns the player to the menu. */
+    this.onScenarioError = typeof options.onScenarioError === 'function' ? options.onScenarioError : null;
+    this.scenarioRuntime = new ScenarioRuntime({
+      onFinish: (result) => this.finishScenarioAttempt(result),
+      onError: (info) => this.abortScenarioAttempt(info),
+    });
     this.frameId = 0;
     this.isDisposed = false;
     this.perfMonitor = new PerfMonitor(options);
@@ -1699,6 +1708,7 @@ export class TankGameEngine {
         if (this.contractState) {
           this.contractDirector.update(dt, elapsed);
         }
+        this.scenarioRuntime.step(dt);
         this.updateEnemies(dt, elapsed);
         this.defenseTurretsCtrl.update(dt, elapsed);
         this.trainController.update(dt, elapsed);
@@ -2043,6 +2053,42 @@ export class TankGameEngine {
     return this.explosions.blastSideArmor(stats, tankX, tankZ, hullYaw, blastX, blastZ);
   }
 
+  /** Presents the result of a scenario-runtime attempt. Settlement moves to progression in Phase 2. */
+  finishScenarioAttempt(result) {
+    if (result.outcome === victory) this.triggerMissionVictory(result.banner);
+    else this.triggerMissionDefeat(result.reason || DEFEAT);
+  }
+
+  /** A scenario-runtime attempt failed: stop play without settling; the application leaves to the menu. */
+  abortScenarioAttempt(info) {
+    this.status = GameStatus.MENU;
+    sound.stopEngineLoop();
+    this.rollbackBattlePurchases();
+    this.syncAudioPauseState();
+    this.onScenarioError?.(info);
+  }
+
+  /** Mission defeat with a reason banner: rolls back battle purchases and settles the attempt as lost. */
+  triggerMissionDefeat(reason) {
+    this.status = GameStatus.GAME_OVER;
+    this.defeatCinematicsTimer = 2.6;
+    this.wasDefeated = true;
+    sound.stopEngineLoop();
+    this.rollbackBattlePurchases();
+    this.restoreAllComponents();
+    if (this.activeMissionRun && !this.activeMissionRun.rewardsCommitted) {
+      this.lastSettlementSummary = settleMission({
+        playerSave: this.playerSave, missionRun: this.activeMissionRun, outcome: defeat,
+      });
+      this.saveRepo.savePlayerSave(this.playerSave);
+      this.saveRepo.recordMissionRun(this.activeMissionRun);
+      this.syncCampaignCredits();
+      this.saveProgress();
+    }
+    this.setStatusBanner(t(reason), 4);
+    this.emitHudUpdate();
+  }
+
   triggerMissionVictory(bannerText, focusTarget = null) {
     if (this.status === GameStatus.VICTORY) return;
     this.status = GameStatus.VICTORY;
@@ -2217,6 +2263,7 @@ export class TankGameEngine {
 
   dispose() {
     this.isDisposed = true;
+    this.scenarioRuntime.end();
     this._helicopterController?.clear?.();
     this._wreckController?.dispose?.();
     this._ambientBirds?.dispose?.();

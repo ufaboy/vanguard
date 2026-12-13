@@ -60,6 +60,7 @@ import {
   isCampaignHardModeComplete,
 } from './sim/medals.js';
 import { getLocale, t } from './i18n/index.js';
+import { scenarioForMap } from './scenarios/registry.js';
 import { DEFAULT_DIFFICULTY, isHardModeDifficulty, normalizeDifficulty } from './game/difficulty.js';
 
 const INITIAL_STATS = computeTankStats({
@@ -528,6 +529,12 @@ function initApp() {
     }, {
       quality: state.graphicsQuality, fpsCap: state.fpsCap, pregenerated, deferInitialLoad: true,
       customBattle: Boolean(state.customBattle),
+      resolveScenario: scenarioForMap,
+      // A failed scenario attempt saves nothing; tell the player and return to that mode's menu.
+      onScenarioError: ({ category }) => {
+        window.alert(t('Mission aborted: scenario error.'));
+        location.href = pageUrl(category === 'contract' ? 'contracts' : category);
+      },
     });
     engine.applyUpgrades(state.upgrades);
     engine.setCameraPreset(state.cameraPreset);
