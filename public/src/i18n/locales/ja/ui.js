@@ -1,5 +1,9 @@
 /** Japanese (ja): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Ship ID": "艦船ID",
+  "Invalid or duplicate ship ID.": "艦船IDが無効か重複しています。",
+  "Bow": "艦首",
+  "Stern": "艦尾",
   "Barge": "はしけ",
   "Corvette": "コルベット",
   "Ships need clear deep water across their entire footprint.": "船全体を障害物のない深い水域に配置してください。",

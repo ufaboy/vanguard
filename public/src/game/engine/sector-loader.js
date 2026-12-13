@@ -20,7 +20,6 @@ import {
 } from '../difficulty.js';
 import { DEFAULT_CAMERA_AZIMUTH } from './input-camera.js';
 import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout, isContractMap } from '../levels.js';
-import { SHIP_CONFIGS } from '../vehicles/ships.js';
 import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
@@ -99,18 +98,7 @@ export class SectorLoaderController {
   }
 
   placeShip(entry) {
-    const { engine } = this;
-    const spec = SHIP_CONFIGS[entry.kind];
-    const mesh = engine.modelFactory.shipModels.create(entry, engine.modelFactory.propModels);
-    const center = this.gridToWorld(entry.row, entry.col);
-    mesh.position.set(center.x + (entry.offsetX ?? 0) * TILE_SIZE, 0.055, center.z + (entry.offsetZ ?? 0) * TILE_SIZE);
-    mesh.rotation.y = THREE.MathUtils.degToRad(entry.rotDeg ?? 0);
-    engine.entityGroup.add(mesh);
-    engine.ships.push({
-      kind: entry.kind, mesh,
-      halfWidth: (entry.widthCells ?? spec.widthCells) * TILE_SIZE / 2,
-      halfLength: (entry.lengthCells ?? spec.lengthCells) * TILE_SIZE / 2,
-    });
+    return this.engine.shipController.spawn(entry, true);
   }
 
   gridToWorld(row, col) {
@@ -245,8 +233,8 @@ export class SectorLoaderController {
     engine.reconDroneController?.clear?.();
     engine.helicopterController?.clear?.();
     engine.wreckController?.clear?.();
+    engine.shipController.reset();
     engine.clearGroup(engine.entityGroup);
-    engine.ships = [];
     engine.clearGroup(engine.fxGroup);
     engine.fx.clear();
 

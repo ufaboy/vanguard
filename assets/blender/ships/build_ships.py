@@ -376,12 +376,19 @@ def corvette():
     block(-.83,0,24.57,.19,3.7,.17,light)
     group('Foredeck')
     post(23,0,4.1,.53,3.08,grey,2.82,32)
+    bow = bpy.data.objects.new('BowYaw',None)
+    collection.objects.link(bow)
+    bow.location = (23,0,4.63)
+    fixed = set(collection.objects)
     post(23,0,4.63,.43,2.57,dark,n=32)
     block(23,0,5.06,5.67,4.7,2.95,light,.1,.64,-.74,.52)
     block(25.29,0,5.26,.64,1.18,1.98,dark)
     rod((25.5,0,6.25),(27,0,6.53),.47,grey,.34)
     rod((27,0,6.53),(32.35,0,7.53),.264,grey,.139)
     rod((32.35,0,7.53),(32.81,0,7.62),.165,dark)
+    for part in set(collection.objects) - fixed:
+        part.parent = bow
+        part.location -= bow.location
     for s in sides:
         post(36.7,s,4.1,.65,.52,dark)
         post(36.7,s,4.75,.11,.59,light)
@@ -461,7 +468,8 @@ def export_game():
         for dest, color in zip(attr.data, colors):
             dest.color = color
         print(name, len(data.loop_triangles), 'triangles')
-    bpy.data.objects['SalvoYaw'].parent = bpy.data.objects['CORVETTE']
+    for name in ('SalvoYaw', 'BowYaw'):
+        bpy.data.objects[name].parent = bpy.data.objects['CORVETTE']
     bpy.ops.export_scene.gltf(filepath=str(out / 'ships.glb'), export_format='GLB',
                               export_vertex_color='ACTIVE', export_normals=True,
                               export_texcoords=False, export_yup=True)

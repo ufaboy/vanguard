@@ -184,6 +184,7 @@
  *   An interaction point with a lamp and a minimap mark. [F] within 3.4 emits `control:use`
  *   `{ control }`. [F] goes to extraction first, then a control, then cargo; otherwise it emits
  *   `player:interact` `{}`.
+ * @property {ShipCommands} ships  Attempt-scoped vessels and deck objects.
  * @property {object} rail
  * @property {(spec: { routes: number[][][], branches?: number[][][] }) => void} rail.track  Replaces
  *   the map's track with route legs `[[row, col], …]`; junction i may divert onto branch i.
@@ -241,6 +242,44 @@
  */
 
 /**
+ * @typedef {'NEUTRAL' | 'ALLY' | 'ENEMY'} ShipFaction
+ * @typedef {'BARGE' | 'CORVETTE'} ShipKind
+ * @typedef {'bow' | 'aft'} ShipPart
+ * @typedef {Cell & {kind: ShipKind, id?: string, rotation?: number, faction?: ShipFaction}} ShipSpawn
+ * @typedef {{id: string, kind: 'TANK' | 'TURRET' | 'CONTAINER' | 'BARREL' | 'BOXES' | 'WATER_TOWER',
+ *   x: number, z: number, rotation?: number, faction?: ShipFaction,
+ *   tankType?: 'standard' | 'armor' | 'hover' | 'scout'}} ShipCargo
+ * @typedef {{hp: number, maxHp: number, enabled: boolean, yaw: number}} ShipTurretState
+ * @typedef {{emp: number, stun: number, fire: number}} ShipEffects
+ * @typedef {Cell & {id: string, kind: string, shipId: string | null, x: number | null, z: number | null,
+ *   rotation: number, faction: ShipFaction, hp: number, maxHp: number, wreck: boolean, effects: ShipEffects}} ShipCargoState
+ * @typedef {Cell & {id: string, kind: ShipKind, faction: ShipFaction, hp: number, maxHp: number, armor: number,
+ *   boss: boolean, visible: boolean, speed: number, rotation: number, effects: ShipEffects,
+ *   state: 'IDLE' | 'BLOCKED' | 'MOVING' | 'STOPPING' | 'SINKING', mode: 'ROUTE' | 'PATROL' | 'FOLLOW' | null,
+ *   cargo: readonly ShipCargoState[], turrets: {bow?: ShipTurretState, aft?: ShipTurretState}}} ShipState
+ *
+ * @typedef {object} ShipCommands
+ * @property {(id: string) => ShipState | null} get  Frozen snapshot. Coordinates refer to the center.
+ * @property {(spec: ShipSpawn) => string | null} spawn
+ * @property {(id: string, destination: Cell) => boolean} moveTo
+ * @property {(id: string, points: Cell[]) => boolean} route
+ * @property {(id: string, points: Cell[]) => boolean} patrol
+ * @property {(id: string, leaderId: string) => boolean} follow
+ * @property {(id: string, outside: Cell) => boolean} exit
+ * @property {(id: string) => boolean} stop
+ * @property {(id: string, faction: ShipFaction) => boolean} setFaction
+ * @property {(id: string, visible: boolean) => boolean} setVisible  False restores detection.
+ * @property {(id: string, enabled: boolean, name?: string) => boolean} setBoss
+ * @property {(id: string, part: ShipPart, enabled: boolean) => boolean} setTurretEnabled
+ * @property {(id: string, item: ShipCargo) => boolean} addCargo
+ * @property {(id: string, cargoId: string, item: ShipCargo) => boolean} replaceCargo
+ * @property {(id: string, cargoId: string) => boolean} removeCargo
+ * @property {(id: string, cargoId: string, destination: Cell & {rotation?: number}) => boolean} unloadCargo
+ * @property {(cargoId: string) => ShipCargoState | null} getCargo
+ * @property {(cargoId: string, destination: Cell) => boolean} moveCargo  Unloaded vehicles only.
+ * @property {(id: string, effect: 'emp' | 'stun' | 'fire' | 'repair' | 'damage', amount: number,
+ *   partOrCargoId?: string) => boolean} applyEffect
+ *
  * @typedef {{ row: number, col: number }} Cell
  * @typedef {{ x: number, z: number, label: string, danger?: boolean }} MapMark
  * @typedef {object} WaveSpec

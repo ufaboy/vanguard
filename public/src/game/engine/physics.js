@@ -138,19 +138,9 @@ export class PhysicsController {
     }
   }
 
-  checkTankWallCollision(x, z, radius, canCrossWater = false) {
+  checkTankWallCollision(x, z, radius, canCrossWater = false, ignoreShip = null) {
     const { engine } = this;
-    if (engine.ships?.length) {
-      for (const { mesh, halfWidth, halfLength } of engine.ships) {
-        const dx = x - mesh.position.x;
-        const dz = z - mesh.position.z;
-        const sin = Math.sin(mesh.rotation.y);
-        const cos = Math.cos(mesh.rotation.y);
-        const u = Math.max(0, Math.abs(dx * cos - dz * sin) - halfWidth);
-        const v = Math.max(0, Math.abs(dx * sin + dz * cos) - halfLength);
-        if (u * u + v * v < radius * radius) return true;
-      }
-    }
+    if (engine._shipController?.collides(x, z, radius, ignoreShip)) return true;
     if (engine.defenseTurrets && engine.defenseTurrets.length > 0) {
       for (const t of engine.defenseTurrets) {
         if (t.alive && Math.hypot(x - t.x, z - t.z) < radius + t.radius) {

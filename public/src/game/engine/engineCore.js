@@ -24,6 +24,7 @@ import { ScenarioRuntime } from '../scenario-runtime/runtime.js';
 import { ScenarioHost } from './scenario-host.js';
 import { BossCombat } from './boss-combat.js';
 import { DefenseTurretsController } from './defense-turrets.js';
+import { ShipController } from './ship-controller.js';
 import { TrainController } from './trains-controller.js';
 import { buildHudSnapshot } from './hud-snapshot.js';
 import { ForestFireController } from '../terrains/forest-fire.js';
@@ -1072,6 +1073,7 @@ export class TankGameEngine {
   get garageOps() { return (this._garageOps ||= new GarageOps(this)); }
   get bossCombat() { return (this._bossCombat ||= new BossCombat(this)); }
   get defenseTurretsCtrl() { return (this._defenseTurretsCtrl ||= new DefenseTurretsController(this)); }
+  get shipController() { return (this._shipController ||= new ShipController(this)); }
   get trainController() { return (this._trainController ||= new TrainController(this)); }
   get forestFire() { return (this._forestFire ||= new ForestFireController(this)); }
 
@@ -1677,6 +1679,7 @@ export class TankGameEngine {
     const perf = this.perfMonitor.enabled ? this.perfMonitor : null;
     this._inUpdateStep = true;
     try {
+      if (this.status === GameStatus.VICTORY) this._shipController?.update(dt, true);
       if (this.status === GameStatus.PLAYING) {
         let t = perf ? performance.now() : 0;
         this.onBeforeStep?.(dt, elapsed);
@@ -1696,6 +1699,7 @@ export class TankGameEngine {
         this.updateEnemies(dt, elapsed);
         this.defenseTurretsCtrl.update(dt, elapsed);
         this.trainController.update(dt, elapsed);
+        this.shipController.update(dt);
         this.modelFactory?.worldObjectModels?.update?.(elapsed);
         this._ambientBirds?.update?.(elapsed);
         if (perf) perf.recordUpdatePhase('enemies', performance.now() - t);
@@ -2297,6 +2301,7 @@ export class TankGameEngine {
   checkAndIgniteForestOnEnemyKill(enemy) { this.forestFire.checkAndIgniteOnEnemyKill(enemy); }
 
   dispose() {
+    this._shipController?.reset();
     this.isDisposed = true;
     this.scenarioRuntime.end();
     this._helicopterController?.clear?.();

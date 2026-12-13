@@ -1,5 +1,9 @@
 /** French (fr): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Ship ID": "ID du navire",
+  "Invalid or duplicate ship ID.": "Identifiant de navire invalide ou déjà utilisé.",
+  "Bow": "Avant",
+  "Stern": "Arrière",
   "Barge": "Barge",
   "Corvette": "Corvette",
   "Ships need clear deep water across their entire footprint.": "Le navire doit être entièrement en eau profonde et libre de tout obstacle.",

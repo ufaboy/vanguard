@@ -1,4 +1,4 @@
-import { normalizeShips } from '../../src/game/vehicles/ships.js';
+import { identifyShips, normalizeShips } from '../../src/game/vehicles/ships.js';
 import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 import { LANDMARKS, PROPS, DECORATIONS, GRID_SIZE } from './catalog.js';
@@ -152,8 +152,8 @@ export function portableMap(input) {
   Object.assign(map, portableEnemies(input));
   if (input.ships?.length) {
     check(Array.isArray(input.ships) && input.ships.length <= GRID_SIZE ** 2 / 24);
-    map.ships = input.ships.map(({ kind, row, col, rotation, turretYaw, cargo }) => {
-      const entry = { kind, row, col, rotation, turretYaw };
+    map.ships = identifyShips(input.ships).map(({ id, kind, row, col, rotation, turretYaw, cargo }) => {
+      const entry = { id, kind, row, col, rotation, turretYaw };
       if (cargo) {
         check(Array.isArray(cargo) && cargo.length <= 24);
         entry.cargo = cargo.map(({ model, x = 0, z = 0, rotation = 0 }) => {

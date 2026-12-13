@@ -8,6 +8,8 @@ export class ShipModels {
   constructor(renderer, headless) {
     this.renderer = renderer;
     this.headless = headless;
+    this.clipped = new Map();
+    this.damaged = new THREE.MeshStandardMaterial({ color: 0x363331, roughness: 1 });
   }
 
   load() {
@@ -79,8 +81,50 @@ export class ShipModels {
     return root;
   }
 
+  // Low map bridges represent an upper layer. Mask only the portion of the loaded
+  // barge below the span. Never edit shared GLB materials or a tank's original material.
+  clipBridge(root, span) {
+    if (!this.renderer || (!span && !this.clipped.size)) return;
+    if (span && !this.clipped.size) {
+      this.previousClipping = this.renderer.localClippingEnabled;
+      this.renderer.localClippingEnabled = true;
+    }
+    root.traverse(node => {
+      if (!node.isMesh || !node.material) return;
+      let saved = this.clipped.get(node);
+      if (!span) {
+        if (!saved) return;
+        node.material = saved.original;
+        for (const m of saved.copies) m.dispose();
+        this.clipped.delete(node);
+        return;
+      }
+      if (!saved) {
+        const original = node.material;
+        const planes = [[-1,0],[1,0],[0,-1],[0,1]].map(([x,z]) => new THREE.Plane(new THREE.Vector3(x,0,z)));
+        const copies = [original].flat().map(m => {
+          const copy = m.clone();
+          copy.clippingPlanes = planes;
+          copy.clipIntersection = true;
+          copy.clipShadows = true;
+          return copy;
+        });
+        node.material = Array.isArray(original) ? copies : copies[0];
+        saved = { original, planes, copies };
+        this.clipped.set(node,saved);
+      }
+      const [left,right,top,bottom] = saved.planes;
+      left.constant = span.left;
+      right.constant = -span.right;
+      top.constant = span.top;
+      bottom.constant = -span.bottom;
+    });
+    if (!this.clipped.size) this.renderer.localClippingEnabled = this.previousClipping;
+  }
+
   dispose() {
     this.disposed = true;
+    this.damaged.dispose();
     const materials = new Set();
     this.scene?.traverse(node => {
       if (!node.isMesh) return;

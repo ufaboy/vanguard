@@ -1,4 +1,5 @@
 /** Map JSON loading, parsing, serialization, and development server and download saving. */
+import { identifyShips } from '../../src/game/vehicles/ships.js';
 import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { computeBridgeLayout } from './bridge-layout.js';
 import { computeBuildingLayout } from './building-layout.js';
@@ -113,7 +114,7 @@ export function parseMapState(rawJson) {
     mineSigns,
     props,
     decoration,
-    ships: Array.isArray(rawJson.ships) ? structuredClone(rawJson.ships) : [],
+    ships: identifyShips(structuredClone(rawJson.ships ?? [])),
     trains: Array.isArray(rawJson.trains) ? structuredClone(rawJson.trains) : [],
     environment: {
       theme: rawJson.environment?.theme || 'urban',

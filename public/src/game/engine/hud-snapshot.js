@@ -234,6 +234,11 @@ export function buildHudSnapshot(engine) {
             : 1
           : 0),
     minesActive: engine.mines.length,
+    ships: (engine.ships || []).filter(s => s.mesh.visible).map(s => ({
+      x: s.x, z: s.z, yaw: s.yaw, faction: s.faction, halfWidth: s.halfWidth, halfLength: s.halfLength,
+      boss: s.boss && s.hp > 0 ? engine.shipController.get(s.id) : null,
+      displayName: s.displayName,
+    })),
     bossActive: Boolean(boss),
     bossName:
       engine.enemies.filter((u) => u.isBoss).length > 1

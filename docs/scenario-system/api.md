@@ -86,6 +86,76 @@ export default defineScenario({
 - A promise continuation runs right after the frame, not inside the step. Phase 1 has no world commands. When they arrive, a command issued outside a step will be queued for the next step, so world changes always happen on active simulation steps.
 - `isCancellation(error)` tells a cancelled wait from a failure, for code that catches errors itself.
 
+## Ships
+
+Use `ctx.ships` in a live scenario or child scope. Editor entries use the **top-left cell** of the occupied rectangle. All scenario points use the **center** in fractional grid coordinates `{ row, col }`. Rotation is in degrees. Zero faces decreasing rows and +90 faces decreasing columns. A ship starts neutral, stationary and passive unless the scenario gives it orders. See [ship design](ships-plan.en.md) and [ShipCommands](../../public/src/scenario-api/index.js).
+
+### Identity and movement
+
+- `spawn({ kind, row, col, id?, rotation?, faction? })` returns the new ID or `null`. Use `BARGE` or `CORVETTE`. The entire footprint must fit in navigable water or start completely outside the map. Use `moveTo` to enter. Coordinates are bounded to four map widths from the origin.
+- `get(id)` returns a frozen snapshot or `null`. It includes the center, heading, speed in cells per second, faction, visibility, boss flag, HP, armor, effects, cargo, turret states, motion mode and state. Read again for updates. IDs are case-sensitive and start with an ASCII letter or digit. The remaining characters may also include underscores and hyphens. Maximum length is 64. Legacy entries receive deterministic IDs such as `barge-1`.
+- Commands below return a boolean indicating acceptance. Completion is asynchronous. Invalid orders leave the current route intact. Closing a scope or ending the attempt makes commands return `false` and reads and spawns return `null`. Restart restores map state. A ship ID remains reserved for the attempt after exit or sinking.
+- `moveTo(id, point)` and `route(id, points)` end at the last point. `patrol(id, points)` repeats two or more distinct points. `stop(id)` cancels the order and brakes. Supply waypoints around islands and allow room for turns. These commands steer directly between points.
+- `follow(id, leaderId)` follows the leader's trail with a nominal 1.5-cell gap between hulls. Cycles are rejected. Loss of the leader cancels the order and brakes the follower. A corvette waits at a bridge even if its leader has passed under it. A pinned tank also blocks progress. A blocked ship keeps its order and retries automatically.
+- `exit(id, outsidePoint)` steers toward a point outside the arena and continues until the entire hull clears the map. Departure removes the ship and its remaining cargo without a kill.
+
+### Deck
+
+`addCargo(id, item)` and `replaceCargo(id, cargoId, item)` take a complete item `{ id, kind, x, z, rotation?, faction?, tankType? }`. Cargo IDs must be unique among active items, including landed objects. The names `bow` and `aft` are reserved. Coordinates are fractional cells measured from the usable deck center. Positive X points to starboard, negative Z toward the bow. The deck measures approximately 2.42 × 6.78 cells. The cabin is outside it. The rotated item must fit without overlapping any other item or wreck.
+
+| Category | Kinds |
+| --- | --- |
+| CARGO | `CONTAINER` |
+| PROPS | `BOXES`, `BARREL` |
+| VEHICLES | `TANK` with `tankType` of `standard` (default), `armor`, `scout` or `hover` |
+| TURRETS | `TURRET` |
+| STRUCTURES | `WATER_TOWER` |
+
+- `getCargo(cargoId)` returns a frozen snapshot with world row and column, deck offsets, rotation, faction, HP, effects and wreck status. `shipId` and local offsets become `null` on unloading. Rotation then uses world degrees.
+- `removeCargo(id, cargoId)` frees an attachment or wreck. A destroyed item's wreck otherwise holds its space until it fades. Power-ups are excluded.
+- `unloadCargo(id, cargoId, { row, col, rotation? })` transfers a live attachment to a free, compatible footprint. The default preserves world orientation. Identity, faction, cooldown, effects and HP travel with the object. Invalid placement, replacement or unloading leaves the original item intact.
+- `moveCargo(cargoId, point)` moves an unloaded tank directly toward a free destination. Send intermediate points around obstacles. Mounted vehicles remain fixed. Landed objects stay under scenario control and do not join encounter counts.
+- Contract towing continues to use `ctx.cargo`. Older decorative map props and initial turret poses are visual data. The editor places ships and edits IDs. The scenario supplies interactive cargo.
+
+### Behavior, visibility and outcomes
+
+- `setFaction(id, faction)` accepts `NEUTRAL`, `ALLY` or `ENEMY`. Attached items inherit changes unless given an explicit faction. Neutral units do not attack.
+- `setTurretEnabled(id, 'bow' | 'aft', enabled)` controls each corvette turret independently. Both start disabled. A destroyed turret cannot be reactivated. A marked attack already in flight still resolves.
+- `setVisible(id, true)` reveals the entire vessel. Pass `false` to restore normal detection. A ship has one radar silhouette including its cargo.
+- `setBoss(id, enabled, name?)` displays a visible corvette's hull and turret HP. A filled circle means enabled, an open circle means disabled and a cross means destroyed. The scenario decides victory.
+- `applyEffect(id, effect, amount, partOrCargoId?)` targets the hull by default. Use `emp`, `stun` or `fire` with a positive duration in seconds, `repair` with HP or `damage` with raw damage before armor. Ships ignore slow and knockback. Repairs cannot revive destroyed components.
+
+Subscribe with `ctx.events.on(type, handler)`. Every payload includes `{ id, kind }`. Map ships are announced once after the synchronous part of `setup`, so register listeners before the first await. Runtime spawns emit immediately. Handlers only receive events while their scope and attempt are active.
+
+| Event | Meaning |
+| --- | --- |
+| `ship:spawned` | The instance is available to read. |
+| `ship:entered` | An incoming hull first crosses the boundary. |
+| `ship:blocked`, `ship:unblocked` | The current order was obstructed or resumed. |
+| `ship:arrived` | A finite route completed. |
+| `ship:leaderLost` | The follower lost its leader. The payload also includes `leaderId`. |
+| `ship:exited` | The whole ship left. Reads now return `null`. |
+| `ship:destroyed`, `ship:sinking` | HP reached zero. Count destruction on the first event. The hull still occupies space. |
+| `ship:sunk` | Submersion ended and the hull and attachments were removed. |
+
+Example for a map with an open channel and two editor placements, with the corvette behind the barge.
+
+```js
+const { ships, events } = ctx;
+ships.setFaction('barge-1', 'ENEMY');
+ships.addCargo('barge-1', { id: 'escort', kind: 'TANK', x: 0, z: -1.5 });
+ships.addCargo('barge-1', { id: 'crate', kind: 'CONTAINER', x: 0, z: 1.5, rotation: 90 });
+ships.setFaction('corvette-1', 'ENEMY');
+ships.setBoss('corvette-1', true);
+ships.setTurretEnabled('corvette-1', 'bow', true);
+ships.setTurretEnabled('corvette-1', 'aft', true);
+events.on('ship:leaderLost', ({ id, leaderId }) => {
+  if (id === 'corvette-1' && leaderId === 'barge-1') ships.moveTo(id, { row: 16, col: 18 });
+});
+ships.follow('corvette-1', 'barge-1');
+ships.moveTo('barge-1', { row: 12, col: 18 });
+```
+
 ## Lifecycle and errors
 
 1. **Start.** On map load the engine ends any previous attempt. If the map's manifest has an `entry`, the runtime lazy-loads it, checks the default export with `defineScenario`, creates the attempt and runs `setup`. A newer start or an `end()` during loading or setup discards the older attempt, so its late results never reach the new match.

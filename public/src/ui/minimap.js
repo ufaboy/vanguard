@@ -97,6 +97,7 @@ const MINIMAP_SKELETON = `
         <rect data-mm="hq" x="97" y="97" width="6" height="6" rx="0.8" fill="#22c55e" stroke="#052e16" stroke-width="0.7" />
         <g data-mm="loot"></g>
         <g data-mm="mines"></g>
+        <g data-mm="ships" clip-path="url(#radar-map-clip)"></g>
         <g data-mm="contacts"></g>
 
         <!-- Player Tank Silhouette (centered) -->
@@ -457,6 +458,19 @@ export function renderNorthUpSensorMinimap(hud) {
   const ecmStage = hud.apsJammed ? 2 : hud.radarJammed ? 1 : 0;
   const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const flickerTick = Math.floor(nowMs / 110);
+
+  const ships = hud.radarJammed ? [] : (hud.ships || []);
+  const silhouettes = syncPool(mm.ships, 'polygon', ships.length);
+  ships.forEach((ship, i) => {
+    const node = silhouettes[i];
+    const scale = RADAR_RADIUS / RADAR_RANGE;
+    const w = ship.halfWidth * scale, h = ship.halfLength * scale;
+    const x = (ship.x - playerX) * scale, y = (ship.z - playerZ) * scale;
+    setAttr(node, 'points', `0,${-h} ${w},${-h*.7} ${w},${h} ${-w},${h} ${-w},${-h*.7}`);
+    setAttr(node, 'transform', `translate(${R_CENTER} ${R_CENTER}) rotate(${camRotDeg}) translate(${x} ${y}) rotate(${-ship.yaw*180/Math.PI})`);
+    setAttr(node, 'fill', ship.faction === 'ALLY' ? '#34d399' : ship.faction === 'ENEMY' ? '#f87171' : '#cbd5e1');
+    setAttr(node, 'stroke', '#0f172a');
+  });
 
   const contacts = (hud.sensorContacts || []).filter(
     (c) => Math.hypot(c.x - playerX, c.z - playerZ) <= RADAR_RANGE

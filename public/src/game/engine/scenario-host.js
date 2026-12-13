@@ -797,6 +797,10 @@ export class ScenarioHost {
 
   // ---- Rail ----
 
+  get ships() { return this.engine.shipController; }
+
+  announceShips() { this.ships.announce(); }
+
   railTrack({ routes, branches = [] } = {}) {
     if (this.railLayout) throw new Error('rail.track(): the track is already set');
     if (!Array.isArray(routes) || !routes.length) throw new TypeError('rail.track(): routes needs at least one leg');

@@ -4,7 +4,7 @@ import { cleanText } from './portable.js';
 import { emptyWaves, wavesFromMap } from './waves.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
-import { SHIP_CONFIGS, shipExtent, normalizeShips } from '../../src/game/vehicles/ships.js';
+import { identifyShips, validShipId, SHIP_CONFIGS, shipExtent, normalizeShips } from '../../src/game/vehicles/ships.js';
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from '../../src/game/terrains/world-objects.js';
 import { canPlaceOnSurface } from '../../src/game/terrains/layers.js';
@@ -641,7 +641,7 @@ class MapEditorApp {
       const list = this.state.ships;
       const index = list.findIndex(item => item.row === row && item.col === col && item.kind === kind);
       if (index >= 0) list.splice(index, 1);
-      else list.push({ kind, row, col, rotation: this.placementRotation });
+      else list.push(identifyShips([...list, { kind, row, col, rotation: this.placementRotation }]).at(-1));
       this.viewport.rebuildShips();
       return true;
     }
@@ -2190,6 +2190,36 @@ class MapEditorApp {
     else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
+
+    if (p.layer?.kind === 'ship') {
+      const label = document.createElement('label');
+      label.className = 'sel-row';
+      label.textContent = t('Ship ID');
+      const field = document.createElement('input');
+      field.value = p.item.id;
+      field.maxLength = 64;
+      field.size = 16;
+      field.onkeydown = event => {
+        event.stopPropagation();
+        if (event.key === 'Escape') field.value = p.item.id;
+        if (event.key === 'Enter' || event.key === 'Escape') field.blur();
+      };
+      field.onchange = () => {
+        const id = field.value.trim();
+        if (!validShipId(id) || this.state.ships.some(s => s !== p.item && s.id === id)) {
+          field.value = p.item.id;
+          this._toast(t('Invalid or duplicate ship ID.'));
+          return;
+        }
+        field.value = id;
+        if (id === p.item.id) return;
+        const previous = this._snapshot();
+        p.item.id = id;
+        this._commitSnapshot(previous);
+      };
+      label.append(field);
+      controlsEl.append(label);
+    }
 
     // Rotation control
     if ((p.kind === 'entity' && p.layer.rotatable) || p.kind === 'object' || this._isRailPieceKind(p.kind)) {

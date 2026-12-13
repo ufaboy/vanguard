@@ -1,5 +1,9 @@
 /** Polish: battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Ship ID": "ID statku",
+  "Invalid or duplicate ship ID.": "Nieprawidłowy lub powtórzony identyfikator statku.",
+  "Bow": "Dziób",
+  "Stern": "Rufa",
   "Barge": "Barka",
   "Corvette": "Korweta",
   "Ships need clear deep water across their entire footprint.": "Cały statek musi znajdować się na głębokiej wodzie bez przeszkód.",

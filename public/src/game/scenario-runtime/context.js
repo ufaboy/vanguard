@@ -257,6 +257,28 @@ export function createContext(attempt, scope) {
       },
     },
 
+    ships: {
+      get: id => live() ? host.ships.get(id) : null,
+      spawn: spec => live() ? host.ships.spawn(spec) : null,
+      moveTo: (id, cell) => live() && host.ships.order(id, 'ROUTE', [cell]),
+      route: (id, path) => live() && host.ships.order(id, 'ROUTE', path),
+      patrol: (id, path) => live() && host.ships.order(id, 'PATROL', path),
+      exit: (id, cell) => live() && host.ships.order(id, 'ROUTE', [cell], true),
+      follow: (id, leader) => live() && host.ships.follow(id, leader),
+      stop: id => live() && host.ships.stop(id),
+      setFaction: (id, faction) => live() && host.ships.configure(id, 'faction', faction),
+      setVisible: (id, visible) => live() && host.ships.configure(id, 'visible', visible),
+      setBoss: (id, boss, name) => live() && host.ships.configure(id, 'boss', boss, name),
+      setTurretEnabled: (id, part, enabled) => live() && host.ships.configure(id, 'turret', part, enabled),
+      addCargo: (id, spec) => live() && host.ships.deck.place(id, spec),
+      replaceCargo: (id, cargoId, spec) => live() && host.ships.deck.place(id, spec, cargoId),
+      removeCargo: (id, cargoId) => live() && host.ships.deck.remove(id, cargoId),
+      unloadCargo: (id, cargoId, cell) => live() && host.ships.deck.unload(id, cargoId, cell),
+      getCargo: cargoId => live() ? host.ships.deck.get(cargoId) : null,
+      moveCargo: (cargoId, cell) => live() && host.ships.deck.move(cargoId, cell),
+      applyEffect: (id, effect, amount, part) => live() && host.ships.damage.effect(id, effect, amount, part),
+    },
+
     rail: {
       track(spec) {
         if (live()) host.railTrack(spec);

@@ -1,5 +1,9 @@
 /** Korean (ko): HUD, garage, menus, modals, air support, HQ, settings and labels. */
 export default {
+  "Ship ID": "함선 ID",
+  "Invalid or duplicate ship ID.": "잘못되었거나 중복된 함선 ID입니다.",
+  "Bow": "함수",
+  "Stern": "함미",
   "Barge": "바지선",
   "Corvette": "초계함",
   "Ships need clear deep water across their entire footprint.": "선박 전체를 장애물이 없는 깊은 물에 배치하세요.",

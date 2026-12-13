@@ -149,7 +149,9 @@ export class ScenarioRuntime {
     if (token !== this.token) return;
     const attempt = (this.attempt = new Attempt(this, manifest, definition, launch, ++this.serial));
     try {
-      await definition.setup(attempt.ctx);
+      const setup = definition.setup(attempt.ctx);
+      if (attempt.isLive()) this.host.announceShips?.();
+      await setup;
     } catch (error) {
       attempt.fail(error, 'setup');
       return;

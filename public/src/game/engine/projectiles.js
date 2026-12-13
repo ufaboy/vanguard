@@ -280,6 +280,10 @@ export class ProjectilesController {
       isAirSupport: Boolean(opts.isAirSupport),
       airStrikeId: opts.airStrikeId ?? null,
       trainFaction: opts.trainFaction || null,
+      sourceShip: opts.sourceShip,
+      sourceCargo: opts.sourceCargo,
+      aimX: opts.targetX ?? (fromPlayer ? engine.aimWorld?.x : null),
+      aimZ: opts.targetZ ?? (fromPlayer ? engine.aimWorld?.z : null),
       weaponId,
       mesh,
       trailColor: color,
@@ -1171,6 +1175,16 @@ export class ProjectilesController {
           engine.removeProjectile(i);
           continue;
         }
+      }
+
+      if (!playerMissileAloft && engine.shipController?.damage.projectile(p, prevX, prevZ)) {
+        if (p.fromPlayer && !p.trainFaction) engine.shotsHit++;
+        if (p.isThermobaric) {
+          engine.detonateThermobaricAt(p.x, p.z, (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE, p.damage, p.fromPlayer);
+        } else if (p.isMissile) engine.detonateMissile(p);
+        else engine.fx.armorHit(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316 });
+        engine.removeProjectile(i);
+        continue;
       }
 
       const trainHit = !playerMissileAloft ? engine.trainController?.findUnitAtPoint?.(p.x, p.z) : null;

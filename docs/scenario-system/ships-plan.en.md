@@ -1,12 +1,12 @@
 # Ship behavior and Scenario API plan
 
-**Status** — Agreed design for the next implementation phase. The API examples below are proposals. They are not available in the current runtime.
+**Status** — Implemented. See the [Scenario API reference](api.md#ships) for current signatures, events and examples.
 
 ## Scope and current state
 
-The game already loads `BARGE` and `CORVETTE` from [ships.glb](../../public/models/ships.glb). The [vehicle catalog](../../public/src/game/vehicles/ships.js) defines their footprints. The [renderer](../../public/src/game/render/ship-models.js) exposes the barge's `CargoDeck` and the corvette's `SalvoYaw` pivot. The editor supports placement, rotation and map serialization. The sector loader places stationary ships and tank collision checks account for their hulls.
+The game already loads `BARGE` and `CORVETTE` from [ships.glb](../../public/models/ships.glb). The [vehicle catalog](../../public/src/game/vehicles/ships.js) defines their footprints. The [renderer](../../public/src/game/render/ship-models.js) exposes the barge's `CargoDeck` and the corvette's `BowYaw` and `SalvoYaw` pivots. The editor supports placement, rotation and map serialization. The sector loader places stationary ships and tank collision checks account for their hulls.
 
-The next phase adds runtime behavior behind `ctx.ships`. The editor owns initial position, orientation and stable IDs. **Only scenarios assign cargo and behavior.** A map without a controlling scenario must keep its ships stationary, neutral and passive.
+The runtime exposes ship behavior through `ctx.ships`. The editor owns initial position, orientation and stable IDs. **Only scenarios assign cargo and behavior.** A map without a controlling scenario must keep its ships stationary, neutral and passive.
 
 Use the existing placements in Nice (campaign mission 32), The Italian Job and Last Cargo as regression references. Preserve their positions and mission objectives. Keep the existing contract towing system separate from deck attachments.
 
@@ -82,11 +82,11 @@ Reveal the entire ship and its cargo when any part of the hull is detected. Allo
 
 A corvette is an ordinary ship by default. Scenarios can designate it a boss, set a display name, show hull HP and both turret states in the HUD, and define the victory condition independently.
 
-## Proposed Scenario API
+## Scenario API
 
 Expose attempt-scoped operations through the [scenario runtime](api.md). Keep simulation state in the controller. Return read-only snapshots to scripts and keep Three.js objects private.
 
-| Area | Proposed operations on `ctx.ships` |
+| Area | Operations on `ctx.ships` |
 | --- | --- |
 | Lifecycle | `get`, `spawn`, `exit` |
 | Movement | `moveTo`, `route`, `patrol`, `follow`, `stop` |
@@ -100,7 +100,7 @@ ctx.ships.setFaction('barge-1', 'ALLY');
 ctx.ships.addCargo('barge-1', {
   id: 'cargo-01',
   kind: 'CONTAINER',
-  x: -0.6,
+  x: 0,
   z: 1.5,
   rotation: 90,
 });
@@ -133,9 +133,9 @@ Emit events through `ctx.events` with the ship ID. Emit each transition once. A 
 6. **Presentation** — Integrate visibility, minimap silhouettes and optional boss HUD. Check hardware and software WebGL. Localize all new UI text.
 7. **Documentation and verification** — Document final signatures, payloads and scenario examples in the Scenario API reference. Review the three existing maps, editor round-trips and mission restarts. Run `pnpm run build`.
 
-## Decisions still needed during implementation
+## Implementation decisions
 
-- Define what happens when a tank is pinned and no legal displacement exists.
-- Choose convoy spacing and the behavior when a follower cannot fit under a bridge used by its leader.
-- Confirm the exact usable deck bounds from the model, supported object catalog and treatment of failed placement commands.
-- Specify event ordering for ships already present when a scenario subscribes, and how references behave after an exit or restart.
+- A pinned tank blocks movement until there is room for safe displacement.
+- The convoy follows the leader's trail with a nominal 1.5-cell gap. Each follower checks its own clearance and waits at an impassable bridge.
+- The usable deck is 18 × 50.5 model metres. The [catalog](../../public/src/game/vehicles/ships.js) defines rotated item footprints. A rejected placement returns false without changing the deck.
+- Register map spawn listeners synchronously in setup. Removed ships return null. IDs are reserved until the attempt ends. See the [API reference](api.md#ships) for all signatures and event ordering.

@@ -1,5 +1,9 @@
 /** Brazilian Portuguese (pt-BR): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Ship ID": "ID do navio",
+  "Invalid or duplicate ship ID.": "ID de navio inválido ou duplicado.",
+  "Bow": "Proa",
+  "Stern": "Popa",
   "Barge": "Barcaça",
   "Corvette": "Corveta",
   "Ships need clear deep water across their entire footprint.": "Toda a área do navio deve ficar em águas profundas sem obstáculos.",

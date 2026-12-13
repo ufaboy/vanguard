@@ -409,6 +409,7 @@ export class ExplosionsController {
         }
       }
     }
+    engine.shipController?.damage.blast(x, z, radius, damage, fromPlayer);
     if (engine.trainController) {
       for (const train of engine.trainController.trains || []) {
         if (train.offscreen || train.destroyed) continue;
@@ -575,6 +576,7 @@ export class ExplosionsController {
         }
       }
     }
+    engine.shipController?.damage.blast(x, z, radius, damage, fromPlayer, penetration, isEnvironmental || options?.damageAll);
     if (engine.trainController) {
       for (const train of engine.trainController.trains || []) {
         if (train.offscreen || train.destroyed) continue;

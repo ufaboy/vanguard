@@ -1,5 +1,9 @@
 /** German (de): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Ship ID": "Schiffs-ID",
+  "Invalid or duplicate ship ID.": "Ungültige oder doppelte Schiffs-ID.",
+  "Bow": "Bug",
+  "Stern": "Heck",
   "Barge": "Lastkahn",
   "Corvette": "Korvette",
   "Ships need clear deep water across their entire footprint.": "Schiffe benötigen auf ihrer gesamten Fläche freies Tiefwasser.",

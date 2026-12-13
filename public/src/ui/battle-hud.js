@@ -243,6 +243,22 @@ export function renderBattlefieldHud({
 
   // 3. Boss Condition Banner
   if (bossBanner) {
+    const fleet = (hud.ships || []).filter(s => s.boss).map(({ boss, displayName }) => {
+      const status = part => part.hp ? (part.enabled ? '● ' : '○ ') + Math.ceil(part.hp) : '×';
+      return `<div class="text-xs font-mono font-bold">
+        <div class="flex justify-between gap-2 text-red-400">
+          <span>⚠ ${escapeHtml(displayName || t('Corvette'))}</span>
+          <span>${Math.ceil(boss.hp)}/${boss.maxHp}</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
+          <div class="h-full bg-red-500" style="width:${100 * boss.hp / boss.maxHp}%"></div>
+        </div>
+        <div class="flex justify-between text-slate-300">
+          <span>${t('Bow')} ${status(boss.turrets.bow)}</span>
+          <span>${t('Stern')} ${status(boss.turrets.aft)}</span>
+        </div>
+      </div>`;
+    }).join('');
     if (hud.bossActive) {
       setHidden(bossBanner, false);
       const cond = hud.bossCondition || 'INTACT';
@@ -277,7 +293,7 @@ export function renderBattlefieldHud({
               : '<span class="text-slate-600">○</span>'
           ).join('')
         : '';
-      setHtml(bossBanner, `
+      setHtml(bossBanner, fleet + `
         <div class="flex flex-col gap-1.5 text-xs font-mono uppercase tracking-wider">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-red-400 font-bold">
@@ -301,7 +317,8 @@ export function renderBattlefieldHud({
         </div>
       `);
     } else {
-      setHidden(bossBanner, true);
+      setHidden(bossBanner, !fleet);
+      setHtml(bossBanner, fleet);
     }
   }
 
