@@ -780,7 +780,8 @@ export function commitManifestBonus(playerSave, missionRun) {
 
 /**
  * Idempotently settles a contract attempt. Delivery and manifest credits were paid when earned;
- * a victory adds the completion payout (+25% in hard mode). Defeat keeps what was earned.
+ * a victory adds the completion payout (no hard-mode bonus; The Italian Job scales it by medal).
+ * Defeat keeps what was earned.
  */
 export function settleContractMission({ playerSave, missionRun, outcome = 'victory' }) {
   const deliveredCount = Object.keys(missionRun?.deliveredCargoFlags || {}).length;

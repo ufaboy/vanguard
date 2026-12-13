@@ -1,0 +1,259 @@
+# Vanguard · Scenario system · Phase 0 audit
+
+[Plan](plan.en.md) · [Specification](design.md)
+
+**13 December 2026 · For review.** Phase 0 of the plan: an audit by code reading, with no game code changed. Paths are relative to `public/src/`. Implementation (Phase 1 onward) and the initial public API wait for approval.
+
+Not done yet (needs play sessions or temporary dev-only code, see section 9): the event-log baseline, save diffs and FPS and load-time baselines.
+
+## 1. Summary
+
+- Mode logic is spread across **19 files in `game/engine/`** (the plan estimated about 17). `mode-directors.js` (60 hits), `engineCore.js` (36), `enemy-spawner.js` (22) and `sector-loader.js` (19) hold most of it.
+- Six maps are launched from the Contracts board. Five are cargo contracts (`gameMode: 'contract'`). One, **Vltava Rail Escort**, is an "operation contract": `gameMode: 'extermination'` plus a `contractId`. It runs on campaign rules but in the contract profile.
+- Four contracts (`vault`, `rail`, `flood`, `beacon`) branch on `state.kind` inside one `ContractScenario` class. Last Cargo runs on the generic `ContractDirector` flow in `sim/contract.js`.
+- **The plan's save assumption is wrong:** contract completion never reaches the career save (section 6). It is a confirmed defect, found by code reading.
+- **Skeleton contract: Vltava Rail Escort** (approved, section 8).
+
+## 2. Dependency map: loading to profile write
+
+```text
+pages/contracts.js ── link ──▶ battlefield.html ▶ main.js
+  main.js ─ new TankGameEngine(mount, onHud)
+    engineCore.loadSector(i) ▶ sector-loader.js
+      isContractMap / gameMode ─▶ setProfileMode('survival' | 'contract' | 'campaign')
+                                   ▶ profile-save.js picks saveRepo + tank-config key
+      activeMissionRun = { missionId, isContract, isSurvival, contractId, ... }
+      survival: createSurvivalState()        ─▶ SurvivalDirector (mode-directors.js)
+      contract: createContractState(layout)  ─▶ ContractDirector.setupScenario()
+                                                ▶ ContractScenario (contract-scenario.js)
+                                                  ▶ contract-{beacon,flood,rail}.js
+    engineCore tick (dt from THREE.Clock) ─▶ player / enemies / projectiles / world
+      ContractDirector.update(dt) ─ contractElapsed += dt ─▶ scenario.update ▶ stepContract ▶ scheduler
+      enemy-spawner.update ─ survival wave timers
+    victory: engineCore.triggerMissionVictory ─▶ settleMission (sim/garage.js)
+                                                 ▶ settleContractMission (sim/contract.js)
+             ─▶ playerSave.completedMissions[...] ─▶ saveRepo (mode save)
+    defeat:  player-controller.js / terrain-destruction.js / ContractScenario.fail
+             ─▶ settleMission(outcome: 'defeat') + recordSurvivalRun
+    abort:   engineCore (≈1228-1267) settles, then setProfileMode('campaign')
+  main.js onHud(status change) ─▶ career save: contractMedals, careerStats, achievements,
+                                  live medals; analytics; share card; medals modal
+```
+
+Hooks from shared engine systems into contracts, all guarded by `engine.contractState`:
+
+| Caller | Call | Purpose |
+|---|---|---|
+| `player-controller.js:642` | `contractDirector.movementModifiers()` | tow speed and turn penalty |
+| `player-controller.js:1313` | `contractDirector.onPlayerDamaged` | cable strain |
+| `projectiles.js:530, 1086` | `contractState.kind === 'vault'`, `scenario.hitDoor` | Mammoth salvo against the vault door |
+| `projectiles.js:1363` | `tryProjectileHitContainer` | shells hit the towed container |
+| `explosions.js:639` | `onEnemyBlast` | blast snaps the cable |
+| `enemy-combat.js:914` | `onHarborMasterKilled` | manifest bonus |
+| `enemy-ai.js:506, 932` | reads `e.contractGoal`; skips default logic in contracts | scenario-driven goals |
+| `terrain-destruction.js:159, 379, 490` | `cell.vaultDoor`, `cell.bankWing` | indestructible door, bank-damage flag |
+| `input-camera.js:145-155` | interact / scan keys, [N] for Survival | mode input |
+| `hud-snapshot.js:156` | `buildContractHudSnapshot` | contract HUD and telemetry |
+
+## 3. Mode checks in the engine
+
+Each line becomes a scenario rule set through the API or a manifest setting (`R` = rule, `M` = manifest, `E` = event the scenario reacts to, `S` = settlement or progression).
+
+| File | Check | Kind |
+|---|---|---|
+| `air-support-controller.js:337, 370, 930` | `profileMode` for availability; `customBattle` disables; Survival air-drop repair kits | R |
+| `defense-turrets.js:273`, `enemy-combat.js:958`, `helicopter-controller.js:534`, `trains-controller.js:1074` | `customBattle` hides bounty banners | R (economy display) |
+| `enemy-combat.js:986-991`, `helicopter-controller.js:529` | Survival boss count and score | E, S |
+| `enemy-spawner.js:101-234, 462-477, 619, 757-809` | Survival attack edge, live cap, boss class and name, wave timer, early call, overlap guard; contracts skip the default spawner | R (waves module) |
+| `engineCore.js:139-140, 334, 1180, 1358, 1387` | `customBattle`: no persistence, no medals, no garage, no credits | M |
+| `engineCore.js:1194, 1228-1267, 1435, 2056-2090` | settlement and profile switch per mode | S |
+| `engineCore.js:1312-1314` | when to reload a sector across modes | M |
+| `engineCore.js:1696, 1823, 1825` | contract update, interact, scan | runtime |
+| `garage-ops.js:500, 521` | garage profile, Survival restrictions | M |
+| `hud-snapshot.js:156-280` | contract and Survival HUD fields, enemy counts, boss labels, `baseInvulnerable` | HUD API |
+| `player-controller.js:980-1015` | Survival rearm caps and intervals; career credits only outside Survival and contracts | R, M |
+| `player-controller.js:1358-1379`, `terrain-destruction.js:317-338` | defeat settlement duplicated in two places | S |
+| `profile-save.js:17-165` | storage key, HQ tree and stock tank per mode | M (starting loadout) |
+| `projectiles.js:310` | Survival projectile rule | R |
+| `sector-loader.js:53, 926-1147, 1207` | loading branches by `gameMode`, `isContractMap`, `customBattle` | M + scenario setup |
+| `terrain-destruction.js:259, 287` | Survival makes the base invulnerable | R |
+| `enemy-ai.js:932` | no default AI decisions in `scriptedMode` or contracts | behavior API |
+
+Outside `game/engine/`, mode branches also live in `game/levels.js` (`isContractMap`), `game/mapRules.js`, `main.js`, `app/routes.js` (`CONTRACT_IDS`), `sim/achievements.js`, `sim/garage.js`, `sim/hq-tree.js`, `sim/medals.js`, `sim/survival.js` and in `ui/` (`air-recon-hud.js`, `battle-events.js`, `battle-hud.js`, `battlefield-loader.js`, `share-card.js`, `status-modal.js`).
+
+**Hardcoded contract IDs and coordinates in code:**
+
+- `sim/contract.js:793` picks the Italian Job medal multiplier by `contractId`.
+- `contract-scenario.js` holds Vault cells (`grid[16].slice(18,21)`, rows 9-16 × cols 12-26), the patrol ring, the boulevard goals `{6,7}/{6,31}`, the Black Box exit `{35,6}` and the control labels `P1/P2/S-A/S-B`.
+- `contract-flood.js` spawns the Hydra at a fixed cell; `contract-beacon.js` holds its timings in code.
+
+## 4. Scenario fields in map JSON
+
+| Map | Fields that move to the scenario |
+|---|---|
+| 38 campaign maps (18 extermination, 13 stronghold_assault, 7 base_defense) | `objective`, `subtitle`, `gameMode`, `rules`, `completionReward`, `enemies`, `playerSpawnCell`, `baseCell` |
+| `survival/paris-last-stand` | the same plus `baseDefense` |
+| `contracts/last-cargo` | the same plus `enemyPool`, `contractId`, `contract` (7 containers, pad, barge, 5 intercepts) |
+| `contracts/italian-job` | `contract` (4 containers, pad, barge, 3 intercepts, 5 waves) |
+| `contracts/the-flood` | `contract` (5 containers, pad, 3 intercepts, 5 waves, 4 controls) |
+| `contracts/dead-mans-train` | `contract` (pad, 3 intercepts, 6 waves, 4 routes, 3 branches, 3 controls) plus `trains` |
+| `contracts/black-box` | `contract` (pad, 3 intercepts, 3 waves, 4 sites) |
+| `contracts/vltava-rail-escort` | `contractId`, `difficulty`, `trains` (ally, `defeatOnLoss`), `enemies.encounters` |
+
+All cargo contracts share the same `rules` and pay `completionReward.credits: 4000`; Vltava pays 250. Open question for section 8 of the plan: `trains` mixes geometry (track) with scenario roles (`faction`, `defeatOnLoss`, `requiredForVictory`), so it needs a split rule.
+
+## 5. Wall-clock and timer use in gameplay
+
+| Location | Use | Impact | Action |
+|---|---|---|---|
+| `sim/medals.js:562-663` | `Date.now()` windows (4 s breach-to-hit, 1.2 s salvo, 1.5 s pair) | **Gameplay:** medal awards depend on wall time and ignore pause and speed | move to simulation time with medals |
+| `enemy-spawner.js:500` | `setTimeout` boss aftershock (shake + sound, 3 × 140 ms) | Cosmetic; runs during pause | move to scheduler |
+| `air-support-controller.js:178-188` | `Date.now` + `setTimeout` waiting for the air-drop model | Loading, not gameplay | leave, or move to the preloader |
+| `air-support-controller.js:733`, `helicopter-controller.js:384`, `sector-loader.js:1004`, `medals.js:514` | `Date.now()` in IDs | IDs only | keep, or use an attempt counter |
+| `engineCore.js:2072`, `survival.js:488`, `achievements.js:329` | timestamps in saves | metadata | keep |
+| `hud-snapshot.js:88` | `clock.elapsedTime` fallback to `performance.now()` | HUD animation | keep |
+| `engineCore.js:539, 1527-1566` | prewarm timeout, frame loop, `clock.getDelta()` | the clock source itself | runtime owns it |
+
+**Defect D3 (the plan's audit example, confirmed): Black Box snow never renders.** `contract-scenario.js` calls `updateBeacon(this)` without `dt`; `contract-beacon.js:86-87` adds `dt * 2.8` to particle positions, so every flake becomes `NaN` on the first step. Expected: drifting snow. Actual: no visible snow. Gameplay is unaffected, because beacon timing reads `contractElapsed`. Fix: pass `dt`. Not applied, since Phase 0 changes no code.
+
+Correction to the plan: `sim/survival.js` uses the wall clock only for `recordedAt`; its wave timers already run on `dt`. The contract clock `contractElapsed` also runs on `dt`. `Math.random` appears in **205** places in `game/` and `sim/` outside `render/` (the plan says about 126).
+
+## 6. Saves and results
+
+**Which save gets contract `completedMissions`.** During a contract `engine.playerSave` is the contract session save (`battle_tank_contract_save`, sessionStorage). `engineCore.js:2067-2075` writes `completedMissions[missionId]` there, not into the career save. The Contracts page (`pages/contracts.js:14-37`) reads completion from the career save (`loadPlayerSave()`), so completion survives only through `contractMedals`, which `main.js:399-403` writes only when the settlement carries a medal.
+
+**Defect D1: completion of Last Cargo and Vltava Rail Escort is never shown as done.**
+- Reproduction (by code reading): win Last Cargo, reload the Contracts page.
+- Expected: the card shows "✓ Completed".
+- Actual: `completedMissions` lands in sessionStorage; Last Cargo sets no `contractMedal` (only the four `kind` contracts call `win(medal)`), so nothing reaches the career save.
+- Evidence: `engineCore.js:2067`, `profile-save.js:163-172`, `main.js:399`, `pages/contracts.js:37`.
+- Needs a play check before fixing. The fix (who writes completion) is the plan's "progression is the only writer", so it belongs to Phase 1 settlement.
+
+**Defect D2: Vltava Rail Escort writes career data into the contract session save.** `main.js:336` decides between career and mode save by `snapshot.gameMode`. Vltava reports `'extermination'`, so `careerSave` resolves to `engine.playerSave`, which is the contract session save. Career stats, achievements and live medals from Vltava are lost when the session ends. Same evidence chain; needs a play check.
+
+**Payouts during play.** `commitContractCargoDelivery` (+1500 per cargo) and `commitManifestBonus` (+500) add to `playerSave.credits` immediately and are deduplicated per attempt through `missionRun` flags. `settleContractMission` adds 4000 on victory (× 1/1/1.25/1.5 by medal for Italian Job only). Contracts pay no hard-mode bonus (`hardModeBonus = 0`, confirmed as intended; the comment that promised +25 % was corrected). Survival pays each wave on clear (`onWaveCleared`: `400 + 75·wave` (+600 on boss waves), plus a clear bonus `500 + 75·wave` if the wave timer has not run out).
+
+**Defeat settlement is duplicated** in `player-controller.js:1358`, `terrain-destruction.js:317` and `ContractScenario.fail`. Each copy must keep running once; the runtime's "finish once" replaces all three.
+
+## 7. Rules sheets (from code)
+
+### Contracts, shared
+
+- Defeat: player destroyed. Base loss never defeats. No victory on clearing enemies.
+- Extraction: stand still on the delivery pad and press interact after `canExtract()`: at least 3 deliveries (Vault: 1).
+- Medal: 1 if not all containers were delivered, otherwise 3 (gold) or 2 by the per-contract gold rule.
+- Enemies come in event-triggered groups G0-G3 (Vault, Beacon) or timed groups: Rail every 36 s, Flood every 30 s.
+- Enemies sent to a control channel for 3 s, then break it (Flood) or flip it (Rail) and set `sabotage`.
+
+### Last Cargo
+
+Recon and tow: 7 spots, 3 real, the rest booby-trapped decoys (35 % max-HP damage, 1.5 s stun, alarm up to 2 times). Scan every 20 s within 6 cells; the recon drone and the Harbor Master's manifest also reveal. Hook: hold still 2 s within 1.5 cells. Tow: speed × 0.7, turn × 0.75; 30 % max HP of damage within 5 s or an enemy blast snaps the cable. Deliver: hold 2 s on the barge. The third real container wins. Live cap 6, packets of up to 2 every 4 s, 6 s gate warning, 8 s pause after a delivery. Pays 1500 per cargo, 500 for the manifest, 4000 on victory.
+
+### The Italian Job (vault)
+
+The Mammoth patrols a 4-corner ring unarmed. Alert (player within 24 or boss damaged) arms it. Only its salvo or `BOSS_DUAL` fire opens the door (3 hits, 2 when enraged); it also opens if the boss reaches the door. The player's shells do not. Losing the boss before the breach fails ("Mammoth lost"). The breach queues G1; towing queues G2. Sharp turns while towing above speed 2 deal 16 % max HP. Live cap grows 4 → 7. Gold: boss alive and bank undamaged. Completion pay × medal multiplier.
+
+### Dead Man's Train (rail)
+
+Escort train; three switches (tunnel, depot, spur) lock as the train approaches. Tunnel: brake repair + 35 %, 45 s cooldown. Depot: +20 % loco HP, 35 s cooldown, speed × 0.68 in the yard. Spur leads to a crash and failure after 4 s. Brake repair 230 wins. Gold: HP ≥ 85 %, no sabotage, depot unused; silver: HP ≥ 50 % and no depot failure.
+
+### The Flood (flood)
+
+Water rises every 30 s, 5 stages; Hydra spawns at stage 5. Pumps start after 2 s near them and run 45 s; sluices last 45 s. Containers on deep water lose their seal over 20 s. Losing more than 2 fails. The player on deep water without water crossing is moved to the nearest dry cell and takes 3 damage. Gold: Hydra dead and no broken controls.
+
+### Black Box (beacon)
+
+Find the pod by pulses (every 7 s, 2 s while loading; the bearing wobbles under a jammer). G1 at 35 s. The carrier searches sites, heads for the pod after 75 s or a scout report, and loads it after 90 s (5 s). If it reaches the exit, the contract fails ("Carrier escaped"); killing it drops the pod. Securing the pod queues G2; return to the pad. Medal 1 if the carrier loaded it, gold if under 240 s and HP ≥ 75 % or no jammer alive.
+
+### Vltava Rail Escort (operation)
+
+Campaign extermination rules: clear all encounter waves; allied armored train, losing it defeats. 250 credits. No medal.
+
+### Survival (Paris: Last Stand)
+
+Endless; ends when the player dies. Base invulnerable. 1500 starting credits, stock tank, Survival HQ tree. Waves every 70 s, 15 s intermission, [N] calls early; the next timed wave waits while a boss lives or more than 8 enemies are active. Edges rotate clockwise. Bosses from wave 14 every 5 waves (Mammoth, Hydra, Inferno, Titan), +3 escorts per cycle; regular waves grow by 1 after wave 15. Field cap 30. Helicopter raids from 360 s every 180 s, skipped within 10 s of a boss wave. Air drops: 1 per wave, 2 per boss wave. Records are kept by `recordSurvivalRun`.
+
+### Campaign
+
+Rules per `gameMode` from `mapRules.js`: extermination (destroy all, Sector Commander on clear), stronghold_assault (destroy the enemy base), base_defense (player or base loss defeats). Pays `completionReward` and settles via `settleMission`; writes career `completedMissions` with `hardMode`.
+
+## 8. Skeleton contract choice
+
+**Vltava Rail Escort (approved).** It has no `kind`, no `ContractScenario` branch and no contract hooks in shared systems; its rules are data (`enemies.encounters`, `trains`). Porting it exercises registry, manifest, lazy load, contract profile, results and settlement, and it is the direct test for D1 and D2.
+
+Cost: it needs the campaign "clear encounters" objective and the train role rules as early shared modules, before Campaign migrates. Alternative: **Black Box** (152 lines, no grid mutation), if you prefer a skeleton on the cargo path.
+
+Vault for Phase 3 is confirmed as the right stress test: grid flags, projectile and terrain hooks, boss behavior override, towing, medal multiplier.
+
+## 9. Mechanics inventory (candidates for shared modules)
+
+| Mechanic | Lives in | Used by |
+|---|---|---|
+| Event-triggered group scheduler (gates, packets, live cap, warnings) | `sim/contract.js` | all cargo contracts |
+| Containers: recon, decoys, hook, tow, cable strain, delivery pad | `sim/contract.js`, `ContractDirector` | Last Cargo, Vault, Flood |
+| Channelled sabotage of control points | `ContractScenario.orders` | Flood, Rail |
+| Toggle controls with cooldowns | `ContractScenario.interact` | Flood, Rail |
+| Patrol ring, goal assignment (`contractGoal`) | `contract-scenario.js`, `enemy-ai.js:506` | Vault, Beacon, Flood, Rail |
+| Rising water by surface layers | `contract-flood.js` | Flood |
+| Track switching and train speed | `contract-rail.js` | Rail (Vltava uses `trains-controller.js` directly) |
+| Directional pulse with jammer noise | `contract-beacon.js` | Beacon |
+| Extract on pad and medal tiers | `ContractScenario.win` | 4 contracts |
+| Wave spec, timers, intermission, early call, overlap guard | `sim/survival.js`, `enemy-spawner.js`, `SurvivalDirector` | Survival |
+| Helicopter raids, air drops | `SurvivalDirector`, `air-support-controller.js` | Survival |
+| Encounter waves and sector boss on clear | `enemy-spawner.js`, `mapRules.js` | Campaign, Vltava, Workshop |
+| Staged actors (`actor` behavior mode) | `game/scenario/director.js` | showcase reel; basis for the behavior API |
+
+## 10. Initial API inventory (capabilities, not signatures)
+
+Each item names the legacy use that needs it.
+
+1. **World queries:** grid to world and back, cell surface and object, passability, nearest cell matching a predicate (Flood, Beacon), player pose and speed, live enemies and trains by role.
+2. **Entities:** spawn enemy or boss at a cell or gate with a role; mark roles (`isHarborMaster`); allied trains with roles; removal and liveness handles.
+3. **Behavior:** set a goal (replaces `contractGoal`), patrol route, arm and disarm, hand back to default AI, suppress default decisions (`enemy-ai.js:932`).
+4. **Time:** scenario clock (pausable), scheduler, sequences.
+5. **Events:** player damaged, enemy killed (with role), blast at point, projectile hit cell or entity, cell destroyed, player interact and scan input, wave cleared, train lost.
+6. **Zones and cell tags:** tag cells (vault door, bank wing) in the live match; indestructible tag; damage-to-tagged-zone event. Replaces `cell.vaultDoor` and `cell.bankWing`.
+7. **World changes:** set cell surface (Flood), destroy cell (Vault door, Beacon forest), damage visuals, teleport player to a safe cell (Flood), train track and speed control (Rail).
+8. **Objectives and results:** report objective facts and medal; win and fail with a reason; per-attempt fact deduplication.
+9. **Rules:** movement modifiers (tow), base invulnerability, defeat on base loss, rearm caps, air support availability, bounty display, garage access, live enemy cap.
+10. **Camera:** focus point for victory cinematics.
+11. **Audio:** named sounds (alarm, cargo load, extract, horn).
+12. **HUD:** status banner, telemetry lines, map marks and action prompt (today `state.telemetry` read by `contract-hud.js`), bearing indicator.
+13. **Scenario visuals:** markers and lamps on the entity layer, particle FX (smoke, sparks, snow), model attachments (Harbor Master marker).
+14. **Manifest settings:** profile (save slot), starting loadout and credits, HQ tree, persistence and medal tracking off (Workshop).
+
+## 11. Risks
+
+- **Hidden coupling through `engine` fields.** Scenarios write `engine.playerX`, train speed, grid cells and enemy fields directly. Each needs a command; the API surface may grow larger than planned.
+- **Defeat and settlement run from three places.** Moving them to one owner can double-pay or skip settlement on edge cases (death during the victory cinematic, abort during defeat).
+- **Medal timing on wall clock** changes when it moves to simulation time; medal rates may shift.
+- **Randomness (205 call sites)** limits baselines to fact logs, as the plan states.
+- **`trains` in map JSON** mixes geometry and roles; the split must keep the editor unchanged.
+- **Hot-path cost:** contract hooks run per projectile and per blast; the event bus must not allocate per call.
+- **D1 and D2** change what players see once fixed (contracts newly marked complete). That is a progression decision for you.
+
+## 12. Decisions needed before Phase 1
+
+1. ~~Approve the skeleton contract.~~ **Approved 13 December 2026: Vltava Rail Escort.**
+2. ~~D1 and D2: fix now or in the migration?~~ **Decided 13 December 2026: fix within the migration**, when progression becomes the only writer of the career save (Phase 1 settlement, verified on Vltava in Phase 2).
+3. ~~Contract hard-mode bonus?~~ **Decided 13 December 2026: no bonus.** The code (0) is correct; the comment on `settleContractMission` was corrected.
+4. ~~Approve the temporary dev-only event log.~~ **Approved and added 13 December 2026** (section 13).
+5. Review the capability inventory in section 10 as the starting point for the API proposal.
+
+## 13. Baseline fact log (temporary)
+
+`game/engine/fact-log.js`, called once per frame from the top of `TankGameEngine.update` in `engineCore.js`. Turn it on with `?factlog=1`; without the parameter it does nothing. It only reads engine state and changes no gameplay. It applies to all modes, so each mode keeps it until that mode migrates. Remove the module and its two lines in `engineCore.js` in Phase 7.
+
+- **Clock:** simulation seconds since the attempt started. It advances only while playing (not paused, not in the garage, not during ads) and follows game speed.
+- **Facts:** `start` (mission, mode), `credits` (change in `creditsEarnedThisMission`), `kills`, `group` (contract groups in trigger order), `contract` flag changes (`breached`, `loading`, `alert`, `secured`, `intercept`, `reported`, `stage`, `sabotage`, `depotFailure`, `usedDepot`, `bankDamaged`, `completed`, `failure`, `deliveredCount`), `survival` changes (`wave`, `phase`, `wavesCleared`, `bossesDefeated`), and `victory` or `defeat` with medal and settlement summary.
+- **DevTools:** `__factLog.attempts`, `__factLog.dump()` (JSON), `__factLog.download()` (saves `factlog-<mission>.json`). Every fact is also printed as `[fact]` in the console.
+- **Limits:** facts are sampled once per frame, so two payouts in one step merge into one `credits` fact, and kill bounties merge with wave rewards. Compare totals and order, not single amounts. A completion bonus paid at settlement shows only in the `victory` settlement, not as a `credits` fact.
+
+Checked in the browser on 13 December 2026:
+- **Vltava:** attempt start, and the clock advancing on simulation time.
+- **The Flood:** G0 at 0 s, `sabotage` at 15 s, G1 and stage 1 at 30.01 s.
+- **Survival:** wave 1 cleared at 2.85 s; the last step paid 1125 = 75 bounty + 475 wave reward + 575 clear bonus.
+
+The `victory` and `defeat` facts were not reached in those runs.
+
+**Recording baselines (next step, needs play):** per mode, play a few runs with `?factlog=1` and save `__factLog.download()` output. Keep the files outside the repository and share them, or say where they are kept.

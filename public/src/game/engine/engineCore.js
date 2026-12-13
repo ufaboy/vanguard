@@ -18,6 +18,7 @@ import { AiDebugOverlay } from './ai-debug-overlay.js';
 import { getHqBonuses, normalizeHqTree } from '../../sim/hq-tree.js';
 import { GarageOps } from './garage-ops.js';
 import { PerfMonitor } from './perfMonitor.js';
+import { factLog } from './fact-log.js';
 import { BossCombat } from './boss-combat.js';
 import { DefenseTurretsController } from './defense-turrets.js';
 import { TrainController } from './trains-controller.js';
@@ -1639,6 +1640,8 @@ export class TankGameEngine {
   }
 
   update(dt) {
+    // TEMPORARY scenario-migration baseline log; a no-op unless `?factlog=1`.
+    if (factLog.enabled) factLog.step(this, dt);
     const elapsed = this.clock.getElapsed();
     if (this.garageOps.stepOpenFrame(dt, elapsed)) {
       return;
