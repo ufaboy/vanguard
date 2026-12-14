@@ -107,22 +107,8 @@ const MAP_JSON_ASSETS = Object.freeze({
   'survival-paris-last-stand': './maps/survival/paris-last-stand.json',
 });
 
-/** Campaign mission IDs with fortified enemy bases and their defense turret types. */
-const CAMPAIGN_DEFENSE_TURRETS = Object.freeze({
-  'campaign-03': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-05': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-06': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-07': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-12': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-17': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-18': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-23': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-24': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-29': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-30': Object.freeze(['CANNON', 'HOWITZER', 'MLRS']),
-  'campaign-35': Object.freeze(['CANNON', 'HOWITZER']),
-  'campaign-37': Object.freeze(['CANNON', 'HOWITZER']),
-});
+/** Campaign mission IDs with authored defense turret types. */
+const CAMPAIGN_DEFENSE_TURRETS = Object.freeze({});
 
 const ENEMY_MODEL_ASSETS = Object.freeze({
   STANDARD: './models/tank_standard.glb',

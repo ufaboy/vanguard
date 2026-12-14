@@ -146,8 +146,8 @@ export function createContext(attempt, scope) {
     },
 
     encounters: {
-      start() {
-        if (live()) host.startEncounters();
+      start(options) {
+        if (live()) host.startEncounters(options);
       },
       status() {
         return host.encountersStatus();

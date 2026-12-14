@@ -90,6 +90,14 @@ const ENTITY_LAYERS = [
     label: (item) => item.kind === 'iron_factory' ? t('Iron Factory') : `Object: ${item.kind}`,
   },
   {
+    kind: 'turret',
+    category: 'object',
+    getList: (s) => s.turrets,
+    rotatable: true,
+    rebuild: (vp) => vp.rebuildTurrets(),
+    label: (item) => `Turret: ${item.type}`,
+  },
+  {
     kind: 'prop',
     category: 'object',
     getList: (s) => s.props,
@@ -538,6 +546,15 @@ class MapEditorApp {
           this.viewport.rebuildShips();
           removedProp = true;
         }
+        let removedTurret = false;
+        const turrets = this.state.turrets || [];
+        for (let i = turrets.length - 1; i >= 0; i--) {
+          if (turrets[i].row === r && turrets[i].col === c) {
+            turrets.splice(i, 1);
+            removedTurret = true;
+          }
+        }
+        if (removedTurret) this.viewport.rebuildTurrets();
         let removedStructure = false;
         for (let sIdx = this._structureIndexAt(r, c); sIdx >= 0; sIdx = this._structureIndexAt(r, c)) {
           this.state.structures.splice(sIdx, 1);
@@ -546,7 +563,7 @@ class MapEditorApp {
         if (removedStructure) this.viewport.rebuildLandmarks();
         if (removedProp) this._erasedProp = true;
         const removedObj = prevObj != null ? this._clearObjectCell(r, c, updateNeighbors) : false;
-        return removedProp || removedStructure || removedObj;
+        return removedProp || removedTurret || removedStructure || removedObj;
       }
       if (prevObj === this.selectedObject && curRot === this.placementRotation) {
         return false;
@@ -700,6 +717,39 @@ class MapEditorApp {
         if (kind === 'iron_factory') this._selectElementAt(centerCell);
       }
       this.viewport.rebuildLandmarks();
+      return true;
+    }
+    if (
+      mode === 'brush' &&
+      this.activeTab === 'objects' &&
+      typeof this.selectedObject === 'string' &&
+      this.selectedObject.startsWith('turret:')
+    ) {
+      const type = this.selectedObject.slice('turret:'.length);
+      this.state.turrets ||= [];
+      const existingIdx = this.state.turrets.findIndex(
+        (t) => t.row === centerCell.row && t.col === centerCell.col
+      );
+      if (existingIdx >= 0) {
+        if (this.state.turrets[existingIdx].type === type) {
+          this.state.turrets.splice(existingIdx, 1);
+        } else {
+          this.state.turrets[existingIdx] = {
+            type,
+            row: centerCell.row,
+            col: centerCell.col,
+            ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
+          };
+        }
+      } else {
+        this.state.turrets.push({
+          type,
+          row: centerCell.row,
+          col: centerCell.col,
+          ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
+        });
+      }
+      this.viewport.rebuildTurrets();
       return true;
     }
     if (
@@ -1021,6 +1071,16 @@ class MapEditorApp {
   }
 
   _pickFromCell(cell) {
+    const tur = (this.state.turrets || []).find((t) => t.row === cell.row && t.col === cell.col);
+    if (tur) {
+      this.selectedObject = `turret:${tur.type}`;
+      this.placementRotation = tur.rotation || 0;
+      this._setTab('objects');
+      this._syncBrushFootprint();
+      this._setTool('brush');
+      this._toast(`Picked turret: ${tur.type}`);
+      return;
+    }
     const obj = this.state.objectGrid[cell.row][cell.col];
     const surf = this.state.surfaceGrid[cell.row][cell.col];
     if (obj !== null) {
@@ -1070,6 +1130,7 @@ class MapEditorApp {
       tile === 'mine' ||
       tile === 'mine_sign' ||
       (typeof tile === 'string' && tile.startsWith('prop:')) ||
+      (typeof tile === 'string' && tile.startsWith('turret:')) ||
       (typeof tile === 'string' && (tile.startsWith('structure:') || tile.startsWith('ship:')))
     );
   }
@@ -1394,6 +1455,20 @@ class MapEditorApp {
       this._commitSnapshot(prev);
       this._updateCellInspector(cell);
       this._toast(`Rotated ${lm.kind} to ${lm.rotation}°`);
+      return true;
+    }
+
+    const tur = (this.state.turrets || []).find((t) => t.row === row && t.col === col);
+    if (tur) {
+      const prev = this._snapshot();
+      const next = step(tur.rotation);
+      if (next) tur.rotation = next;
+      else delete tur.rotation;
+      this.viewport.rebuildTurrets();
+      this._syncLists();
+      this._commitSnapshot(prev);
+      this._updateCellInspector(cell);
+      this._toast(`Rotated turret ${tur.type} to ${next}°`);
       return true;
     }
 

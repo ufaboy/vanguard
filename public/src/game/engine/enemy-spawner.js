@@ -12,6 +12,7 @@ import { SeededRng } from '../../sim/rng.js';
 import { equipAbilities } from '../abilities/index.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { findBorderIngressCell } from '../campaign-navigation.js';
+import { factoryExit } from '../terrains/factory-layout.js';
 import {
   ARTILLERY,
   BOSS_APPROACH,
@@ -694,10 +695,10 @@ export class EnemySpawnerController {
   }
 
   /** Places the opening wave of the sector's authored encounters and starts the wave sequence (once). */
-  startSectorEncounters(sector, difficulty, maxConcurrent) {
+  startSectorEncounters(sector, difficulty, maxConcurrent, options = null) {
     const { engine } = this;
     if (engine.encounterState || !sector.encounters?.length) return;
-    const scaledEncounters = scaleEncounterGroups(sector.encounters, difficulty);
+    let scaledEncounters = scaleEncounterGroups(sector.encounters, difficulty);
     const opening = scaledEncounters[0];
     const count = Math.min(sector.initialSpawnCount, opening.enemies.length, maxConcurrent);
     for (let i = 0; i < count; i++) {
@@ -708,13 +709,48 @@ export class EnemySpawnerController {
       engine.createEnemyAt(enemyClass, spawn.spawnPos.x, spawn.spawnPos.z, false, spawn.entryTarget);
       engine.enemies.at(-1).campaignPatrolRoute = opening.patrolRoute;
     }
+    const fwOpt = options?.factoryWaves;
+    const hasFactory = Boolean(fwOpt) &&
+      (engine.worldStructures || []).some((st) => st.production && st.state === 'intact' && st.hp > 0);
+    let factoryWaves = null;
+    if (hasFactory) {
+      scaledEncounters = scaledEncounters.map((group, gi) => {
+        const startIdx = gi === 0 ? count : 0;
+        const poolLen = Math.max(0, group.enemies.length - startIdx);
+        const pickCount = Math.min(
+          poolLen,
+          fwOpt.min + Math.floor(Math.random() * (fwOpt.max - fwOpt.min + 1))
+        );
+        if (pickCount <= 0) return { ...group, factoryEnemies: [] };
+        const chosen = new Set();
+        while (chosen.size < pickCount) {
+          chosen.add(startIdx + Math.floor(Math.random() * poolLen));
+        }
+        const enemies = [];
+        const factoryEnemies = [];
+        for (let idx = 0; idx < group.enemies.length; idx++) {
+          if (chosen.has(idx)) factoryEnemies.push(group.enemies[idx]);
+          else enemies.push(group.enemies[idx]);
+        }
+        return { ...group, enemies, factoryEnemies };
+      });
+      factoryWaves = {
+        fallbackSec: fwOpt.fallbackSec ?? 5,
+        spawnTimer: 0,
+        blockedTime: 0,
+        clock: 0,
+        gateOpen: new Map(),
+        rrIdx: 0,
+      };
+    }
     engine.encounterState = createEncounterState(scaledEncounters, count, sector.nextWave);
+    if (factoryWaves) engine.encounterState.factoryWaves = factoryWaves;
     engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
     engine.initialEnemyCount = engine.enemiesRemainingToSpawn + count;
     engine.enemySpawnQueue = [];
   }
 
-  spawnEncounterEnemy(enemyClass, group) {
+  canSpawnEnemyClass(enemyClass) {
     const { engine } = this;
     const liveStealth = engine.enemies.filter((enemy) => enemy.enemyClass === EnemyClass.STEALTH).length;
     const liveJammer = engine.enemies.some((enemy) => enemy.enemyClass === EnemyClass.JAMMER);
@@ -727,6 +763,13 @@ export class EnemySpawnerController {
     const sector = SECTORS[engine.currentSectorIndex];
     const kamikazeLimit = sector.id >= 33 ? 2 : 1;
     if (enemyClass === EnemyClass.KAMIKAZE && engine.enemies.filter((enemy) => enemy.enemyClass === EnemyClass.KAMIKAZE).length >= kamikazeLimit) return false;
+    return true;
+  }
+
+  spawnEncounterEnemy(enemyClass, group) {
+    const { engine } = this;
+    if (!this.canSpawnEnemyClass(enemyClass)) return false;
+    const sector = SECTORS[engine.currentSectorIndex];
     const candidates = sector.entrances.filter((entry) => group.entrances.includes(entry.id));
     for (let offset = 0; offset < candidates.length; offset++) {
       const entry = candidates[(engine.spawnerRoundRobinIdx + offset) % candidates.length];
@@ -754,6 +797,85 @@ export class EnemySpawnerController {
     return false;
   }
 
+  /** Routes wave-assigned tanks through live iron factories (with border fallback if blocked). */
+  stepEncounterFactoryWaves(dt, maxConcurrent, spawnInterval) {
+    const { engine } = this;
+    const fw = engine.encounterState?.factoryWaves;
+    if (!fw) return;
+    const liveFactories = (engine.worldStructures || []).filter(
+      (st) => st.production && st.state === 'intact' && st.hp > 0
+    );
+    if (liveFactories.length === 0) {
+      for (const g of engine.encounterState.groups) {
+        if (g.factoryEnemies?.length) g.factoryEnemies.length = 0;
+      }
+      fw.blockedTime = 0;
+      return;
+    }
+
+    const OPEN_SECONDS = 0.8;
+    fw.clock += dt;
+    fw.spawnTimer = Math.max(0, fw.spawnTimer - dt);
+
+    const group = engine.encounterState.groups[engine.encounterState.index];
+    const hasQueued = Boolean(group?.factoryEnemies?.length);
+    const nonBusy = liveFactories.filter((st) => !(st.departing?.hp > 0 && st.departing.entryTarget));
+    const activeFactory = nonBusy.length ? nonBusy[fw.rrIdx % nonBusy.length] : null;
+
+    for (const st of liveFactories) {
+      const busy = Boolean(st.departing?.hp > 0 && st.departing.entryTarget);
+      const opening =
+        busy ||
+        (st === activeFactory && hasQueued && engine.enemies.length < maxConcurrent && fw.spawnTimer <= OPEN_SECONDS);
+      const prev = fw.gateOpen.get(st) || 0;
+      const open = opening || prev > 0 ? Math.min(1, Math.max(0, prev + (opening ? dt : -dt) / OPEN_SECONDS)) : 0;
+      if (open !== prev || open > 0) {
+        fw.gateOpen.set(st, open);
+        st.mesh?.setGate?.(open, open > 0 && Math.floor(fw.clock * 5) % 2 === 0);
+      }
+    }
+
+    if (!hasQueued || fw.spawnTimer > 0 || engine.enemies.length >= maxConcurrent) return;
+    const enemyClass = group.factoryEnemies[0];
+    if (!this.canSpawnEnemyClass(enemyClass)) return;
+    if (!activeFactory || (fw.gateOpen.get(activeFactory) || 0) < 1) return;
+
+    const { row, col, dx, dz } = factoryExit(activeFactory);
+    const exit = engine.gridToWorld(row, col);
+    const radius = TANK_HIT_RADIUS[enemyClass] ?? TANK_HIT_RADIUS.DEFAULT;
+    const blocked =
+      engine.checkTankWallCollision(exit.x, exit.z, radius, false) ||
+      Math.hypot(exit.x - engine.playerX, exit.z - engine.playerZ) < radius + TANK_HIT_RADIUS.PLAYER ||
+      engine.enemies.some((e) => Math.hypot(exit.x - e.x, exit.z - e.z) < radius + e.hitRadius);
+
+    if (!blocked) {
+      const created = engine.createEnemyAt(
+        enemyClass,
+        exit.x - dx * 1.6 * TILE_SIZE,
+        exit.z - dz * 1.6 * TILE_SIZE,
+        false,
+        { ...exit, factory: true }
+      );
+      if (created) {
+        created.campaignPatrolRoute = group.patrolRoute;
+        activeFactory.departing = created;
+        engine.scenarioHost?.enemySpawned?.(created, null);
+        group.factoryEnemies.shift();
+        fw.blockedTime = 0;
+        fw.spawnTimer = spawnInterval;
+        fw.rrIdx++;
+      }
+      return;
+    }
+
+    fw.blockedTime += dt;
+    if (fw.blockedTime >= fw.fallbackSec && this.spawnEncounterEnemy(enemyClass, group)) {
+      group.factoryEnemies.shift();
+      fw.blockedTime = 0;
+      fw.spawnTimer = spawnInterval;
+    }
+  }
+
   updateSpawnerLogic(dt) {
     this.tickBossApproach(dt);
     const { engine } = this;
@@ -771,12 +893,14 @@ export class EnemySpawnerController {
     // The scenario owns spawning: only the encounters it started run here.
     if (engine.encounterState) {
       const sector = SECTORS[engine.currentSectorIndex];
+      const maxConcurrent = engine.effectiveMaxConcurrentEnemies ?? sector.maxConcurrentEnemies;
+      const spawnInterval = engine.effectiveSpawnIntervalSec ?? sector.spawnIntervalSec;
       updateEncounters(
         engine.encounterState,
         dt,
         engine.enemies.length,
-        engine.effectiveMaxConcurrentEnemies ?? sector.maxConcurrentEnemies,
-        engine.effectiveSpawnIntervalSec ?? sector.spawnIntervalSec,
+        maxConcurrent,
+        spawnInterval,
         (type, group) => engine.enemySpawner.spawnEncounterEnemy(type, group),
         // Workshop waves have no authored label; announce them by number instead.
         (label, index) => {
@@ -784,6 +908,7 @@ export class EnemySpawnerController {
           engine.scenarioRuntime.emit('encounters:wave', { index, label: label || null });
         }
       );
+      this.stepEncounterFactoryWaves(dt, maxConcurrent, spawnInterval);
       engine.enemiesRemainingToSpawn = remainingEncounterEnemies(engine.encounterState);
       this.stepBossSequenceSpawning(sector);
       // Reported each time the field becomes clear: enemies can also leave without a kill

@@ -9,7 +9,7 @@ import {
 } from '../constants.js';
 import { TileType } from '../types.js';
 import { setCellObject, setCellSurface } from '../terrains/layers.js';
-import { GRID_SIZE, TILE_SIZE } from '../levels.js';
+import { SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
 import { normalizeAngleSigned } from '../../sim/ai.js';
 import { t } from '../../i18n/index.js';
@@ -28,50 +28,26 @@ export class DefenseTurretsController {
       }
     }
     engine.defenseTurrets = [];
-    if (!engine.activeMapRules.hasEnemyFortifiedBase) return;
-    const ebCell = engine.activeMapRules.enemyBaseCell;
-    if (!ebCell) return;
-
-    // 4 corner turrets always:
-    // South corners face player: CANNON
-    // North corners: HOWITZER (mortar barrage)
-    const slots = [
-      { row: ebCell.row + 1, col: ebCell.col - 1, type: DEFENSE_TURRET_TYPES.CANNON },
-      { row: ebCell.row + 1, col: ebCell.col + 1, type: DEFENSE_TURRET_TYPES.CANNON },
-      { row: ebCell.row - 1, col: ebCell.col - 1, type: DEFENSE_TURRET_TYPES.HOWITZER },
-      { row: ebCell.row - 1, col: ebCell.col + 1, type: DEFENSE_TURRET_TYPES.HOWITZER },
-    ];
-
-    // On complex maps, add 2 flanking HYDRA_MLRS batteries:
-    const sectorId = engine.currentSectorIndex;
-    const isComplexAssault = [9, 14, 18, 21, 26, 29, 31, 33].includes(sectorId);
-    if (isComplexAssault) {
-      const wCol = ebCell.col - 2;
-      const eCol = ebCell.col + 2;
-      if (wCol >= 0 && wCol < GRID_SIZE) {
-        slots.push({ row: ebCell.row, col: wCol, type: DEFENSE_TURRET_TYPES.MLRS });
-      }
-      if (eCol >= 0 && eCol < GRID_SIZE) {
-        slots.push({ row: ebCell.row, col: eCol, type: DEFENSE_TURRET_TYPES.MLRS });
-      }
-    }
+    const sector = SECTORS[engine.currentSectorIndex];
+    const slots = sector?.turrets || [];
 
     for (const slot of slots) {
       const cfg = DEFENSE_TURRET_CONFIGS[slot.type];
+      if (!cfg) continue;
       const { x, z } = engine.gridToWorld(slot.row, slot.col);
       const rig = engine.modelFactory.createDefenseTurretRig(slot.type);
+      const baseRotation = ((slot.rotation || 0) * Math.PI) / 180;
       rig.root.position.set(x, 0, z);
+      rig.root.rotation.y = baseRotation;
+      rig.turret.rotation.y = 0;
       engine.mapGroup.add(rig.root);
 
-      // Remove generic concrete box mesh at that tile if present
+      // Remove generic mesh at that tile if present
       const cell = engine.grid[slot.row]?.[slot.col];
       if (cell && cell.mesh) {
         engine.mapGroup.remove(cell.mesh);
         cell.mesh = null;
       }
-
-      // Turret starts facing south (towards player spawn)
-      rig.turret.rotation.y = Math.PI;
 
       const turretEntity = {
         id: `turret_${slot.row}_${slot.col}`,
@@ -86,7 +62,8 @@ export class DefenseTurretsController {
         hp: cfg.maxHp || 100,
         maxHp: cfg.maxHp || 100,
         armor: cfg.armor,
-        turretAngle: Math.PI,
+        baseRotation,
+        turretAngle: baseRotation,
         recoil: 0,
         fireCooldown: 1.5 + Math.random() * 2.0,
         salvoRemaining: 0,
@@ -141,7 +118,7 @@ export class DefenseTurretsController {
       if (canEngage) {
         const desiredAngle = Math.atan2(toPlayerX, toPlayerZ);
         t.turretAngle = engine.lerpAngle(t.turretAngle, desiredAngle, 3.8 * dt);
-        t.rig.turret.rotation.y = t.turretAngle;
+        t.rig.turret.rotation.y = t.turretAngle - (t.baseRotation || 0);
 
         const angleDiff = Math.abs(normalizeAngleSigned(t.turretAngle - desiredAngle));
         if (angleDiff < 0.24 && t.fireCooldown <= 0) {

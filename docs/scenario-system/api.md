@@ -146,8 +146,11 @@ live `alive` and `busy` flags. `gate(fraction, warning)` sets the opening from 0
 `deploy(type)` returns an EnemyHandle or null if the exit is blocked, the type is unavailable
 or the handle is inactive. Deployment emits `enemy:spawned`. Destruction emits
 `factory:destroyed` with the anchor `{row, col}`. The scenario owns timing and live limits.
-Use `runFactories(ctx)` from `shared/factories.js` once in setup. The built-in scenarios already
-do this. A clear-all victory requires all plants and remaining enemies to be gone.
+Use `runFactories(ctx)` from `shared/factories.js` once in setup for independent timer-based
+production (Workshop, contracts). Alternatively, `ctx.encounters.start({ factoryWaves: { min, max, fallbackSec } })`
+routes `min..max` random tanks from each encounter wave through live factories (with border
+fallback after `fallbackSec`, and cancellation if all factories are destroyed), which Campaign uses.
+A clear-all victory requires all plants and remaining enemies to be gone.
 
 ## Ships
 
@@ -250,6 +253,8 @@ Read the closest existing scenario before writing a new one. Each file opens wit
 
 - 2026-12-14 — Approved Iron Factory placement, production handles and destruction event.
   Existing maps without factories return an empty list and keep their previous rules.
+- 2026-12-14 — Approved `encounters.start({ factoryWaves: { min, max, fallbackSec } })` option
+  for routing wave tanks through live factories (used by Campaign; existing callers unchanged).
 
 Each section below is the approval record of one phase: the use case, what was approved and what changed while implementing it. The reference above is the current state; where they differ, the reference and the typedefs win.
 

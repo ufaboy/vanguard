@@ -627,10 +627,28 @@ export class ScenarioHost {
     return amount;
   }
 
-  startEncounters() {
+  startEncounters(options = null) {
+    let factoryWaves = null;
+    if (options?.factoryWaves != null) {
+      const fw = options.factoryWaves;
+      if (
+        typeof fw !== 'object' ||
+        !Number.isInteger(fw.min) || fw.min < 1 ||
+        !Number.isInteger(fw.max) || fw.max < fw.min ||
+        (fw.fallbackSec !== undefined && (!Number.isFinite(fw.fallbackSec) || fw.fallbackSec <= 0))
+      ) {
+        throw new TypeError('encounters.start(): invalid factoryWaves option');
+      }
+      factoryWaves = {
+        min: fw.min,
+        max: fw.max,
+        fallbackSec: fw.fallbackSec ?? 5,
+      };
+    }
     const engine = this.engine;
     engine.enemySpawner.startSectorEncounters(
-      SECTORS[engine.currentSectorIndex], engine.activeMissionDifficulty, engine.effectiveMaxConcurrentEnemies
+      SECTORS[engine.currentSectorIndex], engine.activeMissionDifficulty, engine.effectiveMaxConcurrentEnemies,
+      factoryWaves ? { factoryWaves } : null
     );
   }
 

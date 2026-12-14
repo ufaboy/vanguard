@@ -39,6 +39,7 @@ const points = new Set(['rail_curve', 'rail_t_junction', 'rail_t_junction_left',
 const kinds = new Map([
   ['fixed_object', ['container', 'locomotive']],
   ['structure', Object.keys(WORLD_OBJECT_SPECS)],
+  ['turret', ['cannon', 'howitzer', 'mlrs']],
   ['prop', [...PROPS.map(item => item.kind), 'car_wreck']],
   ['landmark', LANDMARKS.map(item => item.kind)],
   ['decal', DECORATIONS.map(item => item.kind).filter(Boolean)],
@@ -114,7 +115,7 @@ function checkTuple(key, tuple) {
     if (key.startsWith('rail_')) check(row <= GRID_SIZE - 3 && col <= GRID_SIZE - 3);
     check(extra.length <= 1);
     // Authored scenery and signs can have fractional or non-cardinal angles.
-    if (extra.length && (key === 'prop' || key === 'mine_sign')) {
+    if (extra.length && (key === 'prop' || key === 'mine_sign' || key === 'turret')) {
       check(Number.isFinite(extra[0]) && Math.abs(extra[0]) <= 360);
     } else {
       rotation(extra[0]);

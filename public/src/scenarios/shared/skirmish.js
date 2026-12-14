@@ -20,11 +20,13 @@ const TRAIN_LOST = N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!');
 
 /**
  * @param {import('../../scenario-api/index.js').ScenarioContext} ctx
- * @param {{ victoryBanner?: string }} [options]  replaces every victory banner (`N_()` text)
+ * @param {{ victoryBanner?: string, factoryWaves?: { min: number, max: number, fallbackSec?: number } | null }} [options]
+ *   `victoryBanner` replaces every victory banner (`N_()` text); `factoryWaves` routes wave tanks
+ *   through live factories instead of running timer-based factory production.
  */
-export function runSkirmish(ctx, { victoryBanner = null } = {}) {
+export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null } = {}) {
   const rules = ctx.map.rules();
-  const factories = runFactories(ctx);
+  const factories = factoryWaves ? ctx.factories.list() : runFactories(ctx);
   let baseDown = false;
   let trainsLeft = rules.requiredTrains;
 
@@ -80,5 +82,5 @@ export function runSkirmish(ctx, { victoryBanner = null } = {}) {
     tryWin(rules.victoryBanner);
   });
 
-  ctx.encounters.start();
+  ctx.encounters.start(factoryWaves ? { factoryWaves } : undefined);
 }

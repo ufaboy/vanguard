@@ -127,7 +127,7 @@ function parseMapGrids(mapJson) {
   }
   const size = mapJson?.gridSize || GRID_SIZE;
   const unpacked = unpackTerrain(mapJson?.terrain, size);
-  const { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props } = unpacked;
+  const { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props, turrets } = unpacked;
 
   const baseCell = {
     row: mapJson?.baseCell?.row ?? BASE_CELL.row,
@@ -177,7 +177,7 @@ function parseMapGrids(mapJson) {
   const grid = Array.from({ length: size }, (_, r) =>
     Array.from({ length: size }, (__, c) => objectGrid[r][c] ?? surfaceGrid[r][c])
   );
-  return { grid, surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props };
+  return { grid, surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props, turrets };
 }
 
 /** Normalizes a raw JSON map object from `/public/maps/*.json` into the runtime Sector format. */
@@ -221,6 +221,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     mineSigns,
     decals,
     props,
+    turrets,
   } = parseMapGrids(rawMap);
   const decoSource =
     decals.length > 0
@@ -283,7 +284,6 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     enemyBaseCell: rules.enemyBaseCell,
     enemyBaseMaxHp: rules.enemyBaseMaxHp,
     enemyBaseName: rules.enemyBaseName,
-    fortifyEnemyBasePerimeter: rules.fortifyEnemyBasePerimeter,
     environmentTint: envCfg.tint || rawMap.environmentTint || '#F59E0B',
     fogColor: parseHexColor(envCfg.fogColor ?? rawMap.fogColor, 0x0b1120),
     groundColor: parseHexColor(envCfg.groundColor ?? rawMap.groundColor, 0x162032),
@@ -311,6 +311,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     mines,
     mineSigns,
     props,
+    turrets,
     playerSpawnCell: rawMap.playerSpawnCell || {
       row: BASE_CELL.row,
       col: BASE_CELL.col - 2,

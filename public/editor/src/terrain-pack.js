@@ -106,6 +106,7 @@ export function packTerrain({
   mineSigns = [],
   decals = [],
   props = [],
+  turrets = [],
   railBridges = [],
   fixedObjects = [],
 }) {
@@ -318,6 +319,14 @@ export function packTerrain({
       terrain,
       'prop',
       p.rotation ? [p.kind, p.row, p.col, p.rotation] : [p.kind, p.row, p.col]
+    );
+  }
+  for (const tur of turrets) {
+    const kind = String(tur.type || '').toLowerCase();
+    pushGroup(
+      terrain,
+      'turret',
+      tur.rotation ? [kind, tur.row, tur.col, tur.rotation] : [kind, tur.row, tur.col]
     );
   }
 
