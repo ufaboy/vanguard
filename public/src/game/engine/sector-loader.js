@@ -25,7 +25,7 @@ import { BUILDING_MAX_HP } from '../terrains/building-models.js';
 import { landmarkFootprintCenter } from '../terrains/landmarks.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells, worldObjectFootprintCenter } from '../terrains/world-objects.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
-import { computeRoadCellMasks, withRailCrossings } from '../render/models.js';
+import { computeGravelRoadMask, computeRoadCellMasks, withRailCrossings } from '../render/models.js';
 import { createAmbientBirds } from '../render/ambient-birds.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { updateMountainPerimeterQuality } from '../terrains/mountains.js';
@@ -790,6 +790,8 @@ export class SectorLoaderController {
     }
 
     if (sector.decoration?.landmarks?.length) {
+      const rows = sector.grid?.length || GRID_SIZE;
+      const cols = sector.grid?.[0]?.length || GRID_SIZE;
       const gravelCells = new Set(
         sector.decoration.landmarks
           .filter((lm) => lm.kind === 'gravel_road')
@@ -814,11 +816,7 @@ export class SectorLoaderController {
             engine.modelFactory.createRoundaboutOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
           );
         } else if (lm.kind === 'gravel_road' && engine.modelFactory.createGravelRoadOverlay) {
-          const mask =
-            (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
-            (isGravelLink(lm.row, lm.col + 1) ? 2 : 0) |
-            (isGravelLink(lm.row + 1, lm.col) ? 4 : 0) |
-            (isGravelLink(lm.row, lm.col - 1) ? 8 : 0);
+          const mask = computeGravelRoadMask(isGravelLink, lm.row, lm.col, rows, cols);
           engine.mapGroup.add(engine.modelFactory.createGravelRoadOverlay(pos.x, pos.z, mask));
         } else if (lm.kind === 'shallow_water' && engine.modelFactory.createShallowWaterOverlay) {
           const cell = engine.grid[lm.row]?.[lm.col];
