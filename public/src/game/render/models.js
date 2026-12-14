@@ -1346,7 +1346,6 @@ export class ModelFactory extends TextureGenerator {
   }
 
   updateAnimatedTextures(dt) {
-    this.animTime = (this.animTime || 0) + dt;
     const water = this.waterTex;
     if (water) {
       water.color.offset.x = (water.color.offset.x + dt * 0.012) % 1;
@@ -1805,16 +1804,10 @@ export class ModelFactory extends TextureGenerator {
   createEnemyBaseBlock() {
     const group = new THREE.Group();
     this.hqModels?.apply(group, 'ENEMY_HQ');
-    const crystalGroup = new THREE.Group();
-    if (this.hqModels?.apply(crystalGroup, 'ENEMY_HQ_CRYSTAL', { castShadow: false, receiveShadow: false })) {
-      const crystalY = 2.75;
-      crystalGroup.position.y = crystalY;
-      crystalGroup.onBeforeRender = () => {
-        const t = this.animTime || 0;
-        crystalGroup.rotation.y = -t * 1.1;
-        crystalGroup.position.y = crystalY + Math.sin(t * 2.2) * 0.04;
-      };
-      group.add(crystalGroup);
+    const dish = new THREE.Group();
+    if (this.hqModels?.apply(dish, 'ENEMY_HQ_DISH')) {
+      group.dish = dish;
+      group.add(dish);
     }
     return markOwned(group, { materials: false });
   }

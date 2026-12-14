@@ -1,4 +1,4 @@
-/** Blender HQ bases GLB loader: PLAYER_HQ, ENEMY_HQ, and ENEMY_HQ_CRYSTAL from models/terrain/hq_bases.glb. */
+/** Blender HQ bases GLB loader: PLAYER_HQ, ENEMY_HQ, and ENEMY_HQ_DISH from models/terrain/hq_bases.glb. */
 
 import * as THREE from 'three';
 import { getSharedGltfLoader } from '../render/gltf-loader.js';

@@ -2,8 +2,8 @@
 
 Builds `public/models/terrain/hq_bases.glb` containing three named root objects:
   - PLAYER_HQ: Player Command Base / Armored Repair Workshop (2x1 tile footprint)
-  - ENEMY_HQ: Fortified Enemy Stronghold (2x2 tile footprint)
-  - ENEMY_HQ_CRYSTAL: Floating crimson reactor crystal (centered at origin)
+  - ENEMY_HQ: Overlord mobile command center (one 2x2 world-unit cell)
+  - ENEMY_HQ_DISH: Rotating antenna on a vertical center pivot
 
 Coordinate mapping (Three.js Y-up via export_yup=True):
   Three.js (x, y, z) <-> Blender (x, -z, y)
@@ -29,7 +29,6 @@ OUT_GLB = os.path.abspath(
 OUT_BLEND = os.path.abspath(os.path.join(os.path.dirname(__file__), 'hq_bases.blend'))
 
 OCT = math.pi / 8.0
-APOTHEM = math.cos(OCT)
 
 
 def to_blender(pos):
@@ -63,10 +62,9 @@ def make_hazard_mat(name, size=128):
     return mat
 
 
-def tag_faces(bm, verts_set, mat_idx):
-    for f in bm.faces:
-        if all(v in verts_set for v in f.verts):
-            f.material_index = mat_idx
+def tag_faces(verts, mat_idx):
+    for face in {face for v in verts for face in v.link_faces}:
+        face.material_index = mat_idx
 
 
 def three_euler_matrix(pos_three, yaw=0.0, pitch=0.0, roll=0.0):
@@ -88,7 +86,7 @@ def three_euler_matrix(pos_three, yaw=0.0, pitch=0.0, roll=0.0):
 def add_box(bm, mat_idx, size_xyz, pos_three, yaw=0.0, pitch=0.0, roll=0.0):
     m = three_euler_matrix(pos_three, yaw=yaw, pitch=pitch, roll=roll) @ Matrix.Diagonal((size_xyz[0], size_xyz[2], size_xyz[1], 1.0))
     ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
-    tag_faces(bm, set(ret['verts']), mat_idx)
+    tag_faces(ret['verts'], mat_idx)
 
 
 def add_prism(bm, mat_idx, r_top, r_bot, height, segments=8, pos_three=(0, 0, 0), yaw=0.0, pitch=0.0, roll=0.0, rot_z_offset=OCT):
@@ -96,42 +94,13 @@ def add_prism(bm, mat_idx, r_top, r_bot, height, segments=8, pos_three=(0, 0, 0)
     ret = bmesh.ops.create_cone(
         bm, cap_ends=True, segments=segments, radius1=r_bot, radius2=r_top, depth=height, matrix=m
     )
-    tag_faces(bm, set(ret['verts']), mat_idx)
-
-
-def add_torus(bm, mat_idx, major_r, minor_r, seg_major=24, seg_minor=6, pos_three=(0, 0, 0)):
-    """Builds a horizontal torus in Three.js XZ plane at pos_three."""
-    bx, by, bz = to_blender(pos_three)
-    ring_verts = []
-    for i in range(seg_major):
-        a = (i / seg_major) * math.tau
-        ca, sa = math.cos(a), math.sin(a)
-        loop = []
-        for j in range(seg_minor):
-            b = (j / seg_minor) * math.tau
-            cb, sb = math.cos(b), math.sin(b)
-            r = major_r + minor_r * cb
-            vx = bx + r * ca
-            vy = by + r * sa
-            vz = bz + minor_r * sb
-            loop.append(bm.verts.new((vx, vy, vz)))
-        ring_verts.append(loop)
-    for i in range(seg_major):
-        ni = (i + 1) % seg_major
-        for j in range(seg_minor):
-            nj = (j + 1) % seg_minor
-            f = bm.faces.new((ring_verts[i][j], ring_verts[ni][j], ring_verts[ni][nj], ring_verts[i][nj]))
-            f.material_index = mat_idx
+    tag_faces(ret['verts'], mat_idx)
 
 
 def add_sphere(bm, mat_idx, radius, pos_three, scale_xyz=(1.0, 1.0, 1.0), subdivisions=2):
     m = Matrix.Translation(to_blender(pos_three)) @ Matrix.Diagonal((scale_xyz[0], scale_xyz[2], scale_xyz[1], 1.0))
     ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius, matrix=m)
-    tag_faces(bm, set(ret['verts']), mat_idx)
-
-
-def radial(angle, dist):
-    return (math.sin(angle) * dist, math.cos(angle) * dist, angle)
+    tag_faces(ret['verts'], mat_idx)
 
 
 def finalize_object(scene, name, bm, mats, ground=True):
@@ -253,163 +222,198 @@ def build_player_hq(scene, mats):
     return finalize_object(scene, 'PLAYER_HQ', bm, mats)
 
 
-def build_enemy_hq(scene, mats):
-    """Builds ENEMY_HQ matching enemy-stronghold.js + ENEMY_HQ_CRYSTAL."""
-    STONE, METAL, WALL, GLOW, HAZARD, BARRIER, BANNER, RAIL, DOME, DISH, LAMP, PAD = range(12)
-
+def build_overlord(scene):
+    """Overlord deployed on its four track units. One cell is two world units."""
+    mats = [
+        detail_material('Overlord_Olive', 'paint', 0x656344, metallic=0.28, roughness=0.62),
+        detail_material('Overlord_Edge', 'steel', 0x48493C, metallic=0.42, roughness=0.54),
+        detail_material('Overlord_Tread', 'steel', 0x4D4943, metallic=0.36),
+        detail_material('Overlord_Recess', None, 0x171919),
+        detail_material('Overlord_Alloy', 'steel', 0x918B7F, metallic=0.6, roughness=0.42),
+        detail_material('Overlord_Glass', None, 0x371F20, metallic=0.45, roughness=0.17,
+                        emissive_hex=0x572915, emissive_strength=0.4),
+        detail_material('Overlord_Red', 'paint', 0xBF3023, emissive_hex=0xAD1308, emissive_strength=0.45),
+        detail_material('Overlord_Rail', 'paint', 0xD69824),
+        detail_material('Overlord_Light', None, 0xFFDA92, emissive_hex=0xFFB351, emissive_strength=2),
+        detail_material('Overlord_Dish', 'paint', 0xE1DCCD, metallic=0.15, roughness=0.63),
+    ]
+    OLIVE, EDGE, TREAD, DARK, STEEL, GLASS, RED, GOLD, LIGHT, IVORY = range(len(mats))
     bm = bmesh.new()
-    PODIUM_H = 0.75
-    PODIUM_BOT = 1.0
-    PODIUM_TOP = 0.97
 
-    # Ground pad
-    add_prism(bm, PAD, 1.3, 1.3, 0.02, segments=48, pos_three=(0.0, 0.01, 0.0), rot_z_offset=0.0)
+    def box(mat, pos, size, **angles):
+        add_box(bm, mat, size, pos, **angles)
 
-    # Concrete podium + hazard lip + lit slits
-    podium_slope = math.atan((PODIUM_BOT - PODIUM_TOP) / PODIUM_H)
-    add_prism(bm, STONE, PODIUM_TOP * math.sqrt(2), PODIUM_BOT * math.sqrt(2), PODIUM_H, segments=4, pos_three=(0, PODIUM_H / 2, 0), rot_z_offset=math.pi / 4)
-    add_prism(bm, HAZARD, (PODIUM_TOP + 0.018) * math.sqrt(2), (PODIUM_TOP + 0.02) * math.sqrt(2), 0.07, segments=4, pos_three=(0, PODIUM_H - 0.04, 0), rot_z_offset=math.pi / 4)
-    for k in range(4):
-        angle = (k * math.pi) / 2
-        for lat in (-0.55, 0.0, 0.55):
-            d = PODIUM_TOP + (PODIUM_BOT - PODIUM_TOP) * 0.55 + 0.006
-            add_box(bm, GLOW, (0.22, 0.04, 0.02), (math.sin(angle) * d + math.cos(angle) * lat, PODIUM_H * 0.45, math.cos(angle) * d - math.sin(angle) * lat), yaw=angle, pitch=-podium_slope)
+    def drum(mat, pos, radius, height, segments=16, **angles):
+        add_prism(bm, mat, radius, radius, height, segments, pos, **angles)
 
-    lift = PODIUM_H - 0.01
+    def rod(mat, a, b, radius, sides=6):
+        start, end = Vector(to_blender(a)), Vector(to_blender(b))
+        axis = end - start
+        transform = Matrix.Translation((start + end) / 2) @ axis.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        result = bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=radius,
+                                       radius2=radius, depth=axis.length, matrix=transform)
+        tag_faces(result['verts'], mat)
 
-    # Tier 1 sloped bastion ring
-    T1_H, T1_BOT, T1_TOP = 0.8, 1.04, 0.9
-    t1_r = lambda y: T1_BOT - ((T1_BOT - T1_TOP) * y) / T1_H
-    t1_slope = math.atan((T1_BOT - T1_TOP) / T1_H)
-    add_prism(bm, STONE, T1_TOP, T1_BOT, T1_H, segments=8, pos_three=(0, lift + T1_H / 2, 0))
-    add_prism(bm, HAZARD, t1_r(0.16) + 0.012, t1_r(0.06) + 0.012, 0.1, segments=8, pos_three=(0, lift + 0.11, 0))
-    add_torus(bm, RAIL, T1_TOP - 0.04, 0.012, seg_major=8, seg_minor=4, pos_three=(0, lift + T1_H + 0.08, 0))
-    for angle in (math.pi / 2, math.pi, -math.pi / 2):
-        for lat in (-0.22, 0.22):
-            d = t1_r(0.5) * APOTHEM + 0.006
-            add_box(bm, GLOW, (0.16, 0.035, 0.02), (math.sin(angle) * d + math.cos(angle) * lat, lift + 0.5, math.cos(angle) * d - math.sin(angle) * lat), yaw=angle, pitch=-t1_slope)
+    def shell(mat, profiles):
+        """Join closed cross sections, allowing tapered armor and a rolled dish lip."""
+        rings = [[bm.verts.new(to_blender(v)) for v in loop] for loop in profiles]
+        for ring in (rings[0], rings[-1]):
+            bm.faces.new(ring).material_index = mat
+        for a, b in zip(rings, rings[1:]):
+            for i in range(len(a)):
+                bm.faces.new((a[i-1], a[i], b[i], b[i-1])).material_index = mat
 
-    # Blast gate (front +Z)
-    GATE_W, GATE_H, GATE_FRONT = 0.72, 0.74, 1.07
-    DOOR_W, DOOR_H = 0.5, 0.58
-    add_box(bm, STONE, (GATE_W, GATE_H - 0.01, 0.34), (0, lift + (GATE_H - 0.01) / 2 + 0.01, GATE_FRONT - 0.17))
-    add_box(bm, METAL, (GATE_W + 0.12, 0.09, 0.42), (0, lift + GATE_H + 0.02, GATE_FRONT - 0.16))
-    add_box(bm, METAL, (DOOR_W, DOOR_H, 0.03), (0, lift + DOOR_H / 2, GATE_FRONT - 0.006))
-    add_box(bm, HAZARD, (DOOR_W - 0.02, 0.05, 0.014), (0, lift + 0.03, GATE_FRONT + 0.042))
-    add_box(bm, GLOW, (DOOR_W + 0.06, 0.03, 0.02), (0, lift + DOOR_H + 0.015, GATE_FRONT + 0.022))
+    def armor(mat, x, z, cut, *levels):
+        rings = []
+        for y, w, d in levels:
+            corners = [(-w+cut,d), (w-cut,d), (w,d-cut), (w,-d+cut),
+                       (w-cut,-d), (-w+cut,-d), (-w,-d+cut), (-w,d-cut)]
+            rings.append([(x+u, y, z+v) for u, v in corners])
+        shell(mat, rings)
+
+    # Split track frames, inset wheels and individual shoes around the end sprockets.
+    box(DARK, (0,.285,-.07), (1.56,.36,1.55))
+    for side in (-1, 1):
+        x = side*.818
+        for z in (-.513, .385):
+            box(DARK, (x,.215,z), (.24,.33,.56))
+            for k in range(-2, 3):
+                wz = z+k*.135
+                r = .145 if abs(k) == 2 else .101
+                y = .205 if abs(k) == 2 else .146
+                for mat, radius, dx, width in [(DARK,r,0,.27), (EDGE,r*.8,.14,.023), (STEEL,r*.32,.156,.018)]:
+                    drum(mat, (x+side*dx,y,wz), radius, width, 12, roll=math.pi/2)
+            for sign in (-1, 1):
+                for j in range(-3, 4):
+                    box(TREAD, (x,.205+sign*.186,z+j*.077), (.332,.038,.073))
+                for j in range(8):
+                    a = math.pi*(j+.5)/8
+                    box(TREAD, (x,.205+.186*math.cos(a),z+sign*(.27+.186*math.sin(a))),
+                        (.332,.038,.069), pitch=sign*a)
+                    box(EDGE, (x,.205+.207*math.cos(a),z+sign*(.27+.207*math.sin(a))),
+                        (.275,.008,.018), pitch=sign*a)
+            box(EDGE, (side*.96,.316,z), (.034,.126,.433))
+            for offset in (-.172,0,.172):
+                drum(STEEL, (side*.982,.321,z+offset), .014,.014,6,roll=math.pi/2)
+        box(EDGE, (side*.84,.422,-.07), (.30,.036,1.73))
+
+    # Lower hull, paired service cabinets and recessed entrance.
+    armor(EDGE,0,-.08,.12, (.19,.635,.735), (.45,.82,.87), (.64,.82,.87))
+    armor(OLIVE,0,-.08,.155, (.442,.947,.89), (.56,.947,.89), (.676,.835,.814))
     for s in (-1, 1):
-        add_box(bm, GLOW, (0.03, DOOR_H, 0.02), (s * (DOOR_W / 2 + 0.015), lift + DOOR_H / 2, GATE_FRONT + 0.012))
-        add_box(bm, GLOW, (0.11, 0.022, 0.02), (s * 0.045, lift + DOOR_H + 0.08, GATE_FRONT + 0.01 + (0.006 if s > 0 else 0)), roll=s * 0.5)
-        add_box(bm, STONE, (0.16, 0.66, 0.4), (s * (GATE_W / 2 + 0.06), lift + 0.3, GATE_FRONT - 0.2), pitch=-0.32)
-    add_box(bm, GLOW, (0.012, DOOR_H - 0.04, 0.012), (0, lift + DOOR_H / 2, GATE_FRONT + 0.022))
-    for y in (0.2, 0.38):
-        add_box(bm, GLOW, (DOOR_W - 0.08, 0.012, 0.012), (0, lift + y, GATE_FRONT + 0.016))
+        x = s*.432
+        armor(OLIVE,x,.721,.042, (.108,.14,.145), (.368,.14,.145), (.46,.14,.084))
+        box(EDGE,(x,.203,.868),(.208,.132,.013))
+        box(DARK,(x,.338,.872),(.17,.062,.022))
+        box(LIGHT,(x,.338,.885),(.126,.028,.01))
+        box(DARK,(x,.516,.814),(.212,.106,.015))
+        for j in range(4):
+            box(STEEL,(x,.48+.024*j,.825),(.196,.009,.017),pitch=.28)
+        for j in range(4):
+            z = -.615+j*.35
+            box(EDGE,(s*.947,.504,z),(.017,.111,.31))
+            box(OLIVE,(s*.959,.504,z),(.01,.088,.285))
+        for j in range(3):
+            box(DARK,(s*.36,.273+j*.057,-.904),(.49,.031,.119))
 
-    # Corner bastion towers
-    TW_H, TW_BOT, TW_TOP, TW_DIST = 1.35, 0.23, 0.18, 0.86
-    tw_r = lambda y: TW_BOT - ((TW_BOT - TW_TOP) * y) / TW_H
-    towers = [(math.sin(a) * TW_DIST, math.cos(a) * TW_DIST) for a in (math.pi / 4, -math.pi / 4, 3 * math.pi / 4, -3 * math.pi / 4)]
-    for tx, tz in towers:
-        add_prism(bm, STONE, TW_TOP, TW_BOT, TW_H - 0.015, segments=8, pos_three=(tx, lift + (TW_H - 0.015) / 2 + 0.015, tz))
-        add_prism(bm, GLOW, tw_r(0.97) + 0.006, tw_r(1.01) + 0.006, 0.04, segments=8, pos_three=(tx, lift + 0.99, tz))
-        add_prism(bm, HAZARD, tw_r(1.27) + 0.006, tw_r(1.2) + 0.006, 0.07, segments=8, pos_three=(tx, lift + 1.235, tz))
-        add_prism(bm, METAL, 0.21, 0.2, 0.07, segments=8, pos_three=(tx, lift + TW_H + 0.025, tz))
+    box(EDGE,(0,.41,.783),(.53,.525,.107))
+    box(DARK,(0,.301,.844),(.26,.33,.031))
+    box(OLIVE,(0,.30,.862),(.207,.297,.016))
+    box(DARK,(0,.376,.874),(.131,.061,.01))
+    box(STEEL,(.071,.28,.879),(.028,.012,.015))
+    box(LIGHT,(0,.489,.845),(.146,.024,.017))
+    for s in (-1,1):
+        for y in (.548,.606):
+            box(RED,(s*.046,y,.84),(.121,.029,.008),roll=s*.57)
+        rod(EDGE,(s*.136,.018,.984),(s*.136,.141,.852),.015)
+        rod(GOLD,(s*.136,.038,.975),(s*.136,.168,.975),.007)
+        rod(GOLD,(s*.136,.168,.975),(s*.136,.283,.85),.007)
+        rod(GOLD,(s*.136,.283,.85),(s*.136,.143,.85),.007)
+    for i in range(5):
+        box(STEEL,(0,.018+i*.031,.98-i*.034),(.263,.017,.039))
 
-    tw_top_y = TW_H + 0.06
-    for tx, tz in towers:
-        if tz > 0:
-            add_box(bm, BANNER, (0.22, 0.5, 0.015), (tx, lift + 0.62, tz + tw_r(0.62) * APOTHEM + 0.012), pitch=-math.atan((TW_BOT - TW_TOP) / TW_H))
-            add_box(bm, METAL, (0.03, 0.17, 0.03), (tx, lift + tw_top_y + 0.075, tz))
-            add_box(bm, GLOW, (0.14, 0.08, 0.03), (tx, lift + tw_top_y + 0.18, tz + 0.01))
-            add_sphere(bm, LAMP, 0.024, (tx, lift + tw_top_y + 0.245, tz), subdivisions=1)
-
-    # Rear-left tower radar dish
-    tx, tz = towers[3]
-    add_prism(bm, METAL, 0.025, 0.035, 0.23, segments=6, pos_three=(tx, lift + tw_top_y + 0.105, tz))
-    yaw = math.atan2(tx, tz)
-    pitch = 0.6
-    add_prism(bm, DISH, 0.17, 0.03, 0.09, segments=16, pos_three=(tx, lift + tw_top_y + 0.24, tz), yaw=yaw, pitch=pitch)
-    axis = (math.sin(pitch) * math.sin(yaw), math.cos(pitch), math.sin(pitch) * math.cos(yaw))
-    add_prism(bm, METAL, 0.008, 0.008, 0.18, segments=4, pos_three=(tx + axis[0] * 0.11, lift + tw_top_y + 0.22 + axis[1] * 0.11, tz + axis[2] * 0.11), yaw=yaw, pitch=pitch)
-    add_sphere(bm, LAMP, 0.024, (tx + axis[0] * 0.21, lift + tw_top_y + 0.22 + axis[1] * 0.21, tz + axis[2] * 0.21), subdivisions=1)
-
-    # Rear-right tower comm mast
-    tx, tz = towers[2]
-    add_prism(bm, METAL, 0.02, 0.07, 0.63, segments=4, pos_three=(tx, lift + tw_top_y + 0.305, tz))
-    for dy, angle in ((0.2, 0.4), (0.33, 2.5), (0.44, -1.6)):
-        add_prism(bm, DISH, 0.06, 0.06, 0.02, segments=12, pos_three=(tx + math.sin(angle) * 0.07, lift + tw_top_y + dy, tz + math.cos(angle) * 0.07), yaw=angle, pitch=math.pi / 2)
-    add_sphere(bm, LAMP, 0.024, (tx, lift + tw_top_y + 0.64, tz), subdivisions=1)
-
-    # Tier 1 deck domes + crates
-    for angle in (0.38, -0.38):
-        px, pz, _ = radial(angle, 0.74)
-        add_prism(bm, METAL, 0.12, 0.13, 0.08, segments=12, pos_three=(px, lift + T1_H + 0.03, pz))
-        add_torus(bm, GLOW, 0.12, 0.012, seg_major=16, seg_minor=4, pos_three=(px, lift + T1_H + 0.07, pz))
-        add_sphere(bm, DOME, 0.105, (px, lift + T1_H + 0.075, pz), scale_xyz=(1.0, 0.8, 1.0), subdivisions=1)
-    for x in (-0.28, 0.28):
-        add_box(bm, METAL, (0.12, 0.11, 0.12), (x, lift + T1_H + 0.045, -0.76))
-
-    # Tier 2 dark command block
-    T2_BASE, T2_H, T2_BOT, T2_TOP = T1_H - 0.02, 0.57, 0.66, 0.56
-    t2_r = lambda y: T2_BOT - ((T2_BOT - T2_TOP) * (y - T2_BASE)) / T2_H
-    t2_slope = math.atan((T2_BOT - T2_TOP) / T2_H)
-    t2_top = T2_BASE + T2_H
-    add_prism(bm, WALL, T2_TOP, T2_BOT, T2_H, segments=8, pos_three=(0, lift + T2_BASE + T2_H / 2, 0))
-    add_torus(bm, RAIL, T2_TOP - 0.03, 0.01, seg_major=8, seg_minor=4, pos_three=(0, lift + t2_top + 0.07, 0))
-    for dy in (0.16, 0.23, 0.3):
-        y = T2_BASE + dy
-        add_box(bm, GLOW, (0.2, 0.025, 0.02), (0, lift + y, t2_r(y) * APOTHEM + 0.008), pitch=-t2_slope)
-
-    # Central spire + side fins + crown cage
-    SP_BASE, SP_H, SP_BOT, SP_TOP = t2_top - 0.01, 1.31, 0.42, 0.22
-    sp_r = lambda y: SP_BOT - ((SP_BOT - SP_TOP) * (y - SP_BASE)) / SP_H
-    sp_slope = math.atan((SP_BOT - SP_TOP) / SP_H)
-    sp_top = SP_BASE + SP_H
-    add_prism(bm, METAL, SP_TOP, SP_BOT, SP_H, segments=8, pos_three=(0, lift + SP_BASE + SP_H / 2, 0))
-    banner_y = SP_BASE + 0.55
-    add_box(bm, BANNER, (0.28, 0.66, 0.015), (0, lift + banner_y, sp_r(banner_y) * APOTHEM + 0.012), pitch=-sp_slope)
-    for angle in (math.pi / 4, -math.pi / 4, 3 * math.pi / 4, -3 * math.pi / 4):
-        px, pz, pyaw = radial(angle, sp_r(SP_BASE + 0.52) * APOTHEM + 0.006)
-        add_box(bm, GLOW, (0.035, 0.7, 0.015), (px, lift + SP_BASE + 0.52, pz), yaw=pyaw, pitch=-sp_slope)
-    fin_lean = 0.16
-    for s in (-1, 1):
-        roll = s * fin_lean
-        add_box(bm, METAL, (0.07, 1.25, 0.24), (s * 0.48, lift + t2_top + 0.64, 0), roll=roll)
-        add_box(bm, GLOW, (0.012, 0.9, 0.05), (s * (0.48 + 0.04 * math.cos(fin_lean)), lift + t2_top + 0.64 + 0.04 * math.sin(fin_lean), 0), roll=roll)
-
-    add_prism(bm, METAL, 0.26, 0.23, 0.13, segments=8, pos_three=(0, lift + sp_top + 0.055, 0))
-    add_torus(bm, GLOW, 0.25, 0.022, seg_major=24, seg_minor=6, pos_three=(0, lift + sp_top + 0.13, 0))
-    for k in range(4):
-        px, pz, pyaw = radial(math.pi / 4 + k * math.pi / 2, 0.2)
-        add_box(bm, METAL, (0.035, 0.5, 0.035), (px, lift + sp_top + 0.38, pz), yaw=pyaw)
-    add_torus(bm, GLOW, 0.2, 0.018, seg_major=24, seg_minor=6, pos_three=(0, lift + sp_top + 0.6, 0))
-    add_prism(bm, METAL, 0.012, 0.03, 0.55, segments=6, pos_three=(0, lift + sp_top + 0.88, 0))
-    add_sphere(bm, LAMP, 0.024, (0, lift + sp_top + 1.17, 0), subdivisions=1)
-    for s in (-1, 1):
-        add_prism(bm, METAL, 0.01, 0.02, 0.3, segments=6, pos_three=(s * 0.12, lift + sp_top + 0.75, 0))
-        add_sphere(bm, LAMP, 0.024, (s * 0.12, lift + sp_top + 0.91, 0), subdivisions=1)
-
-    # Ground-level approach stairs, barriers, bollards
-    stair_w = GATE_W - 0.08
-    add_box(bm, STONE, (GATE_W + 0.2, PODIUM_H - 0.01, 0.14), (0, (PODIUM_H - 0.01) / 2 + 0.01, PODIUM_BOT + 0.07))
-    for k in range(1, 4):
-        top = PODIUM_H * (1 - k / 4)
-        add_box(bm, STONE, (stair_w, top - 0.008, 0.08), (0, (top + 0.008) / 2, PODIUM_BOT + 0.14 + (k - 0.5) * 0.08))
-        add_box(bm, HAZARD, (stair_w - 0.02, 0.012, 0.02), (0, top + 0.002, PODIUM_BOT + 0.14 + (k - 1) * 0.08 + 0.02))
-    for s in (-1, 1):
-        add_box(bm, BARRIER, (0.3, 0.13, 0.09), (s * 0.76, 0.065, 1.24), yaw=s * 0.35)
-        for bx, bz in ((0.5, 1.22), (0.98, 1.12)):
-            add_prism(bm, METAL, 0.025, 0.03, 0.16, segments=8, pos_three=(s * bx, 0.08, bz))
-            add_sphere(bm, LAMP, 0.024, (s * bx, 0.18, bz), subdivisions=1)
-
+    # Wraparound glazing and metal mullions on the four clipped corners.
+    armor(EDGE,0,-.075,.157, (.663,.858,.827), (.728,.888,.845))
+    armor(GLASS,0,-.075,.153, (.725,.858,.821), (.912,.883,.844))
+    for s in (-1,1):
+        for j in range(-3,3):
+            # Dark console silhouettes and warm reflections behind the tinted panes.
+            x = (j+.5)*.234
+            box(EDGE,(x,.752,s*.826-.075),(.219,.016,.008))
+            box(DARK,(x+.021,.774,s*.829-.075),(.083,.045,.008),pitch=s*.126)
+            if j%2:
+                box(RED,(x-.04,.86,s*.84-.075),(.056,.006,.006),pitch=s*.126)
+            box(EDGE,(s*.865,.757,(j+.5)*.223-.075),(.008,.018,.208))
+        for j in range(-3,4):
+            box(EDGE,(j*.234,.817,s*.833-.075),(.022,.192,.036),pitch=s*.126)
+            box(EDGE,(s*.871,.817,j*.223-.075),(.036,.192,.022),roll=-s*.131)
+        for t in (-1,1):
+            box(EDGE,(s*.795,.818,t*.756-.075),(.026,.19,.042),yaw=s*t*math.pi/4,pitch=t*.16)
+    armor(EDGE,0,-.075,.16, (.902,.91,.87), (.951,.91,.87))
+    armor(OLIVE,0,-.075,.16, (.95,.911,.871), (1.064,.809,.769))
+    for s in (-1,1):
+        x = s*.574
+        for z in (.323,-.065):
+            box(EDGE,(x,1.072,z),(.286,.021,.299))
+            box(DARK,(x,1.085,z),(.249,.009,.254))
+            for j in range(-4,5):
+                box(EDGE,(x+j*.027,1.094,z),(.012,.012,.247))
+        armor(EDGE,x,-.54,.037,(1.063,.19,.191),(1.18,.165,.148))
+        for j in range(3):
+            box(DARK,(x,1.091+.031*j,-.369-.011*j),(.236,.015,.028))
+        for j in range(-2,3):
+            box(EDGE,(s*.861,1.011,j*.273-.075),(.156,.018,.032),roll=-s*.84)
+            drum(STEEL,(s*.775,1.069,j*.273-.075),.013,.014,6)
+        for j in (-1,1):
+            box(EDGE,(s*.298,1.012,j*.827-.075),(.054,.018,.162),pitch=j*.84)
+        for offset in (-.266,-.128,.012,.152,.292):
+            box(EDGE,(offset,1.065,s*.52-.075),(.003,.004,.329))
+        for j in range(-4,5):
+            drum(STEEL,(j*.147,1.069,s*.748-.075),.009,.009,6)
+        for x in (-.595,-.41,.41,.595):
+            box(EDGE,(x,1.008,s*.825-.075),(.012,.014,.149),pitch=s*.84)
+            box(STEEL,(x,.933,s*.873-.075),(.018,.018,.008))
+        drum(EDGE,(s*.726,1.21,-.604),.041,.065,10)
+        tip = 1.694+s*.062
+        rod(DARK,(s*.726,1.236,-.604),(s*.726,tip,-.604),.009)
+        drum(RED,(s*.726,tip,-.604),.019,.044,8)
+    for x in (.156,.317):
+        drum(EDGE,(x,1.094,-.676),.085,.074)
+        drum(TREAD,(x,1.21,-.676),.061,.191)
+        drum(STEEL,(x,1.305,-.676),.067,.019)
+        drum(DARK,(x,1.316,-.676),.054,.006)
+    for y, radius, height, mat in [(1.09,.346,.058,EDGE),(1.136,.299,.047,TREAD),(1.171,.261,.035,STEEL)]:
+        drum(mat,(0,y,0),radius,height,32)
     finalize_object(scene, 'ENEMY_HQ', bm, mats)
 
-    # ENEMY_HQ_CRYSTAL (octahedron centered at origin)
-    bm_c = bmesh.new()
-    ret = bmesh.ops.create_icosphere(bm_c, subdivisions=0, radius=0.17)
-    tag_faces(bm_c, set(ret['verts']), 0)
-    crystal_mat = detail_material('EnemyHQ_Crystal', None, 0xEF4444, roughness=0.15, metallic=0.1, emissive_hex=0xDC2626, emissive_strength=1.8)
-    finalize_object(scene, 'ENEMY_HQ_CRYSTAL', bm_c, [crystal_mat], ground=False)
+    # Separate turntable, with its vertical axis at the model origin for runtime rotation.
+    bm = bmesh.new()
+    drum(EDGE,(0,1.213,0),.237,.061,24)
+    for s in (-1,1):
+        armor(OLIVE,s*.104,0,.024,(1.234,.042,.129),(1.453,.042,.066))
+    drum(STEEL,(0,1.424,0),.066,.332,12,roll=math.pi/2)
+    tilt = .72
+
+    def dish_point(r, a, depth):
+        depth += .115
+        v = r*math.sin(a)
+        return (r*math.cos(a), 1.484+depth*math.cos(tilt)-v*math.sin(tilt),
+                depth*math.sin(tilt)+v*math.cos(tilt))
+
+    profile = [(.045,-.032),(.18,-.017),(.36,.036),(.54,.126),(.54,.151),
+               (.45,.105),(.36,.067),(.27,.038),(.18,.017),(.09,.004)]
+    shell(IVORY, [[dish_point(r,i*math.tau/36,h) for i in range(36)] for r,h in profile])
+    for j in range(12):
+        a = j*math.tau/12
+        rod(STEEL,dish_point(.125,a,-.055),dish_point(.535,a,.126),.009,5)
+        for (r,h), (r2,h2) in zip(profile[4:8], profile[5:9]):
+            rod(STEEL,dish_point(r,a,h),dish_point(r2,a,h2),.0025,4)
+        if j%4 == 0:
+            rod(EDGE,dish_point(.455,a,.102),dish_point(.046,a,.353),.009)
+    for mat, depth, radius, height in [(EDGE,-.107,.133,.168),(STEEL,.351,.069,.087),
+                                       (RED,.404,.067,.022),(IVORY,.455,.076,.083)]:
+        drum(mat,dish_point(0,0,depth),radius,height,16,pitch=tilt)
+    finalize_object(scene, 'ENEMY_HQ_DISH', bm, mats, ground=False)
 
 
 def build():
@@ -436,23 +440,9 @@ def build():
         detail_material('HQ_Cabinet', 'paint', 0x3F5E4D, scale=1.2, roughness=0.62, metallic=0.28),
     ]
 
-    enemy_mats = [
-        detail_material('EnemyHQ_Stone', 'concrete', 0x4A525D, scale=0.8, roughness=0.88, metallic=0.05),
-        detail_material('EnemyHQ_Metal', 'steel', 0x2B313A, scale=1, roughness=0.55, metallic=0.55),
-        detail_material('EnemyHQ_Wall', 'steel', 0x333942, scale=0.8, roughness=0.50, metallic=0.60),
-        detail_material('EnemyHQ_Glow', None, 0x991B1B, roughness=0.40, metallic=0.10, emissive_hex=0xFF1010, emissive_strength=1.5),
-        make_hazard_mat('EnemyHQ_Hazard'),
-        detail_material('EnemyHQ_Barrier', 'concrete', 0x525866, scale=1, roughness=0.75, metallic=0.08),
-        detail_material('EnemyHQ_Banner', None, 0x991B1B, roughness=0.80, metallic=0.05, emissive_hex=0x7F1D1D, emissive_strength=0.35),
-        detail_material('EnemyHQ_Rail', 'paint', 0xEAB308, scale=1.2, roughness=0.50, metallic=0.30),
-        detail_material('EnemyHQ_Dome', None, 0x7F1D1D, roughness=0.20, metallic=0.10, emissive_hex=0xFF1A1A, emissive_strength=1.1),
-        detail_material('EnemyHQ_Dish', 'paint', 0xCBD5E1, scale=1, roughness=0.50, metallic=0.40),
-        detail_material('EnemyHQ_Lamp', None, 0x330000, roughness=0.30, metallic=0.0, emissive_hex=0xFF2020, emissive_strength=2.5),
-        detail_material('EnemyHQ_Pad', 'asphalt', 0x262B33, scale=0.6, roughness=0.90, metallic=0.05),
-    ]
 
     build_player_hq(scene, player_mats)
-    build_enemy_hq(scene, enemy_mats)
+    build_overlord(scene)
 
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     bpy.ops.export_scene.gltf(

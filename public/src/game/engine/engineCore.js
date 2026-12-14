@@ -1567,6 +1567,9 @@ export class TankGameEngine {
 
         t0 = perf ? performance.now() : 0;
         this.modelFactory?.updateAnimatedTextures(simDt);
+        const base = this._enemyBaseCell;
+        const dish = base && this.grid[base.row]?.[base.col]?.mesh?.dish;
+        if (dish) dish.rotation.y += simDt * 0.32;
         if (perf) perf.recordPhase('textures', performance.now() - t0);
 
         if (this.isGarageOpen) {
