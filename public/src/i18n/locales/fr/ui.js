@@ -1,5 +1,12 @@
 /** French (fr): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "FACTORIES": "USINES",
+  "Iron Factory": "Usine sidérurgique",
+  "3×5 · Select to edit production": "3×5 · Sélectionner pour régler la production",
+  "Production interval (seconds)": "Intervalle de production (secondes)",
+  "Tank types": "Types de chars",
+  "Select at least one tank type.": "Sélectionnez au moins un type de char.",
+  "Leave clear ground for the factory and one free cell outside its gate.": "Laissez le terrain de l’usine et une case devant le portail libres.",
   "Ship ID": "ID du navire",
   "Invalid or duplicate ship ID.": "Identifiant de navire invalide ou déjà utilisé.",
   "Bow": "Avant",

@@ -1668,8 +1668,8 @@ export class FxSystem {
     this.sparks(x, y, z, 0xfde68a, 8, { speed: 2.8, up: 0.8 });
   }
 
-  /** Low-HP hull smoke puff (with an occasional flicker of flame). */
-  damageSmoke(x, y, z) {
+  /** Smoke puff with optional flame flicker for damaged vehicles. */
+  damageSmoke(x, y, z, flames = true) {
     this.point('smoke', {
       x: x + rand(-0.25, 0.25), y, z: z + rand(-0.25, 0.25),
       vx: rand(-0.2, 0.2) + 0.3,
@@ -1687,7 +1687,7 @@ export class FxSystem {
       fadeIn: 0.15,
       rotV: rand(-0.8, 0.8),
     });
-    if (Math.random() < 0.35) {
+    if (flames && Math.random() < 0.35) {
       this.point('glow', {
         x: x + rand(-0.2, 0.2), y, z: z + rand(-0.2, 0.2),
         vy: rand(0.8, 1.4),

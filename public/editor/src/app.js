@@ -1,7 +1,9 @@
 import { t } from '../../src/i18n/index.js';
 import { Workshop } from './workshop.js';
 import { cleanText } from './portable.js';
-import { emptyWaves, producerWaves, wavesFromMap } from './waves.js';
+import { emptyWaves, producerWaves, wavesFromMap, ENEMY_TYPES, enemyName } from './waves.js';
+import { factorySettings, validFactoryLayout } from '../../src/game/terrains/factory-layout.js';
+import { landmarkBlockedCells } from '../../src/game/terrains/landmarks.js';
 import { WavesPanel } from './waves-panel.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
@@ -86,7 +88,15 @@ const ENTITY_LAYERS = [
     rotatable: true,
     matchCell: matchStructureFootprint,
     rebuild: (vp) => vp.rebuildLandmarks(),
-    label: (item) => `Object: ${item.kind}`,
+    label: (item) => item.kind === 'iron_factory' ? t('Iron Factory') : `Object: ${item.kind}`,
+  },
+  {
+    kind: 'turret',
+    category: 'object',
+    getList: (s) => s.turrets,
+    rotatable: true,
+    rebuild: (vp) => vp.rebuildTurrets(),
+    label: (item) => `Turret: ${item.type}`,
   },
   {
     kind: 'prop',
@@ -235,6 +245,7 @@ class MapEditorApp {
   }
 
   _applyRestoredState(snapshot) {
+    this._clearPickedItem();
     const prevSurf = this.state.surfaceGrid;
     const prevObj = this.state.objectGrid;
     const prevRot = this.state.objectRotations;
@@ -354,6 +365,17 @@ class MapEditorApp {
 
   _commitSnapshot(prevSnapshot) {
     if (!prevSnapshot) return;
+    if (!validFactoryLayout({
+      ...this.state,
+      baseFootprint: this.state.raw?.baseFootprint,
+      landmarkCells: (this.state.landmarks3d || []).flatMap(landmarkBlockedCells),
+      turrets: this.state.turrets || [],
+    })) {
+      this._clearPickedItem();
+      this._applyRestoredState(prevSnapshot);
+      this._toast(t('Leave clear ground for the factory and one free cell outside its gate.'));
+      return false;
+    }
     if (this.state.ships?.length) {
       try {
         normalizeShips(this.state.ships, this.state.surfaceGrid, this.state.raw.mapId, this.state.objectGrid);
@@ -530,6 +552,15 @@ class MapEditorApp {
           this.viewport.rebuildShips();
           removedProp = true;
         }
+        let removedTurret = false;
+        const turrets = this.state.turrets || [];
+        for (let i = turrets.length - 1; i >= 0; i--) {
+          if (turrets[i].row === r && turrets[i].col === c) {
+            turrets.splice(i, 1);
+            removedTurret = true;
+          }
+        }
+        if (removedTurret) this.viewport.rebuildTurrets();
         let removedStructure = false;
         for (let sIdx = this._structureIndexAt(r, c); sIdx >= 0; sIdx = this._structureIndexAt(r, c)) {
           this.state.structures.splice(sIdx, 1);
@@ -538,7 +569,7 @@ class MapEditorApp {
         if (removedStructure) this.viewport.rebuildLandmarks();
         if (removedProp) this._erasedProp = true;
         const removedObj = prevObj != null ? this._clearObjectCell(r, c, updateNeighbors) : false;
-        return removedProp || removedStructure || removedObj;
+        return removedProp || removedTurret || removedStructure || removedObj;
       }
       if (prevObj === this.selectedObject && curRot === this.placementRotation) {
         return false;
@@ -664,6 +695,11 @@ class MapEditorApp {
     ) {
       const kind = this.selectedObject.slice('structure:'.length);
       this.state.structures ||= [];
+      if (kind === 'iron_factory' && this.state.structures.some(item =>
+        item.kind === kind && matchStructureFootprint(item, centerCell.row, centerCell.col))) {
+        this._selectElementAt(centerCell);
+        return false;
+      }
       const existingIdx = this.state.structures.findIndex(
         (s) => s.row === centerCell.row && s.col === centerCell.col
       );
@@ -674,16 +710,52 @@ class MapEditorApp {
           kind,
           row: centerCell.row,
           col: centerCell.col,
+          ...(kind === 'iron_factory' ? factorySettings() : {}),
           ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
         };
         const problem = this._structurePlacementProblem(entry);
         if (problem) {
-          this._toast(`Cannot place ${WORLD_OBJECT_SPECS[kind]?.label || kind}: ${problem}`);
+          this._toast(kind === 'iron_factory' ? t('Leave clear ground for the factory and one free cell outside its gate.')
+            : `Cannot place ${WORLD_OBJECT_SPECS[kind]?.label || kind}: ${problem}`);
           return false;
         }
         this.state.structures.push(entry);
+        if (kind === 'iron_factory') this._selectElementAt(centerCell);
       }
       this.viewport.rebuildLandmarks();
+      return true;
+    }
+    if (
+      mode === 'brush' &&
+      this.activeTab === 'objects' &&
+      typeof this.selectedObject === 'string' &&
+      this.selectedObject.startsWith('turret:')
+    ) {
+      const type = this.selectedObject.slice('turret:'.length);
+      this.state.turrets ||= [];
+      const existingIdx = this.state.turrets.findIndex(
+        (t) => t.row === centerCell.row && t.col === centerCell.col
+      );
+      if (existingIdx >= 0) {
+        if (this.state.turrets[existingIdx].type === type) {
+          this.state.turrets.splice(existingIdx, 1);
+        } else {
+          this.state.turrets[existingIdx] = {
+            type,
+            row: centerCell.row,
+            col: centerCell.col,
+            ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
+          };
+        }
+      } else {
+        this.state.turrets.push({
+          type,
+          row: centerCell.row,
+          col: centerCell.col,
+          ...(this.placementRotation ? { rotation: this.placementRotation } : {}),
+        });
+      }
+      this.viewport.rebuildTurrets();
       return true;
     }
     if (
@@ -1005,6 +1077,16 @@ class MapEditorApp {
   }
 
   _pickFromCell(cell) {
+    const tur = (this.state.turrets || []).find((t) => t.row === cell.row && t.col === cell.col);
+    if (tur) {
+      this.selectedObject = `turret:${tur.type}`;
+      this.placementRotation = tur.rotation || 0;
+      this._setTab('objects');
+      this._syncBrushFootprint();
+      this._setTool('brush');
+      this._toast(`Picked turret: ${tur.type}`);
+      return;
+    }
     const obj = this.state.objectGrid[cell.row][cell.col];
     const surf = this.state.surfaceGrid[cell.row][cell.col];
     if (obj !== null) {
@@ -1054,6 +1136,7 @@ class MapEditorApp {
       tile === 'mine' ||
       tile === 'mine_sign' ||
       (typeof tile === 'string' && tile.startsWith('prop:')) ||
+      (typeof tile === 'string' && tile.startsWith('turret:')) ||
       (typeof tile === 'string' && (tile.startsWith('structure:') || tile.startsWith('ship:')))
     );
   }
@@ -1356,6 +1439,12 @@ class MapEditorApp {
     const { row, col } = cell;
     const step = (cur) => (((((cur || 0) + delta) % 360) + 360) % 360);
 
+    const factory = this.state.structures.find(item => item.kind === 'iron_factory' && matchStructureFootprint(item, row, col));
+    if (factory) {
+      this._selectElementAt(cell);
+      this._rotatePickedItem(delta);
+      return true;
+    }
     const ship = this.state.ships.find(item => matchStructureFootprint(item, row, col));
     if (ship) {
       const prev = this._snapshot();
@@ -1372,6 +1461,20 @@ class MapEditorApp {
       this._commitSnapshot(prev);
       this._updateCellInspector(cell);
       this._toast(`Rotated ${lm.kind} to ${lm.rotation}°`);
+      return true;
+    }
+
+    const tur = (this.state.turrets || []).find((t) => t.row === row && t.col === col);
+    if (tur) {
+      const prev = this._snapshot();
+      const next = step(tur.rotation);
+      if (next) tur.rotation = next;
+      else delete tur.rotation;
+      this.viewport.rebuildTurrets();
+      this._syncLists();
+      this._commitSnapshot(prev);
+      this._updateCellInspector(cell);
+      this._toast(`Rotated turret ${tur.type} to ${next}°`);
       return true;
     }
 
@@ -1505,7 +1608,8 @@ class MapEditorApp {
   }
 
   _onPointerDragCell(cell) {
-    if (this.activeTool === 'brush' && this.activeTab === 'objects' && this.selectedObject?.startsWith?.('ship:')) return;
+    if (this.activeTool === 'brush' && this.activeTab === 'objects' &&
+        (this.selectedObject?.startsWith?.('ship:') || this.selectedObject === 'structure:iron_factory')) return;
     if (this.activeTool === 'move') return;
     if (
       this.activeTool === 'eraser' ||
@@ -1606,8 +1710,8 @@ class MapEditorApp {
         this.viewport.syncBuildings();
         this.viewport.setMovePreview(preview, cell.row, cell.col, 1, 1);
       }
-    } else if (drag.layer?.kind === 'ship') {
-      const { rows, cols } = shipExtent(drag.item);
+    } else if (drag.layer?.kind === 'ship' || drag.layer?.kind === 'structure') {
+      const { rows, cols } = structureExtent(drag.item);
       this.viewport.setMovePreview(null, drag.item.row, drag.item.col, rows, cols);
     } else if (this._isRailPieceKind(drag.kind)) {
       this.viewport.setMovePreview(null, drag.item.row, drag.item.col, 3, 3);
@@ -1869,6 +1973,11 @@ class MapEditorApp {
   }
 
   _syncBrushFootprint() {
+    if (this.activeTab === 'objects' && this.selectedObject === 'structure:iron_factory') {
+      const { rows, cols } = structureExtent({ kind: 'iron_factory', rotation: this.placementRotation });
+      this.viewport.setBrushFootprint(cols, rows);
+      return;
+    }
     if (this.activeTab === 'objects' && this.selectedObject?.startsWith?.('ship:')) {
       const { rows, cols } = shipExtent({ kind: this.selectedObject.slice(5), rotation: this.placementRotation });
       this.viewport.setBrushFootprint(cols, rows);
@@ -2144,8 +2253,8 @@ class MapEditorApp {
       return;
     }
     if (this._commitSnapshot(prev) === false) return;
-    if (p.layer?.kind === 'ship') {
-      const { rows, cols } = shipExtent(p.item);
+    if (p.layer?.kind === 'ship' || p.layer?.kind === 'structure') {
+      const { rows, cols } = structureExtent(p.item);
       this.viewport.setSelectionHighlight(p.row, p.col, rows, cols);
     }
     this._renderSelectedPanel();
@@ -2176,6 +2285,52 @@ class MapEditorApp {
     this._toast('Deleted element');
   }
 
+  _factoryControls(panel, item) {
+    const label = document.createElement('label');
+    label.className = 'sel-row';
+    label.textContent = t('Production interval (seconds)');
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'number', min: 1, max: 3600, step: 1, value: item.interval });
+    input.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Escape') input.value = item.interval;
+      if (event.key === 'Escape' || event.key === 'Enter') input.blur();
+    };
+    input.onchange = () => {
+      if (!input.value || !input.validity.valid) {
+        input.value = item.interval;
+        return;
+      }
+      const previous = this._snapshot();
+      item.interval = input.valueAsNumber;
+      this._commitSnapshot(previous);
+    };
+    label.append(input);
+    const choices = document.createElement('fieldset');
+    choices.className = 'factory-tanks';
+    const legend = document.createElement('legend');
+    legend.textContent = t('Tank types');
+    choices.append(legend);
+    for (const type of ENEMY_TYPES) {
+      const option = document.createElement('label');
+      const box = document.createElement('input');
+      Object.assign(box, { type: 'checkbox', checked: item.tanks.includes(type), value: type });
+      box.onchange = () => {
+        if (!box.checked && item.tanks.length === 1) {
+          box.checked = true;
+          this._toast(t('Select at least one tank type.'));
+          return;
+        }
+        const previous = this._snapshot();
+        item.tanks = box.checked ? [...item.tanks, type] : item.tanks.filter(tank => tank !== type);
+        this._commitSnapshot(previous);
+      };
+      option.append(box, t(enemyName(type)));
+      choices.append(option);
+    }
+    panel.append(label, choices);
+  }
+
   _renderSelectedPanel() {
     const panel = $('selected-panel');
     const titleEl = $('sel-title');
@@ -2193,6 +2348,7 @@ class MapEditorApp {
     else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
+    if (p.item?.kind === 'iron_factory') this._factoryControls(controlsEl, p.item);
 
     if (p.layer?.kind === 'ship') {
       const label = document.createElement('label');
@@ -2774,7 +2930,7 @@ class MapEditorApp {
         if (this.moveDrag?.kind === 'entity' && this.moveDrag.layer.rotatable) {
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
           this.moveDrag.layer.rebuild(this.viewport);
-          if (this.moveDrag.layer.kind === 'ship') this._setupMoveVisual(this.hoveredCell);
+          if (['ship', 'structure'].includes(this.moveDrag.layer.kind)) this._setupMoveVisual(this.hoveredCell);
           this._syncLists();
           this._toast(`Rotated ${this.moveDrag.layer.label(this.moveDrag.item)} to ${this.moveDrag.item.rotation}°`);
         } else if (this._isRailPieceKind(this.moveDrag?.kind)) {

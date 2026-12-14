@@ -31,7 +31,12 @@ function readyForNextGroup(state, dt, liveCount, next) {
 }
 
 export function remainingEncounterEnemies(state) {
-  return state.groups.reduce((total, group, index) => total + (index < state.index ? 0 : group.enemies.length - (index === state.index ? state.cursor : 0)), 0);
+  return state.groups.reduce((total, group, index) => {
+    if (index < state.index) return total;
+    const border = group.enemies.length - (index === state.index ? state.cursor : 0);
+    const factory = group.factoryEnemies?.length || 0;
+    return total + border + factory;
+  }, 0);
 }
 
 export function updateEncounters(state, dt, liveCount, maxConcurrent, spawnInterval, spawn, announce) {
@@ -39,6 +44,7 @@ export function updateEncounters(state, dt, liveCount, maxConcurrent, spawnInter
   let group = state.groups[state.index];
   if (!group) return;
   if (state.cursor === group.enemies.length) {
+    if (group.factoryEnemies?.length) return;
     const next = state.groups[state.index + 1];
     if (!next || !readyForNextGroup(state, dt, liveCount, next)) return;
     state.index++;

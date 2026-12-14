@@ -1,5 +1,12 @@
 /** Japanese (ja): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "FACTORIES": "工場",
+  "Iron Factory": "製鉄所",
+  "3×5 · Select to edit production": "3×5 · 選択して生産設定を編集",
+  "Production interval (seconds)": "生産間隔（秒）",
+  "Tank types": "戦車の種類",
+  "Select at least one tank type.": "戦車の種類を1つ以上選択してください。",
+  "Leave clear ground for the factory and one free cell outside its gate.": "工場の敷地と出入口の前の1マスを空けてください。",
   "Ship ID": "艦船ID",
   "Invalid or duplicate ship ID.": "艦船IDが無効か重複しています。",
   "Bow": "艦首",

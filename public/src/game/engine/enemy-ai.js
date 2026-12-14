@@ -6,6 +6,7 @@ import {
   HYDRA,
   PLAYER_UPGRADES,
   RADAR_RANGE_CELLS,
+  TANK_HIT_RADIUS,
   TANK_RIDE_HEIGHT,
   TITAN,
   UPGRADE,
@@ -1508,6 +1509,24 @@ export class EnemyAiController {
       const arenaInset = e.isBoss ? 1.25 : 1.0;
       const isInsideArena = (x, z) =>
         Math.abs(x) <= halfArena - arenaInset && Math.abs(z) <= halfArena - arenaInset;
+
+      // Leave the solid factory footprint before handing movement to normal pathfinding.
+      if (e.entryTarget?.factory) {
+        const { x, z } = e.entryTarget;
+        const distance = Math.hypot(x - e.x, z - e.z);
+        const step = Math.min(distance, Math.max(2.4, e.stats.moveSpeed * TILE_SIZE) * dt);
+        const fraction = distance ? step / distance : 1;
+        const nextX = e.x + (x - e.x) * fraction;
+        const nextZ = e.z + (z - e.z) * fraction;
+        if (!engine.checkTankEnemyCollision(e, nextX, nextZ, e.hitRadius) &&
+            Math.hypot(nextX-engine.playerX, nextZ-engine.playerZ) >= e.hitRadius + TANK_HIT_RADIUS.PLAYER) {
+          e.x = nextX;
+          e.z = nextZ;
+          if (step >= distance) e.entryTarget = null;
+        }
+        this.syncEnemyRig(e, dt, elapsed);
+        continue;
+      }
 
       // Cross the out-of-bounds entry strip while keeping turret & gunnery combat-ready
       if (e.entryTarget) {

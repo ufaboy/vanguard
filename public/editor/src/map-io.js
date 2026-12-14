@@ -74,6 +74,7 @@ export function parseMapState(rawJson) {
     mineSigns,
     decals,
     props,
+    turrets,
   } = unpackTerrain(rawJson.terrain, size);
 
   let decoration = rawJson.decoration ? structuredClone(rawJson.decoration) : null;
@@ -113,6 +114,7 @@ export function parseMapState(rawJson) {
     mines,
     mineSigns,
     props,
+    turrets,
     decoration,
     ships: identifyShips(structuredClone(rawJson.ships ?? [])),
     trains: Array.isArray(rawJson.trains) ? structuredClone(rawJson.trains) : [],
@@ -161,6 +163,7 @@ export function serializeMapState(state) {
   delete out.powerups;
   delete out.mines;
   delete out.mineSigns;
+  delete out.turrets;
 
   if (state.ships?.length) out.ships = structuredClone(state.ships);
   else delete out.ships;
@@ -211,6 +214,7 @@ export function serializeMapState(state) {
     mineSigns: state.mineSigns || [],
     decals: state.decoration?.landmarks || [],
     props: state.props || [],
+    turrets: state.turrets || [],
   });
 
   if (state.waves) applyWaves(out, state.waves);

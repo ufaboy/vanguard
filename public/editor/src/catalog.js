@@ -66,6 +66,9 @@ export const OBJECTS = sortPalette([
   { tile: 'prop:barricade', char: 'PB', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
   { tile: 'mine', char: 'MN', name: 'Land Mine', sub: 'Hidden mine, click again to remove', color: '#dc2626' },
   { tile: 'mine_sign', char: 'MS', name: 'Mine Warning Sign', sub: 'Rotatable sign, click again to remove', color: '#facc15' },
+  { tile: 'turret:CANNON', char: 'TC', name: 'Turret: Cannon Bastion', sub: 'Direct-fire anti-tank turret (Space to rotate)', color: '#ef4444' },
+  { tile: 'turret:HOWITZER', char: 'TH', name: 'Turret: Howitzer Redoubt', sub: 'Indirect-fire siege artillery (Space to rotate)', color: '#f97316' },
+  { tile: 'turret:MLRS', char: 'TM', name: 'Turret: Hydra MLRS Battery', sub: 'Homing rocket salvo battery (Space to rotate)', color: '#dc2626' },
   ...Object.entries(SHIP_CONFIGS).map(([kind, spec]) => ({
     tile: `ship:${kind}`,
     name: kind === 'BARGE' ? t('Barge') : t('Corvette'),
@@ -75,8 +78,8 @@ export const OBJECTS = sortPalette([
   ...Object.entries(WORLD_OBJECT_SPECS).map(([kind, spec]) => ({
     tile: `structure:${kind}`,
     char: 'ST',
-    name: `Object: ${spec.label}`,
-    sub: `Reusable 3D World Object (${spec.cols}×${spec.rows}, Space to rotate)`,
+    name: kind === 'iron_factory' ? t('Iron Factory') : `Object: ${spec.label}`,
+    sub: kind === 'iron_factory' ? t('3×5 · Select to edit production') : `Reusable 3D World Object (${spec.cols}×${spec.rows}, Space to rotate)`,
     color: '#f97316',
   })),
 ]);

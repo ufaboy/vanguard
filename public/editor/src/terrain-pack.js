@@ -106,6 +106,7 @@ export function packTerrain({
   mineSigns = [],
   decals = [],
   props = [],
+  turrets = [],
   railBridges = [],
   fixedObjects = [],
 }) {
@@ -258,6 +259,10 @@ export function packTerrain({
     );
   }
   for (const st of structures) {
+    if (st.kind === 'iron_factory') {
+      pushGroup(terrain, 'structure', [st.kind, st.row, st.col, st.rotation || 0, st.interval, st.tanks]);
+      continue;
+    }
     pushGroup(
       terrain,
       'structure',
@@ -314,6 +319,14 @@ export function packTerrain({
       terrain,
       'prop',
       p.rotation ? [p.kind, p.row, p.col, p.rotation] : [p.kind, p.row, p.col]
+    );
+  }
+  for (const tur of turrets) {
+    const kind = String(tur.type || '').toLowerCase();
+    pushGroup(
+      terrain,
+      'turret',
+      tur.rotation ? [kind, tur.row, tur.col, tur.rotation] : [kind, tur.row, tur.col]
     );
   }
 

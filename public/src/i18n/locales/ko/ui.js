@@ -1,5 +1,12 @@
 /** Korean (ko): HUD, garage, menus, modals, air support, HQ, settings and labels. */
 export default {
+  "FACTORIES": "공장",
+  "Iron Factory": "제철소",
+  "3×5 · Select to edit production": "3×5 · 선택하여 생산 설정 변경",
+  "Production interval (seconds)": "생산 간격(초)",
+  "Tank types": "전차 종류",
+  "Select at least one tank type.": "전차 종류를 하나 이상 선택하세요.",
+  "Leave clear ground for the factory and one free cell outside its gate.": "공장 부지와 출입구 앞 한 칸을 비워 두세요.",
   "Ship ID": "함선 ID",
   "Invalid or duplicate ship ID.": "잘못되었거나 중복된 함선 ID입니다.",
   "Bow": "함수",

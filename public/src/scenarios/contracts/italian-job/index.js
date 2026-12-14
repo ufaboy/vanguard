@@ -19,6 +19,7 @@
  */
 import { N_ } from '../../../i18n/index.js';
 import { defineScenario } from '../../../scenario-api/index.js';
+import { runFactories } from '../../shared/factories.js';
 import { createRingPatrol } from '../../shared/patrol.js';
 
 const NAME = N_('The Italian Job');
@@ -53,6 +54,7 @@ const TOW_TURN_STRAIN = 0.16;
 
 export default defineScenario({
   setup(ctx) {
+    runFactories(ctx);
     ctx.world.require([BOSS_SPAWN, ...PATROL_RING, ...BOULEVARDS, ...INTERCEPTS], 'passable');
     ctx.world.require(DOOR_CELLS, 'solid');
 
