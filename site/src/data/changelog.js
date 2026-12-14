@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.0",
+    "version": "6.1.0",
+    "label": "v6.1.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-14",
+    "tag": "CAMPAIGN & EDITOR",
+    "title": "Iron Factories, Wave Routing, and Editor-Authored Defense Turrets",
+    "paragraphs": [
+      "Added destructible <code>Iron Factory</code> structures across all seven industrial campaign missions (replacing former Enemy HQs on industrial maps) with animated gates, configurable editor production, and wave routing that deploys 1–3 tanks per wave directly from live factories.",
+      "Made all three defense turret types (<code>Cannon Bastion</code>, <code>Howitzer Redoubt</code>, and <code>Hydra MLRS Battery</code>) first-class placeable, movable, and rotatable objects in the 3D Map Editor (<code>terrain.turret</code>), and removed automatic HQ turret and perimeter concrete generation.",
+      "Updated the Enemy HQ with the Overlord model, varied barge container colors, and refined campaign maps."
+    ]
+  },
+  {
     "id": "v6.0.3",
     "version": "6.0.3",
     "label": "v6.0.3",

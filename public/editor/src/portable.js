@@ -3,6 +3,8 @@ import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 import { LANDMARKS, PROPS, DECORATIONS, GRID_SIZE } from './catalog.js';
 import { portableEnemies } from './waves.js';
+import { factorySettings, validFactoryLayout } from '../../src/game/terrains/factory-layout.js';
+import { landmarkBlockedCells } from '../../src/game/terrains/landmarks.js';
 
 export function createBlankMap() {
   return {
@@ -38,6 +40,7 @@ const points = new Set(['rail_curve', 'rail_t_junction', 'rail_t_junction_left',
 const kinds = new Map([
   ['fixed_object', ['container', 'locomotive']],
   ['structure', Object.keys(WORLD_OBJECT_SPECS)],
+  ['turret', ['cannon', 'howitzer', 'mlrs']],
   ['prop', [...PROPS.map(item => item.kind), 'car_wreck']],
   ['landmark', LANDMARKS.map(item => item.kind)],
   ['decal', DECORATIONS.map(item => item.kind).filter(Boolean)],
@@ -96,7 +99,11 @@ function checkTuple(key, tuple) {
     else if (value !== undefined) check(Number.isInteger(value) && value >= -1 && value <= 255);
     return h * w;
   }
-  if (key === 'fixed_object') {
+  if (key === 'structure' && tuple[0] === 'iron_factory') {
+    check(extra.length === 3);
+    rotation(extra[0]);
+    factorySettings(extra[1], extra[2]);
+  } else if (key === 'fixed_object') {
     check(extra.length <= 2 && ['ew', 'ns'].includes(extra[0]));
     coordinate(extra[0] === 'ew' ? col + 1 : row + 1);
     if (extra.length === 2) coordinate(extra[1]);
@@ -109,7 +116,7 @@ function checkTuple(key, tuple) {
     if (key.startsWith('rail_')) check(row <= GRID_SIZE - 3 && col <= GRID_SIZE - 3);
     check(extra.length <= 1);
     // Authored scenery and signs can have fractional or non-cardinal angles.
-    if (extra.length && (key === 'prop' || key === 'mine_sign')) {
+    if (extra.length && (key === 'prop' || key === 'mine_sign' || key === 'turret')) {
       check(Number.isFinite(extra[0]) && Math.abs(extra[0]) <= 360);
     } else {
       rotation(extra[0]);
@@ -150,6 +157,13 @@ export function portableMap(input) {
     map.terrain[key] = tuples;
   }
   Object.assign(map, portableEnemies(input));
+  if (map.terrain.structure?.some(t => t[0] === 'iron_factory')) {
+    const terrain = unpackTerrain(map.terrain);
+    check(validFactoryLayout({
+      ...terrain, baseCell: map.baseCell, playerSpawnCell: map.playerSpawnCell,
+      landmarkCells: terrain.landmarks3d.flatMap(landmarkBlockedCells),
+    }));
+  }
   if (input.ships?.length) {
     check(Array.isArray(input.ships) && input.ships.length <= GRID_SIZE ** 2 / 24);
     map.ships = identifyShips(input.ships).map(({ id, kind, row, col, rotation, turretYaw, cargo }) => {

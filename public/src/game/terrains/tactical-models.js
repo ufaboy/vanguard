@@ -183,7 +183,7 @@ export class TacticalModels {
   }
 }
 
-const CONTAINER_COLORS = Object.freeze([0x45627c, 0x8a3e31, 0x4f6a52, 0xb08f4a]);
+export const CONTAINER_COLORS = Object.freeze([0x45627c, 0x8a3e31, 0x4f6a52, 0xb08f4a]);
 
 function ensureTacticalMaterials(factory) {
   if (factory._tacticalMats) return factory._tacticalMats;

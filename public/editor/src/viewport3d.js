@@ -474,60 +474,20 @@ export class Viewport3D {
     if (!this.state || !this.modelFactory.createDefenseTurretRig) return;
 
     const size = this.state.size;
-    const bases = [];
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (this.state.objectGrid[r]?.[c] === TileType.ENEMY_BASE) {
-          bases.push({ row: r, col: c });
-        }
-      }
-    }
-    if (bases.length === 0 && (this.state.meta?.gameMode || this.state.raw?.gameMode) === 'stronghold_assault') {
-      const eb = this.state.raw?.enemyBaseCell || { row: 3, col: 17 };
-      if (eb.row >= 0 && eb.row < size && eb.col >= 0 && eb.col < size) {
-        bases.push({ row: eb.row, col: eb.col });
-      }
-    }
-    if (bases.length === 0) return;
-
-    const rawId = this.state.raw?.id;
-    const mapIdStr = String(this.state.raw?.mapId || this.state.meta?.id || rawId || '');
-    const missionMatch = mapIdStr.match(/(?:mission|campaign)-(\d+)/i);
-    const numericId = Number(rawId);
-    const sectorIdx = missionMatch
-      ? Number(missionMatch[1]) - 1
-      : Number.isInteger(numericId) && numericId > 0
-      ? numericId - 1
-      : -1;
-    const isComplexAssault = [9, 14, 18, 21, 26, 29, 31, 33].includes(sectorIdx);
-
-    for (const ebCell of bases) {
-      const slots = [
-        { row: ebCell.row + 1, col: ebCell.col - 1, type: 'CANNON' },
-        { row: ebCell.row + 1, col: ebCell.col + 1, type: 'CANNON' },
-        { row: ebCell.row - 1, col: ebCell.col - 1, type: 'HOWITZER' },
-        { row: ebCell.row - 1, col: ebCell.col + 1, type: 'HOWITZER' },
-      ];
-      if (isComplexAssault) {
-        slots.push(
-          { row: ebCell.row, col: ebCell.col - 2, type: 'MLRS' },
-          { row: ebCell.row, col: ebCell.col + 2, type: 'MLRS' }
-        );
-      }
-      for (const slot of slots) {
-        if (slot.row < 0 || slot.row >= size || slot.col < 0 || slot.col >= size) continue;
-        const rig = this.modelFactory.createDefenseTurretRig(slot.type);
-        const pos = gridToWorld(slot.row, slot.col, size);
-        rig.root.position.set(pos.x, 0, pos.z);
-        rig.turret.rotation.y = Math.PI;
-        if (rig.hpBarBg) rig.hpBarBg.visible = false;
-        if (rig.hpBarFill) rig.hpBarFill.visible = false;
-        this.turretGroup.add(rig.root);
-        const underlying = this.objectCells?.[slot.row]?.[slot.col];
-        if (underlying) {
-          underlying.visible = false;
-          this._hiddenTurretBaseCells.push([slot.row, slot.col]);
-        }
+    for (const slot of this.state.turrets || []) {
+      if (slot.row < 0 || slot.row >= size || slot.col < 0 || slot.col >= size) continue;
+      const rig = this.modelFactory.createDefenseTurretRig(slot.type);
+      const pos = gridToWorld(slot.row, slot.col, size);
+      rig.root.position.set(pos.x, 0, pos.z);
+      rig.root.rotation.y = ((slot.rotation || 0) * Math.PI) / 180;
+      rig.turret.rotation.y = 0;
+      if (rig.hpBarBg) rig.hpBarBg.visible = false;
+      if (rig.hpBarFill) rig.hpBarFill.visible = false;
+      this.turretGroup.add(rig.root);
+      const underlying = this.objectCells?.[slot.row]?.[slot.col];
+      if (underlying) {
+        underlying.visible = false;
+        this._hiddenTurretBaseCells.push([slot.row, slot.col]);
       }
     }
   }
@@ -942,7 +902,7 @@ export class Viewport3D {
       this.modelFactory.worldObjectModels.clearLiveGroups?.();
       const structures = this.state.structures || [];
       if (structures.length > 0) {
-        this.modelFactory.worldObjectModels.ensureLoaded?.();
+        this.modelFactory.worldObjectModels.ensureLoaded?.(structures);
       }
       for (const entry of structures) {
         try {

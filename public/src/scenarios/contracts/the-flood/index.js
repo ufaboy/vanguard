@@ -19,6 +19,7 @@
  */
 import { N_ } from '../../../i18n/index.js';
 import { defineScenario } from '../../../scenario-api/index.js';
+import { runFactories } from '../../shared/factories.js';
 import { createSabotage } from '../../shared/sabotage.js';
 
 const NAME = N_('The Flood');
@@ -71,6 +72,7 @@ function floodSections(ctx) {
 
 export default defineScenario({
   setup(ctx) {
+    runFactories(ctx);
     ctx.world.require([...CONTAINERS, ...INTERCEPTS, HYDRA_SPAWN], 'passable');
     const state = ctx.state;
     Object.assign(state, { stage: 0, tick: -1, boss: null, seals: new Map() });

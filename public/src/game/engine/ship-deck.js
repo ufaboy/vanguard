@@ -3,6 +3,7 @@ import { TILE_SIZE as CELL, GRID_SIZE } from '../levels.js';
 import { TANK_HIT_RADIUS, TANK_RIDE_HEIGHT } from '../constants.js';
 import { DECK_TYPES, SHIP_RULES, validShipId } from '../vehicles/ships.js';
 import { isTilePassable } from '../terrains/layers.js';
+import { CONTAINER_COLORS } from '../terrains/tactical-models.js';
 import { disposeOwned } from '../render/dispose.js';
 import { gap, overlaps, localPoint, eachCell } from './ship-movement.js';
 
@@ -18,7 +19,13 @@ const fits = (body, width, length) => {
 
 function makeModel(factory, o) {
   switch (o.kind) {
-    case 'CONTAINER': return factory.createContainerBlock(0,'ns',2);
+    case 'CONTAINER': {
+      // Draw without replacement so even small loads have distinct colors.
+      const colors = o.ship.remainingContainerColors ??= [];
+      if (!colors.length) colors.push(...CONTAINER_COLORS.keys());
+      const [index] = colors.splice(Math.floor(Math.random() * colors.length), 1);
+      return factory.createContainerBlock(index, 'ns', 2);
+    }
     case 'BOXES': return factory.createBoxesBlock();
     case 'BARREL': return factory.createBarrelBlock();
     case 'WATER_TOWER': return factory.createWaterTowerBlock();

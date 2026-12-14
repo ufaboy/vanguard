@@ -52,6 +52,7 @@ import { normalizeDecoration } from './render/decoration.js';
 import { POWERUP, POWERUP_TYPES, POWERUP_MAX_ON_MAP } from './powerups.js';
 import { PLACEABLE_LANDMARKS, landmarkBlockedCells } from './terrains/landmarks.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from './terrains/world-objects.js';
+import { validFactoryLayout } from './terrains/factory-layout.js';
 import { unpackTerrain } from './terrains/terrain-format.js';
 
 export const GRID_SIZE = 40;
@@ -126,7 +127,7 @@ function parseMapGrids(mapJson) {
   }
   const size = mapJson?.gridSize || GRID_SIZE;
   const unpacked = unpackTerrain(mapJson?.terrain, size);
-  const { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props } = unpacked;
+  const { surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props, turrets } = unpacked;
 
   const baseCell = {
     row: mapJson?.baseCell?.row ?? BASE_CELL.row,
@@ -153,6 +154,12 @@ function parseMapGrids(mapJson) {
     }
   }
 
+  if (!validFactoryLayout({
+    structures, surfaceGrid, objectGrid, baseCell, baseFootprint: mapJson?.baseFootprint,
+    playerSpawnCell: mapJson.playerSpawnCell, landmarkCells: landmarks3d.flatMap(landmarkBlockedCells), turrets,
+  })) {
+    throw new Error(`${mapJson.mapId || 'map'}: Iron Factory needs clear ground and an open exit`);
+  }
   for (const entry of structures) {
     if (!WORLD_OBJECT_SPECS[entry?.kind]) {
       throw new Error(`${mapJson.mapId || 'map'}: unsupported world object kind ${entry?.kind}`);
@@ -173,7 +180,7 @@ function parseMapGrids(mapJson) {
   const grid = Array.from({ length: size }, (_, r) =>
     Array.from({ length: size }, (__, c) => objectGrid[r][c] ?? surfaceGrid[r][c])
   );
-  return { grid, surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props };
+  return { grid, surfaceGrid, objectGrid, buildingStyles, tacticalStyles, objectRotations, bridges, railBridges, fixedObjects, railCurves, railTJunctions, railTJunctionsLeft, landmarks3d, structures, powerups, mines, mineSigns, decals, props, turrets };
 }
 
 /** Normalizes a raw JSON map object from `/public/maps/*.json` into the runtime Sector format. */
@@ -217,6 +224,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     mineSigns,
     decals,
     props,
+    turrets,
   } = parseMapGrids(rawMap);
   const decoSource =
     decals.length > 0
@@ -279,7 +287,6 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     enemyBaseCell: rules.enemyBaseCell,
     enemyBaseMaxHp: rules.enemyBaseMaxHp,
     enemyBaseName: rules.enemyBaseName,
-    fortifyEnemyBasePerimeter: rules.fortifyEnemyBasePerimeter,
     environmentTint: envCfg.tint || rawMap.environmentTint || '#F59E0B',
     fogColor: parseHexColor(envCfg.fogColor ?? rawMap.fogColor, 0x0b1120),
     groundColor: parseHexColor(envCfg.groundColor ?? rawMap.groundColor, 0x162032),
@@ -307,6 +314,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     mines,
     mineSigns,
     props,
+    turrets,
     playerSpawnCell: rawMap.playerSpawnCell || {
       row: BASE_CELL.row,
       col: BASE_CELL.col - 2,

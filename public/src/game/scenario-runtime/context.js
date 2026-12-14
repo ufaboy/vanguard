@@ -146,8 +146,8 @@ export function createContext(attempt, scope) {
     },
 
     encounters: {
-      start() {
-        if (live()) host.startEncounters();
+      start(options) {
+        if (live()) host.startEncounters(options);
       },
       status() {
         return host.encountersStatus();
@@ -201,6 +201,10 @@ export function createContext(attempt, scope) {
       tag(id, spec, options) {
         return live() ? host.tagZone(id, spec, options) : null;
       },
+    },
+
+    factories: {
+      list: () => live() ? host.factories(live) : [],
     },
 
     enemies: {

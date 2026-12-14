@@ -22,6 +22,7 @@
  */
 import { N_ } from '../../i18n/index.js';
 import { defineScenario } from '../../scenario-api/index.js';
+import { runFactories } from '../shared/factories.js';
 
 const WAVE_SEC = 70;
 const OVERLAP_MAX_ACTIVE = 8;
@@ -108,6 +109,7 @@ const waveTypes = (plan) => [...plan.roster, ...(plan.boss ? [plan.boss.type] : 
 
 export default defineScenario({
   setup(ctx) {
+    runFactories(ctx);
     const state = ctx.state;
     Object.assign(state, {
       wave: 1,

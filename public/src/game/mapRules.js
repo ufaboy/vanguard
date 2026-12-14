@@ -265,9 +265,6 @@ export function resolveMapRules(rawMapOrMode = {}) {
       enemyBaseCfg.name ||
       rawMapOrMode.enemyBaseName ||
       'Enemy Fortified Citadel',
-    fortifyEnemyBasePerimeter: Boolean(
-      enemyBaseCfg.fortifyPerimeter ?? true
-    ),
     // Staged maps (the showcase reel) never end: the scenario decides when a scene is over.
     disableVictory: Boolean(rawRules.disableVictory),
     disableDefeat: Boolean(rawRules.disableDefeat),

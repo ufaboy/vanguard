@@ -1,6 +1,6 @@
 /**
  * Reusable 3D world objects (`terrain.structure`): port cranes, lighthouses,
- * windmills, field radars, smokestacks, pumpjacks, city fountains, and obelisks.
+ * windmills, field radars, smokestacks, pumpjacks, city fountains, factories and obelisks.
  *
  * Footprints: 1 cell = 2 world units, +X east, +Z south, model origin at the
  * footprint centre on the ground. Blocked cells become solid TileType.LANDMARK
@@ -15,38 +15,35 @@ import { getSharedGltfLoader } from '../render/gltf-loader.js';
 import { autoDisposeOwned, disposeOwned, markOwned } from '../render/dispose.js';
 import { applyPropMicroFinish } from '../render/prop-finish.js';
 
-import { WORLD_OBJECT_SPECS } from './scenery-catalog.js';
-export { WORLD_OBJECT_SPECS };
+import { WORLD_OBJECT_SPECS, normalizeQuarterTurns } from './scenery-catalog.js';
+export { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from './scenery-catalog.js';
 
-const WORLD_OBJECT_KINDS = Object.freeze(Object.keys(WORLD_OBJECT_SPECS));
-
-function normalizeQuarterTurns(rotation = 0) {
-  return ((Math.round((Number(rotation) || 0) / 90) % 4) + 4) % 4;
-}
-
-/** Grid cells blocked by a `{ kind, row, col, rotation? }` world object entry. */
-export function worldObjectBlockedCells(entry) {
-  const spec = WORLD_OBJECT_SPECS[entry?.kind];
-  if (!spec) throw new Error(`Unknown world object kind: ${entry?.kind}`);
-  const q = normalizeQuarterTurns(entry?.rotation);
-  return spec.blocked.map(([dr, dc]) => {
-    let rOff = dr;
-    let cOff = dc;
-    if (q === 1) {
-      rOff = spec.cols - 1 - dc;
-      cOff = dr;
-    } else if (q === 2) {
-      rOff = spec.rows - 1 - dr;
-      cOff = spec.cols - 1 - dc;
-    } else if (q === 3) {
-      rOff = dc;
-      cOff = spec.rows - 1 - dr;
-    }
-    return { row: entry.row + rOff, col: entry.col + cOff };
-  });
-}
 
 /** World-space centre of a world object footprint whose top-left cell is (row, col). */
+/**
+ * Iron Factory damage states, one GLB root node each (assets/blender/iron_factory). `emitters`
+ * are local smoke sources ([x, y, z], with or without flames, seconds between puffs): the two
+ * stack tops while intact, fires in the roof holes and the snapped stack as it degrades, and
+ * smouldering debris in the ruins.
+ */
+const FACTORY_STAGES = Object.freeze([
+  { node: 'iron_factory', beacons: true, emitters: [
+    [[-2.438, 6.53, 1.922], false, 0.35], [[-2.438, 6.53, -1.948], false, 0.35],
+  ] },
+  { node: 'iron_factory_light', beacons: true, emitters: [
+    [[-2.438, 6.53, 1.922], false, 0.35], [[-2.438, 6.53, -1.948], false, 0.35],
+    [[0.95, 3.4, 0.7], false, 0.5], [[0.95, 3.4, -2.75], false, 0.8],
+  ] },
+  { node: 'iron_factory_heavy', beacons: true, emitters: [
+    [[-2.438, 6.53, 1.922], false, 0.35], [[-2.438, 3.62, -1.948], true, 0.18],
+    [[1.0, 0.9, -0.7], true, 0.16], [[-0.7, 0.6, -2.0], true, 0.24], [[-0.95, 3.4, -1.43], false, 0.4],
+  ] },
+  { node: 'iron_factory_ruins', beacons: false, emitters: [
+    [[0.2, 0.6, 1.2], true, 0.45], [[-0.3, 0.8, -1.6], false, 0.4], [[-2.438, 2.3, 1.922], false, 0.7],
+  ] },
+]);
+const FACTORY_STAGE_NODES = new Set(FACTORY_STAGES.map(stage => stage.node));
+
 export function worldObjectFootprintCenter(kind, row, col, gridToWorld, rotation = 0) {
   const spec = WORLD_OBJECT_SPECS[kind];
   if (!spec) throw new Error(`Unknown world object kind: ${kind}`);
@@ -70,17 +67,18 @@ export class WorldObjectModels {
     this.fallbackMat = null;
     this.liveGroups = new Set();
     this.animatedParts = [];
-    this.loadPromise = null;
+    this.loads = new Map();
+    this.generation = 0;
     this.disposed = false;
   }
 
-  async load() {
-    const gltf = await getSharedGltfLoader(this.renderer).loadAsync(this.url);
-    if (this.disposed) return false;
+  async load(url, generation) {
+    const gltf = await getSharedGltfLoader(this.renderer).loadAsync(url);
+    if (this.disposed || generation !== this.generation) return false;
     gltf.scene.updateMatrixWorld(true);
     for (const child of gltf.scene.children) {
-      const kind = child.name;
-      if (!WORLD_OBJECT_SPECS[kind]) continue;
+      const kind = child.name.toLowerCase();
+      if (!WORLD_OBJECT_SPECS[kind] && !FACTORY_STAGE_NODES.has(kind)) continue;
       const root = child.clone(true);
       root.position.set(0, 0, 0);
       root.traverse((node) => {
@@ -99,33 +97,42 @@ export class WorldObjectModels {
     }
     for (const group of this.liveGroups) {
       // A structure destroyed before the pack arrived has already been removed and disposed.
-      if (!group.parent) continue;
+      if (!group.parent) {
+        this.liveGroups.delete(group);
+        continue;
+      }
       const kind = group.userData?.worldObjectKind;
       if (kind && this.templates.has(kind)) {
         this.populateFromTemplate(group, kind);
+        this.liveGroups.delete(group);
       }
     }
-    this.liveGroups.clear();
     return this.templates.size > 0;
   }
 
-  ensureLoaded() {
-    if (!this.loadPromise) {
-      this.loadPromise = this.load().catch((error) => {
+  ensureLoaded(entries = []) {
+    const urls = new Set(entries.map(entry => entry.kind === 'iron_factory'
+      ? new URL('iron_factory.glb', this.url).href : this.url));
+    if (!urls.size) urls.add(this.url);
+    return Promise.all([...urls].map(url => {
+      if (!this.loads.has(url)) this.loads.set(url, this.load(url, this.generation).catch((error) => {
         console.warn('World objects GLB pack unavailable; using fallback meshes.', error);
         return false;
-      });
-    }
-    return this.loadPromise;
+      }));
+      return this.loads.get(url);
+    }));
   }
 
   populateFromTemplate(group, kind) {
-    const template = this.templates.get(kind);
+    const stage = kind === 'iron_factory' ? FACTORY_STAGES[group.damageStage || 0] : null;
+    const template = this.templates.get(stage?.node || kind);
     if (!template) return false;
     // Keep battle damage (scorch patches) attached before the GLB pack finished loading.
     for (const child of [...group.children]) {
       if (!child.userData?.structureDamageMark) group.remove(child);
     }
+    this.animatedParts = this.animatedParts.filter(part => part.group !== group);
+    group.shutter = null;
     const clone = template.clone(true);
     const phaseBase = (this.animatedParts.length * 1.37) % (Math.PI * 2);
     clone.traverse((node) => {
@@ -134,7 +141,12 @@ export class WorldObjectModels {
         node.receiveShadow = true;
       }
       const name = node.name || '';
-      if (name.startsWith('Anim_SpinY')) {
+      if (name === 'Loading_Shutter') {
+        group.shutter = node;
+        group.setGate(group.gateOpen || 0, false);
+      } else if (/^Extractor_\d+(_[LH])?$/.test(name)) {
+        this.animatedParts.push({ group, node, mode: 'spinY', speed: 3.5, phase: phaseBase });
+      } else if (name.startsWith('Anim_SpinY')) {
         this.animatedParts.push({ group, node, mode: 'spinY', speed: 0.9, phase: phaseBase });
       } else if (name.startsWith('Anim_SpinZ')) {
         this.animatedParts.push({ group, node, mode: 'spinZ', speed: 0.65, phase: phaseBase });
@@ -146,18 +158,48 @@ export class WorldObjectModels {
         this.animatedParts.push({ group, node, mode: 'beacon', speed: 3.0, phase: phaseBase });
       }
     });
+    if (stage) {
+      group.warningLamp = null;
+      if (stage.beacons) {
+        const geometry = new THREE.CylinderGeometry(.065, .065, .13, 8);
+        const lamp = new THREE.MeshBasicMaterial({ color: 0x762617 });
+        for (const x of [-1.48, 1.48]) {
+          const beacon = new THREE.Mesh(geometry, lamp);
+          beacon.position.set(x, 2.9, 4.13);
+          clone.add(markOwned(beacon, { geometries: true, materials: true }));
+        }
+        group.warningLamp = lamp;
+      }
+      this.animatedParts.push({
+        group, mode: 'smoke',
+        emitters: stage.emitters.map(([[x, y, z], flames, every], i) => ({
+          local: new THREE.Vector3(x, y, z), flames, every, next: i * 0.11,
+        })),
+        point: new THREE.Vector3(),
+      });
+    }
     group.add(clone);
     group.userData.worldObjectKind = kind;
     return true;
   }
 
   /** Updates lightweight animated sub-parts (windmill sails, radar dishes, pumpjacks, beacons). */
-  update(elapsed = 0) {
+  update(elapsed = 0, fx = null) {
     if (!this.animatedParts.length) return;
     for (let i = this.animatedParts.length - 1; i >= 0; i--) {
       const part = this.animatedParts[i];
       if (!part.group?.parent) {
         this.animatedParts.splice(i, 1);
+        continue;
+      }
+      if (part.mode === 'smoke') {
+        if (!fx) continue;
+        for (const emitter of part.emitters) {
+          if (elapsed < emitter.next) continue;
+          emitter.next = elapsed + emitter.every;
+          const p = part.group.localToWorld(part.point.copy(emitter.local));
+          fx.damageSmoke(p.x, p.y, p.z, emitter.flames);
+        }
         continue;
       }
       if (part.group.userData?.animStopped) continue;
@@ -181,6 +223,20 @@ export class WorldObjectModels {
     if (!spec) throw new Error(`Unknown world object kind: ${kind}`);
     const group = new THREE.Group();
     group.userData.worldObjectKind = kind;
+    if (kind === 'iron_factory') {
+      group.damageStage = 0;
+      // 0 intact, 1 lightly damaged, 2 heavily damaged, 3 ruins: swaps in that state's model.
+      group.setDamageStage = (stage) => {
+        group.damageStage = Math.max(0, Math.min(FACTORY_STAGES.length - 1, stage));
+        if (this.populateFromTemplate(group, kind)) this.liveGroups.delete(group);
+      };
+      group.setGate = (open, warning) => {
+        group.gateOpen = open;
+        // The shutter origin is at the lintel. Scale the exposed curtain down from it.
+        if (group.shutter) group.shutter.scale.y = 3.4 - 3.15 * open;
+        group.warningLamp?.color.setHex(warning ? 0xffb21a : 0x762617);
+      };
+    }
     autoDisposeOwned(group);
     if (!this.populateFromTemplate(group, kind)) {
       this.populateFallback(group, kind);
@@ -214,7 +270,8 @@ export class WorldObjectModels {
     for (const group of this.liveGroups) disposeOwned(group);
     this.liveGroups.clear();
     this.animatedParts = [];
-    this.loadPromise = null;
+    this.loads.clear();
+    this.generation++;
     for (const template of this.templates.values()) {
       template.traverse((node) => {
         node.geometry?.dispose?.();

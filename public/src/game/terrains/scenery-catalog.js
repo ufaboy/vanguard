@@ -6,6 +6,7 @@ const ALL = (cols, rows) => {
 };
 
 export const WORLD_OBJECT_SPECS = Object.freeze({
+  iron_factory: Object.freeze({ cols: 3, rows: 5, blocked: ALL(3, 5), height: 6.53, hp: 150, archetype: 'collapse', label: 'Iron Factory' }),
   port_crane: Object.freeze({ cols: 3, rows: 1, blocked: [[0, 0], [0, 2]], height: 10.5, hp: 35, archetype: 'collapse', label: 'Port Gantry Crane' }),
   lighthouse: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 9.4, hp: 35, archetype: 'topple', fallLength: 4, label: 'Coastal Lighthouse' }),
   windmill: Object.freeze({ cols: 1, rows: 1, blocked: [[0, 0]], height: 7.2, hp: 25, archetype: 'topple', fallLength: 3, label: 'Windmill' }),
@@ -17,6 +18,32 @@ export const WORLD_OBJECT_SPECS = Object.freeze({
 });
 
 /** Kinds that may be authored in a map's `landmarks3d` list. */
+export function normalizeQuarterTurns(rotation = 0) {
+  return ((Math.round((Number(rotation) || 0) / 90) % 4) + 4) % 4;
+}
+
+/** Grid cells blocked by a `{ kind, row, col, rotation? }` world object entry. */
+export function worldObjectBlockedCells(entry) {
+  const spec = WORLD_OBJECT_SPECS[entry?.kind];
+  if (!spec) throw new Error(`Unknown world object kind: ${entry?.kind}`);
+  const q = normalizeQuarterTurns(entry?.rotation);
+  return spec.blocked.map(([dr, dc]) => {
+    let rOff = dr;
+    let cOff = dc;
+    if (q === 1) {
+      rOff = spec.cols - 1 - dc;
+      cOff = dr;
+    } else if (q === 2) {
+      rOff = spec.rows - 1 - dr;
+      cOff = spec.cols - 1 - dc;
+    } else if (q === 3) {
+      rOff = dc;
+      cOff = spec.rows - 1 - dr;
+    }
+    return { row: entry.row + rOff, col: entry.col + cOff };
+  });
+}
+
 export const PLACEABLE_LANDMARKS = Object.freeze([
   'EIFFEL_TOWER',
   'ARC_DE_TRIOMPHE',

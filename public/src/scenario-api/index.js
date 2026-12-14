@@ -127,7 +127,13 @@
  *   Player destruction always ends the attempt as a defeat, after the `player:destroyed` event.
  * @property {() => number} random  A number in [0, 1) for this attempt.
  * @property {object} encounters
- * @property {() => void} encounters.start  Starts the map's authored encounter waves (once).
+ * @property {(options?: { factoryWaves?: { min: number, max: number, fallbackSec?: number } }) => void} encounters.start
+ *   Starts the map's authored encounter waves (once). When `factoryWaves` is set and the map has
+ *   at least one live `iron_factory`, each wave routes `min..max` random tanks (for Wave 1, from the
+ *   post-opening pool) of types some live factory lists in `tanks` through such a factory instead of
+ *   border entrances; if every capable factory stays busy or blocked longer than `fallbackSec`
+ *   (default 5), that tank falls back to a border entrance, and
+ *   if all factories are destroyed, remaining factory-assigned tanks are cancelled.
  *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` each time the
  *   field becomes clear: every wave has spawned, every boss-sequence stage is dead and no enemy is
  *   left (again after a boss that came in later).
@@ -200,6 +206,7 @@
  *   `{ control }`. [F] goes to extraction first, then a control, then cargo; otherwise it emits
  *   `player:interact` `{}`.
  * @property {ShipCommands} ships  Attempt-scoped vessels and deck objects.
+ * @property {{list: () => FactoryHandle[]}} factories  Placed production buildings.
  * @property {object} rail
  * @property {(spec: { routes: number[][][], branches?: number[][][] }) => void} rail.track  Replaces
  *   the map's track with route legs `[[row, col], …]`; junction i may divert onto branch i.
@@ -274,6 +281,19 @@
  * @property {string} victoryBanner  `N_()` text.
  * @property {string} baseLostBanner  `N_()` text.
  * @property {string} name  The map's name (map text).
+ */
+
+/**
+ * @typedef {object} FactoryHandle
+ * @property {number} row
+ * @property {number} col
+ * @property {number} interval  Seconds between deployments.
+ * @property {readonly string[]} tanks  Allowed tank types.
+ * @property {boolean} alive
+ * @property {boolean} busy  A tank is crossing the gate.
+ * @property {(open: number, warning: boolean) => void} gate  Opening fraction and beacon state.
+ * @property {(type: string) => EnemyHandle | null} deploy  Returns null when blocked.
+ * @event factory:destroyed  Payload includes the anchor row and col.
  */
 
 /**

@@ -12,6 +12,7 @@
  * - A victory reported on a kill or on the stronghold focuses it for the victory shot.
  */
 import { N_ } from '../../i18n/index.js';
+import { runFactories } from './factories.js';
 
 const BOSS_DOWN = N_('SECTOR BOSS DESTROYED! CREDITS SECURED!');
 const CORE_DOWN = N_('ENEMY COMMAND CORE DESTROYED! ELIMINATE THE SECTOR BOSS!');
@@ -19,10 +20,13 @@ const TRAIN_LOST = N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!');
 
 /**
  * @param {import('../../scenario-api/index.js').ScenarioContext} ctx
- * @param {{ victoryBanner?: string }} [options]  replaces every victory banner (`N_()` text)
+ * @param {{ victoryBanner?: string, factoryWaves?: { min: number, max: number, fallbackSec?: number } | null }} [options]
+ *   `victoryBanner` replaces every victory banner (`N_()` text); `factoryWaves` routes wave tanks
+ *   through live factories instead of running timer-based factory production.
  */
-export function runSkirmish(ctx, { victoryBanner = null } = {}) {
+export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null } = {}) {
   const rules = ctx.map.rules();
+  const factories = factoryWaves ? ctx.factories.list() : runFactories(ctx);
   let baseDown = false;
   let trainsLeft = rules.requiredTrains;
 
@@ -33,7 +37,7 @@ export function runSkirmish(ctx, { victoryBanner = null } = {}) {
     if (trainsLeft > 0) return;
     const status = ctx.encounters.status();
     if (!bossDone(status)) return;
-    const cleared = status.toSpawn === 0 && status.live === 0;
+    const cleared = status.toSpawn === 0 && status.live === 0 && !factories.some(factory => factory.alive);
     if ((rules.baseToWin && baseDown) || (rules.clearToWin && cleared)) {
       ctx.finish({ outcome: 'victory', banner: victoryBanner || banner });
     }
@@ -48,7 +52,14 @@ export function runSkirmish(ctx, { victoryBanner = null } = {}) {
   ctx.events.on('enemy:killed', ({ enemy }) => tryWin(enemy.boss ? BOSS_DOWN : rules.victoryBanner));
 
   ctx.events.on('encounters:cleared', () => {
+    if (rules.clearToWin && factories.some(factory => factory.alive)) return;
     if (!callBoss()) tryWin(rules.victoryBanner);
+  });
+
+  ctx.events.on('factory:destroyed', () => {
+    if (!rules.clearToWin || factories.some(factory => factory.alive)) return;
+    const status = ctx.encounters.status();
+    if (!status.live && !status.toSpawn && !callBoss()) tryWin(rules.victoryBanner);
   });
 
   ctx.events.on('enemyBase:destroyed', () => {
@@ -71,5 +82,5 @@ export function runSkirmish(ctx, { victoryBanner = null } = {}) {
     tryWin(rules.victoryBanner);
   });
 
-  ctx.encounters.start();
+  ctx.encounters.start(factoryWaves ? { factoryWaves } : undefined);
 }

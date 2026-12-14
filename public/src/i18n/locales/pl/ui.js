@@ -1,5 +1,12 @@
 /** Polish: battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "FACTORIES": "FABRYKI",
+  "Iron Factory": "Huta żelaza",
+  "3×5 · Select to edit production": "3×5 · Wybierz, aby zmienić produkcję",
+  "Production interval (seconds)": "Odstęp produkcji (sekundy)",
+  "Tank types": "Typy czołgów",
+  "Select at least one tank type.": "Wybierz co najmniej jeden typ czołgu.",
+  "Leave clear ground for the factory and one free cell outside its gate.": "Pozostaw wolny teren pod fabrykę i jedno pole przed bramą.",
   "Ship ID": "ID statku",
   "Invalid or duplicate ship ID.": "Nieprawidłowy lub powtórzony identyfikator statku.",
   "Bow": "Dziób",

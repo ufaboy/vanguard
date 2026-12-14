@@ -382,6 +382,24 @@ input[type="color"] {
   margin-bottom: 6px;
 }
 
+.factory-tanks {
+  margin: 0;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #475569;
+  max-height: 185px;
+  overflow-y: auto;
+}
+.factory-tanks label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.factory-tanks input[type="checkbox"] { width: auto; margin: 0; accent-color: #f59e0b; }
+.sel-row input[type="number"] { width: 70px; }
+
 .sel-controls {
   display: flex;
   flex-direction: column;

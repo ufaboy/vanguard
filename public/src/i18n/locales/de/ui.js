@@ -1,5 +1,12 @@
 /** German (de): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "FACTORIES": "FABRIKEN",
+  "Iron Factory": "Eisenwerk",
+  "3×5 · Select to edit production": "3×5 · Zum Bearbeiten der Produktion auswählen",
+  "Production interval (seconds)": "Produktionsintervall (Sekunden)",
+  "Tank types": "Panzertypen",
+  "Select at least one tank type.": "Wähle mindestens einen Panzertyp aus.",
+  "Leave clear ground for the factory and one free cell outside its gate.": "Halte die Fläche der Fabrik und ein Feld vor dem Tor frei.",
   "Ship ID": "Schiffs-ID",
   "Invalid or duplicate ship ID.": "Ungültige oder doppelte Schiffs-ID.",
   "Bow": "Bug",

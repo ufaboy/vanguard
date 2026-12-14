@@ -47,7 +47,7 @@ function startGardaTraffic(ctx) {
 
 export default defineScenario({
   setup(ctx) {
-    runSkirmish(ctx);
+    runSkirmish(ctx, { factoryWaves: { min: 1, max: 3, fallbackSec: 5 } });
     if (ctx.attempt.mapId === 'campaign-04') startGardaTraffic(ctx);
   },
 });

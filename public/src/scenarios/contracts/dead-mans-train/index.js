@@ -22,6 +22,7 @@
  */
 import { N_ } from '../../../i18n/index.js';
 import { defineScenario } from '../../../scenario-api/index.js';
+import { runFactories } from '../../shared/factories.js';
 import { createSabotage } from '../../shared/sabotage.js';
 
 const NAME = N_('Dead Man’s Train');
@@ -68,6 +69,7 @@ const HEADINGS = { on: [2, 1, 0], off: [1, 2, -1] };
 
 export default defineScenario({
   setup(ctx) {
+    runFactories(ctx);
     ctx.world.require(INTERCEPTS, 'passable');
     const state = ctx.state;
     Object.assign(state, {

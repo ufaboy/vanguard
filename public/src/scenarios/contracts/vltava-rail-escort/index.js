@@ -10,19 +10,24 @@
  */
 import { N_ } from '../../../i18n/index.js';
 import { defineScenario } from '../../../scenario-api/index.js';
+import { runFactories } from '../../shared/factories.js';
 
 const VICTORY_BANNER = N_('ALL HOSTILE FORCES ELIMINATED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!');
 const TRAIN_LOST = N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!');
 
 export default defineScenario({
   setup(ctx) {
-    const win = () => ctx.finish({ outcome: 'victory', banner: VICTORY_BANNER });
-    // Finish while the last kill still owns the camera focus. A unit can also leave without a kill.
-    ctx.events.on('enemy:killed', () => {
+    const factories = runFactories(ctx);
+    const win = () => {
       const { live, toSpawn } = ctx.encounters.status();
-      if (!live && !toSpawn) win();
-    });
-    ctx.events.once('encounters:cleared', win);
+      if (!live && !toSpawn && !factories.some(factory => factory.alive)) {
+        ctx.finish({ outcome: 'victory', banner: VICTORY_BANNER });
+      }
+    };
+    // Finish while the last kill still owns the camera focus. A unit can also leave without a kill.
+    ctx.events.on('enemy:killed', win);
+    ctx.events.on('factory:destroyed', win);
+    ctx.events.on('encounters:cleared', win);
     ctx.events.on('train:destroyed', ({ defeatOnLoss }) => {
       if (defeatOnLoss) ctx.finish({ outcome: 'defeat', reason: TRAIN_LOST });
     });

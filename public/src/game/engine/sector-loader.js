@@ -50,6 +50,7 @@ export function getSectorEnemyClasses(sector, scenario = null) {
   if (!sector) return [];
   const classes = new Set([
     ...(sector.enemyPool || []),
+    ...(sector.structures || []).flatMap(entry => entry.tanks || []),
     ...(scenario?.assets?.enemies || []).map((type) => EnemyClass[type]).filter(Boolean),
   ]);
   if (sector.rules?.spawnSectorBossOnClear) {
@@ -284,7 +285,7 @@ export class SectorLoaderController {
     }
     if (sector.structures?.length) {
       engine.modelFactory.worldObjectModels?.clearLiveGroups?.();
-      engine.modelFactory.worldObjectModels?.ensureLoaded?.();
+      engine.modelFactory.worldObjectModels?.ensureLoaded?.(sector.structures);
     } else {
       engine.modelFactory.worldObjectModels?.unload?.();
     }
@@ -696,6 +697,7 @@ export class SectorLoaderController {
         );
         const record = {
           kind: entry.kind,
+          production: entry.kind === 'iron_factory' ? { interval: entry.interval, tanks: entry.tanks } : null,
           spec,
           row: entry.row,
           col: entry.col,
