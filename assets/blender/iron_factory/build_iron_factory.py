@@ -3,9 +3,9 @@ Local X is the three-cell frontage, Y is the five-cell depth. The gate faces glT
 
 One GLB holds four root nodes the game swaps as the factory loses HP:
   IRON_FACTORY        intact
-  IRON_FACTORY_LIGHT  broken panes, two roof holes, scorch marks, a little debris
+  IRON_FACTORY_LIGHT  shutter blown out, broken panes, roof holes, scorch marks, a little debris
   IRON_FACTORY_HEAVY  roof caved in over the middle, side wall breached, rear stack snapped,
-                      lights out (the shutter and two extractors still work)
+                      lights out, shutter gone (two extractors still turn)
   IRON_FACTORY_RUINS  burnt-out shell: low jagged walls, column stumps, stack stumps, debris
 """
 import math
@@ -61,6 +61,7 @@ def materials():
     add('soot', None, 0x211F1D, .97, 0)
     add('rubble', 'concrete', 0x7B756A, .94, 0, scale=.5)
     add('char', 'steel', 0x3B3633, .8, .3)
+    add('burnt', 'corrugated', 0x4B2A20, .88, .12, scale=.72)
     add('ember', None, 0x4A2212, .8, 0, emissive_hex=0xFF5A1C, emissive_strength=1.4)
 
     # Bake rain streaks and patches of oxidized metal into one tileable albedo.
@@ -303,8 +304,12 @@ def side_walls(p, side):
             return min(3.135, h)
         p.wall_x('oxide', x, .125, -3.9, 4.68, .155, top, amp=.0 if not breach else .1)
     else:
-        top = lambda y: .55 + .45*math.sin(y*1.7+side) + .35*math.sin(y*4.1)
-        p.wall_x('oxide', x, .125, -3.9, 4.68, .155, lambda y: max(.5, top(y)), amp=.22)
+        # Torn sheeting: knee-high with a few taller shreds left standing.
+        tall = {-1: (-3.3, 2.9), 1: (-1.2, 4.1)}[side]
+        top = lambda y: .55 + .2*math.sin(y*2.3+side) + max(0, min(.75, 1.5-2.4*min(abs(y-t) for t in tall)))
+        p.wall_x('burnt', x, .125, -3.9, 4.68, .155, top, amp=.2)
+        for y in (-2.6, .4, 3.3):
+            p.scorch(x+side*.06, y+p.rng.uniform(-.4, .4), .34, .9, .3, side=side)
     b('slab',x,.39,.437,.216,8.625,.613)
     if s == RUINS:
         return
@@ -458,11 +463,12 @@ def ruined_hall(p):
             h = rng.uniform(.5, 2.1) if i not in (0, 8) else rng.uniform(1.4, 2.4)
             b('frame',x,y,.15+h/2,.235,.126,h)
         b('frame',side*1.48,-3.994,.13+(1.7 if side < 0 else 1.05)/2,.235,.316,1.7 if side < 0 else 1.05)
-        b('oxide',side*1.583,-3.894,.6,.462,.128,.95)
+        b('burnt',side*1.583,-3.894,.6,.462,.128,.95)
         for y in (-4.354,-1.45):
             p.drum('safety',side*1.435,y,.366,.051,.472,sides=10)
-    p.wall_y('oxide', 4.61, .131, -1.8, 1.8, .135,
-             lambda x: 1.0 + .7*math.exp(-((x+1.2)**2)*2) + .3*math.sin(x*3), amp=.25)
+    p.wall_y('burnt', 4.61, .131, -1.8, 1.8, .135,
+             lambda x: .6 + max(0, min(.8, 1.6-2.6*abs(x+1.2))) + .15*math.sin(x*5), amp=.2)
+    p.scorch(.3, 4.54, .4, 1.6, .4, axis='y', side=-1)
     # Fallen gate lintel, rafters and columns.
     p.beam('frame', (-1.6, -4.45, .3), (1.5, -3.2, .55), .285, .245)
     p.beam('trim', (-1.6, -1.8, .2), (1.2, -.6, 1.0), .08, .12)
@@ -478,8 +484,8 @@ def ruined_hall(p):
     for _ in range(5):
         p.block('ember', rng.uniform(-1.1, 1.1), rng.uniform(-2.5, 3.5), .2,
                 rng.uniform(.18, .3), rng.uniform(.14, .26), .08, rz=rng.uniform(0, PI))
-    for x, y, w, d in ((0, -.5, 3.2, 3.0), (.3, 2.6, 2.6, 2.4), (-2.4, 0, .9, 3.6), (2.4, -2.5, .9, 2.5)):
-        b('soot', x, y, .132, w, d, .004, rz=rng.uniform(-.3, .3))
+    for x, y, w, d in ((0, -.5, 3.2, 3.0), (.3, 2.6, 2.6, 2.4), (-2.3, 0, .8, 3.6), (2.3, -2.5, .8, 2.5)):
+        b('soot', x, y, .132, w, d, .004, rz=rng.uniform(-.06, .06))
 
 
 def loading_bay(p, root, suffix):
@@ -487,14 +493,22 @@ def loading_bay(p, root, suffix):
     if p.s == RUINS:
         p.beam('safety', (.1, -4.6, .2), (1.7, -4.25, .35), .074, .184)
         return
-    gate = Part('Loading_Shutter' + suffix, p.s, 2)
-    gate.block('steel',0,-3.969,2.304,2.624,.093,.74)
-    for i in range(10):
-        gate.block('zinc',0,-4.025,1.98+i*.073,2.61,.031,.045)
-    gate.block('trim',0,-3.979,1.929,2.638,.147,.057)
-    if p.s == HEAVY:
-        gate.block('soot',.5,-4.045,2.35,.9,.012,.4)
-    gate.finish(root,(0,-3.97,2.674))
+    if p.s == INTACT:
+        gate = Part('Loading_Shutter' + suffix, p.s, 2)
+        gate.block('steel',0,-3.969,2.304,2.624,.093,.74)
+        for i in range(10):
+            gate.block('zinc',0,-4.025,1.98+i*.073,2.61,.031,.045)
+        gate.block('trim',0,-3.979,1.929,2.638,.147,.057)
+        gate.finish(root,(0,-3.97,2.674))
+    else:
+        # Shutter blown out of its guides: a torn coil box and slats strewn over the bay floor.
+        b('steel',0,-3.969,2.38,2.624,.093,.56)
+        b('soot',.4,-4.022,2.36,1.1,.012,.4)
+        for i in range(9 if p.s == LIGHT else 12):
+            x, y = p.rng.uniform(-1.0, 1.0), p.rng.uniform(-3.6, -1.2) - (i % 3)*.35
+            b('zinc', x, y, .17, p.rng.uniform(.8, 1.9), .09, .03,
+              rx=p.rng.uniform(-.15, .15), ry=p.rng.uniform(-.12, .12), rz=p.rng.uniform(-.6, .6))
+        b('trim', -.3, -2.2, .17, 2.4, .15, .06, rz=.35)
     for x in (-1.1,-.32):
         b('trim',x,-4.088,3.165,.378,.211,.093)
         b('lamp',x,-4.088,3.111,.302,.165,.027)
@@ -510,7 +524,7 @@ def loading_bay(p, root, suffix):
     if p.s == HEAVY:
         # Hoist dropped onto the apron.
         b('trim',.6,-4.55,.22,.292,.283,.153,rz=.5)
-        b('safety',.85,-4.7,.2,.193,.109,.153,rx=1.2)
+        b('safety',.85,-4.7,.24,.193,.109,.153,rx=1.2)
         return
     hoist = Part('Traveling_Hoist' + suffix, p.s, 3)
     hoist.block('trim',.422,-4.216,3.26,.292,.283,.153)
@@ -669,8 +683,8 @@ def service_side(p):
         p.stump('ivory', x, .902, .53, .366, .5, teeth=10)
         p.drum('trim',x,.902,.612,.427,.156)
         p.debris(2.15, -2.6, .55, .4, z0=.13, n=10)
-        p.wall_x('oxide', 2.86, .1, -3.95, -1.2, .13, lambda y: .7 + .3*math.sin(y*5), amp=.2)
-        p.wall_y('oxide', -3.998, .045, 1.9, 2.85, .13, lambda u: .9, amp=.25)
+        p.wall_x('burnt', 2.86, .1, -3.95, -1.2, .13, lambda y: .65 + .25*math.sin(y*5), amp=.2)
+        p.wall_y('burnt', -3.998, .045, 1.9, 2.85, .13, lambda u: .9, amp=.25)
         p.rail((2.922,-.117,.537),(2.922,1.6,.537))
         return
     for y in (.902,2.994):

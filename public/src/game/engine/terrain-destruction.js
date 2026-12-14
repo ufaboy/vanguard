@@ -1462,8 +1462,11 @@ export class TerrainDestructionController {
     return { crushedCarWreck };
   }
 
-  /** Converts a cell into passable building/structure rubble over its existing surface. */
-  _setCellToRubble(cell) {
+  /**
+   * Converts a cell into passable building/structure rubble over its existing surface.
+   * `block: false` skips the rubble model (the structure's own ruins model covers the cell).
+   */
+  _setCellToRubble(cell, { block = true } = {}) {
     const { engine } = this;
     if (!cell) return;
     if (cell.mesh && cell.mesh !== cell.surfaceMesh) {
@@ -1476,7 +1479,7 @@ export class TerrainDestructionController {
     cell.hp = 1;
     cell.maxHp = 1;
     const factory = engine.modelFactory;
-    if (factory?.createRubbleBlock && engine.mapGroup) {
+    if (block && factory?.createRubbleBlock && engine.mapGroup) {
       const { x, z } = engine.gridToWorld(cell.row, cell.col);
       const kind = ['house1', 'house2', 'industrial'][(cell.row * 5 + cell.col * 11) % 3];
       const rubble = factory.createRubbleBlock(kind);
@@ -1497,16 +1500,23 @@ export class TerrainDestructionController {
     engine.fx?.masonryHit?.(hitX, 0.85, hitZ, { concrete: true, heavy: dmg >= 8 });
 
     const ratio = st.hp / Math.max(1, st.maxHp);
+    // Structures with per-state models (the Iron Factory) swap to their damaged model instead.
+    const staged = !!st.mesh?.setDamageStage;
     if (st.damageStage < 1 && ratio <= 0.7 && st.hp > 0) {
       st.damageStage = 1;
-      this._attachStructureDamageMarks(st, 2);
+      if (staged) this._setStructureStage(st, 1);
+      else this._attachStructureDamageMarks(st, 2);
       engine.spawnSparks?.(hitX, 0.9, hitZ, 0xffaa44, 6);
     }
     if (st.damageStage < 2 && ratio <= 0.35 && st.hp > 0) {
       st.damageStage = 2;
-      this._attachStructureDamageMarks(st, 3);
-      if (st.mesh) {
-        if (!st.production) st.mesh.userData.animStopped = true;
+      if (staged) {
+        this._setStructureStage(st, 2);
+      } else {
+        this._attachStructureDamageMarks(st, 3);
+      }
+      if (st.mesh && !staged) {
+        st.mesh.userData.animStopped = true;
         if (st.spec?.archetype === 'topple' || st.kind === 'windmill' || st.kind === 'field_radar') {
           st.mesh.rotation.z += 0.065;
         }
@@ -1518,6 +1528,57 @@ export class TerrainDestructionController {
       this._destroyWorldStructure(st, dirX, dirZ, fromPlayer);
       if (st.production) engine.scenarioRuntime.emit('factory:destroyed', { row: st.row, col: st.col });
     }
+  }
+
+  /**
+   * Swaps a staged structure to damage state 1 (light) or 2 (heavy): a dust burst over the
+   * footprint, falling debris and, for heavy damage, a blast and a short shake.
+   */
+  _setStructureStage(st, stage) {
+    const { engine } = this;
+    st.mesh.setDamageStage(stage);
+    const heavy = stage >= 2;
+    const local = new THREE.Vector3();
+    const points = heavy
+      ? [[1.0, 3.4, -0.6], [-0.9, 3.4, -1.4], [-2.4, 3.6, -1.9], [1.9, 1.2, -0.8]]
+      : [[0.95, 3.5, 0.7], [0.95, 3.5, -2.75]];
+    for (const [x, y, z] of points) {
+      const p = st.mesh.localToWorld(local.set(x, y, z));
+      engine.fx?.masonryHit?.(p.x, p.y, p.z, { concrete: true, heavy: true });
+      if (heavy) engine.fx?.blockDestroyed?.(p.x, p.z, 'concrete');
+    }
+    if (heavy) {
+      sound.playExplosion(0.8, { x: st.x, z: st.z });
+      engine.fx?.explosion?.(st.x + 0.6, 2.2, st.z, { scale: 0.9 });
+      engine.screenShake = Math.max(engine.screenShake, 0.3);
+    } else {
+      sound.playBrickHit({ x: st.x, z: st.z });
+      engine.screenShake = Math.max(engine.screenShake, 0.12);
+    }
+  }
+
+  /**
+   * Leaves a staged structure standing as its ruins model: the footprint turns into passable
+   * rubble without per-cell rubble blocks, after a large explosion and dust cloud.
+   */
+  _ruinWorldStructure(st) {
+    const { engine } = this;
+    st.state = 'destroyed';
+    st.mesh.setDamageStage(3);
+    for (const { row, col } of st.blockedCells) {
+      const cell = engine.grid[row]?.[col];
+      if (!cell) continue;
+      this._setCellToRubble(cell, { block: false });
+      engine.blocksDestroyed++;
+      const { x, z } = engine.gridToWorld(row, col);
+      if ((row + col) % 2 === 0) engine.fx?.blockDestroyed?.(x, z, 'concrete');
+    }
+    sound.playExplosion(1.3, { x: st.x, z: st.z });
+    engine.screenShake = Math.max(engine.screenShake, 0.65);
+    engine.fx?.explosion?.(st.x, 1.6, st.z, { scale: 1.6 });
+    engine.fx?.shockwave?.(st.x, 0.15, st.z, 0.6, 7.5, 0xc2b280, 0.5);
+    engine.spawnSparks?.(st.x, 2.0, st.z, 0xffaa44, 22);
+    engine.tileBatcher?.sync?.();
   }
 
   _attachStructureDamageMarks(st, count = 2) {
@@ -1577,6 +1638,10 @@ export class TerrainDestructionController {
 
   _destroyWorldStructure(st, _dirX, _dirZ, fromPlayer) {
     const { engine } = this;
+    if (st.mesh?.setDamageStage) {
+      this._ruinWorldStructure(st);
+      return;
+    }
     const archetype = st.spec?.archetype || 'collapse';
     if (archetype === 'topple') {
       const dir = this._pickSafeFallDirection(st);
