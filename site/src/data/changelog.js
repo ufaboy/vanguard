@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.3",
+    "version": "6.1.3",
+    "label": "v6.1.3",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-14",
+    "tag": "CAMPAIGN",
+    "title": "Defense Turret Line-of-Sight Map Fixes and Editor Guardrails",
+    "paragraphs": [
+      "Cleared overlapping wall and prop tiles beneath authored defense turrets across 10 campaign maps (including Mission 5 Dolomites Pass) so <code>Cannon Bastion</code> and <code>Hydra MLRS Battery</code> turrets acquire line of sight and fire properly.",
+      "Updated the 3D Map Editor so placing a defense turret clears any underlying grid object and painting an object removes any turret on that cell, preserved <code>turret</code> entries in <code>bake-map.mjs</code>, and added a lint check rejecting turret/object overlaps.",
+      "Fixed <code>Hydra MLRS Battery</code> rocket spawn offset to prevent diagonal self-detonation and kept shared surface meshes intact when initializing defense turrets."
+    ]
+  },
+  {
     "id": "v6.1.2",
     "version": "6.1.2",
     "label": "v6.1.2",

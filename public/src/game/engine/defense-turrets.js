@@ -42,11 +42,11 @@ export class DefenseTurretsController {
       rig.turret.rotation.y = 0;
       engine.mapGroup.add(rig.root);
 
-      // Remove generic mesh at that tile if present
+      // Remove generic mesh at that tile if present (keep shared surfaceMesh intact)
       const cell = engine.grid[slot.row]?.[slot.col];
-      if (cell && cell.mesh) {
+      if (cell && cell.mesh && cell.mesh !== cell.surfaceMesh) {
         engine.mapGroup.remove(cell.mesh);
-        cell.mesh = null;
+        cell.mesh = cell.surfaceMesh || null;
       }
 
       const turretEntity = {
@@ -202,8 +202,9 @@ export class DefenseTurretsController {
     const spread = (Math.random() - 0.5) * 0.18;
     const dirX = Math.sin(t.turretAngle + spread);
     const dirZ = Math.cos(t.turretAngle + spread);
-    const spawnX = t.x + dirX * 1.2;
-    const spawnZ = t.z + dirZ * 1.2;
+    const muzzleDist = Math.max(t.cfg.muzzleDist || 1.4, 1.5);
+    const spawnX = t.x + dirX * muzzleDist;
+    const spawnZ = t.z + dirZ * muzzleDist;
 
     sound.playMissileLaunch({ x: spawnX, z: spawnZ });
     engine.spawnEnemyHomingMissile(spawnX, spawnZ, dirX, dirZ);
