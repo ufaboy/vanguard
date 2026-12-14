@@ -473,6 +473,28 @@ export function computeRoadCellMasks(isRoad, r, c, gridSize = 40) {
   return { roadMask, doubleLaneMask, cornerType };
 }
 
+/**
+ * Compute 4-bit neighbor mask (1=N, 2=E, 4=S, 8=W) for a gravel_road cell,
+ * continuing straight off the map boundary when approaching an edge.
+ * @param {(r: number, c: number) => boolean} isGravelLink
+ * @param {number} row
+ * @param {number} col
+ * @param {number} [rows=40]
+ * @param {number} [cols=rows]
+ * @returns {number}
+ */
+export function computeGravelRoadMask(isGravelLink, row, col, rows = 40, cols = rows) {
+  const rawN = isGravelLink(row - 1, col);
+  const rawE = isGravelLink(row, col + 1);
+  const rawS = isGravelLink(row + 1, col);
+  const rawW = isGravelLink(row, col - 1);
+  const hasN = row === 0 ? rawN || rawS : rawN;
+  const hasS = row === rows - 1 ? rawS || rawN : rawS;
+  const hasW = col === 0 ? rawW || rawE : rawW;
+  const hasE = col === cols - 1 ? rawE || rawW : rawE;
+  return (hasN ? 1 : 0) | (hasE ? 2 : 0) | (hasS ? 4 : 0) | (hasW ? 8 : 0);
+}
+
 export class ModelFactory extends TextureGenerator {
   /** @param {object} [pregenerated] results of texture-worker.js keyed by generator name;. */
   constructor(renderer, isSoftwareGl, pregenerated = null, options = {}) {
@@ -2750,6 +2772,11 @@ export class ModelFactory extends TextureGenerator {
   /** Connected gravel road overlay for Ground/Sand/Grass/Pavers/Swamp/Mud cells at world (x, z) with neighbor mask (1=N, 2=E, 4=S, 8=W). */
   createGravelRoadOverlay(x = 0, z = 0, mask = 0) {
     if (!this.gravelRoadOverlayMats) {
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = 128;
+      maskCanvas.height = 128;
+      const maskCtx = maskCanvas.getContext('2d');
+
       this.gravelRoadOverlayMats = Array.from({ length: 16 }, (_, m) => {
         const c = document.createElement('canvas');
         c.width = 128;
@@ -2759,40 +2786,61 @@ export class ModelFactory extends TextureGenerator {
 
         const pad = 22;
         const span = 128 - pad * 2;
+        const roadW = 58;
         const hasN = Boolean(m & 1);
         const hasE = Boolean(m & 2);
         const hasS = Boolean(m & 4);
         const hasW = Boolean(m & 8);
+        const count = (hasN ? 1 : 0) + (hasE ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0);
 
-        // Pass 1: Draw outer verge/border for all active shapes first, then unified road fill on top
-        // so corners, T-junctions, and crossroads never show overlapping border seams.
-        const shapes = [];
-        if (!hasN && !hasE && !hasS && !hasW) {
-          shapes.push({ x: pad, y: pad, w: span, h: span, r: 14 });
-        } else {
-          shapes.push({ x: pad, y: pad, w: span, h: span, r: 14 });
-          if (hasN) shapes.push({ x: pad, y: -8, w: span, h: pad + 16, r: 0 });
-          if (hasS) shapes.push({ x: pad, y: 128 - pad - 8, w: span, h: pad + 16, r: 0 });
-          if (hasW) shapes.push({ x: -8, y: pad, w: pad + 16, h: span, r: 0 });
-          if (hasE) shapes.push({ x: 128 - pad - 8, y: pad, w: pad + 16, h: span, r: 0 });
-        }
+        // Pass 1: Draw unified roadbed into an offscreen mask canvas per layer so straights,
+        // curved 90-degree turns, T-junctions, and crossroads never show overlapping alpha seams.
+        const drawRoadLayer = (width, color, alpha) => {
+          maskCtx.clearRect(0, 0, 128, 128);
+          maskCtx.fillStyle = color;
+          maskCtx.strokeStyle = color;
+          maskCtx.lineWidth = width;
+          maskCtx.lineCap = count === 1 ? 'round' : 'butt';
 
-        const fillShapes = (expand, color) => {
-          ctx.fillStyle = color;
-          for (const s of shapes) {
-            ctx.beginPath();
-            if (s.r > 0) {
-              ctx.roundRect(s.x - expand, s.y - expand, s.w + expand * 2, s.h + expand * 2, s.r + expand);
-            } else {
-              ctx.rect(s.x - expand, s.y - expand, s.w + expand * 2, s.h + expand * 2);
-            }
-            ctx.fill();
+          const strokeSeg = (x1, y1, x2, y2) => {
+            maskCtx.beginPath();
+            maskCtx.moveTo(x1, y1);
+            maskCtx.lineTo(x2, y2);
+            maskCtx.stroke();
+          };
+          const strokeArc = (cx, cy, startA, endA) => {
+            maskCtx.beginPath();
+            maskCtx.arc(cx, cy, 64, startA, endA, false);
+            maskCtx.stroke();
+          };
+
+          if (count === 0) {
+            maskCtx.beginPath();
+            maskCtx.arc(64, 64, width / 2, 0, Math.PI * 2);
+            maskCtx.fill();
+          } else if (count === 1) {
+            if (hasN) strokeSeg(64, 0, 64, 64);
+            else if (hasS) strokeSeg(64, 128, 64, 64);
+            else if (hasW) strokeSeg(0, 64, 64, 64);
+            else if (hasE) strokeSeg(128, 64, 64, 64);
+          } else {
+            if (hasN && hasS) strokeSeg(64, 0, 64, 128);
+            if (hasW && hasE) strokeSeg(0, 64, 128, 64);
+            if (hasN && hasE) strokeArc(128, 0, Math.PI / 2, Math.PI);
+            if (hasE && hasS) strokeArc(128, 128, Math.PI, Math.PI * 1.5);
+            if (hasS && hasW) strokeArc(0, 128, Math.PI * 1.5, Math.PI * 2);
+            if (hasW && hasN) strokeArc(0, 0, 0, Math.PI / 2);
           }
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(maskCanvas, 0, 0);
+          ctx.restore();
         };
 
-        fillShapes(5, 'rgba(92, 86, 76, 0.26)');
-        fillShapes(2, 'rgba(104, 97, 86, 0.56)');
-        fillShapes(0, 'rgba(122, 115, 102, 0.92)');
+        drawRoadLayer(roadW + 11, 'rgb(92, 86, 76)', 0.22);
+        drawRoadLayer(roadW + 5, 'rgb(104, 97, 86)', 0.45);
+        drawRoadLayer(roadW, 'rgb(122, 115, 102)', 0.88);
 
         // Pass 2: Continuous wheel ruts tailored to straight, corner, T-junction, and crossroad topologies.
         const rutW = span * 0.14;
@@ -2812,21 +2860,20 @@ export class ModelFactory extends TextureGenerator {
         ctx.lineWidth = rutW;
         ctx.lineCap = 'butt';
 
-        const count = (hasN ? 1 : 0) + (hasE ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0);
         if (count === 1) {
           // Dead-end stub
           if (hasN) {
-            ctx.fillRect(rut1 - rutW / 2, 0, rutW, 68);
-            ctx.fillRect(rut2 - rutW / 2, 0, rutW, 68);
+            ctx.fillRect(rut1 - rutW / 2, 0, rutW, 64);
+            ctx.fillRect(rut2 - rutW / 2, 0, rutW, 64);
           } else if (hasS) {
-            ctx.fillRect(rut1 - rutW / 2, 60, rutW, 68);
-            ctx.fillRect(rut2 - rutW / 2, 60, rutW, 68);
+            ctx.fillRect(rut1 - rutW / 2, 64, rutW, 64);
+            ctx.fillRect(rut2 - rutW / 2, 64, rutW, 64);
           } else if (hasW) {
-            ctx.fillRect(0, rut1 - rutW / 2, 68, rutW);
-            ctx.fillRect(0, rut2 - rutW / 2, 68, rutW);
+            ctx.fillRect(0, rut1 - rutW / 2, 64, rutW);
+            ctx.fillRect(0, rut2 - rutW / 2, 64, rutW);
           } else if (hasE) {
-            ctx.fillRect(60, rut1 - rutW / 2, 68, rutW);
-            ctx.fillRect(60, rut2 - rutW / 2, 68, rutW);
+            ctx.fillRect(64, rut1 - rutW / 2, 64, rutW);
+            ctx.fillRect(64, rut2 - rutW / 2, 64, rutW);
           }
         } else if (hasN && hasS && !hasE && !hasW) {
           // Straight N-S

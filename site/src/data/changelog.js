@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.0.3",
+    "version": "6.0.3",
+    "label": "v6.0.3",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-14",
+    "tag": "MAPS",
+    "title": "Smooth Gravel Roads, Ground Under Buildings, and Lake Garda Barge Traffic",
+    "paragraphs": [
+      "Smoothed <code>gravel_road</code> overlay curves to follow wheel ruts without square inner corners, and extended gravel roads across map boundaries in both the game and map editor.",
+      "Standardized underlying terrain to <code>GROUND</code> beneath all houses and 3D landmark footprints across campaign, contract, and survival maps.",
+      "Added periodic container barge traffic along the Lake Garda channel in Campaign Mission 4."
+    ]
+  },
+  {
     "id": "v6.0.2",
     "version": "6.0.2",
     "label": "v6.0.2",

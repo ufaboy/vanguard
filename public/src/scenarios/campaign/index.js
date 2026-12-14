@@ -6,8 +6,48 @@
 import { defineScenario } from '../../scenario-api/index.js';
 import { runSkirmish } from '../shared/skirmish.js';
 
+const GARDA_CHANNEL_COL = 2;
+const GARDA_PASS_INTERVAL = 75;
+
+function loadGardaBarge(ctx, bargeId) {
+  // Two lanes of three containers, with clearance around each slot.
+  const slots = [-2.1, 0, 2.1].flatMap(z => [{ x: -0.55, z }, { x: 0.55, z }]);
+  const count = 1 + Math.floor(ctx.random() * slots.length);
+  for (let i = 0; i < count; i++) {
+    const [slot] = slots.splice(Math.floor(ctx.random() * slots.length), 1);
+    ctx.ships.addCargo(bargeId, { id: `${bargeId}-cargo-${i}`, kind: 'CONTAINER', ...slot });
+  }
+}
+
+function startGardaTraffic(ctx) {
+  const north = { row: -6, col: GARDA_CHANNEL_COL };
+  const south = { row: 45, col: GARDA_CHANNEL_COL };
+  let southbound = true;
+  let bargeId;
+
+  // The exit order is valid only after the bow crosses the map boundary.
+  ctx.events.on('ship:entered', ({ id }) => {
+    if (id !== bargeId) return;
+    ctx.ships.exit(id, southbound ? south : north);
+    southbound = !southbound;
+  });
+
+  function sail() {
+    if (bargeId && ctx.ships.get(bargeId)) return;
+    const start = southbound ? north : south;
+    bargeId = ctx.ships.spawn({ kind: 'BARGE', ...start, rotation: southbound ? 180 : 0 });
+    if (!bargeId) return;
+    loadGardaBarge(ctx, bargeId);
+    ctx.ships.moveTo(bargeId, { row: 20, col: GARDA_CHANNEL_COL });
+  }
+
+  sail();
+  ctx.time.every(GARDA_PASS_INTERVAL, sail);
+}
+
 export default defineScenario({
   setup(ctx) {
     runSkirmish(ctx);
+    if (ctx.attempt.mapId === 'campaign-04') startGardaTraffic(ctx);
   },
 });

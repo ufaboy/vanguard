@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
-import { ModelFactory, computeRoadCellMasks, withRailCrossings } from '../../src/game/render/models.js';
+import { ModelFactory, computeGravelRoadMask, computeRoadCellMasks, withRailCrossings } from '../../src/game/render/models.js';
 import { landmarkFootprintCenter } from '../../src/game/terrains/landmarks.js';
 import { shipCenter } from '../../src/game/vehicles/ships.js';
 import { worldObjectFootprintCenter } from '../../src/game/terrains/world-objects.js';
@@ -1042,11 +1042,7 @@ export class Viewport3D {
           this.modelFactory.createRoundaboutOverlay(pos.x, pos.z, lm.size || 2, lm.rotation || 0)
         );
       } else if (lm.kind === 'gravel_road' && this.modelFactory.createGravelRoadOverlay) {
-        const mask =
-          (isGravelLink(lm.row - 1, lm.col) ? 1 : 0) |
-          (isGravelLink(lm.row, lm.col + 1) ? 2 : 0) |
-          (isGravelLink(lm.row + 1, lm.col) ? 4 : 0) |
-          (isGravelLink(lm.row, lm.col - 1) ? 8 : 0);
+        const mask = computeGravelRoadMask(isGravelLink, lm.row, lm.col, size, size);
         this.decoGroup.add(this.modelFactory.createGravelRoadOverlay(pos.x, pos.z, mask));
       } else if (lm.kind === 'shallow_water' && this.modelFactory.createShallowWaterOverlay) {
         this.decoGroup.add(this.modelFactory.createShallowWaterOverlay(pos.x, pos.z));
