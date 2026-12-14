@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.1",
+    "version": "6.1.1",
+    "label": "v6.1.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-14",
+    "tag": "CAMPAIGN",
+    "title": "Resupply Air Drop Near Standing Iron Factories",
+    "paragraphs": [
+      "Fixed the clear-field resupply Air Drop failing to trigger on industrial campaign missions where Enemy HQs were replaced by <code>Iron Factory</code> structures; the drop now lands near a standing factory once all enemy tanks are eliminated."
+    ]
+  },
+  {
     "id": "v6.1.0",
     "version": "6.1.0",
     "label": "v6.1.0",
