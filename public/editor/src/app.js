@@ -3,6 +3,7 @@ import { Workshop } from './workshop.js';
 import { cleanText } from './portable.js';
 import { emptyWaves, producerWaves, wavesFromMap, ENEMY_TYPES, enemyName } from './waves.js';
 import { factorySettings, validFactoryLayout } from '../../src/game/terrains/factory-layout.js';
+import { landmarkBlockedCells } from '../../src/game/terrains/landmarks.js';
 import { WavesPanel } from './waves-panel.js';
 /** Main controller for the BATTLE TANK 3D Map Editor. */
 const TEMPLATE_GROUPS = { Campaign: 'Campaign templates', Survival: 'Survival templates', Contracts: 'Contract templates' };
@@ -364,7 +365,12 @@ class MapEditorApp {
 
   _commitSnapshot(prevSnapshot) {
     if (!prevSnapshot) return;
-    if (!validFactoryLayout(this.state)) {
+    if (!validFactoryLayout({
+      ...this.state,
+      baseFootprint: this.state.raw?.baseFootprint,
+      landmarkCells: (this.state.landmarks3d || []).flatMap(landmarkBlockedCells),
+      turrets: this.state.turrets || [],
+    })) {
       this._clearPickedItem();
       this._applyRestoredState(prevSnapshot);
       this._toast(t('Leave clear ground for the factory and one free cell outside its gate.'));

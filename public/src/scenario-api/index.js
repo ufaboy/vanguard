@@ -130,8 +130,9 @@
  * @property {(options?: { factoryWaves?: { min: number, max: number, fallbackSec?: number } }) => void} encounters.start
  *   Starts the map's authored encounter waves (once). When `factoryWaves` is set and the map has
  *   at least one live `iron_factory`, each wave routes `min..max` random tanks (for Wave 1, from the
- *   post-opening pool) through live factories instead of border entrances; if a factory exit is
- *   blocked longer than `fallbackSec` (default 5), that tank falls back to a border entrance, and
+ *   post-opening pool) of types some live factory lists in `tanks` through such a factory instead of
+ *   border entrances; if every capable factory stays busy or blocked longer than `fallbackSec`
+ *   (default 5), that tank falls back to a border entrance, and
  *   if all factories are destroyed, remaining factory-assigned tanks are cancelled.
  *   Emits `encounters:wave` `{ index, label }` per wave and `encounters:cleared` each time the
  *   field becomes clear: every wave has spawned, every boss-sequence stage is dead and no enemy is

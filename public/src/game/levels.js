@@ -154,8 +154,11 @@ function parseMapGrids(mapJson) {
     }
   }
 
-  if (!validFactoryLayout({ structures, surfaceGrid, objectGrid, baseCell, playerSpawnCell: mapJson.playerSpawnCell, landmarks3d })) {
-    throw new Error(`${mapJson.mapId}: Iron Factory needs clear ground and an open exit`);
+  if (!validFactoryLayout({
+    structures, surfaceGrid, objectGrid, baseCell, baseFootprint: mapJson?.baseFootprint,
+    playerSpawnCell: mapJson.playerSpawnCell, landmarkCells: landmarks3d.flatMap(landmarkBlockedCells), turrets,
+  })) {
+    throw new Error(`${mapJson.mapId || 'map'}: Iron Factory needs clear ground and an open exit`);
   }
   for (const entry of structures) {
     if (!WORLD_OBJECT_SPECS[entry?.kind]) {

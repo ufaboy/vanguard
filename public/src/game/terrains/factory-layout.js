@@ -26,14 +26,25 @@ export function factoryExit({row, col, rotation = 0}) {
   }
 }
 
-export function validFactoryLayout({ structures, surfaceGrid, objectGrid, baseCell, playerSpawnCell, landmarks3d }) {
+/**
+ * Whether every Iron Factory footprint and the first cell beyond its gate are free.
+ * `landmarkCells` lists every cell landmarks block (whole footprints, not anchors);
+ * `baseFootprint` is the map's HQ footprint (default 2×1 from `baseCell`).
+ */
+export function validFactoryLayout({
+  structures, surfaceGrid, objectGrid, baseCell, baseFootprint, playerSpawnCell, landmarkCells = [], turrets = [],
+}) {
   if (!structures.some(s => s.kind === 'iron_factory')) return true;
   const reserved = new Set();
   const key = (r, c) => r + ':' + c;
-  for (const item of [...(landmarks3d || []), playerSpawnCell, baseCell]) {
+  for (const item of [...landmarkCells, ...turrets, playerSpawnCell]) {
     if (item) reserved.add(key(item.row, item.col));
   }
-  if (baseCell) reserved.add(key(baseCell.row, baseCell.col + 1));
+  if (baseCell) {
+    for (let dr = 0; dr < (baseFootprint?.rows ?? 1); dr++) {
+      for (let dc = 0; dc < (baseFootprint?.cols ?? 2); dc++) reserved.add(key(baseCell.row + dr, baseCell.col + dc));
+    }
+  }
   const exits = [];
   const factories = new Set();
   for (const item of structures) {

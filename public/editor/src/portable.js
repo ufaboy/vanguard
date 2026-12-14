@@ -4,6 +4,7 @@ import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 import { LANDMARKS, PROPS, DECORATIONS, GRID_SIZE } from './catalog.js';
 import { portableEnemies } from './waves.js';
 import { factorySettings, validFactoryLayout } from '../../src/game/terrains/factory-layout.js';
+import { landmarkBlockedCells } from '../../src/game/terrains/landmarks.js';
 
 export function createBlankMap() {
   return {
@@ -157,7 +158,11 @@ export function portableMap(input) {
   }
   Object.assign(map, portableEnemies(input));
   if (map.terrain.structure?.some(t => t[0] === 'iron_factory')) {
-    check(validFactoryLayout({ ...unpackTerrain(map.terrain), baseCell: map.baseCell, playerSpawnCell: map.playerSpawnCell }));
+    const terrain = unpackTerrain(map.terrain);
+    check(validFactoryLayout({
+      ...terrain, baseCell: map.baseCell, playerSpawnCell: map.playerSpawnCell,
+      landmarkCells: terrain.landmarks3d.flatMap(landmarkBlockedCells),
+    }));
   }
   if (input.ships?.length) {
     check(Array.isArray(input.ships) && input.ships.length <= GRID_SIZE ** 2 / 24);

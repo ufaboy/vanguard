@@ -148,8 +148,11 @@ or the handle is inactive. Deployment emits `enemy:spawned`. Destruction emits
 `factory:destroyed` with the anchor `{row, col}`. The scenario owns timing and live limits.
 Use `runFactories(ctx)` from `shared/factories.js` once in setup for independent timer-based
 production (Workshop, contracts). Alternatively, `ctx.encounters.start({ factoryWaves: { min, max, fallbackSec } })`
-routes `min..max` random tanks from each encounter wave through live factories (with border
-fallback after `fallbackSec`, and cancellation if all factories are destroyed), which Campaign uses.
+routes `min..max` random tanks from each encounter wave through live factories, which Campaign uses.
+Only tank types a live factory lists in `tanks` are routed, and only through such a factory; the
+wave's spawn interval paces them, not the factory's `interval`. A tank whose factories are all
+destroyed leaves from the border at once; one whose capable factories stay busy or blocked for
+`fallbackSec` falls back to the border. When every factory is destroyed, queued factory tanks are cancelled.
 A clear-all victory requires all plants and remaining enemies to be gone.
 
 ## Ships

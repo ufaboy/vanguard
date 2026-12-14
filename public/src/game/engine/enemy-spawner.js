@@ -710,21 +710,28 @@ export class EnemySpawnerController {
       engine.enemies.at(-1).campaignPatrolRoute = opening.patrolRoute;
     }
     const fwOpt = options?.factoryWaves;
-    const hasFactory = Boolean(fwOpt) &&
-      (engine.worldStructures || []).some((st) => st.production && st.state === 'intact' && st.hp > 0);
+    // Only tank types some live factory is authored to build can leave through a factory.
+    const buildable = new Set(
+      (engine.worldStructures || [])
+        .filter((st) => st.production && st.state === 'intact' && st.hp > 0)
+        .flatMap((st) => st.production.tanks)
+    );
     let factoryWaves = null;
-    if (hasFactory) {
+    if (fwOpt && buildable.size) {
       scaledEncounters = scaledEncounters.map((group, gi) => {
         const startIdx = gi === 0 ? count : 0;
-        const poolLen = Math.max(0, group.enemies.length - startIdx);
+        const pool = [];
+        for (let idx = startIdx; idx < group.enemies.length; idx++) {
+          if (buildable.has(group.enemies[idx])) pool.push(idx);
+        }
         const pickCount = Math.min(
-          poolLen,
+          pool.length,
           fwOpt.min + Math.floor(Math.random() * (fwOpt.max - fwOpt.min + 1))
         );
         if (pickCount <= 0) return { ...group, factoryEnemies: [] };
         const chosen = new Set();
         while (chosen.size < pickCount) {
-          chosen.add(startIdx + Math.floor(Math.random() * poolLen));
+          chosen.add(pool[Math.floor(Math.random() * pool.length)]);
         }
         const enemies = [];
         const factoryEnemies = [];
@@ -818,15 +825,16 @@ export class EnemySpawnerController {
     fw.spawnTimer = Math.max(0, fw.spawnTimer - dt);
 
     const group = engine.encounterState.groups[engine.encounterState.index];
-    const hasQueued = Boolean(group?.factoryEnemies?.length);
-    const nonBusy = liveFactories.filter((st) => !(st.departing?.hp > 0 && st.departing.entryTarget));
-    const activeFactory = nonBusy.length ? nonBusy[fw.rrIdx % nonBusy.length] : null;
+    const enemyClass = group?.factoryEnemies?.[0];
+    const isBusy = (st) => Boolean(st.departing?.hp > 0 && st.departing.entryTarget);
+    // Only factories authored to build this tank type may deploy it.
+    const capable = enemyClass ? liveFactories.filter((st) => st.production.tanks.includes(enemyClass)) : [];
+    const ready = capable.filter((st) => !isBusy(st));
+    const activeFactory = ready.length ? ready[fw.rrIdx % ready.length] : null;
+    const canDeploy = Boolean(enemyClass) && engine.enemies.length < maxConcurrent;
 
     for (const st of liveFactories) {
-      const busy = Boolean(st.departing?.hp > 0 && st.departing.entryTarget);
-      const opening =
-        busy ||
-        (st === activeFactory && hasQueued && engine.enemies.length < maxConcurrent && fw.spawnTimer <= OPEN_SECONDS);
+      const opening = isBusy(st) || (st === activeFactory && canDeploy && fw.spawnTimer <= OPEN_SECONDS);
       const prev = fw.gateOpen.get(st) || 0;
       const open = opening || prev > 0 ? Math.min(1, Math.max(0, prev + (opening ? dt : -dt) / OPEN_SECONDS)) : 0;
       if (open !== prev || open > 0) {
@@ -835,10 +843,29 @@ export class EnemySpawnerController {
       }
     }
 
-    if (!hasQueued || fw.spawnTimer > 0 || engine.enemies.length >= maxConcurrent) return;
-    const enemyClass = group.factoryEnemies[0];
+    if (!canDeploy || fw.spawnTimer > 0) return;
     if (!this.canSpawnEnemyClass(enemyClass)) return;
-    if (!activeFactory || (fw.gateOpen.get(activeFactory) || 0) < 1) return;
+    const spawnAtBorder = () => {
+      if (!this.spawnEncounterEnemy(enemyClass, group)) return;
+      group.factoryEnemies.shift();
+      fw.blockedTime = 0;
+      fw.spawnTimer = spawnInterval;
+    };
+    // No live plant is authored to build this tank: send it from the border now.
+    if (!capable.length) {
+      spawnAtBorder();
+      return;
+    }
+    // Every capable plant stays busy or its exit stays blocked: fall back to the border.
+    const waitOrFallback = () => {
+      fw.blockedTime += dt;
+      if (fw.blockedTime >= fw.fallbackSec) spawnAtBorder();
+    };
+    if (!activeFactory) {
+      waitOrFallback();
+      return;
+    }
+    if ((fw.gateOpen.get(activeFactory) || 0) < 1) return;
 
     const { row, col, dx, dz } = factoryExit(activeFactory);
     const exit = engine.gridToWorld(row, col);
@@ -847,33 +874,25 @@ export class EnemySpawnerController {
       engine.checkTankWallCollision(exit.x, exit.z, radius, false) ||
       Math.hypot(exit.x - engine.playerX, exit.z - engine.playerZ) < radius + TANK_HIT_RADIUS.PLAYER ||
       engine.enemies.some((e) => Math.hypot(exit.x - e.x, exit.z - e.z) < radius + e.hitRadius);
-
-    if (!blocked) {
-      const created = engine.createEnemyAt(
-        enemyClass,
-        exit.x - dx * 1.6 * TILE_SIZE,
-        exit.z - dz * 1.6 * TILE_SIZE,
-        false,
-        { ...exit, factory: true }
-      );
-      if (created) {
-        created.campaignPatrolRoute = group.patrolRoute;
-        activeFactory.departing = created;
-        engine.scenarioHost?.enemySpawned?.(created, null);
-        group.factoryEnemies.shift();
-        fw.blockedTime = 0;
-        fw.spawnTimer = spawnInterval;
-        fw.rrIdx++;
-      }
+    if (blocked) {
+      waitOrFallback();
       return;
     }
-
-    fw.blockedTime += dt;
-    if (fw.blockedTime >= fw.fallbackSec && this.spawnEncounterEnemy(enemyClass, group)) {
-      group.factoryEnemies.shift();
-      fw.blockedTime = 0;
-      fw.spawnTimer = spawnInterval;
-    }
+    const created = engine.createEnemyAt(
+      enemyClass,
+      exit.x - dx * 1.6 * TILE_SIZE,
+      exit.z - dz * 1.6 * TILE_SIZE,
+      false,
+      { ...exit, factory: true }
+    );
+    if (!created) return;
+    created.campaignPatrolRoute = group.patrolRoute;
+    activeFactory.departing = created;
+    engine.scenarioHost?.enemySpawned?.(created, null);
+    group.factoryEnemies.shift();
+    fw.blockedTime = 0;
+    fw.spawnTimer = spawnInterval;
+    fw.rrIdx++;
   }
 
   updateSpawnerLogic(dt) {
