@@ -36,7 +36,7 @@ export function renderBattlefieldHud({
     const remainingHostiles = Math.max(0, hud.enemiesRemaining || 0);
     const citadelMax = hud.enemyBaseAlive ? Math.max(1, hud.enemyBaseMaxHp || 1) : 0;
     const citadelHp = hud.enemyBaseAlive ? Math.max(0, Math.ceil(hud.enemyBaseHp || 0)) : 0;
-    const telemetryKey = `${currentSector.id}|${currentSector.code}|${currentSector.gameMode}|${currentSector.contractId || ''}|${remainingHostiles}/${totalHostiles}|${hud.credits ?? 0}|${hud.enemyBaseAlive ? `${citadelHp}/${citadelMax}` : ''}`;
+    const telemetryKey = `${currentSector.id}|${currentSector.code}|${currentSector.gameMode}|${currentSector.contractId || ''}|${remainingHostiles}/${totalHostiles}|${hud.activeFactories}|${hud.credits ?? 0}|${hud.enemyBaseAlive ? `${citadelHp}/${citadelMax}` : ''}`;
     if (topTelemetry.__telemetryKey !== telemetryKey) {
       topTelemetry.__telemetryKey = telemetryKey;
       const hostilesPct = totalHostiles > 0
@@ -83,6 +83,10 @@ export function renderBattlefieldHud({
             <div class="hud-sector-val text-emerald-400">$${creditsFormatted}</div>
           </div>`}
           ${enemyCitadelHtml}
+          ${hud.activeFactories ? `<div class="hud-sector-stat">
+            <span class="hud-label">${t('FACTORIES')}</span>
+            <div class="hud-sector-val text-red-400">${hud.activeFactories}</div>
+          </div>` : ''}
         </div>
       </div>
     `);

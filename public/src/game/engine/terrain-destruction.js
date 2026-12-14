@@ -1506,7 +1506,7 @@ export class TerrainDestructionController {
       st.damageStage = 2;
       this._attachStructureDamageMarks(st, 3);
       if (st.mesh) {
-        st.mesh.userData.animStopped = true;
+        if (!st.production) st.mesh.userData.animStopped = true;
         if (st.spec?.archetype === 'topple' || st.kind === 'windmill' || st.kind === 'field_radar') {
           st.mesh.rotation.z += 0.065;
         }
@@ -1516,6 +1516,7 @@ export class TerrainDestructionController {
 
     if (st.hp <= 0) {
       this._destroyWorldStructure(st, dirX, dirZ, fromPlayer);
+      if (st.production) engine.scenarioRuntime.emit('factory:destroyed', { row: st.row, col: st.col });
     }
   }
 

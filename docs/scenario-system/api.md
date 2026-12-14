@@ -106,6 +106,7 @@ export default defineScenario({
 | Controls and markers | `controls.add(cell, { label, model })` → handle (`setLook`), event `control:use`; `markers.add('pod', point)` | The Flood, Dead Man's Train, Black Box |
 | Rail | `rail.track(spec)`, `rail.train()` → `TrainHandle` | Dead Man's Train |
 | Ships | `ships.*` (section below) | map ships |
+| Factories | `factories.list()` | Iron Factory placements |
 | Air and economy | `air.raid`, `air.drop`; `economy.grant` (run credits); `stats.set` (run records) | Survival |
 
 **Presentation and results**
@@ -131,6 +132,22 @@ export default defineScenario({
 | `train:wrecked` | `{ id, faction, requiredForVictory }` | Every car of a train is gone (once). |
 | `encounters:wave`, `encounters:cleared` | `{ index, label }`, `{}` | A map encounter wave starts; the field becomes clear (re-fires after hostiles return). |
 | `ship:*` | `{ id, kind, … }` | See Ships. |
+
+## Factories
+
+The editor saves each plant in `terrain.structure` as
+`["iron_factory", row, col, rotation, intervalSeconds, tankTypes]`. The anchor is the NW cell.
+The default 3×5 footprint faces south. Rotations 90, 180 and 270 face east, north and west.
+Keep the first cell beyond the center of the gate free. Intervals are integers from 1 to 3600.
+Select one or more distinct regular tank types using lowercase catalog IDs.
+
+`ctx.factories.list()` returns scoped handles with `row`, `col`, `interval`, frozen `tanks`,
+live `alive` and `busy` flags. `gate(fraction, warning)` sets the opening from 0 to 1 and the lights.
+`deploy(type)` returns an EnemyHandle or null if the exit is blocked, the type is unavailable
+or the handle is inactive. Deployment emits `enemy:spawned`. Destruction emits
+`factory:destroyed` with the anchor `{row, col}`. The scenario owns timing and live limits.
+Use `runFactories(ctx)` from `shared/factories.js` once in setup. The built-in scenarios already
+do this. A clear-all victory requires all plants and remaining enemies to be gone.
 
 ## Ships
 
@@ -230,6 +247,9 @@ Read the closest existing scenario before writing a new one. Each file opens wit
 | `shared/skirmish.js` (Campaign, Workshop) | Map rules and encounters turned into the outcome; a shared module two scenarios use. |
 
 ## Change history
+
+- 2026-12-14 — Approved Iron Factory placement, production handles and destruction event.
+  Existing maps without factories return an empty list and keep their previous rules.
 
 Each section below is the approval record of one phase: the use case, what was approved and what changed while implementing it. The reference above is the current state; where they differ, the reference and the typedefs win.
 

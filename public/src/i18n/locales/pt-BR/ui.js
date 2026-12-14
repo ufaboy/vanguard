@@ -1,5 +1,12 @@
 /** Brazilian Portuguese (pt-BR): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "FACTORIES": "FÁBRICAS",
+  "Iron Factory": "Fábrica de ferro",
+  "3×5 · Select to edit production": "3×5 · Selecione para editar a produção",
+  "Production interval (seconds)": "Intervalo de produção (segundos)",
+  "Tank types": "Tipos de tanque",
+  "Select at least one tank type.": "Selecione pelo menos um tipo de tanque.",
+  "Leave clear ground for the factory and one free cell outside its gate.": "Deixe livre o terreno da fábrica e uma casa em frente ao portão.",
   "Ship ID": "ID do navio",
   "Invalid or duplicate ship ID.": "ID de navio inválido ou duplicado.",
   "Bow": "Proa",

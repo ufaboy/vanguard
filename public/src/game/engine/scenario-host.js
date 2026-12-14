@@ -19,6 +19,8 @@ import { sound } from '../sound.js';
 import { isTilePassable, setCellSurface } from '../terrains/layers.js';
 import { EnemyClass, GameStatus, TileType } from '../types.js';
 import { buildContractTrack } from './rail-routes.js';
+import { factoryExit } from '../terrains/factory-layout.js';
+import { TANK_HIT_RADIUS } from '../constants.js';
 
 /** Missile blasts within this distance (world units) of an indestructible zone hit it. */
 const ZONE_BLAST_RADIUS = 2.5;
@@ -68,6 +70,7 @@ export class ScenarioHost {
     this.hostilesTotal = null;
     this.directSpawns = 0;
     this.escortSpawns = 0;
+    this.factorySpawns = 0;
     /** Run statistics for progression (`ctx.stats.set()`), or null. */
     this.stats = null;
     /** [N] call-wave input enabled by the scenario. */
@@ -324,6 +327,41 @@ export class ScenarioHost {
   }
 
   // ---- Enemies ----
+
+  factories(live) {
+    const engine = this.engine;
+    return (engine.worldStructures || []).filter(st => st.production).map(st => {
+      const { row, col, dx, dz } = factoryExit(st);
+      const exit = engine.gridToWorld(row, col);
+      const tanks = Object.freeze([...st.production.tanks]);
+      const alive = () => live() && st.state === 'intact' && st.hp > 0;
+      return Object.freeze({
+        row: st.row, col: st.col, interval: st.production.interval, tanks,
+        get alive() { return alive(); },
+        get busy() { return alive() && Boolean(st.departing?.hp > 0 && st.departing.entryTarget); },
+        gate(open, warning) {
+          if (!alive() || !Number.isFinite(open)) return;
+          st.mesh.setGate(Math.max(0, Math.min(1, open)), warning);
+        },
+        deploy: type => {
+          if (!alive() || !tanks.includes(type) || (st.departing?.hp > 0 && st.departing.entryTarget)) return null;
+          const radius = TANK_HIT_RADIUS[type] ?? TANK_HIT_RADIUS.DEFAULT;
+          const limit = engine.waveState?.liveCap ?? engine.effectiveMaxConcurrentEnemies;
+          if (engine.enemies.length >= limit || engine.checkTankWallCollision(exit.x, exit.z, radius, false) ||
+              Math.hypot(exit.x-engine.playerX, exit.z-engine.playerZ) < radius + TANK_HIT_RADIUS.PLAYER ||
+              engine.enemies.some(e => Math.hypot(exit.x - e.x, exit.z - e.z) < radius + e.hitRadius)) return null;
+          // Start inside the loading bay, aligned with the rotated door.
+          const departing = engine.createEnemyAt(type, exit.x - dx * 1.6 * TILE_SIZE,
+            exit.z - dz * 1.6 * TILE_SIZE, false, { ...exit, factory: true });
+          if (!departing) return null;
+          st.departing = departing;
+          this.factorySpawns++;
+          this.enemySpawned(departing, null);
+          return this.handle(departing);
+        },
+      });
+    });
+  }
 
   handle(enemy) {
     let h = this.handles.get(enemy);

@@ -16,6 +16,7 @@
  */
 import { N_ } from '../../../i18n/index.js';
 import { defineScenario } from '../../../scenario-api/index.js';
+import { runFactories } from '../../shared/factories.js';
 
 const NAME = N_('Black Box');
 const PAD = { rowMin: 34, rowMax: 36, colMin: 5, colMax: 8 };
@@ -40,6 +41,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export default defineScenario({
   setup(ctx) {
+    runFactories(ctx);
     ctx.world.require([...INTERCEPTS, ...SITES, CARRIER_SPAWN, LANDING_ZONE], 'passable');
     const state = ctx.state;
     const player = ctx.player.pose();

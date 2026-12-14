@@ -4,6 +4,7 @@
  */
 
 import { describeRoofCell } from './house-roof-layout.js';
+import { factorySettings } from './factory-layout.js';
 import { TileType } from './surfaces.js';
 
 const SURFACE_NAME_TO_TILE = Object.freeze({
@@ -359,6 +360,7 @@ export function unpackTerrain(terrain, size = 40) {
         const rot = Number(tup[3]) || 0;
         structures.push({
           kind: String(tup[0] || '').toLowerCase(),
+          ...(String(tup[0]).toLowerCase() === 'iron_factory' ? factorySettings(tup[4], tup[5]) : {}),
           row: Number(tup[1]),
           col: Number(tup[2]),
           ...(rot ? { rotation: rot } : {}),

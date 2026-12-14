@@ -258,6 +258,10 @@ export function packTerrain({
     );
   }
   for (const st of structures) {
+    if (st.kind === 'iron_factory') {
+      pushGroup(terrain, 'structure', [st.kind, st.row, st.col, st.rotation || 0, st.interval, st.tanks]);
+      continue;
+    }
     pushGroup(
       terrain,
       'structure',

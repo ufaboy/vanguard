@@ -75,8 +75,8 @@ export const OBJECTS = sortPalette([
   ...Object.entries(WORLD_OBJECT_SPECS).map(([kind, spec]) => ({
     tile: `structure:${kind}`,
     char: 'ST',
-    name: `Object: ${spec.label}`,
-    sub: `Reusable 3D World Object (${spec.cols}×${spec.rows}, Space to rotate)`,
+    name: kind === 'iron_factory' ? t('Iron Factory') : `Object: ${spec.label}`,
+    sub: kind === 'iron_factory' ? t('3×5 · Select to edit production') : `Reusable 3D World Object (${spec.cols}×${spec.rows}, Space to rotate)`,
     color: '#f97316',
   })),
 ]);

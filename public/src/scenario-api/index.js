@@ -200,6 +200,7 @@
  *   `{ control }`. [F] goes to extraction first, then a control, then cargo; otherwise it emits
  *   `player:interact` `{}`.
  * @property {ShipCommands} ships  Attempt-scoped vessels and deck objects.
+ * @property {{list: () => FactoryHandle[]}} factories  Placed production buildings.
  * @property {object} rail
  * @property {(spec: { routes: number[][][], branches?: number[][][] }) => void} rail.track  Replaces
  *   the map's track with route legs `[[row, col], …]`; junction i may divert onto branch i.
@@ -274,6 +275,19 @@
  * @property {string} victoryBanner  `N_()` text.
  * @property {string} baseLostBanner  `N_()` text.
  * @property {string} name  The map's name (map text).
+ */
+
+/**
+ * @typedef {object} FactoryHandle
+ * @property {number} row
+ * @property {number} col
+ * @property {number} interval  Seconds between deployments.
+ * @property {readonly string[]} tanks  Allowed tank types.
+ * @property {boolean} alive
+ * @property {boolean} busy  A tank is crossing the gate.
+ * @property {(open: number, warning: boolean) => void} gate  Opening fraction and beacon state.
+ * @property {(type: string) => EnemyHandle | null} deploy  Returns null when blocked.
+ * @event factory:destroyed  Payload includes the anchor row and col.
  */
 
 /**

@@ -507,7 +507,7 @@ export class TankGameEngine {
     const sector = SECTORS[sectorIdx];
     return this.modelFactory.waitForModels(getSectorEnemyClasses(sector, this.resolveScenario?.(sector)), {
       landmarks: sectorLandmarkKinds(sector),
-      structures: sector.structures?.length > 0,
+      structures: sector.structures,
       ships: sector.ships?.length > 0,
     });
   }
@@ -1696,7 +1696,7 @@ export class TankGameEngine {
         this.defenseTurretsCtrl.update(dt, elapsed);
         this.trainController.update(dt, elapsed);
         this.shipController.update(dt);
-        this.modelFactory?.worldObjectModels?.update?.(elapsed);
+        this.modelFactory?.worldObjectModels?.update?.(elapsed, this.fx);
         this._ambientBirds?.update?.(elapsed);
         if (perf) perf.recordUpdatePhase('enemies', performance.now() - t);
 

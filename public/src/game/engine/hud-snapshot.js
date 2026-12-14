@@ -239,14 +239,16 @@ export function buildHudSnapshot(engine) {
             ? 1
             : 0
           : 0),
+    activeFactories: engine.worldStructures?.reduce((count, st) =>
+      st.production && st.hp > 0 ? count + 1 : count, 0) ?? 0,
     totalEnemiesInSector: engine.waveState
       ? engine.waveState.totalHostiles || 1
-      : hostileTotal ?? (engine.initialEnemyCount || sector.enemyCount) +
+      : engine.scenarioHost.factorySpawns + (hostileTotal ?? (engine.initialEnemyCount || sector.enemyCount) +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
             ? sector.bossSequence.reduce((s, st) => s + st.length, 0)
             : 1
-          : 0),
+          : 0)),
     minesActive: engine.mines.length,
     ships: (engine.ships || []).filter(s => s.mesh.visible).map(s => ({
       x: s.x, z: s.z, yaw: s.yaw, faction: s.faction, halfWidth: s.halfWidth, halfLength: s.halfLength,

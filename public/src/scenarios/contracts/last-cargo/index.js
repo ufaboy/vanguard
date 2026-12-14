@@ -15,6 +15,7 @@
  */
 import { N_ } from '../../../i18n/index.js';
 import { defineScenario } from '../../../scenario-api/index.js';
+import { runFactories } from '../../shared/factories.js';
 
 const CONTAINERS = [
   { id: 'cargo-a', row: 10, col: 8, realWeight: 3 },
@@ -51,6 +52,7 @@ const TEXT = {
 
 export default defineScenario({
   setup(ctx) {
+    runFactories(ctx);
     ctx.world.require([...CONTAINERS, ...INTERCEPTS], 'passable');
     const state = ctx.state;
     Object.assign(state, { alarms: 0, harborMaster: null });

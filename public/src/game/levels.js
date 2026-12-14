@@ -52,6 +52,7 @@ import { normalizeDecoration } from './render/decoration.js';
 import { POWERUP, POWERUP_TYPES, POWERUP_MAX_ON_MAP } from './powerups.js';
 import { PLACEABLE_LANDMARKS, landmarkBlockedCells } from './terrains/landmarks.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from './terrains/world-objects.js';
+import { validFactoryLayout } from './terrains/factory-layout.js';
 import { unpackTerrain } from './terrains/terrain-format.js';
 
 export const GRID_SIZE = 40;
@@ -153,6 +154,9 @@ function parseMapGrids(mapJson) {
     }
   }
 
+  if (!validFactoryLayout({ structures, surfaceGrid, objectGrid, baseCell, playerSpawnCell: mapJson.playerSpawnCell, landmarks3d })) {
+    throw new Error(`${mapJson.mapId}: Iron Factory needs clear ground and an open exit`);
+  }
   for (const entry of structures) {
     if (!WORLD_OBJECT_SPECS[entry?.kind]) {
       throw new Error(`${mapJson.mapId || 'map'}: unsupported world object kind ${entry?.kind}`);

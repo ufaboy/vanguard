@@ -3,6 +3,7 @@ import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
 import { LANDMARKS, PROPS, DECORATIONS, GRID_SIZE } from './catalog.js';
 import { portableEnemies } from './waves.js';
+import { factorySettings, validFactoryLayout } from '../../src/game/terrains/factory-layout.js';
 
 export function createBlankMap() {
   return {
@@ -96,7 +97,11 @@ function checkTuple(key, tuple) {
     else if (value !== undefined) check(Number.isInteger(value) && value >= -1 && value <= 255);
     return h * w;
   }
-  if (key === 'fixed_object') {
+  if (key === 'structure' && tuple[0] === 'iron_factory') {
+    check(extra.length === 3);
+    rotation(extra[0]);
+    factorySettings(extra[1], extra[2]);
+  } else if (key === 'fixed_object') {
     check(extra.length <= 2 && ['ew', 'ns'].includes(extra[0]));
     coordinate(extra[0] === 'ew' ? col + 1 : row + 1);
     if (extra.length === 2) coordinate(extra[1]);
@@ -150,6 +155,9 @@ export function portableMap(input) {
     map.terrain[key] = tuples;
   }
   Object.assign(map, portableEnemies(input));
+  if (map.terrain.structure?.some(t => t[0] === 'iron_factory')) {
+    check(validFactoryLayout({ ...unpackTerrain(map.terrain), baseCell: map.baseCell, playerSpawnCell: map.playerSpawnCell }));
+  }
   if (input.ships?.length) {
     check(Array.isArray(input.ships) && input.ships.length <= GRID_SIZE ** 2 / 24);
     map.ships = identifyShips(input.ships).map(({ id, kind, row, col, rotation, turretYaw, cargo }) => {

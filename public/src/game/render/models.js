@@ -707,8 +707,8 @@ export class ModelFactory extends TextureGenerator {
     if (landmarkKinds?.length !== 0 && this.landmarkModels?.ensureLoaded) {
       tasks.push(this.landmarkModels.ensureLoaded(landmarkKinds));
     }
-    if (options.structures && this.worldObjectModels?.ensureLoaded) {
-      tasks.push(this.worldObjectModels.ensureLoaded());
+    if (options.structures?.length && this.worldObjectModels?.ensureLoaded) {
+      tasks.push(this.worldObjectModels.ensureLoaded(options.structures));
     }
     return Promise.all(tasks);
   }

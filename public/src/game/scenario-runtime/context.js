@@ -203,6 +203,10 @@ export function createContext(attempt, scope) {
       },
     },
 
+    factories: {
+      list: () => live() ? host.factories(live) : [],
+    },
+
     enemies: {
       spawn(type, cell, options) {
         return live() ? host.spawnEnemy(type, cell, options) : null;

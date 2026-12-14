@@ -942,7 +942,7 @@ export class Viewport3D {
       this.modelFactory.worldObjectModels.clearLiveGroups?.();
       const structures = this.state.structures || [];
       if (structures.length > 0) {
-        this.modelFactory.worldObjectModels.ensureLoaded?.();
+        this.modelFactory.worldObjectModels.ensureLoaded?.(structures);
       }
       for (const entry of structures) {
         try {

@@ -1,6 +1,6 @@
 /**
  * Reusable 3D world objects (`terrain.structure`): port cranes, lighthouses,
- * windmills, field radars, smokestacks, pumpjacks, city fountains, and obelisks.
+ * windmills, field radars, smokestacks, pumpjacks, city fountains, factories and obelisks.
  *
  * Footprints: 1 cell = 2 world units, +X east, +Z south, model origin at the
  * footprint centre on the ground. Blocked cells become solid TileType.LANDMARK
@@ -15,36 +15,9 @@ import { getSharedGltfLoader } from '../render/gltf-loader.js';
 import { autoDisposeOwned, disposeOwned, markOwned } from '../render/dispose.js';
 import { applyPropMicroFinish } from '../render/prop-finish.js';
 
-import { WORLD_OBJECT_SPECS } from './scenery-catalog.js';
-export { WORLD_OBJECT_SPECS };
+import { WORLD_OBJECT_SPECS, normalizeQuarterTurns } from './scenery-catalog.js';
+export { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from './scenery-catalog.js';
 
-const WORLD_OBJECT_KINDS = Object.freeze(Object.keys(WORLD_OBJECT_SPECS));
-
-function normalizeQuarterTurns(rotation = 0) {
-  return ((Math.round((Number(rotation) || 0) / 90) % 4) + 4) % 4;
-}
-
-/** Grid cells blocked by a `{ kind, row, col, rotation? }` world object entry. */
-export function worldObjectBlockedCells(entry) {
-  const spec = WORLD_OBJECT_SPECS[entry?.kind];
-  if (!spec) throw new Error(`Unknown world object kind: ${entry?.kind}`);
-  const q = normalizeQuarterTurns(entry?.rotation);
-  return spec.blocked.map(([dr, dc]) => {
-    let rOff = dr;
-    let cOff = dc;
-    if (q === 1) {
-      rOff = spec.cols - 1 - dc;
-      cOff = dr;
-    } else if (q === 2) {
-      rOff = spec.rows - 1 - dr;
-      cOff = spec.cols - 1 - dc;
-    } else if (q === 3) {
-      rOff = dc;
-      cOff = spec.rows - 1 - dr;
-    }
-    return { row: entry.row + rOff, col: entry.col + cOff };
-  });
-}
 
 /** World-space centre of a world object footprint whose top-left cell is (row, col). */
 export function worldObjectFootprintCenter(kind, row, col, gridToWorld, rotation = 0) {
@@ -70,16 +43,17 @@ export class WorldObjectModels {
     this.fallbackMat = null;
     this.liveGroups = new Set();
     this.animatedParts = [];
-    this.loadPromise = null;
+    this.loads = new Map();
+    this.generation = 0;
     this.disposed = false;
   }
 
-  async load() {
-    const gltf = await getSharedGltfLoader(this.renderer).loadAsync(this.url);
-    if (this.disposed) return false;
+  async load(url, generation) {
+    const gltf = await getSharedGltfLoader(this.renderer).loadAsync(url);
+    if (this.disposed || generation !== this.generation) return false;
     gltf.scene.updateMatrixWorld(true);
     for (const child of gltf.scene.children) {
-      const kind = child.name;
+      const kind = child.name.toLowerCase();
       if (!WORLD_OBJECT_SPECS[kind]) continue;
       const root = child.clone(true);
       root.position.set(0, 0, 0);
@@ -99,24 +73,30 @@ export class WorldObjectModels {
     }
     for (const group of this.liveGroups) {
       // A structure destroyed before the pack arrived has already been removed and disposed.
-      if (!group.parent) continue;
+      if (!group.parent) {
+        this.liveGroups.delete(group);
+        continue;
+      }
       const kind = group.userData?.worldObjectKind;
       if (kind && this.templates.has(kind)) {
         this.populateFromTemplate(group, kind);
+        this.liveGroups.delete(group);
       }
     }
-    this.liveGroups.clear();
     return this.templates.size > 0;
   }
 
-  ensureLoaded() {
-    if (!this.loadPromise) {
-      this.loadPromise = this.load().catch((error) => {
+  ensureLoaded(entries = []) {
+    const urls = new Set(entries.map(entry => entry.kind === 'iron_factory'
+      ? new URL('iron_factory.glb', this.url).href : this.url));
+    if (!urls.size) urls.add(this.url);
+    return Promise.all([...urls].map(url => {
+      if (!this.loads.has(url)) this.loads.set(url, this.load(url, this.generation).catch((error) => {
         console.warn('World objects GLB pack unavailable; using fallback meshes.', error);
         return false;
-      });
-    }
-    return this.loadPromise;
+      }));
+      return this.loads.get(url);
+    }));
   }
 
   populateFromTemplate(group, kind) {
@@ -134,7 +114,12 @@ export class WorldObjectModels {
         node.receiveShadow = true;
       }
       const name = node.name || '';
-      if (name.startsWith('Anim_SpinY')) {
+      if (name === 'Loading_Shutter') {
+        group.shutter = node;
+        group.setGate(group.gateOpen || 0, false);
+      } else if (/^Extractor_\d+$/.test(name)) {
+        this.animatedParts.push({ group, node, mode: 'spinY', speed: 3.5, phase: phaseBase });
+      } else if (name.startsWith('Anim_SpinY')) {
         this.animatedParts.push({ group, node, mode: 'spinY', speed: 0.9, phase: phaseBase });
       } else if (name.startsWith('Anim_SpinZ')) {
         this.animatedParts.push({ group, node, mode: 'spinZ', speed: 0.65, phase: phaseBase });
@@ -146,18 +131,43 @@ export class WorldObjectModels {
         this.animatedParts.push({ group, node, mode: 'beacon', speed: 3.0, phase: phaseBase });
       }
     });
+    if (kind === 'iron_factory') {
+      const geometry = new THREE.CylinderGeometry(.065, .065, .13, 8);
+      const lamp = new THREE.MeshBasicMaterial({ color: 0x762617 });
+      for (const x of [-1.48, 1.48]) {
+        const beacon = new THREE.Mesh(geometry, lamp);
+        beacon.position.set(x, 2.9, 4.13);
+        clone.add(markOwned(beacon, { geometries: true, materials: true }));
+      }
+      group.warningLamp = lamp;
+      this.animatedParts.push({
+        group, mode: 'chimneys', next: 0,
+        stacks: [1.922, -1.948].map(z => new THREE.Vector3(-2.438, 6.53, z)),
+        point: new THREE.Vector3(),
+      });
+    }
     group.add(clone);
     group.userData.worldObjectKind = kind;
     return true;
   }
 
   /** Updates lightweight animated sub-parts (windmill sails, radar dishes, pumpjacks, beacons). */
-  update(elapsed = 0) {
+  update(elapsed = 0, fx = null) {
     if (!this.animatedParts.length) return;
     for (let i = this.animatedParts.length - 1; i >= 0; i--) {
       const part = this.animatedParts[i];
       if (!part.group?.parent) {
         this.animatedParts.splice(i, 1);
+        continue;
+      }
+      if (part.mode === 'chimneys') {
+        if (fx && elapsed >= part.next && !part.group.userData.animStopped) {
+          part.next = elapsed + .35;
+          for (const stack of part.stacks) {
+            const p = part.group.localToWorld(part.point.copy(stack));
+            fx.damageSmoke(p.x, p.y, p.z, false);
+          }
+        }
         continue;
       }
       if (part.group.userData?.animStopped) continue;
@@ -181,6 +191,14 @@ export class WorldObjectModels {
     if (!spec) throw new Error(`Unknown world object kind: ${kind}`);
     const group = new THREE.Group();
     group.userData.worldObjectKind = kind;
+    if (kind === 'iron_factory') {
+      group.setGate = (open, warning) => {
+        group.gateOpen = open;
+        // The shutter origin is at the lintel. Scale the exposed curtain down from it.
+        if (group.shutter) group.shutter.scale.y = 3.4 - 3.15 * open;
+        group.warningLamp?.color.setHex(warning ? 0xffb21a : 0x762617);
+      };
+    }
     autoDisposeOwned(group);
     if (!this.populateFromTemplate(group, kind)) {
       this.populateFallback(group, kind);
@@ -214,7 +232,8 @@ export class WorldObjectModels {
     for (const group of this.liveGroups) disposeOwned(group);
     this.liveGroups.clear();
     this.animatedParts = [];
-    this.loadPromise = null;
+    this.loads.clear();
+    this.generation++;
     for (const template of this.templates.values()) {
       template.traverse((node) => {
         node.geometry?.dispose?.();
