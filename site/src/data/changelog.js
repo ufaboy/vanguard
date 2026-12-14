@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.0.2",
+    "version": "6.0.2",
+    "label": "v6.0.2",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-14",
+    "tag": "PROGRESSION",
+    "title": "Rebalanced Rank Progression and Air Support Unlocks",
+    "paragraphs": [
+      "Increased Service XP thresholds across the 10-rank ladder so reaching the top rank (<em>Vanguard Marshal</em>, 27,500 XP) paces through roughly 30 missions on Brutal difficulty instead of ~16.",
+      "Moved the <code>AC-130 Spooky</code> air support unlock from Major to Captain (9,000 XP) so all air strike variants unlock by around Mission 11–12 on Brutal."
+    ]
+  },
+  {
     "id": "v6.0.1",
     "version": "6.0.1",
     "label": "v6.0.1",

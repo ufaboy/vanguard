@@ -49,22 +49,22 @@ const MEDAL_GRADES = Object.freeze({
 
 export const RANK_LADDER = Object.freeze([
   Object.freeze({ id: 'recruit', title: N_('Recruit'), insignia: 'I', minXp: 0, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'gunner', title: N_('Gunner'), insignia: 'II', minXp: 200, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'corporal', title: N_('Corporal'), insignia: 'III', minXp: 500, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'sergeant', title: N_('Sergeant'), insignia: 'IV', minXp: 950, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'lieutenant', title: N_('Lieutenant'), insignia: 'V', minXp: 1550, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'captain', title: N_('Captain'), insignia: 'VI', minXp: 2350, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'major', title: N_('Major'), insignia: 'VII', minXp: 3400, minGoldPlus: 0, minVanguard: 0 }),
-  Object.freeze({ id: 'colonel', title: N_('Colonel'), insignia: 'VIII', minXp: 4800, minGoldPlus: 2, minVanguard: 0 }),
-  Object.freeze({ id: 'brigadier', title: N_('Brigadier'), insignia: 'IX', minXp: 6600, minGoldPlus: 4, minVanguard: 0 }),
-  Object.freeze({ id: 'vanguard_marshal', title: N_('Vanguard Marshal'), insignia: 'X', minXp: 9000, minGoldPlus: 4, minVanguard: 1 }),
+  Object.freeze({ id: 'gunner', title: N_('Gunner'), insignia: 'II', minXp: 750, minGoldPlus: 0, minVanguard: 0 }),
+  Object.freeze({ id: 'corporal', title: N_('Corporal'), insignia: 'III', minXp: 2000, minGoldPlus: 0, minVanguard: 0 }),
+  Object.freeze({ id: 'sergeant', title: N_('Sergeant'), insignia: 'IV', minXp: 3800, minGoldPlus: 0, minVanguard: 0 }),
+  Object.freeze({ id: 'lieutenant', title: N_('Lieutenant'), insignia: 'V', minXp: 6000, minGoldPlus: 0, minVanguard: 0 }),
+  Object.freeze({ id: 'captain', title: N_('Captain'), insignia: 'VI', minXp: 9000, minGoldPlus: 0, minVanguard: 0 }),
+  Object.freeze({ id: 'major', title: N_('Major'), insignia: 'VII', minXp: 12500, minGoldPlus: 0, minVanguard: 0 }),
+  Object.freeze({ id: 'colonel', title: N_('Colonel'), insignia: 'VIII', minXp: 16500, minGoldPlus: 2, minVanguard: 0 }),
+  Object.freeze({ id: 'brigadier', title: N_('Brigadier'), insignia: 'IX', minXp: 21500, minGoldPlus: 4, minVanguard: 0 }),
+  Object.freeze({ id: 'vanguard_marshal', title: N_('Vanguard Marshal'), insignia: 'X', minXp: 27500, minGoldPlus: 4, minVanguard: 1 }),
 ]);
 
 const AIR_STRIKE_RANK_REQUIREMENTS = Object.freeze({
   STRIKE_BOMBS: Object.freeze({ rankId: 'recruit', label: N_('3× Light Bombs') }),
   STRIKE_MINES: Object.freeze({ rankId: 'corporal', label: N_('Carpet Air Mines') }),
   STRIKE_THERMO: Object.freeze({ rankId: 'lieutenant', label: N_('Thermobaric Missile') }),
-  STRIKE_AC130: Object.freeze({ rankId: 'major', label: N_('AC-130 Spooky (15s)') }),
+  STRIKE_AC130: Object.freeze({ rankId: 'captain', label: N_('AC-130 Spooky (15s)') }),
 });
 
 const RANK_INDEX_BY_ID = Object.freeze(
