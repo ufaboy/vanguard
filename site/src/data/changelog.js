@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.2",
+    "version": "6.1.2",
+    "label": "v6.1.2",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-14",
+    "tag": "AIR SUPPORT",
+    "title": "AC-130 Factory Targeting and Air Strike Damage Against Structures",
+    "paragraphs": [
+      "Added live <code>Iron Factory</code> structures to AC-130 Spooky target selection at Priority 3 (after enemy tanks and defense turrets, alongside Enemy HQs).",
+      "Increased <code>AIR_BOMB</code> and <code>Thermobaric Missile</code> damage against <code>Iron Factory</code> structures (24 / ~45) and Enemy HQs (8 / ~16)."
+    ]
+  },
+  {
     "id": "v6.1.1",
     "version": "6.1.1",
     "label": "v6.1.1",

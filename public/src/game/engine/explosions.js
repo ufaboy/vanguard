@@ -352,6 +352,7 @@ export class ExplosionsController {
     const minCol = Math.max(0, minG.col - 1);
     const damagedPairs = new Set();
     const damagedStructures = new Set();
+    const isAirBomb = sourceWeapon === 'AIR_BOMB';
     for (let r = minRow; r <= maxRow; r++) {
       const row = engine.grid[r];
       if (!row) continue;
@@ -394,7 +395,7 @@ export class ExplosionsController {
             damagedStructures.add(cell.worldStructure);
             engine.terrainDestruction.damageWorldStructure(
               cell.worldStructure,
-              tileDmg,
+              Math.max(15, Math.round(tileDmg * 1.8)),
               pos.x,
               pos.z,
               pos.x - x,
@@ -405,7 +406,7 @@ export class ExplosionsController {
         } else if (cell.type === TileType.BASE && !fromPlayer) {
           baseHitDmg = Math.max(baseHitDmg, tileDmg);
         } else if (cell.type === TileType.ENEMY_BASE && fromPlayer) {
-          engine.damageEnemyBase(cell, Math.max(2, Math.round(tileDmg * 0.25)), pos.x, pos.z);
+          engine.damageEnemyBase(cell, Math.max(4, Math.round(tileDmg * 0.65)), pos.x, pos.z);
         }
       }
     }
@@ -523,6 +524,7 @@ export class ExplosionsController {
     const maxCol = Math.min(GRID_SIZE - 1, maxG.col + 1);
     const damagedPairs = new Set();
     const damagedStructures = new Set();
+    const isAirBomb = sourceWeapon === 'AIR_BOMB';
     for (let r = minRow; r <= maxRow; r++) {
       for (let c = minCol; c <= maxCol; c++) {
         const cell = engine.grid[r]?.[c];
@@ -560,7 +562,7 @@ export class ExplosionsController {
               damagedStructures.add(cell.worldStructure);
               engine.terrainDestruction.damageWorldStructure(
                 cell.worldStructure,
-                15,
+                isAirBomb ? 24 : 15,
                 pos.x,
                 pos.z,
                 pos.x - x,
@@ -571,7 +573,7 @@ export class ExplosionsController {
           } else if (cell.type === TileType.BASE && !fromPlayer && !isEnvironmental) {
             hitCommandBase = true;
           } else if (cell.type === TileType.ENEMY_BASE && fromPlayer) {
-            engine.damageEnemyBase(cell, 2, pos.x, pos.z);
+            engine.damageEnemyBase(cell, isAirBomb ? 8 : 2, pos.x, pos.z);
           }
         }
       }

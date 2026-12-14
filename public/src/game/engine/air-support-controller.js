@@ -1440,13 +1440,24 @@ export class AirSupportController {
       }
     }
 
-    // Priority 3: Enemy Base
+    // Priority 3: Enemy Base or Iron Factory
     if (engine.enemyBaseAlive && engine._enemyBaseCell) {
       const eb = engine.gridToWorld(engine._enemyBaseCell.row, engine._enemyBaseCell.col);
       if (Math.hypot(eb.x - zoneX, eb.z - zoneZ) <= radius + TILE_SIZE) {
         return eb;
       }
     }
+    let bestFactory = null;
+    let bestFactoryDist = Infinity;
+    for (const st of engine.worldStructures || []) {
+      if (!st?.production || st.state !== 'intact' || st.hp <= 0) continue;
+      const d = Math.hypot(st.x - zoneX, st.z - zoneZ);
+      if (d <= radius + TILE_SIZE * 2.5 && d < bestFactoryDist) {
+        bestFactoryDist = d;
+        bestFactory = st;
+      }
+    }
+    if (bestFactory) return { x: bestFactory.x, z: bestFactory.z };
 
     // Priority 4: Mines or destructible obstacles in radius
     for (const mine of engine.mines || []) {
