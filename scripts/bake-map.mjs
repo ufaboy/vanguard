@@ -218,6 +218,7 @@ async function processMapFile(filePath, passes, checkOnly) {
     mineSigns,
     decals,
     props,
+    turrets,
   } = unpacked;
   let bridges = unpackedBridges;
 
@@ -292,6 +293,7 @@ async function processMapFile(filePath, passes, checkOnly) {
     mineSigns,
     decals,
     props,
+    turrets,
   });
 
   const nextText = formatMapJson({ ...map, terrain: nextTerrain });

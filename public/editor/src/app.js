@@ -583,6 +583,13 @@ class MapEditorApp {
       if (this.state.objectRotations?.[r]) {
         this.state.objectRotations[r][c] = this.placementRotation;
       }
+      if (this.state.turrets?.length) {
+        const prevLen = this.state.turrets.length;
+        this.state.turrets = this.state.turrets.filter((t) => !(t.row === r && t.col === c));
+        if (this.state.turrets.length !== prevLen) {
+          this.viewport.rebuildTurrets();
+        }
+      }
       this.viewport.updateCell(r, c, updateNeighbors);
       if (!updateNeighbors) this.viewport.refreshRoadNeighbors(r, c);
       return true;
@@ -748,6 +755,9 @@ class MapEditorApp {
           };
         }
       } else {
+        if (this.state.objectGrid?.[centerCell.row]?.[centerCell.col] != null) {
+          this._clearObjectCell(centerCell.row, centerCell.col, true);
+        }
         this.state.turrets.push({
           type,
           row: centerCell.row,

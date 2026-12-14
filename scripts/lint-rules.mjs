@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { collectAllKeys, loadLocale, placeholders } from './i18n-keys.mjs';
+import { unpackTerrain } from '../public/src/game/terrains/terrain-format.js';
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.astro', 'artifacts', 'vendor']);
 const LOCALES_DIR = path.join('public', 'src', 'i18n', 'locales');
@@ -381,6 +382,32 @@ function checkScenarioBoundaries(problems) {
   }
 }
 
+function checkMapTurrets(problems) {
+  const dirs = [
+    path.join('public', 'maps', 'campaign'),
+    path.join('public', 'maps', 'contracts'),
+    path.join('public', 'maps', 'survival'),
+  ];
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir)) {
+      if (!file.endsWith('.json') || file === 'index.json') continue;
+      const fullPath = path.join(dir, file);
+      const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const unpacked = unpackTerrain(data.terrain, data.gridSize || 40);
+      for (const turret of unpacked.turrets) {
+        const obj = unpacked.objectGrid[turret.row]?.[turret.col];
+        if (obj != null) {
+          problems.push({
+            file: fullPath,
+            message: `Defense turret (${turret.type}) at [${turret.row},${turret.col}] overlaps grid object (${obj}).`,
+          });
+        }
+      }
+    }
+  }
+}
+
 export async function checkProjectRules() {
   const problems = [];
   await checkI18nLocales(problems);
@@ -390,5 +417,6 @@ export async function checkProjectRules() {
   checkUtf8AndMojibake(problems);
   checkTrackedAssets(problems);
   checkScenarioBoundaries(problems);
+  checkMapTurrets(problems);
   return problems;
 }
