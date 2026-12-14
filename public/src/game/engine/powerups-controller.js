@@ -226,10 +226,10 @@ export class PowerupsController {
     return null;
   }
 
-  /** Finds a passable landing cell near the Enemy HQ (2–6 cells away, preferring the approach side). */
-  findAirDropCellNearEnemyBase() {
+  /** Finds a passable landing cell near `anchor` or the Enemy HQ (2–6 cells away, preferring the approach side). */
+  findAirDropCellNearEnemyBase(anchor = null) {
     const { engine } = this;
-    const ebCell = engine._enemyBaseCell || engine.activeMapRules?.enemyBaseCell;
+    const ebCell = anchor || engine._enemyBaseCell || engine.activeMapRules?.enemyBaseCell;
     if (!ebCell || !engine.grid?.length) return null;
 
     const size = engine.grid.length || GRID_SIZE;
@@ -262,21 +262,26 @@ export class PowerupsController {
   }
 
   /**
-   * On maps with an Enemy HQ, spawns a resupply Air Drop near the Enemy HQ once all enemy
-   * tanks are eliminated while the Enemy HQ is still standing.
+   * On maps with an Enemy HQ or Iron Factory, spawns a resupply Air Drop near it once all
+   * enemy tanks are eliminated while the HQ or factory is still standing.
    */
   checkEnemyBaseClearAirDrop() {
     const { engine } = this;
     if (engine.enemyBaseClearAirDropTriggered) return null;
-    if (!engine.enemyBaseAlive) return null;
-    const hasEnemyBase = Boolean(engine._enemyBaseCell || engine.activeMapRules?.hasEnemyFortifiedBase);
-    if (!hasEnemyBase) return null;
+    const hasEnemyBase = Boolean(
+      engine.enemyBaseAlive && (engine._enemyBaseCell || engine.activeMapRules?.hasEnemyFortifiedBase)
+    );
+    const liveFactory = !hasEnemyBase
+      ? (engine.worldStructures || []).find((st) => st.production && st.state === 'intact' && st.hp > 0)
+      : null;
+    if (!hasEnemyBase && !liveFactory) return null;
     if ((engine.enemies?.length || 0) > 0) return null;
     if ((engine.enemiesRemainingToSpawn || 0) > 0) return null;
-    if (engine.activeMapRules?.spawnSectorBossOnClear && !engine.bossSpawned) return null;
+    if (hasEnemyBase && engine.activeMapRules?.spawnSectorBossOnClear && !engine.bossSpawned) return null;
 
     engine.enemyBaseClearAirDropTriggered = true;
-    const spawnCell = this.findAirDropCellNearEnemyBase();
+    const anchor = hasEnemyBase ? null : { row: liveFactory.row + 1, col: liveFactory.col + 1 };
+    const spawnCell = this.findAirDropCellNearEnemyBase(anchor);
     return this.spawnAirDrop({
       shells: 50,
       aps: 12,
