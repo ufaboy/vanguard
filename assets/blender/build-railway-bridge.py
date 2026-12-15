@@ -4,9 +4,13 @@ Usage:
   blender --background --factory-startup --python assets/blender/build-railway-bridge.py
 """
 import math
+import sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "common"))
+from vertex_ao import GLTF_AO_EXPORT_OPTIONS, bake_vertex_ao  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets' / 'blender' / 'railway_bridge'
@@ -27,10 +31,11 @@ def material(name, color, metallic, roughness):
     shader.inputs['Roughness'].default_value = roughness
     return mat
 
-steel = material('Bridge Weathered Structural Steel', (0.16, 0.20, 0.23), 0.78, 0.72)
-deck_mat = material('Bridge Creosote Deck Plating', (0.10, 0.12, 0.13), 0.28, 0.88)
-ballast_mat = material('Bridge Grey Crushed Ballast', (0.24, 0.23, 0.21), 0.05, 0.98)
-rail_mat = material('Bridge Polished Rail Steel', (0.48, 0.52, 0.54), 0.86, 0.34)
+# Service-worn finish: low metallic so painted steel does not mirror the bright sky.
+steel = material('Bridge Weathered Structural Steel', (0.08, 0.088, 0.095), 0.32, 0.82)
+deck_mat = material('Bridge Creosote Deck Plating', (0.085, 0.095, 0.10), 0.12, 0.92)
+ballast_mat = material('Bridge Grey Crushed Ballast', (0.17, 0.165, 0.155), 0.02, 0.98)
+rail_mat = material('Bridge Polished Rail Steel', (0.20, 0.205, 0.21), 0.60, 0.48)
 timber_mat = material('Bridge Dark Oak Sleepers', (0.18, 0.12, 0.08), 0.03, 0.92)
 
 parts = []
@@ -113,12 +118,15 @@ for obj in joined:
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier='Worn Plate Edges') if obj.modifiers.get('Worn Plate Edges') else None
     bpy.ops.object.modifier_apply(modifier='Weighted Corner Normals') if obj.modifiers.get('Weighted Corner Normals') else None
+    # Contact shading inside the truss; the span sits over water, so no ground term.
+    bake_vertex_ao(obj.data, distance=0.8, ground=False)
     obj.parent = root
     obj.matrix_parent_inverse = root.matrix_world.inverted()
     obj.select_set(True)
 root.select_set(True)
 bpy.context.view_layer.objects.active = root
-bpy.ops.export_scene.gltf(filepath=str(GLB_OUT), export_format='GLB', use_selection=True, export_apply=True)
+bpy.ops.export_scene.gltf(filepath=str(GLB_OUT), export_format='GLB', use_selection=True, export_apply=True,
+                          **GLTF_AO_EXPORT_OPTIONS)
 
 # Add a simple riverbed and studio render only to the editable .blend showcase.
 ground_mat = material('Preview Deep River', (0.025, 0.12, 0.17), 0.28, 0.28)

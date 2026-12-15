@@ -432,7 +432,7 @@ export class LandmarkModels {
     const deckTop = 0.08;
 
     // Roadway slab with darker asphalt strip and a stone kerb band each side.
-    box(width + 0.2, 0.42, length, m.darkStone, 0, deckTop - 0.21, 0);
+    box(width + 0.2, 0.42, length, m.bridgeDarkStone, 0, deckTop - 0.21, 0);
     box(width - 0.7, 0.03, length - 0.02, m.asphalt, 0, deckTop + 0.005, 0);
     const dashes = Math.max(2, Math.round(length / 0.9));
     for (let i = 0; i < dashes; i++) {
@@ -441,8 +441,8 @@ export class LandmarkModels {
     }
     // Spandrel fascia: a thick cornice band under the parapets reads as the bridge body.
     for (const sx of [-1, 1]) {
-      box(0.16, 0.16, length + 0.1, m.stone, sx * (halfW + 0.12), deckTop - 0.02, 0);
-      box(0.1, 0.5, length - 0.2, m.darkStone, sx * (halfW + 0.08), deckTop - 0.36, 0);
+      box(0.16, 0.16, length + 0.1, m.bridgeStone, sx * (halfW + 0.12), deckTop - 0.02, 0);
+      box(0.1, 0.5, length - 0.2, m.bridgeDarkStone, sx * (halfW + 0.08), deckTop - 0.36, 0);
     }
 
     // Balustrade parapets along both sides: plinth, balusters, coping rail.
@@ -450,19 +450,19 @@ export class LandmarkModels {
     const balusterGeo = new THREE.CylinderGeometry(0.035, 0.05, 0.26, 6);
     for (const sx of [-1, 1]) {
       const px = sx * parapetX;
-      box(0.24, 0.09, length - 0.3, m.stone, px, deckTop + 0.035, 0);
-      box(0.28, 0.07, length - 0.3, m.whiteStone, px, deckTop + 0.39, 0);
+      box(0.24, 0.09, length - 0.3, m.bridgeStone, px, deckTop + 0.035, 0);
+      box(0.28, 0.07, length - 0.3, m.bridgeCoping, px, deckTop + 0.39, 0);
       const count = Math.max(4, Math.round((length - 1.0) / 0.22));
       for (let i = 0; i < count; i++) {
         const z = -halfL + 0.5 + ((length - 1.0) * (i + 0.5)) / count;
-        add(balusterGeo, m.whiteStone, px, deckTop + 0.21, z);
+        add(balusterGeo, m.bridgeCoping, px, deckTop + 0.21, z);
       }
       // Square piers at both ends and above each river pier, topped by lamps.
       const pierZs = [-halfL + 0.25, halfL - 0.25];
       for (let s = 1; s < spanCells; s++) pierZs.push(-spanCells + s * cell);
       for (const z of pierZs) {
-        box(0.34, 0.52, 0.34, m.stone, px, deckTop + 0.24, z);
-        box(0.4, 0.06, 0.4, m.whiteStone, px, deckTop + 0.53, z);
+        box(0.34, 0.52, 0.34, m.bridgeStone, px, deckTop + 0.24, z);
+        box(0.4, 0.06, 0.4, m.bridgeCoping, px, deckTop + 0.53, z);
       }
       for (const z of [-halfL + 0.25, halfL - 0.25]) {
         add(new THREE.CylinderGeometry(0.035, 0.05, 0.75, 8), m.slate, px, deckTop + 0.93, z);
@@ -475,15 +475,15 @@ export class LandmarkModels {
     const cutwater = new THREE.CylinderGeometry(0.42, 0.42, 0.7, 4);
     for (let s = 1; s < spanCells; s++) {
       const z = -spanCells + s * cell;
-      box(width + 0.3, 0.7, 0.7, m.darkStone, 0, -0.36, z);
+      box(width + 0.3, 0.7, 0.7, m.bridgeDarkStone, 0, -0.36, z);
       for (const sx of [-1, 1]) {
-        add(cutwater, m.darkStone, sx * (halfW + 0.15), -0.3, z).scale.set(1, 1, 0.83);
-        box(0.5, 0.06, 0.5, m.stone, sx * (halfW + 0.15), 0.06, z).rotation.y = Math.PI / 4;
+        add(cutwater, m.bridgeDarkStone, sx * (halfW + 0.15), -0.3, z).scale.set(1, 1, 0.83);
+        box(0.5, 0.06, 0.5, m.bridgeStone, sx * (halfW + 0.15), 0.06, z).rotation.y = Math.PI / 4;
       }
     }
     // Abutments where the bridge meets each bank.
     for (const sz of [-1, 1]) {
-      box(width + 0.5, 0.59, 0.45, m.stone, 0, -0.225, sz * (halfL - 0.05));
+      box(width + 0.5, 0.59, 0.45, m.bridgeStone, 0, -0.225, sz * (halfL - 0.05));
     }
     // One draw per material instead of one per baluster / pier (~65 meshes per bridge)
     return markOwned(mergeStaticMeshes(group, { disposeSources: true }), { geometries: true, materials: false });
@@ -600,6 +600,10 @@ export class LandmarkModels {
       sandstone: applyLandmarkFinish(new THREE.MeshStandardMaterial({ color: 0xc2b293, map: stoneTex, roughness: 0.8, metalness: 0.04 })),
       patina: new THREE.MeshStandardMaterial({ color: 0x45766a, roughness: 0.55, metalness: 0.5 }),
       steel: new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.22, metalness: 0.9 }),
+      // Road bridges: weathered, grime-darkened stone so the span does not glare over the river.
+      bridgeStone: applyLandmarkFinish(new THREE.MeshStandardMaterial({ color: 0x8a8373, map: stoneTex, roughness: 0.88, metalness: 0.04 })),
+      bridgeDarkStone: applyLandmarkFinish(new THREE.MeshStandardMaterial({ color: 0x6f685a, map: darkStoneTex, roughness: 0.9, metalness: 0.04 })),
+      bridgeCoping: applyLandmarkFinish(new THREE.MeshStandardMaterial({ color: 0x6c6961, map: whiteStoneTex, roughness: 0.9, metalness: 0.04 })),
       asphalt: new THREE.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.92, metalness: 0.02 }),
       roadPaint: new THREE.MeshStandardMaterial({ color: 0xe0b23a, roughness: 0.7 }),
     };

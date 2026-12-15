@@ -24,6 +24,9 @@ OUT_DIR = os.path.abspath(sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv
 os.makedirs(OUT_DIR, exist_ok=True)
 PUBLIC_MODELS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'models'))
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common'))
+from vertex_ao import GLTF_AO_EXPORT_OPTIONS, bake_vertex_ao  # noqa: E402
+
 def T(loc, rot=(0, 0, 0)):
     return Matrix.Translation(loc) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
 
@@ -36,6 +39,12 @@ def make_pbr_mat(name, base_color, roughness=0.6, metallic=0.2):
         bsdf.inputs['Roughness'].default_value = roughness
         bsdf.inputs['Metallic'].default_value = metallic
     return mat
+
+def bake_contact_ao(scene):
+    """Bakes vertex AO on every part; only the barbette stands on the ground (local z = 0)."""
+    for ob in scene.objects:
+        if ob.type == 'MESH':
+            bake_vertex_ao(ob.data, distance=0.6, ground=ob.name == 'Hull_Base', ground_weight=0.6)
 
 def octagonal_verts(radius, z):
     verts = []
@@ -132,10 +141,10 @@ def build_turret_cannon():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    concrete_mat = make_pbr_mat('Concrete_Heavy', (0.32, 0.33, 0.34), roughness=0.92, metallic=0.04)
-    armor_mat = make_pbr_mat('Armor_Plates', (0.16, 0.18, 0.20), roughness=0.62, metallic=0.65)
-    steel_mat = make_pbr_mat('Steel_DarkGunmetal', (0.09, 0.10, 0.11), roughness=0.45, metallic=0.88)
-    hazard_mat = make_pbr_mat('Hazard_Warning', (0.85, 0.55, 0.08), roughness=0.50, metallic=0.10)
+    concrete_mat = make_pbr_mat('Concrete_Heavy', (0.10, 0.10, 0.105), roughness=0.95, metallic=0.02)
+    armor_mat = make_pbr_mat('Armor_Plates', (0.065, 0.072, 0.08), roughness=0.78, metallic=0.30)
+    steel_mat = make_pbr_mat('Steel_DarkGunmetal', (0.055, 0.06, 0.065), roughness=0.56, metallic=0.50)
+    hazard_mat = make_pbr_mat('Hazard_Warning', (0.60, 0.40, 0.07), roughness=0.62, metallic=0.05)
 
     root = bpy.data.objects.new('Turret_Root', None)
     scene.collection.objects.link(root)
@@ -243,12 +252,14 @@ def build_turret_cannon():
 
     # Export GLB
     glb_path = os.path.join(OUT_DIR, 'turret_cannon.glb')
+    bake_contact_ao(scene)
     bpy.ops.export_scene.gltf(
         filepath=glb_path,
         export_format='GLB',
         use_selection=False,
         export_apply=False,
-        export_yup=True
+        export_yup=True,
+        **GLTF_AO_EXPORT_OPTIONS
     )
     print('EXPORTED_CANNON', glb_path)
 
@@ -265,9 +276,9 @@ def build_turret_howitzer():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    concrete_mat = make_pbr_mat('Concrete_Heavy', (0.31, 0.32, 0.33), roughness=0.92, metallic=0.04)
-    armor_mat = make_pbr_mat('Armor_Plates', (0.14, 0.18, 0.18), roughness=0.65, metallic=0.60)
-    steel_mat = make_pbr_mat('Steel_DarkGunmetal', (0.08, 0.09, 0.10), roughness=0.48, metallic=0.85)
+    concrete_mat = make_pbr_mat('Concrete_Heavy', (0.10, 0.102, 0.105), roughness=0.95, metallic=0.02)
+    armor_mat = make_pbr_mat('Armor_Plates', (0.058, 0.068, 0.068), roughness=0.8, metallic=0.30)
+    steel_mat = make_pbr_mat('Steel_DarkGunmetal', (0.05, 0.055, 0.06), roughness=0.58, metallic=0.50)
 
     root = bpy.data.objects.new('Turret_Root', None)
     scene.collection.objects.link(root)
@@ -359,12 +370,14 @@ def build_turret_howitzer():
 
     # Export GLB
     glb_path = os.path.join(OUT_DIR, 'turret_howitzer.glb')
+    bake_contact_ao(scene)
     bpy.ops.export_scene.gltf(
         filepath=glb_path,
         export_format='GLB',
         use_selection=False,
         export_apply=False,
-        export_yup=True
+        export_yup=True,
+        **GLTF_AO_EXPORT_OPTIONS
     )
     print('EXPORTED_HOWITZER', glb_path)
 
@@ -381,10 +394,10 @@ def build_turret_mlrs():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    concrete_mat = make_pbr_mat('Concrete_Heavy', (0.32, 0.32, 0.34), roughness=0.92, metallic=0.04)
-    armor_mat = make_pbr_mat('Armor_Plates', (0.22, 0.15, 0.14), roughness=0.62, metallic=0.65)
-    steel_mat = make_pbr_mat('Steel_DarkGunmetal', (0.09, 0.10, 0.11), roughness=0.45, metallic=0.88)
-    warhead_mat = make_pbr_mat('Warhead_RedTip', (0.85, 0.12, 0.10), roughness=0.40, metallic=0.25)
+    concrete_mat = make_pbr_mat('Concrete_Heavy', (0.10, 0.10, 0.108), roughness=0.95, metallic=0.02)
+    armor_mat = make_pbr_mat('Armor_Plates', (0.082, 0.062, 0.058), roughness=0.78, metallic=0.30)
+    steel_mat = make_pbr_mat('Steel_DarkGunmetal', (0.055, 0.06, 0.065), roughness=0.56, metallic=0.50)
+    warhead_mat = make_pbr_mat('Warhead_RedTip', (0.62, 0.11, 0.09), roughness=0.55, metallic=0.15)
 
     root = bpy.data.objects.new('Turret_Root', None)
     scene.collection.objects.link(root)
@@ -474,12 +487,14 @@ def build_turret_mlrs():
 
     # Export GLB
     glb_path = os.path.join(OUT_DIR, 'turret_mlrs.glb')
+    bake_contact_ao(scene)
     bpy.ops.export_scene.gltf(
         filepath=glb_path,
         export_format='GLB',
         use_selection=False,
         export_apply=False,
-        export_yup=True
+        export_yup=True,
+        **GLTF_AO_EXPORT_OPTIONS
     )
     print('EXPORTED_MLRS', glb_path)
 
