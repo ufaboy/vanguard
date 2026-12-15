@@ -20,13 +20,15 @@ const TRAIN_LOST = N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!');
 
 /**
  * @param {import('../../scenario-api/index.js').ScenarioContext} ctx
- * @param {{ victoryBanner?: string, factoryWaves?: { min: number, max: number, fallbackSec?: number } | null }} [options]
+ * @param {{ victoryBanner?: string, factoryWaves?: { min: number, max: number, fallbackSec?: number } | null, requiredShips?: string[] }} [options]
  *   `victoryBanner` replaces every victory banner (`N_()` text); `factoryWaves` routes wave tanks
- *   through live factories instead of running timer-based factory production.
+ *   through live factories instead of running timer-based factory production; `requiredShips` lists
+ *   ship IDs that must be destroyed before victory.
  */
-export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null } = {}) {
+export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null, requiredShips = [] } = {}) {
   const rules = ctx.map.rules();
   const factories = factoryWaves ? ctx.factories.list() : runFactories(ctx);
+  const ships = new Set(requiredShips);
   let baseDown = false;
   let trainsLeft = rules.requiredTrains;
 
@@ -34,7 +36,7 @@ export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null } =
     !rules.bossOnClear || (status.bossSpawned && !status.bossAlive && status.bossStagesLeft === 0);
 
   const tryWin = (banner) => {
-    if (trainsLeft > 0) return;
+    if (trainsLeft > 0 || ships.size > 0) return;
     const status = ctx.encounters.status();
     if (!bossDone(status)) return;
     const cleared = status.toSpawn === 0 && status.live === 0 && !factories.some(factory => factory.alive);
@@ -79,6 +81,11 @@ export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null } =
     if (!requiredForVictory) return;
     trainsLeft--;
     tryWin(rules.victoryBanner);
+  });
+
+  ctx.events.on('ship:destroyed', ({ id }) => {
+    if (!ships.delete(id)) return;
+    tryWin(BOSS_DOWN);
   });
 
   ctx.encounters.start(factoryWaves ? { factoryWaves } : undefined);

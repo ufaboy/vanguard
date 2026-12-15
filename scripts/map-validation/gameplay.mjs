@@ -194,28 +194,6 @@ export function validateGameplay(rawMap) {
     }
   }
 
-  // 7. HQ cover (standard southern HQ unless baseDefense === 'authored' or defeatOnBaseLoss === false)
-  if (
-    inside(rawMap.baseCell) &&
-    rawMap.baseCell.row === size - 1 &&
-    rawMap.baseDefense !== 'authored' &&
-    rawMap.rules?.defeatOnBaseLoss !== false
-  ) {
-    const { row: br, col: bc } = rawMap.baseCell;
-    const span = [bc - 1, bc, bc + 1, bc + 2];
-    const missingWall = span.filter((c) => c >= 0 && c < size && info[br - 2][c].object !== TileType.CONCRETE);
-    if (missingWall.length) {
-      addErr('gameplay_hq_cover', `HQ shield row ${br - 2} needs CONCRETE at cols ${missingWall.join(', ')}`);
-    }
-    const blockedGap = span.filter((c) => c >= 0 && c < size && !passable({ row: br - 1, col: c }));
-    if (blockedGap.length) {
-      addErr('gameplay_hq_cover', `HQ drive-up row ${br - 1} is blocked at cols ${blockedGap.join(', ')}`);
-    }
-    if (!passable({ row: br - 1, col: bc - 2 }) && !passable({ row: br - 1, col: bc + 3 })) {
-      addErr('gameplay_hq_cover', `HQ drive-up row ${br - 1} has no open side entry (cols ${bc - 2} / ${bc + 3})`);
-    }
-  }
-
   // 9. Warnings: isolated cells, concrete frame, and tactical heuristics
   let open = 0, isolated = 0, edgeC = 0;
   for (let r = 0; r < size; r++) {

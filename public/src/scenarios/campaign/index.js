@@ -8,6 +8,8 @@ import { runSkirmish } from '../shared/skirmish.js';
 
 const GARDA_CHANNEL_COL = 2;
 const GARDA_PASS_INTERVAL = 75;
+const NICE_CORVETTE_ID = 'corvette-1';
+const NICE_CORVETTE_ROUTE = [{ row: 7, col: 37.5 }, { row: 33, col: 37.5 }];
 
 function loadGardaBarge(ctx, bargeId) {
   // Two lanes of three containers, with clearance around each slot.
@@ -45,9 +47,19 @@ function startGardaTraffic(ctx) {
   ctx.time.every(GARDA_PASS_INTERVAL, sail);
 }
 
+function startNiceCorvette(ctx) {
+  ctx.ships.setFaction(NICE_CORVETTE_ID, 'ENEMY');
+  ctx.ships.setBoss(NICE_CORVETTE_ID, true);
+  ctx.ships.setTurretEnabled(NICE_CORVETTE_ID, 'bow', true);
+  ctx.ships.setTurretEnabled(NICE_CORVETTE_ID, 'aft', true);
+  ctx.ships.patrol(NICE_CORVETTE_ID, NICE_CORVETTE_ROUTE);
+}
+
 export default defineScenario({
   setup(ctx) {
-    runSkirmish(ctx, { factoryWaves: { min: 1, max: 3, fallbackSec: 5 } });
+    const requiredShips = ctx.attempt.mapId === 'campaign-32' ? [NICE_CORVETTE_ID] : [];
+    runSkirmish(ctx, { factoryWaves: { min: 1, max: 3, fallbackSec: 5 }, requiredShips });
     if (ctx.attempt.mapId === 'campaign-04') startGardaTraffic(ctx);
+    if (ctx.attempt.mapId === 'campaign-32') startNiceCorvette(ctx);
   },
 });
