@@ -141,13 +141,6 @@ export class PhysicsController {
   checkTankWallCollision(x, z, radius, canCrossWater = false, ignoreShip = null) {
     const { engine } = this;
     if (engine._shipController?.collides(x, z, radius, ignoreShip)) return true;
-    if (engine.defenseTurrets && engine.defenseTurrets.length > 0) {
-      for (const t of engine.defenseTurrets) {
-        if (t.alive && Math.hypot(x - t.x, z - t.z) < radius + t.radius) {
-          return true;
-        }
-      }
-    }
 
     const half = (GRID_SIZE * TILE_SIZE) / 2;
     if (
@@ -190,11 +183,6 @@ export class PhysicsController {
   findCornerSlideTarget(x, z, radius, canCrossWater, axis, ignoreShip = null) {
     const { engine } = this;
     if (engine._shipController?.collides(x, z, radius, ignoreShip)) return null;
-    if (engine.defenseTurrets && engine.defenseTurrets.length > 0) {
-      for (const t of engine.defenseTurrets) {
-        if (t.alive && Math.hypot(x - t.x, z - t.z) < radius + t.radius) return null;
-      }
-    }
 
     const half = (GRID_SIZE * TILE_SIZE) / 2;
     if (x - radius < -half || x + radius > half || z - radius < -half || z + radius > half) {

@@ -25,6 +25,11 @@ export class DefenseTurretsController {
       for (const t of engine.defenseTurrets) {
         t.alive = false;
         if (t.rig?.root) engine.mapGroup.remove(t.rig.root);
+        const prevCell = engine.grid?.[t.row]?.[t.col];
+        if (prevCell?.defenseTurret === t) {
+          prevCell.defenseTurret = null;
+          if (prevCell.object === TileType.TURRET) setCellObject(prevCell, null);
+        }
       }
     }
     engine.defenseTurrets = [];
@@ -72,7 +77,10 @@ export class DefenseTurretsController {
         alive: true,
       };
       engine.defenseTurrets.push(turretEntity);
-      if (cell) cell.defenseTurret = turretEntity;
+      if (cell) {
+        setCellObject(cell, TileType.TURRET);
+        cell.defenseTurret = turretEntity;
+      }
     }
   }
 

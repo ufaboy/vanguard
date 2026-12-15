@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.4.1",
+    "version": "6.4.1",
+    "label": "v6.4.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "COMBAT & TERRAIN",
+    "title": "Defense Turret Tile Occupancy & HQ Projectile Fix",
+    "paragraphs": [
+      "Assigned live defense turrets their own <code>TileType.TURRET</code> object-layer tile so pathfinding, projectile line-of-sight, minimap rendering, and engineer fortifications treat turret cells as occupied and never build brick walls over active turrets.",
+      "Fixed 3D tall-obstacle collision in <code>projectiles.js</code> intercepting ground-level shells (<code>flightY &lt;= 2.2</code>) on <code>ENEMY_BASE</code> and <code>BASE</code> cells without dealing damage, and added damage handling for elevated/diving ordnance hitting HQ cells."
+    ]
+  },
+  {
     "id": "v6.4.0",
     "version": "6.4.0",
     "label": "v6.4.0",
