@@ -58,6 +58,8 @@ export class GarageOps {
           return false;
         }
         e.isGaragePaused = true;
+      } else if (e.status !== GameStatus.MENU) {
+        return false;
       }
       e.isGarageOpen = true;
       e._garageWindowRect = null;
@@ -485,6 +487,7 @@ export class GarageOps {
 
   upgradeHqNode(nodeId) {
     const e = this.engine;
+    if (!e.isGarageOpen) return { success: false, reason: t('Select a system in the garage first.') };
     const hqTree = e.getHqTree();
     const campaignSave = e.campaignSaveRepo?.loadPlayerSave?.();
     const playerRankId = getRankProgress(campaignSave).currentRank.id;
@@ -509,8 +512,12 @@ export class GarageOps {
     const prevBaseMult = getHqBonuses(hqTree).baseHpMultiplier;
     e.hqTree = applyHqNodeUpgrade(hqTree, nodeId);
     if (!inBattle) {
+      if (e.profileMode === 'campaign' && e.playerSave) {
+        e.playerSave.hqTree = e.hqTree;
+      }
       e.syncCampaignCredits?.();
       e.saveRepo?.savePlayerSave?.(e.playerSave);
+      e.saveProgress?.();
     }
 
     if (

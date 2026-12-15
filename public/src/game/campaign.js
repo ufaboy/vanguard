@@ -370,7 +370,7 @@ export const CAMPAIGN_CHAPTERS = [
         "id": "campaign-28",
         "number": 28,
         "name": N_("Versailles"),
-        "objective": N_("Hold the Versailles palace HQ against the Consortium counteroffensive"),
+        "objective": N_("Hold the Versailles supply depot against the Consortium counteroffensive"),
         "briefing": N_("They tried to pull our teeth while we looked away! If Versailles burns, our logistics collapse and Kaelen walks away. Anchor your defenses among the formal gardens, stone terraces, and palace groves. Break up their armored charges along the royal canal and crush this counterattack. Hold Versailles—our chase down the Rhône depends on it!"),
         "layout": N_("While we were engaging their screen in Paris, a detached Consortium strike group circled west to hit our forward supply depot established on the grounds of Versailles. Gilded statues and the marble fountains of Latona and Apollo now frame an armored assault. Enemy tanks are tearing across the Grand Perspective, aiming to incinerate our fuel reserves before we can pursue south."),
         "difficulty": N_("Very high"),

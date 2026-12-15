@@ -237,7 +237,12 @@ export function setupDelegatedEvents(
       case 'toggle-upgrades': {
         const willOpen = !state.showUpgradeDrawer;
         if (willOpen) {
-          if (state.hud.status === GameStatus.MENU) break;
+          if (
+            state.hud.status !== GameStatus.PLAYING &&
+            state.hud.status !== GameStatus.BOSS_INTRO
+          ) {
+            break;
+          }
           const ok = engine ? engine.setGarageOpen(true) : false;
           if (ok) {
             state.showUpgradeDrawer = true;

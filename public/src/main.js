@@ -390,6 +390,7 @@ function initApp() {
         prevStatus !== snapshot.status &&
         (snapshot.status === GameStatus.VICTORY || snapshot.status === GameStatus.GAME_OVER)
       ) {
+        state.showUpgradeDrawer = false;
         const currentSector = SECTORS[snapshot.sectorId] || SECTORS[0];
         const acc =
           snapshot.shotsFired > 0
@@ -584,9 +585,14 @@ function initApp() {
     }
 
     if (e.code === 'KeyG') {
-      if (state.hud.status === GameStatus.MENU) return;
       const willOpen = !state.showUpgradeDrawer;
       if (willOpen) {
+        if (
+          state.hud.status !== GameStatus.PLAYING &&
+          state.hud.status !== GameStatus.BOSS_INTRO
+        ) {
+          return;
+        }
         const ok = engine ? engine.setGarageOpen(true) : false;
         if (ok) {
           state.showUpgradeDrawer = true;
