@@ -5,10 +5,39 @@ import { EnemyClass } from '../public/src/game/types.js';
 import { createArtilleryShellVisual, createMissileVisual, animateMissileVisual } from '../public/src/game/effects/index.js';
 import { sound } from '../public/src/game/sound.js';
 import { describeRoofCell } from '../public/src/game/terrains/house-roofs.js';
+import { getSharedGltfLoader, resolvePublicUrl } from '../public/src/game/render/gltf-loader.js';
 
 export class CodexStage {
   constructor(engine) {
     this.engine = engine;
+    this.airGlbCache = new Map();
+    this.airGlbPending = new Map();
+  }
+
+  /** Loads and caches a GLB scene for aircraft/drones without marking template geometry as owned. */
+  loadAirGlb(modelUrl) {
+    if (this.airGlbCache.has(modelUrl)) {
+      return Promise.resolve(this.airGlbCache.get(modelUrl));
+    }
+    if (this.airGlbPending.has(modelUrl)) {
+      return this.airGlbPending.get(modelUrl);
+    }
+    const loader = getSharedGltfLoader(this.engine.renderer);
+    const pending = loader
+      .loadAsync(resolvePublicUrl(modelUrl))
+      .then((gltf) => {
+        const scene = gltf?.scene || null;
+        if (scene) this.airGlbCache.set(modelUrl, scene);
+        this.airGlbPending.delete(modelUrl);
+        return scene;
+      })
+      .catch((error) => {
+        console.warn(`Codex GLB unavailable: ${modelUrl}`, error);
+        this.airGlbPending.delete(modelUrl);
+        return null;
+      });
+    this.airGlbPending.set(modelUrl, pending);
+    return pending;
   }
 
   setup() {
@@ -162,6 +191,8 @@ export class CodexStage {
     e.codexArcPrev = 0;
     e.codexTankRig = null;
     e.codexSecondaryRig = null;
+    e.codexShipRig = null;
+    e.codexAirRig = null;
     e.codexHazardRing = null;
     e.codexHazardFill = null;
     e.codexArcShell = null;
@@ -199,6 +230,58 @@ export class CodexStage {
           e.codexStageGroup.add(unit);
         }
       }
+    } else if (item.category === 'SHIPS' && item.shipKind) {
+      const ship = e.modelFactory.shipModels.create({ kind: item.shipKind }, e.modelFactory.tacticalModels);
+      e.codexStageGroup.add(ship);
+      const finalizeShip = () => {
+        if (!e.codexOpen || e.codexItem?.id !== item.id || ship.parent !== e.codexStageGroup) return;
+        this.fitOnPedestal(ship, { targetSpan: 5.8, maxScale: 1.35 });
+        e.codexShipRig = {
+          root: ship,
+          bowTurret: ship.getObjectByName('BowYaw'),
+          aftTurret: ship.getObjectByName('SalvoYaw'),
+        };
+      };
+      if (e.modelFactory.shipModels.scene) {
+        finalizeShip();
+      } else {
+        e.modelFactory.shipModels.load().then(finalizeShip);
+      }
+    } else if (item.category === 'AIRCRAFT' && item.modelUrl) {
+      this.loadAirGlb(item.modelUrl).then((template) => {
+        if (!template || !e.codexOpen || e.codexItem?.id !== item.id) return;
+        const clone = template.clone(true);
+        const mainRotors = [];
+        const tailRotors = [];
+        const propellers = [];
+        clone.traverse((node) => {
+          const name = node.name || '';
+          if (name === 'MainRotor' || name.startsWith('MainRotor_') || name.startsWith('Rotor_')) {
+            mainRotors.push(node);
+          } else if (name === 'TailRotor' || name.startsWith('TailRotor_')) {
+            tailRotors.push(node);
+          } else if (name.startsWith('Propeller_')) {
+            propellers.push(node);
+          }
+          if (!node.isMesh) return;
+          node.castShadow = true;
+          node.receiveShadow = true;
+        });
+        e.codexStageGroup.add(clone);
+        this.fitOnPedestal(clone, {
+          targetSpan: item.droneKey ? 3.2 : 5.4,
+          maxScale: item.droneKey ? 2.4 : 1.35,
+          liftY: item.droneKey ? 1.05 : 1.25,
+        });
+        e.codexAirRig = {
+          root: clone,
+          baseY: clone.position.y,
+          mainRotors,
+          tailRotors,
+          propellers,
+          isDrone: Boolean(item.droneKey),
+        };
+      });
     } else if (item.category === 'OBJECTS' && item.objectType === 'RAIL_BRIDGE') {
       const bridge = new THREE.Group();
       for (let segment = -2; segment <= 2; segment++) {
@@ -275,7 +358,7 @@ export class CodexStage {
           const grass = e.modelFactory.createGrassBlock?.(pos.x, pos.z);
           if (grass) e.codexStageGroup.add(grass);
           block = e.modelFactory.createForestBlock();
-        } else if (item.surfaceType === 'WATER') {
+        } else if (item.surfaceType === 'DEEP_WATER') {
           if (idx === 0) e.codexStageGroup.add(e.modelFactory.createWaterBlock([[1, 1], [1, 1]]));
           return;
         } else if (item.surfaceType === 'ICE') {
@@ -447,20 +530,24 @@ export class CodexStage {
     }
   }
 
-  fitLandmarkOnPedestal(landmark) {
-    if (!landmark) return;
-    landmark.scale.setScalar(1);
-    landmark.position.set(0, 0, 0);
-    landmark.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(landmark);
+  fitOnPedestal(obj, { targetSpan = 5.4, maxHeight = 6.2, maxScale = 1.35, liftY = 0 } = {}) {
+    if (!obj) return;
+    obj.scale.setScalar(1);
+    obj.position.set(0, 0, 0);
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const maxHoriz = Math.max(size.x, size.z, 0.01);
-    const maxHeight = Math.max(size.y, 0.01);
-    const scale = Math.min(1.35, 5.4 / maxHoriz, 6.2 / maxHeight);
-    landmark.scale.setScalar(scale);
-    landmark.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    const maxHeightVal = Math.max(size.y, 0.01);
+    const scale = Math.min(maxScale, targetSpan / maxHoriz, maxHeight / maxHeightVal);
+    obj.scale.setScalar(scale);
+    obj.position.set(-center.x * scale, -box.min.y * scale + liftY, -center.z * scale);
+  }
+
+  fitLandmarkOnPedestal(landmark) {
+    this.fitOnPedestal(landmark);
   }
 
   setupEffectScene(effectType) {
@@ -887,6 +974,31 @@ export class CodexStage {
           e.codexFx.muzzleFlash(mX, mY, mZ, dirX, dirZ, { scale: 1.25, tint: 0x38bdf8 });
         }
       }
+    }
+
+    if (item.category === 'SHIPS' && e.codexShipRig) {
+      if (e.codexShipRig.bowTurret) {
+        e.codexShipRig.bowTurret.rotation.y = Math.sin(elapsed * 0.8) * 0.55;
+      }
+      if (e.codexShipRig.aftTurret) {
+        e.codexShipRig.aftTurret.rotation.y = Math.cos(elapsed * 0.65) * 0.65;
+      }
+    }
+
+    if (item.category === 'AIRCRAFT' && e.codexAirRig) {
+      const rig = e.codexAirRig;
+      for (let i = 0; i < rig.propellers.length; i++) {
+        const dir = i % 2 === 0 ? 1 : -1;
+        rig.propellers[i].rotation.z += dir * dt * 36;
+      }
+      for (let i = 0; i < rig.mainRotors.length; i++) {
+        const dir = rig.isDrone ? (i % 2 === 0 ? 1 : -1) : 1;
+        rig.mainRotors[i].rotation.y += dir * dt * (rig.isDrone ? 32 : 34);
+      }
+      for (let i = 0; i < rig.tailRotors.length; i++) {
+        rig.tailRotors[i].rotation.x += dt * 42;
+      }
+      rig.root.position.y = rig.baseY + Math.sin(elapsed * 2.2) * 0.08;
     }
 
     if (item.category === 'POWERUPS' && e.codexTankRig?.isCrate) {

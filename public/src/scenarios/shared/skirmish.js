@@ -52,7 +52,6 @@ export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null } =
   ctx.events.on('enemy:killed', ({ enemy }) => tryWin(enemy.boss ? BOSS_DOWN : rules.victoryBanner));
 
   ctx.events.on('encounters:cleared', () => {
-    if (rules.clearToWin && factories.some(factory => factory.alive)) return;
     if (!callBoss()) tryWin(rules.victoryBanner);
   });
 

@@ -8,7 +8,7 @@ import os
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector, Euler
+from mathutils import Euler, Matrix, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 OUT_DIR = os.path.join(ROOT, 'public', 'models')
@@ -246,8 +246,11 @@ def add_box(name, size, loc, mat, parent, rot=(0, 0, 0), bevel=0.015):
 
 
 def add_cyl(name, r1, r2, length, loc, mat, parent, rot=(0, 0, 0), segs=12, smooth=True):
+    """Cylinder/cone along +Y (the model's up axis): r1 at -Y, r2 at +Y. rot=(pi/2, 0, 0) lays it along +Z (nose)."""
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=length)
+    # bmesh builds cones along Z; turn Z into Y so every caller's rotation means what it says
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(-math.pi / 2, 3, 'X'))
     return finalize_bmesh(name, bm, mat, parent, loc=loc, rot=rot, smooth=smooth)
 
 
@@ -284,8 +287,9 @@ def build_bomber():
     mat_hull = make_aircraft_material('BomberHull', (0.22, 0.26, 0.32), variation=0.025, metallic=0.6, rough_base=0.42)
     mat_wing = make_aircraft_material('BomberWing', (0.28, 0.33, 0.40), variation=0.025, metallic=0.55, rough_base=0.46)
     mat_dark = make_aircraft_material('BomberDark', (0.11, 0.14, 0.18), variation=0.02, metallic=0.72, rough_base=0.38)
-    mat_glass = make_glass_mat('BomberCanopy')
-    mat_burner = make_emissive_mat('BomberAfterburner', (1.0, 0.42, 0.08), strength=3.4)
+    mat_intake = make_aircraft_material('BomberIntake', (0.03, 0.035, 0.04), variation=0.01, metallic=0.3, rough_base=0.7, panel_lines=False)
+    mat_glass = make_glass_mat('BomberCanopy', color_rgb=(0.05, 0.09, 0.12), emissive_rgb=(0.02, 0.05, 0.08), strength=0.15)
+    mat_burner = make_emissive_mat('BomberNozzleGlow', (1.0, 0.45, 0.12), strength=1.6)
     mat_green = make_emissive_mat('NavGreen', (0.15, 0.9, 0.35), strength=2.5)
     mat_red = make_emissive_mat('NavRed', (0.95, 0.2, 0.2), strength=2.5)
 
@@ -314,9 +318,8 @@ def build_bomber():
     add_box('DorsalSpine', (0.24, 0.14, 2.75), (0.0, 0.28, -0.1), mat_wing, root, bevel=0.04)
     add_box('BombBayDoors', (0.44, 0.06, 1.65), (0.0, -0.26, 0.05), mat_dark, root, bevel=0.015)
 
-    # Flush swept cockpit canopy
-    add_box('CockpitFrame', (0.44, 0.16, 0.84), (0.0, 0.24, 1.72), mat_dark, root, rot=(0.14, 0, 0), bevel=0.04)
-    add_box('CockpitGlass', (0.36, 0.14, 0.72), (0.0, 0.27, 1.74), mat_glass, root, rot=(0.14, 0, 0), bevel=0.03)
+    # Low flush canopy blended into the nose: a dark tinted glass blister, not a flat pane
+    add_sphere('CockpitGlass', 1.0, (0.0, 0.25, 2.02), mat_glass, root, scale=(0.15, 0.085, 0.44), segs=16, rings=10)
 
     # Swept variable-geometry main wings
     for side, tag in [(1, 'L'), (-1, 'R')]:
@@ -371,13 +374,15 @@ def build_bomber():
     # Tall swept vertical tail fin
     add_vertical_fin('VerticalTail', -1.05, 1.05, -2.05, 0.45, 1.08, 0.18, 0.09, mat_hull, root)
 
-    # Twin paired turbofan nacelles under inner wings with intakes and afterburners
+    # Twin paired turbofan nacelles under inner wings, running along the fuselage axis
     for side in [-1, 1]:
         for x_off in [0.62, 0.96]:
             add_cyl(f'Nacelle_{side}_{x_off}', 0.13, 0.14, 1.48, (side * x_off, -0.15, -0.18), mat_dark, root, rot=(math.pi / 2, 0, 0), segs=14)
             add_cyl(f'IntakeLip_{side}_{x_off}', 0.135, 0.12, 0.12, (side * x_off, -0.15, 0.58), mat_hull, root, rot=(math.pi / 2, 0, 0), segs=14)
+            add_cyl(f'IntakeMouth_{side}_{x_off}', 0.105, 0.105, 0.012, (side * x_off, -0.15, 0.642), mat_intake, root, rot=(math.pi / 2, 0, 0), segs=14)
             add_cyl(f'ExhaustNozzle_{side}_{x_off}', 0.10, 0.12, 0.22, (side * x_off, -0.15, -0.98), mat_dark, root, rot=(math.pi / 2, 0, 0), segs=12)
-            add_cyl(f'Afterburner_{side}_{x_off}', 0.02, 0.09, 0.34, (side * x_off, -0.15, -1.18), mat_burner, root, rot=(math.pi / 2, 0, 0), segs=10)
+            # Hot turbine glow recessed in the nozzle mouth (a solid flame cone reads as a white spike)
+            add_cyl(f'NozzleGlow_{side}_{x_off}', 0.085, 0.085, 0.02, (side * x_off, -0.15, -1.095), mat_burner, root, rot=(math.pi / 2, 0, 0), segs=12)
 
     # Wingtip navigation lights
     add_sphere('NavLight_L', 0.055, (3.32, -0.03, -0.78), mat_green, root)
@@ -398,7 +403,7 @@ def build_ac130():
     mat_wing = make_aircraft_material('Ac130Wing', (0.30, 0.34, 0.40), variation=0.025, metallic=0.45, rough_base=0.55)
     mat_dark = make_aircraft_material('Ac130Dark', (0.11, 0.14, 0.18), variation=0.02, metallic=0.68, rough_base=0.42)
     mat_gun = make_aircraft_material('Ac130Gun', (0.06, 0.08, 0.10), variation=0.01, metallic=0.88, rough_base=0.32, panel_lines=False)
-    mat_glass = make_glass_mat('Ac130Cockpit')
+    mat_glass = make_glass_mat('Ac130Cockpit', color_rgb=(0.05, 0.09, 0.12), emissive_rgb=(0.02, 0.05, 0.08), strength=0.15)
     mat_prop = make_emissive_mat('Ac130PropBlade', (0.78, 0.82, 0.88), strength=0.15)
     mat_disc = make_emissive_mat('Ac130PropDisc', (0.65, 0.72, 0.80), strength=0.1, alpha=0.18)
     mat_green = make_emissive_mat('AcNavGreen', (0.15, 0.9, 0.35), strength=2.4)
@@ -420,8 +425,29 @@ def build_ac130():
 
     # Anti-glare nose radome tip & stepped greenhouse cockpit
     add_sphere('Ac130Radome', 0.21, (0.0, -0.05, 2.26), mat_dark, root, scale=(1.0, 0.9, 1.2))
-    add_box('CockpitGreenhouse', (0.56, 0.24, 0.56), (0.0, 0.30, 1.56), mat_glass, root, rot=(0.24, 0, 0), bevel=0.04)
-    add_box('CockpitBridge', (0.58, 0.10, 0.14), (0.0, 0.38, 1.42), mat_dark, root, bevel=0.02)
+    # C-130 flight-deck glazing: framed panes wrapped onto the nose skin (fuselage rings 1.88 -> 1.38)
+    def nose_point(z, t, offset):
+        f = (1.88 - z) / 0.50
+        cy, rx, ry = -0.02 + 0.04 * f, 0.35 + 0.09 * f, 0.32 + 0.11 * f
+        return (math.sin(t) * (rx + offset), cy + math.cos(t) * (ry + offset), z)
+
+    def nose_patch(name, panes, mat, offset):
+        bm = bmesh.new()
+        for (t0, t1, z0, z1) in panes:
+            steps = 3
+            for k in range(steps):
+                ta = math.radians(t0 + (t1 - t0) * k / steps)
+                tb = math.radians(t0 + (t1 - t0) * (k + 1) / steps)
+                quad = [nose_point(z0, ta, offset), nose_point(z0, tb, offset), nose_point(z1, tb, offset), nose_point(z1, ta, offset)]
+                bm.faces.new([bm.verts.new(v) for v in quad])
+        return finalize_bmesh(name, bm, mat, root, smooth=True)
+
+    # Dark frame band under the windows, then individual glass panes on top of it
+    nose_patch('CockpitFrame', [(-100, 100, 1.46, 1.85)], mat_dark, 0.010)
+    main_row = [(-78 + i * 26 + 1.5, -78 + (i + 1) * 26 - 1.5, 1.60, 1.82) for i in range(6)]
+    eyebrow_row = [(-44 + i * 22 + 1.5, -44 + (i + 1) * 22 - 1.5, 1.49, 1.57) for i in range(4)]
+    side_row = [(-97, -82, 1.50, 1.70), (82, 97, 1.50, 1.70)]
+    nose_patch('CockpitGlass', main_row + eyebrow_row + side_row, mat_glass, 0.016)
 
     # Lower fuselage main landing gear sponsons
     for side in [-1, 1]:

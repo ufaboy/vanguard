@@ -24,6 +24,9 @@ import {
   TANK_TYPES,
 } from '../public/src/game/vehicles/tanks.js';
 import { TRAIN_UNIT_CONFIGS, TRAIN_UNIT_TYPES } from '../public/src/game/vehicles/trains.js';
+import { SHIP_CONFIGS } from '../public/src/game/vehicles/ships.js';
+import { AIRCRAFT_CONFIGS } from '../public/src/game/vehicles/aircraft.js';
+import { DRONE_CONFIGS } from '../public/src/game/vehicles/drones.js';
 import { SURFACE_CATALOG, SURFACE_CONFIGS, SURFACE_TYPES } from '../public/src/game/terrains/surfaces.js';
 import { CAR_PAINT_COLORS } from '../public/src/game/terrains/tactical-models.js';
 import { LANDMARK_SPECS } from '../public/src/game/terrains/landmarks.js';
@@ -155,7 +158,7 @@ const SURFACE_CATEGORY_TYPES = new Set([
   SURFACE_TYPES.STONE,
   SURFACE_TYPES.ROAD,
   SURFACE_TYPES.RAIL,
-  SURFACE_TYPES.WATER,
+  SURFACE_TYPES.DEEP_WATER,
   SURFACE_TYPES.ICE,
   SURFACE_TYPES.SWAMP,
   SURFACE_TYPES.OIL_SLICK,
@@ -170,7 +173,7 @@ const SURFACE_ITEMS = Object.freeze([
   SURFACE_CONFIGS[SURFACE_TYPES.STONE],
   SURFACE_CONFIGS[SURFACE_TYPES.ROAD],
   SURFACE_CONFIGS[SURFACE_TYPES.RAIL],
-  SURFACE_CONFIGS[SURFACE_TYPES.WATER],
+  SURFACE_CONFIGS[SURFACE_TYPES.DEEP_WATER],
   SURFACE_CONFIGS[SURFACE_TYPES.ICE],
   SURFACE_CONFIGS[SURFACE_TYPES.SWAMP],
   SURFACE_CONFIGS[SURFACE_TYPES.OIL_SLICK],
@@ -349,12 +352,177 @@ const DECORATION_CATALOG = Object.freeze([
   }),
 ]);
 
+const SHIP_CATALOG = Object.freeze([
+  (() => {
+    const b = SHIP_CONFIGS.BARGE;
+    return Object.freeze({
+      id: 'ship_barge',
+      category: 'SHIPS',
+      shipKind: 'BARGE',
+      code: 'NAVAL-01 // BARGE',
+      name: 'Cargo Barge',
+      badge: 'River & Coastal Freighter',
+      accentHex: '#0EA5E9',
+      summary:
+        'Flat-decked heavy coastal cargo barge capable of transporting shipping containers, fuel barrels, supply crates, turrets, and armored vehicles across waterways.',
+      specs: [
+        { label: 'FOOTPRINT', value: `${b.lengthCells}×${b.widthCells} cells (${b.metres}m)` },
+        { label: 'MAX HP / ARMOR', value: `${b.hp} HP / ${b.armor}% Armor` },
+        { label: 'CRUISE SPEED', value: `${b.speed} c/s` },
+        { label: 'CARGO DECK', value: `${b.deck.length}×${b.deck.width}m` },
+      ],
+    });
+  })(),
+  (() => {
+    const c = SHIP_CONFIGS.CORVETTE;
+    return Object.freeze({
+      id: 'ship_corvette',
+      category: 'SHIPS',
+      shipKind: 'CORVETTE',
+      code: 'NAVAL-02 // CORVETTE',
+      name: 'Missile Corvette',
+      badge: 'Armed Naval Escort',
+      accentHex: '#38BDF8',
+      summary:
+        'Fast patrol corvette armed with an independent bow naval cannon turret and an aft multi-tube missile salvo launcher for coastal fire support.',
+      specs: [
+        { label: 'FOOTPRINT', value: `${c.lengthCells}×${c.widthCells} cells (${c.metres}m)` },
+        { label: 'MAX HP', value: `${c.hp} HP` },
+        { label: 'CRUISE SPEED', value: `${c.speed} c/s` },
+        { label: 'BOW TURRET', value: `${c.turrets.bow.hp} HP · ${c.turrets.bow.range}m range` },
+        { label: 'AFT SALVO', value: `${c.turrets.aft.count}×${c.turrets.aft.damage} DMG · ${c.turrets.aft.range}m range` },
+      ],
+    });
+  })(),
+]);
+
+const AIRCRAFT_DRONE_CATALOG = Object.freeze([
+  (() => {
+    const a = AIRCRAFT_CONFIGS.STRATEGIC_BOMBER;
+    return Object.freeze({
+      id: 'air_strategic_bomber',
+      category: 'AIRCRAFT',
+      aircraftKey: 'STRATEGIC_BOMBER',
+      modelUrl: a.modelUrl,
+      code: 'AIR-01 // BOMBER',
+      name: 'Strategic Jet Bomber',
+      badge: 'Allied Air Strike Aircraft',
+      accentHex: '#F59E0B',
+      summary:
+        'High-speed swept-wing strategic bomber that sweeps across the sector to drop precision heavy bomb salvos or thermobaric ordnance while revealing fog of war.',
+      specs: [
+        { label: 'AIRSPEED', value: `${a.speed} c/s` },
+        { label: 'ALTITUDE', value: `${a.altitude}m` },
+        { label: 'FLYBY WINDOW', value: `${a.flybySec}s` },
+        { label: 'RECON RADIUS', value: `${a.reconRadiusCells} cells` },
+      ],
+    });
+  })(),
+  (() => {
+    const a = AIRCRAFT_CONFIGS.AC130_SPOOKY;
+    return Object.freeze({
+      id: 'air_ac130_spooky',
+      category: 'AIRCRAFT',
+      aircraftKey: 'AC130_SPOOKY',
+      modelUrl: a.modelUrl,
+      code: 'AIR-02 // GUNSHIP',
+      name: 'AC-130 Spooky Gunship',
+      badge: 'Orbital Close Air Support',
+      accentHex: '#F97316',
+      summary:
+        'Four-engine turboprop gunship that orbits a designated target zone, delivering sustained side-mounted cannon fire and wide-area tactical reconnaissance.',
+      specs: [
+        { label: 'ORBIT ALTITUDE', value: `${a.orbitHeight}m` },
+        { label: 'LOITER DURATION', value: `${a.durationSec}s` },
+        { label: 'FIRE CADENCE', value: `${a.fireIntervalSec}s (${a.weaponId})` },
+        { label: 'RECON RADIUS', value: `${a.reconRadiusCells} cells` },
+      ],
+    });
+  })(),
+  (() => {
+    const h = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    return Object.freeze({
+      id: 'air_attack_helicopter',
+      category: 'AIRCRAFT',
+      aircraftKey: 'ATTACK_HELICOPTER',
+      modelUrl: h.modelUrl,
+      code: 'AIR-03 // HELICOPTER',
+      name: 'Attack Helicopter Gunship',
+      badge: 'Hostile Airborne Miniboss',
+      accentHex: '#EF4444',
+      summary:
+        'Hostile twin-rotor attack gunship equipped with onboard Active Protection System (APS), telegraphed unguided rocket salvos, and a rapid-fire chin autocannon.',
+      specs: [
+        { label: 'DURABILITY / APS', value: `${h.hullHitsToDestroy} hull hits · ${h.apsCharges}-charge APS` },
+        { label: 'SPEED / ALTITUDE', value: `${h.cruiseSpeed} c/s · ${h.hoverAltitude}m hover` },
+        { label: 'ROCKET SALVO', value: `${h.rocketSalvoCount}×${h.rocketDamage} DMG` },
+        { label: 'CHIN AUTOCANNON', value: `${h.autocannonBursts}×${h.autocannonDamage} DMG` },
+        { label: 'BOUNTY REWARD', value: `${h.rewardCredits} CR` },
+      ],
+    });
+  })(),
+  (() => {
+    const d = DRONE_CONFIGS.REPAIR_DRONE;
+    return Object.freeze({
+      id: 'drone_repair',
+      category: 'AIRCRAFT',
+      droneKey: 'REPAIR_DRONE',
+      modelUrl: d.modelUrl,
+      code: 'UAV-01 // REPAIR',
+      name: 'Field-Repair Quadrotor Drone',
+      badge: 'Allied Support UAV',
+      accentHex: '#10B981',
+      summary:
+        'Autonomous allied quadrotor UAV dispatched via Air Support to hover over the player MBT and perform rapid nanite hull restoration in the field.',
+      specs: [
+        { label: 'REPAIR PAYLOAD', value: `+${d.healAmount} HP` },
+        { label: 'HOVER DURATION', value: `${d.durationSec}s` },
+        { label: 'APPROACH SPEED', value: `${d.approachSpeed} c/s` },
+        { label: 'HOVER ALTITUDE', value: `${d.hoverAltitude}m` },
+      ],
+    });
+  })(),
+  (() => {
+    const d = DRONE_CONFIGS.RECON_DRONE;
+    return Object.freeze({
+      id: 'drone_recon',
+      category: 'AIRCRAFT',
+      droneKey: 'RECON_DRONE',
+      modelUrl: d.modelUrl,
+      code: 'UAV-02 // RECON',
+      name: 'Tactical Recon Drone',
+      badge: 'Tank-Mounted Recon UAV',
+      accentHex: '#06B6D4',
+      summary:
+        'Tank-launched quadrotor reconnaissance UAV that flies to a target sector, orbits overhead to pierce fog of war, and docks back onto the hull.',
+      specs: [
+        { label: 'REVEAL RADIUS', value: `${d.revealRadiusCells} cells` },
+        { label: 'LOITER / COOLDOWN', value: `${d.durationSec}s / ${d.cooldownSec}s` },
+        { label: 'ORBIT RADIUS', value: `${d.orbitRadiusCells} cells` },
+        { label: 'GARAGE PRICE', value: `${d.creditPrice} CR` },
+      ],
+    });
+  })(),
+]);
+
 export const CODEX_CATEGORIES = Object.freeze([
   Object.freeze({
     id: 'TANKS',
     label: 'TANKS & ARMOR',
     count: 20,
     icon: '◈',
+  }),
+  Object.freeze({
+    id: 'SHIPS',
+    label: 'SHIPS & NAVAL',
+    count: SHIP_CATALOG.length,
+    icon: '⚓',
+  }),
+  Object.freeze({
+    id: 'AIRCRAFT',
+    label: 'AIRCRAFT & DRONES',
+    count: AIRCRAFT_DRONE_CATALOG.length,
+    icon: '✈',
   }),
   Object.freeze({
     id: 'SURFACES',
@@ -509,6 +677,9 @@ export const CODEX_ITEMS = Object.freeze([
       ],
     });
   }),
+
+  ...SHIP_CATALOG,
+  ...AIRCRAFT_DRONE_CATALOG,
 
   ...SURFACE_ITEMS.map((surface) =>
     Object.freeze({
@@ -745,6 +916,10 @@ export const CODEX_ITEMS = Object.freeze([
         ? 'Collect this trophy in the field or click the button below to air-drop it directly into the live combat sector.'
         : item.category === 'TANKS'
         ? 'Rotate the 360° turntable to inspect armor sloping, roadwheels, hull frame, and turret ordnance.'
+        : item.category === 'SHIPS'
+        ? 'Rotate the 360° turntable to inspect hull geometry, deck layout, and naval weapon mounts.'
+        : item.category === 'AIRCRAFT'
+        ? 'Rotate the 360° turntable to inspect airframe silhouette, rotors, and ordnance hardpoints.'
         : 'Press SPACE or click Test Fire below to trigger the live 3D demonstration on the stage.'),
     previewType:
       item.previewType ||
@@ -752,6 +927,10 @@ export const CODEX_ITEMS = Object.freeze([
         ? 'PLAYER_TANK'
         : item.category === 'TANKS'
         ? 'ENEMY_TANK'
+        : item.category === 'SHIPS'
+        ? 'SHIP'
+        : item.category === 'AIRCRAFT'
+        ? 'AIRCRAFT'
         : item.category === 'POWERUPS'
         ? 'POWERUP'
         : item.category === 'SURFACES'

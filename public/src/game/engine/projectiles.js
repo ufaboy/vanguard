@@ -884,9 +884,13 @@ export class ProjectilesController {
       }
 
       if (p.flightDist > 0 && p.traveled >= p.flightDist) {
+        const speed = Math.hypot(p.vx, p.vz) || 1;
+        const overshoot = p.traveled - p.flightDist;
+        const hitX = p.x - (p.vx / speed) * overshoot;
+        const hitZ = p.z - (p.vz / speed) * overshoot;
         engine.detonateExplosionAt(
-          p.x,
-          p.z,
+          hitX,
+          hitZ,
           p.blastRadius ?? 1.35,
           p.damage * (p.weaponId === 'HELI_ROCKET' ? 1 : 0.5),
           p.fromPlayer,
