@@ -369,11 +369,15 @@ export class InputCameraController {
       const missile = engine.getActiveVictoryFpvShot?.();
       if (missile) {
         engine.missileFpvHoldTimer = 0;
-        const speed = Math.hypot(missile.vx || 0, missile.vz || 0);
-        const dirX = speed > 0.001 ? missile.vx / speed : Math.sin(missile.mesh?.rotation?.y || 0);
-        const dirZ = speed > 0.001 ? missile.vz / speed : Math.cos(missile.mesh?.rotation?.y || 0);
+        const yaw =
+          missile.yaw ??
+          (Math.hypot(missile.vx || 0, missile.vz || 0) > 0.001
+            ? Math.atan2(missile.vx, missile.vz)
+            : missile.mesh?.rotation?.y || 0);
+        const dirX = Math.sin(yaw);
+        const dirZ = Math.cos(yaw);
         const flightY = missile.flightY ?? 0.9;
-        const pitch = THREE.MathUtils.clamp(missile.pitch ?? 0, -0.75, 0.95);
+        const pitch = THREE.MathUtils.clamp(missile.pitch ?? 0, -1.25, 1.26);
         const chaseDist = MISSILE.FPV_CHASE_DISTANCE * (0.78 + 0.22 * Math.cos(pitch));
         const desiredX = missile.x - dirX * chaseDist;
         const desiredY = Math.max(
@@ -422,11 +426,15 @@ export class InputCameraController {
     if (engine.isMissilePipActive?.() && engine.pipCamera) {
       const missile = engine.getActivePlayerAtgm?.();
       if (missile) {
-        const speed = Math.hypot(missile.vx || 0, missile.vz || 0);
-        const dirX = speed > 0.001 ? missile.vx / speed : Math.sin(missile.mesh?.rotation?.y || 0);
-        const dirZ = speed > 0.001 ? missile.vz / speed : Math.cos(missile.mesh?.rotation?.y || 0);
+        const yaw =
+          missile.yaw ??
+          (Math.hypot(missile.vx || 0, missile.vz || 0) > 0.001
+            ? Math.atan2(missile.vx, missile.vz)
+            : missile.mesh?.rotation?.y || 0);
+        const dirX = Math.sin(yaw);
+        const dirZ = Math.cos(yaw);
         const flightY = missile.flightY ?? 0.9;
-        const pitch = THREE.MathUtils.clamp(missile.pitch ?? 0, -0.85, 1.1);
+        const pitch = THREE.MathUtils.clamp(missile.pitch ?? 0, -1.38, 1.32);
         const cosP = Math.cos(pitch);
         const sinP = Math.sin(pitch);
 

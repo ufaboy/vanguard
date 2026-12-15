@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.2.2",
+    "version": "6.2.2",
+    "label": "v6.2.2",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "COMBAT",
+    "title": "ATGM Vertical Cold Launch & Steep Top-Attack Dive",
+    "paragraphs": [
+      "Reduced ATGM flight speeds by ~20% (player ATGM to <code>9</code>, enemy ATGM to <code>10</code>) for clearer missile tracking and counterplay while keeping lifetimes unchanged.",
+      "Player ATGMs now perform a VLS-style vertical cold launch above the turret, smoothly transition to a higher cruise altitude of <code>5</code>, and execute a steep ~70&deg; terminal top-attack dive at constant 3D speed, with matching 3D exhaust FX and PiP/FPV camera pitch tracking."
+    ]
+  },
+  {
     "id": "v6.2.1",
     "version": "6.2.1",
     "label": "v6.2.1",
