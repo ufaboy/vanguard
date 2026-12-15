@@ -38,7 +38,7 @@ def _basis(n):
     return t, n.cross(t)
 
 
-def bake_vertex_ao(mesh, samples=48, distance=1.0, strength=0.85, floor=0.35, ground=True):
+def bake_vertex_ao(mesh, samples=48, distance=1.0, strength=0.85, floor=0.35, ground=True, ground_weight=1.0):
     """Writes per-corner AO into mesh.color_attributes[AO_ATTRIBUTE] (linear FLOAT_COLOR, CORNER)."""
     verts = [v.co.copy() for v in mesh.vertices]
     polys = [tuple(p.vertices) for p in mesh.polygons]
@@ -69,7 +69,7 @@ def bake_vertex_ao(mesh, samples=48, distance=1.0, strength=0.85, floor=0.35, gr
                     elif ground and ray.z < -1e-4 and origin.z > ground_z - 1e-3:
                         t_ground = (origin.z - ground_z) / -ray.z
                         if t_ground < distance:
-                            occluded += 1.0 - (t_ground / distance) * 0.5
+                            occluded += ground_weight * (1.0 - (t_ground / distance) * 0.5)
                 ao = 1.0 - occluded / len(dirs)
                 value = max(floor, 1.0 - strength * (1.0 - ao))
                 cache[key] = value

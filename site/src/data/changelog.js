@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.2.1",
+    "version": "6.2.1",
+    "label": "v6.2.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "VISUALS",
+    "title": "Service-Worn Ship Paint",
+    "paragraphs": [
+      "Repainted the barge and corvette in darker, in-service colours: the corvette now wears one matte haze grey on hull and superstructure, while the barge gets grimy cream, faded deck green and brown oxide.",
+      "Baked vertex ambient occlusion into the ship paint, with a light darkening at the waterline, so seams, superstructure bases and deck fittings read without any runtime cost."
+    ]
+  },
+  {
     "id": "v6.2.0",
     "version": "6.2.0",
     "label": "v6.2.0",
