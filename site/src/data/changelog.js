@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.8",
+    "version": "6.1.8",
+    "label": "v6.1.8",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "COMBAT & CODEX",
+    "title": "AC-130 Mine Detonation, Boss Spawning, Air Support Models, and Codex Fixes",
+    "paragraphs": [
+      "Updated <code>ExplosionsController</code> (<code>detonateExplosionAt</code> and <code>detonateThermobaricAt</code>) and air-to-ground impact clamping in <code>projectiles.js</code> so AC-130 shells and other explosive impacts reliably detonate land mines in range.",
+      "Unblocked sector boss spawning in <code>skirmish.js</code> when all encounter waves are cleared while an Iron Factory is still intact (destroying remaining factories is still required for victory).",
+      "Fixed the producer Codex crash caused by stale <code>SURFACE_TYPES.WATER</code> references after renaming to <code>DEEP_WATER</code>, added air support previews in Codex, and refined the AC-130, bomber, and repair drone 3D models (fixed cylinder axes for horizontal engine nacelles, propeller discs, and drone parts; replaced the bomber cockpit box with a low tinted canopy, dark intake faces, and recessed nozzle glow; and added framed C-130 flight-deck glazing on the AC-130)."
+    ]
+  },
+  {
     "id": "v6.1.7",
     "version": "6.1.7",
     "label": "v6.1.7",

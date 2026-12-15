@@ -75,6 +75,7 @@ let elapsed = 0;
 
 // Minimal host adapter matching the contract expected by CodexStage.
 const host = {
+  renderer,
   modelFactory,
   mapGroup: { visible: false },
   entityGroup: { visible: false },

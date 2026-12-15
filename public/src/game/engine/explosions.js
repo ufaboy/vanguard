@@ -166,7 +166,10 @@ export class ExplosionsController {
       false,
       null,
       true,
-      LAND_MINE.PENETRATION
+      LAND_MINE.PENETRATION,
+      null,
+      null,
+      { skipMines: true }
     );
     if (m.neutral || triggeredByPlayer) {
       const isChainReaction = Boolean(triggeredByPlayer && !m.neutral && !m.isAirSupport);
@@ -440,6 +443,7 @@ export class ExplosionsController {
       engine.terrainDestruction?.convertCellToCrater?.(impactCell);
     }
     engine.terrainDestruction?.crushPropsNear?.(x, z, searchSpan);
+    this.detonateMinesInRadius(x, z, radius + 0.5, fromPlayer);
 
     if (fromPlayer) {
       this.damageDefenseTurretsInRadius(
@@ -602,6 +606,7 @@ export class ExplosionsController {
       engine.terrainDestruction?.convertCellToCrater?.(impactCell);
     }
     engine.terrainDestruction?.crushPropsNear?.(x, z, searchSpan);
+    if (!options?.skipMines) this.detonateMinesInRadius(x, z, radius + 0.5, fromPlayer);
 
     if (fromPlayer) {
       this.damageDefenseTurretsInRadius(
@@ -659,6 +664,20 @@ export class ExplosionsController {
           )
         );
         engine.damagePlayer(eff, componentHit, sourceWeapon);
+      }
+    }
+  }
+
+  /** Detonates all land mines within `radius` of `(x, z)`. */
+  detonateMinesInRadius(x, z, radius, triggeredByPlayer = false) {
+    const { engine } = this;
+    if (!Array.isArray(engine.mines) || engine.mines.length === 0) return;
+    for (let i = engine.mines.length - 1; i >= 0; i--) {
+      const mine = engine.mines[i];
+      if (!mine) continue;
+      if (Math.hypot(mine.x - x, mine.z - z) <= radius) {
+        this.detonateMine(i, { triggeredByPlayer: Boolean(triggeredByPlayer) });
+        i = Math.min(i, engine.mines.length);
       }
     }
   }
