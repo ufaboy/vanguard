@@ -2104,6 +2104,7 @@ export class TankGameEngine {
   /** Mission defeat with a reason banner: rolls back battle purchases and settles the attempt as lost. */
   triggerMissionDefeat(reason, scenarioResult = undefined) {
     this.status = GameStatus.GAME_OVER;
+    if (this.isGarageOpen) this.setGarageOpen(false);
     this.defeatCinematicsTimer = 2.6;
     this.wasDefeated = true;
     sound.stopEngineLoop();
@@ -2118,6 +2119,7 @@ export class TankGameEngine {
   triggerMissionVictory(bannerText, focusTarget = null, { scenarioResult = null } = {}) {
     if (this.status === GameStatus.VICTORY || !scenarioResult) return;
     this.status = GameStatus.VICTORY;
+    if (this.isGarageOpen) this.setGarageOpen(false);
     const baseFrustum = this.victoryCinematics?.baseFrustum ?? (this.frustumSize || 32);
     this.victoryCinematics = createVictoryCinematics({
       x: this.playerX,

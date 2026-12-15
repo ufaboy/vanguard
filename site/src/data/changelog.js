@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.4",
+    "version": "6.1.4",
+    "label": "v6.1.4",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "GARAGE & CAMPAIGN",
+    "title": "Post-Battle Garage Lock, HQ Upgrade Persistence, and Campaign Map Polish",
+    "paragraphs": [
+      "Blocked opening the field garage during victory, defeat, and pause screens (and closed it automatically if a mission ends) so players can no longer open the garage outside the allied base repair zone after a battle finishes.",
+      "Fixed <code>upgradeHqNode</code> outside active combat so HQ upgrades persist to <code>playerSave.hqTree</code> instead of deducting credits without saving the upgrade.",
+      "Polished terrain, structures, and decals across 8 campaign maps (Missions 18, 20–23, 25–26, and 28 Versailles) and updated the Mission 28 objective text and localizations."
+    ]
+  },
+  {
     "id": "v6.1.3",
     "version": "6.1.3",
     "label": "v6.1.3",
