@@ -110,12 +110,36 @@ export class DefenseTurretsController {
       const dist = Math.hypot(toPlayerX, toPlayerZ);
 
       const maskedBySmoke = engine.inSmoke || engine.isSegmentInSmoke(t.x, t.z, engine.playerX, engine.playerZ);
-      const canEngage =
+      const canEngagePlayer =
         dist <= t.cfg.range &&
         !maskedBySmoke &&
         (t.type === 'HOWITZER' || engine.hasLineOfSight(t.x, t.z, engine.playerX, engine.playerZ));
 
-      if (canEngage) {
+      let airTarget = null;
+      if (t.type === DEFENSE_TURRET_TYPES.MLRS) {
+        const airList = engine.airSupportController?.getActiveAlliedAirTargets?.() || [];
+        let bestAirDist = (t.cfg.range || 24) * 1.5;
+        for (const a of airList) {
+          const ad = Math.hypot(a.x - t.x, a.z - t.z);
+          if (ad <= bestAirDist) {
+            bestAirDist = ad;
+            airTarget = a;
+          }
+        }
+      }
+
+      if (airTarget && (!canEngagePlayer || Math.hypot(airTarget.x - t.x, airTarget.z - t.z) < dist)) {
+        const desiredAngle = Math.atan2(airTarget.x - t.x, airTarget.z - t.z);
+        t.turretAngle = engine.lerpAngle(t.turretAngle, desiredAngle, 3.8 * dt);
+        t.rig.turret.rotation.y = t.turretAngle - (t.baseRotation || 0);
+
+        const angleDiff = Math.abs(normalizeAngleSigned(t.turretAngle - desiredAngle));
+        if (angleDiff < 0.28 && t.fireCooldown <= 0) {
+          t._airTarget = airTarget.mission;
+          this.fire(t, dist);
+        }
+      } else if (canEngagePlayer) {
+        t._airTarget = null;
         const desiredAngle = Math.atan2(toPlayerX, toPlayerZ);
         t.turretAngle = engine.lerpAngle(t.turretAngle, desiredAngle, 3.8 * dt);
         t.rig.turret.rotation.y = t.turretAngle - (t.baseRotation || 0);
@@ -207,7 +231,9 @@ export class DefenseTurretsController {
     const spawnZ = t.z + dirZ * muzzleDist;
 
     sound.playMissileLaunch({ x: spawnX, z: spawnZ });
-    engine.spawnEnemyHomingMissile(spawnX, spawnZ, dirX, dirZ);
+    engine.spawnEnemyHomingMissile(spawnX, spawnZ, dirX, dirZ, true, false, {
+      targetAlliedAir: t._airTarget || null,
+    });
   }
 
   damage(turret, p) {

@@ -22,7 +22,7 @@ import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE, getBaseLayout } from '../leve
 import { sound } from '../sound.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { BUILDING_MAX_HP } from '../terrains/building-models.js';
-import { landmarkFootprintCenter } from '../terrains/landmarks.js';
+import { LANDMARK_SPECS, landmarkFootprintCenter } from '../terrains/landmarks.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells, worldObjectFootprintCenter } from '../terrains/world-objects.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuildingCell } from '../terrains/terrain-format.js';
 import { computeGravelRoadMask, computeRoadCellMasks, withRailCrossings } from '../render/models.js';
@@ -667,6 +667,23 @@ export class SectorLoaderController {
     engine.trainController?.setup?.(sector);
     for (const ship of sector.ships || []) this.placeShip(ship);
 
+    engine.worldStructures = [];
+    engine.fallingStructures = [];
+    engine.landmarkColliders = [];
+    if (sector.baseModel && LANDMARK_SPECS[sector.baseModel]) {
+      const baseSpec = LANDMARK_SPECS[sector.baseModel];
+      const baseCenter = this.getCommandBaseCenter();
+      const hw = (baseSpec.cols * TILE_SIZE) * 0.5;
+      const hd = (baseSpec.rows * TILE_SIZE) * 0.5;
+      engine.landmarkColliders.push({
+        minX: baseCenter.x - hw,
+        maxX: baseCenter.x + hw,
+        minZ: baseCenter.z - hd,
+        maxZ: baseCenter.z + hd,
+        height: baseSpec.height ?? 4.5,
+        kind: sector.baseModel,
+      });
+    }
     if (sector.landmarks3d?.length && engine.modelFactory.landmarkModels) {
       for (const entry of sector.landmarks3d) {
         const lmPos = landmarkFootprintCenter(
@@ -680,11 +697,25 @@ export class SectorLoaderController {
         lmMesh.position.set(lmPos.x, 0, lmPos.z);
         if (entry.rotation) lmMesh.rotation.y = (entry.rotation * Math.PI) / 180;
         engine.mapGroup.add(lmMesh);
+        const spec = LANDMARK_SPECS[entry.kind];
+        if (spec && entry.kind !== 'MINE_SIGN' && spec.height > 0) {
+          const rot = Math.abs(Math.round((Number(entry.rotation) || 0) / 90)) % 2;
+          const cols = rot ? spec.rows : spec.cols;
+          const rows = rot ? spec.cols : spec.rows;
+          const hw = (cols * TILE_SIZE) * 0.5;
+          const hd = (rows * TILE_SIZE) * 0.5;
+          engine.landmarkColliders.push({
+            minX: lmPos.x - hw,
+            maxX: lmPos.x + hw,
+            minZ: lmPos.z - hd,
+            maxZ: lmPos.z + hd,
+            height: spec.height,
+            kind: entry.kind,
+          });
+        }
       }
     }
 
-    engine.worldStructures = [];
-    engine.fallingStructures = [];
     if (sector.structures?.length && engine.modelFactory.worldObjectModels) {
       for (const entry of sector.structures) {
         const spec = WORLD_OBJECT_SPECS[entry.kind];

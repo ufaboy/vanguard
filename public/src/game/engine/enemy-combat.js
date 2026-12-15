@@ -375,8 +375,52 @@ export class EnemyCombatController {
     }
   }
 
+  findAlliedAirTarget(e, maxRange) {
+    const targets = this.engine.airSupportController?.getActiveAlliedAirTargets?.() || [];
+    let best = null;
+    let bestDist = maxRange;
+    for (const t of targets) {
+      const d = Math.hypot(t.x - e.x, t.z - e.z);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
   updateDirectFire(e, dt, shot, aim, s) {
     const { engine } = this;
+    // Anti-air counterplay: Striker fires SAMs at Allied Helicopter; Jammer can shoot at low-flying Helicopter
+    if (e.enemyClass === EnemyClass.MISSILES && (e.strikerMissileCooldown ?? 0) <= 0) {
+      const airTarget = this.findAlliedAirTarget(e, 24 * TILE_SIZE);
+      if (airTarget && e.fireCooldown <= 0) {
+        const desiredAngle = Math.atan2(airTarget.x - e.x, airTarget.z - e.z);
+        e.turretAngle = engine.lerpAngle(e.turretAngle, desiredAngle, 5.8 * dt);
+        e.strikerMissileCooldown = ENEMY_MISSILE.STRIKER_COOLDOWN;
+        e.fireCooldown = e.stats.fireCooldown + onGunnerFired(e.gunner);
+        engine.enemyCombat.fireEnemyWeapon(e, {
+          homing: true,
+          useMissile: true,
+          targetAlliedAir: airTarget.mission,
+        });
+        return;
+      }
+    }
+    if (e.enemyClass === EnemyClass.JAMMER && e.fireCooldown <= 0) {
+      const heliTarget = this.findAlliedAirTarget(e, 14 * TILE_SIZE);
+      if (heliTarget && (shot.kind !== 'player' || Math.random() < 0.45)) {
+        const desiredAngle = Math.atan2(heliTarget.x - e.x, heliTarget.z - e.z);
+        e.turretAngle = engine.lerpAngle(e.turretAngle, desiredAngle, 5.8 * dt);
+        e.fireCooldown = e.stats.fireCooldown + onGunnerFired(e.gunner);
+        engine.enemyCombat.fireEnemyWeapon(e, {
+          homing: false,
+          useMissile: false,
+          targetAlliedAir: heliTarget,
+        });
+        return;
+      }
+    }
     e.turretAngle = engine.lerpAngle(e.turretAngle, aim.desiredTurretAngle, (e.isBoss ? 7 : 5.8) * dt);
     if (e.fireCooldown > 0) return;
     const token = shot.kind !== 'player' || engine.enemyAi.hasAttackToken(e);
@@ -575,7 +619,7 @@ export class EnemyCombatController {
     return candidates[0];
   }
 
-  fireEnemyWeapon(e, { homing = false, useMissile = e.enemyClass === EnemyClass.MISSILES } = {}) {
+  fireEnemyWeapon(e, { homing = false, useMissile = e.enemyClass === EnemyClass.MISSILES, targetAlliedAir = null } = {}) {
     const { engine } = this;
     notifyBrainFired(e.brain);
     e.recoil = 0.2;
@@ -603,7 +647,7 @@ export class EnemyCombatController {
         perpX * lat,
         perpZ * lat
       );
-      engine.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing);
+      engine.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing, false, { targetAlliedAir });
       sound.playMissileLaunch(e);
       return;
     }
@@ -648,6 +692,14 @@ export class EnemyCombatController {
         scale: isThermo ? 1.75 : flashScale(isHeavy),
         tint: isThermo ? 0xff4500 : 0xff9a40,
       });
+      const aaOpts = targetAlliedAir
+        ? {
+            flightY: muzzleY,
+            targetFlightY: targetAlliedAir.y ?? 6.0,
+            flightDist: Math.hypot((targetAlliedAir.x ?? shot.x) - shot.x, (targetAlliedAir.z ?? shot.z) - shot.z) + 2.0,
+            targetAlliedAir: targetAlliedAir.mission || targetAlliedAir,
+          }
+        : {};
       engine.spawnProjectile(
         shot.x,
         shot.z,
@@ -660,14 +712,16 @@ export class EnemyCombatController {
         worldSpeed,
         isHeavy,
         gunId,
-        isThermo ? { isThermobaric: true, blastCells: e.stats.blastCells || INFERNO.BLAST_CELLS, detonateDist: distToAimTarget } : {}
+        isThermo
+          ? { isThermobaric: true, blastCells: e.stats.blastCells || INFERNO.BLAST_CELLS, detonateDist: distToAimTarget }
+          : aaOpts
       );
       sound.playCannonShot(isHeavy, 1, e);
     }
   }
 
-  /** Enemy missile; `homing` missiles steer toward the player after launch. */
-  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true, mammothSalvo = false) {
+  /** Enemy missile; `homing` missiles steer toward the player (or allied aircraft) after launch. */
+  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true, mammothSalvo = false, extraOpts = {}) {
     const { engine } = this;
     const mesh = createMissileVisual('enemy', 1.0);
     mesh.position.set(x, 0.9, z);
@@ -681,22 +735,26 @@ export class EnemyCombatController {
     const soundHandle = sound.startMissileLoop({ x, z });
 
     const speed = ENEMY_MISSILE.SPEED;
+    const targetAlliedAir = extraOpts?.targetAlliedAir || null;
     engine.projectiles.push({
       x,
       z,
       vx: dirX * speed,
+      vy: 0,
       vz: dirZ * speed,
+      flightY: 0.9,
       fromPlayer: false,
       damage: ENEMY_MISSILE.DAMAGE,
       penetration: ENEMY_MISSILE.PENETRATION,
       bulletPower: BULLET_POWER.NORMAL,
       speed,
       radius: 0.22,
-      life: ENEMY_MISSILE.LIFE,
+      life: targetAlliedAir ? 6.0 : ENEMY_MISSILE.LIFE,
       isHeavy: true,
       isMissile: true,
       isHoming: homing,
       mammothSalvo,
+      targetAlliedAir,
       soundHandle,
       mesh,
     });

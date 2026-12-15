@@ -112,15 +112,19 @@ export class InputCameraController {
           return;
         } else if (e.code === 'Digit2') {
           e.preventDefault();
-          engine.setAirStrikeVariant('STRIKE_THERMO');
+          engine.setAirStrikeVariant('STRIKE_MINES');
           return;
         } else if (e.code === 'Digit3') {
           e.preventDefault();
-          engine.setAirStrikeVariant('STRIKE_AC130');
+          engine.setAirStrikeVariant('STRIKE_HELI');
           return;
         } else if (e.code === 'Digit4') {
           e.preventDefault();
-          engine.setAirStrikeVariant('STRIKE_MINES');
+          engine.setAirStrikeVariant('STRIKE_THERMO');
+          return;
+        } else if (e.code === 'Digit5') {
+          e.preventDefault();
+          engine.setAirStrikeVariant('STRIKE_AC130');
           return;
         }
       }

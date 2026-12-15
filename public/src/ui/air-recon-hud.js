@@ -73,6 +73,25 @@ export const STRIKE_SILHOUETTES = Object.freeze({
       </g>
     </svg>
   `,
+  STRIKE_HELI: `
+    <svg viewBox="0 0 120 72" class="air-recon-svg" aria-hidden="true">
+      <!-- Main rotor disc / blades -->
+      <line x1="16" y1="18" x2="104" y2="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/>
+      <rect x="57" y="18" width="6" height="8" fill="currentColor"/>
+      <!-- Tail boom & tail rotor -->
+      <path d="M52 34 L18 30 L16 22 L22 22 L24 28 L52 30 Z" fill="currentColor" opacity="0.88"/>
+      <circle cx="17" cy="25" r="5" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.7"/>
+      <!-- Gunship fuselage & cockpit -->
+      <path d="M46 26 L76 26 L94 34 L90 40 L48 40 L44 33 Z" fill="currentColor"/>
+      <!-- Stub wing & rocket pod -->
+      <rect x="56" y="34" width="14" height="6" rx="2" fill="#34d399"/>
+      <!-- Nose chin autocannon & tracer -->
+      <line x1="86" y1="40" x2="98" y2="45" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="100" y1="46" x2="110" y2="51" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="3 2"/>
+      <!-- Landing skids -->
+      <path d="M52 40 L50 47 M74 40 L76 47 M44 47 L82 47" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+    </svg>
+  `,
   AIRDROP: `
     <svg viewBox="0 0 120 72" class="air-recon-svg" aria-hidden="true">
       <!-- Parachute canopy -->
@@ -110,9 +129,10 @@ export function renderAirReconHud(container, hud) {
   if (targeting.type === 'STRIKE') {
     const variants = [
       AIR_SUPPORT.STRIKE_BOMBS,
+      { ...AIR_SUPPORT.MINES, id: 'STRIKE_MINES', label: N_('Air Mines') },
+      AIR_SUPPORT.STRIKE_HELI,
       AIR_SUPPORT.STRIKE_THERMO,
       AIR_SUPPORT.STRIKE_AC130,
-      { ...AIR_SUPPORT.MINES, id: 'STRIKE_MINES', label: N_('Air Mines') },
     ];
     dockHtml = `
       <div class="air-recon-dock pointer-events-auto">

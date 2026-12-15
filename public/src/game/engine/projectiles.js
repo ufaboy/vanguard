@@ -309,6 +309,8 @@ export class ProjectilesController {
       canHitPlayer: Boolean(opts.canHitPlayer),
       isAirSupport: Boolean(opts.isAirSupport),
       airStrikeId: opts.airStrikeId ?? null,
+      targetAlliedAir: opts.targetAlliedAir ?? null,
+      targetEnemyHeli: opts.targetEnemyHeli ?? null,
       trainFaction: opts.trainFaction || null,
       sourceShip: opts.sourceShip,
       sourceCargo: opts.sourceCargo,
@@ -675,7 +677,7 @@ export class ProjectilesController {
           sound.updateMissileLoop(p.soundHandle, { x: p.x, z: p.z });
         }
         const headingBefore = Math.atan2(p.vx, p.vz);
-        if (p.fromPlayer && !p.trainFaction) {
+        if (p.fromPlayer && !p.trainFaction && !p.isAirSupport) {
           if (
             !p.jammedTarget &&
             !p.guidanceLost &&
@@ -845,6 +847,40 @@ export class ProjectilesController {
         } else if (
           !p.fromPlayer &&
           p.isHoming &&
+          p.targetAlliedAir
+        ) {
+          const tgt = p.targetAlliedAir;
+          if (tgt.kind !== 'ALLIED_HELI' || (tgt.phase !== 'approach' && tgt.phase !== 'patrol')) {
+            engine.fx?.explosion?.(p.x, p.flightY ?? 1.2, p.z, { scale: 0.65 });
+            engine.removeProjectile(i);
+            continue;
+          }
+          const ax = tgt.x;
+          const ay = tgt.y;
+          const az = tgt.z;
+          const curY = p.flightY ?? 0.9;
+          const dx = ax - p.x;
+          const dy = ay - curY;
+          const dz = az - p.z;
+          const d3 = Math.hypot(dx, dy, dz) || 1;
+          const turnGain = 4.5;
+          const desiredVx = (dx / d3) * p.speed;
+          const desiredVy = (dy / d3) * p.speed;
+          const desiredVz = (dz / d3) * p.speed;
+          p.vx = THREE.MathUtils.lerp(p.vx, desiredVx, Math.min(1, turnGain * dt));
+          p.vy = THREE.MathUtils.lerp(p.vy || 0, desiredVy, Math.min(1, turnGain * dt));
+          p.vz = THREE.MathUtils.lerp(p.vz, desiredVz, Math.min(1, turnGain * dt));
+          const mag = Math.hypot(p.vx, p.vy, p.vz) || 1;
+          p.vx = (p.vx / mag) * p.speed;
+          p.vy = (p.vy / mag) * p.speed;
+          p.vz = (p.vz / mag) * p.speed;
+          if (p.mesh) {
+            p.mesh.rotation.y = Math.atan2(p.vx, p.vz);
+            p.mesh.rotation.x = -Math.asin(THREE.MathUtils.clamp(p.vy / p.speed, -0.95, 0.95));
+          }
+        } else if (
+          !p.fromPlayer &&
+          p.isHoming &&
           !engine.inSmoke &&
           !engine.isPointInSmoke(p.x, p.z)
         ) {
@@ -885,10 +921,16 @@ export class ProjectilesController {
       const prevX = p.x;
       const prevY = p.flightY ?? (p.isMissile ? MISSILE_START_Y : 0.52);
       const prevZ = p.z;
-      const isPlayerAtgm = p.isMissile && p.fromPlayer && !p.trainFaction;
+      const isPlayerAtgm = p.isMissile && p.fromPlayer && !p.trainFaction && !p.isAirSupport;
       let flightY;
       if (isPlayerAtgm) {
         flightY = stepPlayerMissileFlight(p, missileTargetX, missileTargetZ, hasMissileTarget, dt, missileTargetY);
+        p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, flightY - prevY, p.z - prevZ);
+      } else if (!p.fromPlayer && p.isMissile && p.targetAlliedAir) {
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+        flightY = Math.max(0.4, (p.flightY ?? 0.9) + (p.vy || 0) * dt);
+        p.flightY = flightY;
         p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, flightY - prevY, p.z - prevZ);
       } else {
         p.x += p.vx * dt;
@@ -922,7 +964,7 @@ export class ProjectilesController {
         continue;
       }
 
-      if (p.fromPlayer && p.isMissile) {
+      if (p.fromPlayer && p.isMissile && !p.isAirSupport) {
         if (engine.helicopterController?.tryApsIntercept?.(p)) {
           engine.removeProjectile(i);
           continue;
@@ -934,7 +976,94 @@ export class ProjectilesController {
         }
       }
 
-      if (p.flightDist > 0 && flightY > 2.2) {
+      if (p.fromPlayer && p.targetEnemyHeli) {
+        const heli = p.targetEnemyHeli;
+        if (heli.hullHitsRemaining > 0 && heli.phase !== 'crashing' && heli.phase !== 'depart') {
+          const dist2d = Math.hypot(heli.x - p.x, heli.z - p.z);
+          if (dist2d <= 2.3 + (p.radius || 0) && Math.abs(flightY - heli.y) <= 2.5) {
+            engine.helicopterController?.damageFromAlliedFire?.(heli, p);
+            engine.removeProjectile(i);
+            continue;
+          }
+        }
+      }
+
+      if (!p.fromPlayer && p.targetAlliedAir) {
+        const tgt = p.targetAlliedAir;
+        if (tgt.kind === 'ALLIED_HELI' && (tgt.phase === 'approach' || tgt.phase === 'patrol')) {
+          const d3 = Math.hypot(tgt.x - p.x, tgt.y - flightY, tgt.z - p.z);
+          const hitR = 2.1;
+          const apsR = 3.2 * TILE_SIZE;
+          if (p.isMissile && (tgt.apsCharges || 0) > 0 && (tgt.apsRearmTimer || 0) <= 0 && d3 <= apsR) {
+            engine.airSupportController?.damageAlliedAircraft?.(tgt, { isMissile: true });
+            engine.removeProjectile(i);
+            continue;
+          }
+          if (d3 <= hitR + (p.radius || 0)) {
+            engine.airSupportController?.damageAlliedAircraft?.(tgt, { isMissile: p.isMissile });
+            engine.removeProjectile(i);
+            continue;
+          }
+        }
+      }
+
+      const tallObsH = engine.getTallObstacleHeightAt?.(p.x, p.z) || 0;
+      if (tallObsH > 2.2 && flightY <= tallObsH) {
+        if (p.isThermobaric) {
+          engine.detonateThermobaricAt(
+            p.x,
+            p.z,
+            (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE,
+            p.damage,
+            p.fromPlayer
+          );
+        } else if (p.isMissile) {
+          if (p.weaponId === 'HELI_ROCKET') {
+            engine.detonateExplosionAt(
+              p.x,
+              p.z,
+              p.blastRadius ?? 1.35,
+              p.damage,
+              p.fromPlayer,
+              null,
+              false,
+              p.penetration,
+              p.weaponId,
+              p.airStrikeId ?? null
+            );
+          } else {
+            engine.detonateMissile(p);
+          }
+          engine.fx?.explosion?.(p.x, flightY, p.z, { scale: 1.0 });
+        } else {
+          engine.fx?.explosion?.(p.x, flightY, p.z, { scale: 0.7 });
+          engine.spawnSparks?.(p.x, flightY, p.z, 0xf97316, 6);
+          sound.playArmorHit?.({ x: p.x, z: p.z });
+          const obsGp = engine.worldToGrid?.(p.x, p.z);
+          const obsCell = obsGp ? engine.grid?.[obsGp.row]?.[obsGp.col] : null;
+          if (obsCell?.worldStructure?.state === 'intact') {
+            engine.terrainDestruction?.damageWorldStructure?.(
+              obsCell.worldStructure,
+              p.bulletPower === BULLET_POWER.HEAVY ? 10 : 4,
+              p.x,
+              p.z,
+              p.vx || 0,
+              p.vz || 0
+            );
+          } else if (
+            obsCell &&
+            (obsCell.type === TileType.HOUSE_1 ||
+              obsCell.type === TileType.HOUSE_2 ||
+              obsCell.type === TileType.WATER_TOWER)
+          ) {
+            engine.damageTileCell(obsCell, p.bulletPower === BULLET_POWER.HEAVY ? 8 : 3, p.x, p.z, p.fromPlayer);
+          }
+        }
+        engine.removeProjectile(i);
+        continue;
+      }
+
+      if ((p.flightDist > 0 || p.targetAlliedAir) && flightY > 2.2) {
         continue;
       }
 

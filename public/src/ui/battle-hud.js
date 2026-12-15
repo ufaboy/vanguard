@@ -830,9 +830,10 @@ export function renderBattlefieldHud({
       const playerRankId = hud.playerRankId || 'recruit';
       const strikeEntries = [
         'STRIKE_BOMBS',
+        'STRIKE_MINES',
+        'STRIKE_HELI',
         'STRIKE_THERMO',
         'STRIKE_AC130',
-        'STRIKE_MINES',
       ].filter((id) => isAirStrikeVariantUnlocked(id, playerRankId, profileMode));
       const strikeBusy = Boolean(hud.airStrikeActive);
       const strikeCd = Math.ceil(hud.airStrikeCooldown || 0);
@@ -865,7 +866,7 @@ export function renderBattlefieldHud({
         ? t('Air strike already in progress')
         : strikeCd > 0
         ? t('Air Strike on cooldown ({sec}s)', { sec: strikeCd })
-        : t('Call Air Strike (Bombs, Thermobaric, AC-130, Mines) [Key 4]');
+        : t('Call Air Strike (Bombs, Mines, Helicopter, Thermobaric, AC-130) [Key 4]');
       const dropStateClass = airTargetingType === 'AIRDROP'
         ? 'is-channeling'
         : canDrop

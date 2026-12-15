@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.4.0",
+    "version": "6.4.0",
+    "label": "v6.4.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-15",
+    "tag": "AIR SUPPORT",
+    "title": "Allied Attack Helicopter, FPV Display & 3D Landmark Collisions",
+    "paragraphs": [
+      "Added the <strong>Attack Helicopter</strong> allied air support (unlocked at Sergeant rank): deploys straight to your tank's sector, patrols around you (20s/25s/30s across an 8/10/12-cell radius), engages ground targets and enemy gunships with its chin autocannon and unguided rocket salvos, and upgrades through a 3-tier HQ Tree node. Enemy Strikers, MLRS turrets, and Jammers counter it with SAMs and ECM, while AC-130 Spooky keeps its invulnerable high-altitude orbit with an expanded 10/12/14-cell radius.",
+      "Reordered Air Recon Optics cards and hotkeys <code>1</code>–<code>5</code> to match rank unlock order, unified the side monitor under <strong>FPV Display</strong> with steady nose-cam optics for the allied gunship, increased helicopter turn speed by ~15%, and added 3D landmark and tall-building collisions for ordnance, missiles, and low-flying aircraft."
+    ]
+  },
+  {
     "id": "v6.3.1",
     "version": "6.3.1",
     "label": "v6.3.1",
