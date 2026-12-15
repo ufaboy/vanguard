@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.7",
+    "version": "6.1.7",
+    "label": "v6.1.7",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "COMBAT FIX",
+    "title": "Fix Thermobaric Detonation Crash",
+    "paragraphs": [
+      "Removed an unused <code>sourceWeapon</code> reference accidentally introduced in <code>ExplosionsController.detonateThermobaricAt</code> that threw a <code>ReferenceError</code> and froze the game loop whenever a thermobaric shell detonated."
+    ]
+  },
+  {
     "id": "v6.1.6",
     "version": "6.1.6",
     "label": "v6.1.6",

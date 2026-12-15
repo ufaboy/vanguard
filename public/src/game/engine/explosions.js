@@ -352,7 +352,6 @@ export class ExplosionsController {
     const minCol = Math.max(0, minG.col - 1);
     const damagedPairs = new Set();
     const damagedStructures = new Set();
-    const isAirBomb = sourceWeapon === 'AIR_BOMB';
     for (let r = minRow; r <= maxRow; r++) {
       const row = engine.grid[r];
       if (!row) continue;
