@@ -30,6 +30,8 @@ export const AIRCRAFT_CONFIGS = Object.freeze({
     speedAccel: 8.0,
     durationSec: 15.0,
     fireIntervalSec: 0.7,
+    gunSlewRate: 3.0,
+    gunFireToleranceRad: 0.05,
     weaponId: 'CANNON_Mk2',
     reconRadiusCells: 20,
   }),

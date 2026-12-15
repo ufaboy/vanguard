@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.6.0",
+    "version": "6.6.0",
+    "label": "v6.6.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-15",
+    "tag": "GARAGE & AIR SUPPORT",
+    "title": "Garage Service Bay Redesign, Live Tank Blueprint & AC-130 Target Lock",
+    "paragraphs": [
+      "The Garage sidebar now looks like a vehicle service bay instead of a dashboard: component plates with icons and stamped tiers sit around a hazard-taped schematic, consumables live in a compact five-slot ammo rack with a large stock readout and a one-line buy button, and HQ Command upgrades are listed as single-column equipment bays without section headers. Both tabs fit without scrolling on landscape desktop screens.",
+      "The tank schematic is now drawn from your installed components: every Cannon, Armor, Chassis, Radar, Frame and Engine tier changes its part of the blueprint (longer and twin barrels, ERA and slat armor, articulated tracks, truss frames, turbine engine decks, radar domes), installed APS, ATGM and smoke modules appear on the hull, and the selected component is highlighted.",
+      "The <strong>AC-130 Spooky</strong> now locks a target inside its loiter zone, slews its gun toward it at a limited rate (<code>gunSlewRate</code>) and only fires once on target; the tactical PiP feed marks visible enemies, enemy trains, ships and defense turrets in the zone and highlights the locked one."
+    ]
+  },
+  {
     "id": "v6.5.0",
     "version": "6.5.0",
     "label": "v6.5.0",
