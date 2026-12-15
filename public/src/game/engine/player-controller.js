@@ -428,22 +428,30 @@ export class PlayerController {
 
     const dirX = Math.sin(engine.playerTurretAngle);
     const dirZ = Math.cos(engine.playerTurretAngle);
-    const startX = engine.playerX + dirX * 1.25;
-    const startZ = engine.playerZ + dirZ * 1.25;
+    const startX = engine.playerX + dirX * 0.35;
+    const startZ = engine.playerZ + dirZ * 0.35;
+    const startY = 1.45;
     const soundHandle = sound.startMissileLoop({ x: startX, z: startZ });
 
     const mesh = createMissileVisual('player', 1.15);
-    mesh.position.set(startX, 1.35, startZ);
+    mesh.position.set(startX, startY, startZ);
+    mesh.rotation.order = 'YXZ';
     mesh.rotation.y = engine.playerTurretAngle;
+    mesh.rotation.x = -Math.PI / 2;
     engine.fxGroup.add(mesh);
-    engine.fx.missileLaunch(startX - dirX * 0.45, 1.35, startZ - dirZ * 0.45, dirX, dirZ, { scale: 1 });
+    engine.fx.missileLaunch(startX, startY - 0.25, startZ, dirX, dirZ, { scale: 1, vertical: true });
 
     const worldSpeed = MISSILE.SPEED * TILE_SIZE;
     engine.projectiles.push({
       x: startX,
       z: startZ,
-      vx: dirX * worldSpeed,
-      vz: dirZ * worldSpeed,
+      vx: dirX * 0.01,
+      vz: dirZ * 0.01,
+      vy: worldSpeed * 0.45,
+      yaw: engine.playerTurretAngle,
+      pitch: -Math.PI / 2,
+      flightY: startY,
+      age: 0,
       fromPlayer: true,
       damage: MISSILE.DAMAGE,
       penetration: MISSILE.PENETRATION,

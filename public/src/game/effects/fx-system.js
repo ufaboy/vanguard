@@ -1765,16 +1765,17 @@ export class FxSystem {
    * modern low-smoke motor burns clean and bright with a light trail; enemy missiles are older
    * designs whose dirty propellant burns redder, sputters embers and leaves a dense sooty trail.
    */
-  missileExhaust(x, y, z, dx, dz, { enemy = false, smokeEvery = true, prevX = null, prevZ = null } = {}) {
+  missileExhaust(x, y, z, dx, dz, { enemy = false, smokeEvery = true, prevX = null, prevY = null, prevZ = null, dy = 0 } = {}) {
     const flame = enemy ? MISSILE_FX.enemy.flame : MISSILE_FX.player.flame;
     const hot = enemy ? MISSILE_FX.enemy.hot : MISSILE_FX.player.hot;
     const bx = x - dx * 0.4;
+    const by = y - dy * 0.4;
     const bz = z - dz * 0.4;
     // Fire puffs blown back out of the nozzle.
     this.point('glow', {
-      x: bx, y, z: bz,
+      x: bx, y: by, z: bz,
       vx: -dx * 4 + rand(-0.3, 0.3),
-      vy: rand(-0.2, 0.2),
+      vy: -dy * 4 + rand(-0.2, 0.2),
       vz: -dz * 4 + rand(-0.3, 0.3),
       drag: 4,
       life: rand(0.09, 0.14),
@@ -1784,23 +1785,24 @@ export class FxSystem {
       color: flame,
       rotV: rand(-8, 8),
     });
-    this.point('glow', { x: bx, y, z: bz, life: 0.05, size: 0.55, tex: FxTex.FLARE, color: hot, alpha: 0.85 });
-    this.point('glow', { x: bx, y, z: bz, life: 0.06, size: 1.15, tex: FxTex.GLOW, color: flame, alpha: 0.45 });
+    this.point('glow', { x: bx, y: by, z: bz, life: 0.05, size: 0.55, tex: FxTex.FLARE, color: hot, alpha: 0.85 });
+    this.point('glow', { x: bx, y: by, z: bz, life: 0.06, size: 1.15, tex: FxTex.GLOW, color: flame, alpha: 0.45 });
 
     // Glowing motor ribbon that cools behind the missile.
     if (prevX != null) {
       const px = prevX - dx * 0.4;
+      const py = (prevY ?? y) - dy * 0.4;
       const pz = prevZ - dz * 0.4;
-      this.segment(px, y, pz, bx, y, bz, hot, 0.1, 0.12, 0.9);
-      this.segment(px, y, pz, bx, y, bz, flame, 0.22, 0.28, 0.45);
+      this.segment(px, py, pz, bx, by, bz, hot, 0.1, 0.12, 0.9);
+      this.segment(px, py, pz, bx, by, bz, flame, 0.22, 0.28, 0.45);
     }
 
     // Occasional embers sputtering out of the plume (often, from the enemy's dirty motor).
     if (Math.random() < (enemy ? 0.6 : 0.25) * this.q) {
       this.streak({
-        x: bx, y, z: bz,
+        x: bx, y: by, z: bz,
         vx: -dx * rand(2, 5) + rand(-1.5, 1.5),
-        vy: rand(-0.3, 1.2),
+        vy: -dy * rand(2, 5) + rand(-0.3, 1.2),
         vz: -dz * rand(2, 5) + rand(-1.5, 1.5),
         gravity: 6,
         drag: 2.5,
@@ -1819,9 +1821,10 @@ export class FxSystem {
       for (let i = 0; i < puffs; i++) {
         const k = prevX != null && puffs > 1 ? i / puffs : 0;
         const px = prevX != null ? bx + (prevX - dx * 0.4 - bx) * k : bx;
+        const py = prevY != null ? by + (prevY - dy * 0.4 - by) * k : by;
         const pz = prevZ != null ? bz + (prevZ - dz * 0.4 - bz) * k : bz;
         this.point('smoke', {
-          x: px + rand(-0.05, 0.05), y: y + rand(-0.05, 0.05), z: pz + rand(-0.05, 0.05),
+          x: px + rand(-0.05, 0.05), y: py + rand(-0.05, 0.05), z: pz + rand(-0.05, 0.05),
           vx: rand(-0.3, 0.3),
           vy: rand(0.15, 0.45),
           vz: rand(-0.3, 0.3),
@@ -1840,7 +1843,7 @@ export class FxSystem {
       }
       if (enemy || this.q >= 1 || Math.random() < 0.5) {
         this.point('smoke', {
-          x: bx, y, z: bz,
+          x: bx, y: by, z: bz,
           vx: rand(-0.12, 0.12),
           vy: rand(0, 0.2),
           vz: rand(-0.12, 0.12),
@@ -1858,7 +1861,7 @@ export class FxSystem {
     } else if (enemy && (this.q >= 1 || Math.random() < 0.5)) {
       // Soot billowing between trail steps keeps the enemy trail continuous and opaque.
       this.point('smoke', {
-        x: bx + rand(-0.04, 0.04), y: y + rand(-0.04, 0.04), z: bz + rand(-0.04, 0.04),
+        x: bx + rand(-0.04, 0.04), y: by + rand(-0.04, 0.04), z: bz + rand(-0.04, 0.04),
         vx: rand(-0.2, 0.2),
         vy: rand(0.1, 0.35),
         vz: rand(-0.2, 0.2),
@@ -1878,7 +1881,7 @@ export class FxSystem {
   }
 
   /** Missile ignition: forward motor flash, rear back-blast cloud, sparks and a ground ring. */
-  missileLaunch(x, y, z, dx, dz, { enemy = false, scale = 1, light = true } = {}) {
+  missileLaunch(x, y, z, dx, dz, { enemy = false, scale = 1, light = true, vertical = false } = {}) {
     const s = scale;
     const fx = enemy ? MISSILE_FX.enemy : MISSILE_FX.player;
     const { flame, hot } = fx;
@@ -1887,17 +1890,25 @@ export class FxSystem {
 
     const nb = this.n(9 * s);
     for (let i = 0; i < nb; i++) {
-      const spread = rand(-0.7, 0.7);
-      const c = Math.cos(spread);
-      const sn = Math.sin(spread);
-      const bxv = -(dx * c - dz * sn);
-      const bzv = -(dx * sn + dz * c);
+      let bxv;
+      let bzv;
+      if (vertical) {
+        const ang = rand(0, Math.PI * 2);
+        bxv = Math.sin(ang);
+        bzv = Math.cos(ang);
+      } else {
+        const spread = rand(-0.7, 0.7);
+        const c = Math.cos(spread);
+        const sn = Math.sin(spread);
+        bxv = -(dx * c - dz * sn);
+        bzv = -(dx * sn + dz * c);
+      }
       const spd = rand(3, 7) * s;
       this.point('glow', {
         x, y, z,
-        vx: bxv * spd,
-        vy: rand(-0.2, 0.8),
-        vz: bzv * spd,
+        vx: bxv * spd * (vertical ? 0.55 : 1),
+        vy: vertical ? rand(-1.8, -0.4) : rand(-0.2, 0.8),
+        vz: bzv * spd * (vertical ? 0.55 : 1),
         drag: 5,
         life: rand(0.18, 0.3),
         size: 0.5 * s,
@@ -1907,12 +1918,12 @@ export class FxSystem {
         color: flame,
         rotV: rand(-4, 4),
       });
-      // Back-blast cloud: a light haze for the player, a dense sooty bank for the enemy.
+      // Back-blast cloud: radial deck rebound for VLS launch, or rear plume for horizontal launch.
       this.point('smoke', {
         x, y, z,
-        vx: bxv * spd * 0.8,
-        vy: rand(0.2, 1.0),
-        vz: bzv * spd * 0.8,
+        vx: bxv * spd * (vertical ? 0.65 : 0.8),
+        vy: vertical ? rand(0.4, 1.4) : rand(0.2, 1.0),
+        vz: bzv * spd * (vertical ? 0.65 : 0.8),
         drag: 2.6,
         gravity: -0.4,
         delay: rand(0, 0.06),
@@ -1929,12 +1940,12 @@ export class FxSystem {
     }
     const ns = this.n(10 * s);
     for (let i = 0; i < ns; i++) {
-      const a = Math.atan2(-dx, -dz) + rand(-0.9, 0.9);
+      const a = vertical ? rand(0, Math.PI * 2) : Math.atan2(-dx, -dz) + rand(-0.9, 0.9);
       const spd = rand(4, 9);
       this.streak({
         x, y, z,
         vx: Math.sin(a) * spd,
-        vy: rand(0.5, 3),
+        vy: vertical ? rand(1.0, 4.0) : rand(0.5, 3),
         vz: Math.cos(a) * spd,
         gravity: 10,
         drag: 2,

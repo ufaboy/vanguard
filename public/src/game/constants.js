@@ -323,7 +323,7 @@ export const MISSILE = Object.freeze({
   GUIDED: true, // Whether missiles have active homing towards the target coordinate
   DAMAGE: 30, // Base explosion damage dealt upon impact
   PENETRATION: 80, // High armor penetration percentage (80%) of anti-tank guided missile
-  SPEED: 11, // Flight velocity in world units per second
+  SPEED: 9, // Flight velocity in world units per second
   TURN_RATE: 7, // Steering agility (radians per second) for terminal guidance
   MINE_TRIGGER_RADIUS: 1.5, // Proximity radius to trigger and detonate enemy mines
   HIT_RADIUS: 0.5, // Contact hitbox radius for tank collision
@@ -357,7 +357,7 @@ export const MISSILE = Object.freeze({
 export const ENEMY_MISSILE = Object.freeze({
   DAMAGE: 30, // Enemy ATGM damage (STRIKER, MLRS turrets, bosses), matching player ATGM
   PENETRATION: 80, // High armor penetration percentage (80%), matching player ATGM
-  SPEED: 13.0, // Flight velocity in world units per second
+  SPEED: 10, // Flight velocity in world units per second
   LIFE: 3.4, // Maximum flight time in seconds
   TURN_RATE: 4.2, // Steering agility (rad/s) — tighter curve (~1.55-cell radius) so open-field dodging is hard while sharp cover ducks still hit walls
   STRIKER_COOLDOWN: 5.0, // Seconds between STRIKER ATGM launches (fires CANNON_Mk2 in between)

@@ -29,10 +29,13 @@ import { breachEntryOffset } from '../terrains/breach-models.js';
 import { EnemyClass, GameStatus, TileType, checkMapVictory } from '../types.js';
 import { t } from '../../i18n/index.js';
 
-const MISSILE_CRUISE_Y = 4.4;
+const MISSILE_CRUISE_Y = 5.0;
+const MISSILE_START_Y = 1.45;
 const MISSILE_IMPACT_Y = 0.85;
-const MISSILE_CLIMB_DIST = 3.2;
-const MISSILE_DIVE_DIST = 4.8;
+const MISSILE_VLS_EJECT_SEC = 0.22;
+const MISSILE_LAUNCH_TOTAL_SEC = 0.50;
+const MISSILE_DIVE_DIST = 3.0;
+const MISSILE_MAX_DIVE_PITCH = 1.26;
 const LANDMARK_LOOKAHEAD = 8.0;
 const LANDMARK_CLEARANCE = 1.2;
 const LANDMARK_TILES = new Set([TileType.LANDMARK]);
@@ -97,37 +100,64 @@ function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle) {
   return avoidTileHeading(engine, x, z, curAngle, desiredAngle, LANDMARK_TILES, LANDMARK_LOOKAHEAD, LANDMARK_CLEARANCE);
 }
 
-/** Computes lofted cruise altitude (above 2-story buildings) and terminal climb/dive for player missiles. */
-function updatePlayerMissileAltitude(p, targetX, targetZ, hasTarget, dt, targetY = MISSILE_IMPACT_Y) {
-  const prevY = p.flightY ?? 1.35;
-  let desiredY;
-  if (p.guidanceLost) {
-    desiredY = MISSILE_IMPACT_Y;
-  } else {
-    const climbT = Math.min(1, (p.traveled || 0) / MISSILE_CLIMB_DIST);
-    const climbSmooth = climbT * climbT * (3 - 2 * climbT);
-    const cruiseAlt = targetY > MISSILE_CRUISE_Y ? targetY : MISSILE_CRUISE_Y;
-    desiredY = 1.35 + (cruiseAlt - 1.35) * climbSmooth;
+/** Steps 3D position, speed profile, and pitch for player ATGM: vertical cold launch, cruise at 5.0, and ~70° terminal dive. */
+function stepPlayerMissileFlight(p, targetX, targetZ, hasTarget, dt, targetY = MISSILE_IMPACT_Y) {
+  p.age = (p.age || 0) + dt;
+  p.yaw = p.yaw ?? Math.atan2(p.vx, p.vz);
+  const prevY = p.flightY ?? MISSILE_START_Y;
 
-    if (hasTarget && climbT >= 0.35) {
-      const dist = Math.hypot(targetX - p.x, targetZ - p.z);
-      if (dist < MISSILE_DIVE_DIST) {
-        const diveT = Math.max(0, Math.min(1, (MISSILE_DIVE_DIST - dist) / (MISSILE_DIVE_DIST - 0.65)));
-        const diveSmooth = diveT * diveT;
-        desiredY = desiredY + (targetY - desiredY) * diveSmooth;
-      }
-    }
+  let curSpeed = p.speed;
+  if (p.age < MISSILE_VLS_EJECT_SEC) {
+    curSpeed = p.speed * THREE.MathUtils.lerp(0.45, 0.6, p.age / MISSILE_VLS_EJECT_SEC);
+  } else if (p.age < MISSILE_LAUNCH_TOTAL_SEC) {
+    const t = (p.age - MISSILE_VLS_EJECT_SEC) / (MISSILE_LAUNCH_TOTAL_SEC - MISSILE_VLS_EJECT_SEC);
+    const smooth = t * t * (3 - 2 * t);
+    curSpeed = p.speed * THREE.MathUtils.lerp(0.6, 1.0, smooth);
   }
 
-  const maxStep = Math.max(0.05, (p.speed || 14) * dt * 1.4);
-  const nextY = THREE.MathUtils.clamp(desiredY, prevY - maxStep, prevY + maxStep);
-  const dy = nextY - prevY;
-  const ds = Math.max(0.01, (p.speed || 14) * dt);
-  const targetPitch = THREE.MathUtils.clamp(Math.atan2(-dy, ds), -0.85, 1.1);
-  p.pitch = THREE.MathUtils.lerp(p.pitch ?? 0, targetPitch, Math.min(1, dt * 14));
+  const horizDist = Math.hypot(targetX - p.x, targetZ - p.z);
+  let desiredPitch;
+  if (p.guidanceLost) {
+    desiredPitch = 0.4;
+  } else if (p.age < MISSILE_VLS_EJECT_SEC) {
+    if (p.age < 0.15) {
+      desiredPitch = -Math.PI / 2;
+    } else {
+      const tiltT = (p.age - 0.15) / (MISSILE_VLS_EJECT_SEC - 0.15);
+      desiredPitch = THREE.MathUtils.lerp(-Math.PI / 2, -1.35, tiltT);
+    }
+  } else if (hasTarget && targetY > 2.5) {
+    desiredPitch = THREE.MathUtils.clamp(
+      Math.atan2(-(targetY - prevY), Math.max(0.5, horizDist)),
+      -1.2,
+      1.2
+    );
+  } else if (hasTarget && (p._inTerminalDive || horizDist <= MISSILE_DIVE_DIST)) {
+    p._inTerminalDive = true;
+    const rawDive = Math.atan2(-(targetY - prevY), Math.max(0.25, horizDist));
+    const diveBias = THREE.MathUtils.clamp(1 - horizDist / MISSILE_DIVE_DIST, 0, 1);
+    const targetDive = THREE.MathUtils.lerp(rawDive, 1.22, diveBias * 0.65);
+    desiredPitch = THREE.MathUtils.clamp(targetDive, 0.35, MISSILE_MAX_DIVE_PITCH);
+  } else {
+    const altErr = MISSILE_CRUISE_Y - prevY;
+    desiredPitch = THREE.MathUtils.clamp(-Math.atan2(altErr, 1.6), -Math.PI / 2, 0.25);
+  }
+
+  const slew = p._inTerminalDive ? 12 : 9;
+  p.pitch = THREE.MathUtils.lerp(p.pitch ?? -Math.PI / 2, desiredPitch, Math.min(1, dt * slew));
+  const cosP = Math.cos(p.pitch);
+  const sinP = Math.sin(p.pitch);
+  const horizSpeed = Math.max(0.01, curSpeed * Math.max(0, cosP));
+  p.vx = Math.sin(p.yaw) * horizSpeed;
+  p.vz = Math.cos(p.yaw) * horizSpeed;
+  p.vy = -curSpeed * sinP;
+  p.x += p.vx * dt;
+  p.z += p.vz * dt;
+  const nextY = Math.max(MISSILE_IMPACT_Y, prevY + p.vy * dt);
   p.flightY = nextY;
   if (p.mesh) {
     p.mesh.rotation.order = 'YXZ';
+    p.mesh.rotation.y = p.yaw;
     p.mesh.rotation.x = p.pitch;
   }
   return nextY;
@@ -561,7 +591,7 @@ export class ProjectilesController {
   }
 
   /** Per-frame flight effects for a projectile moving from (px,pz) to its current position. */
-  emitProjectileTrail(p, prevX, prevZ, y) {
+  emitProjectileTrail(p, prevX, prevZ, y, prevY = y) {
     const { engine } = this;
     if (p.isThermobaric) {
       engine.fx.shellTrail(prevX, y, prevZ, p.x, y, p.z, 0xff5a14, 0.34, 0.22);
@@ -579,15 +609,22 @@ export class ProjectilesController {
       return;
     }
     if (p.isMissile) {
-      const len = Math.hypot(p.vx, p.vz) || 1;
-      p.smokeAcc = (p.smokeAcc || 0) + Math.hypot(p.x - prevX, p.z - prevZ);
+      const yaw = p.yaw ?? Math.atan2(p.vx, p.vz);
+      const pitch = p.pitch ?? 0;
+      const cosP = Math.cos(pitch);
+      const dx = Math.sin(yaw) * cosP;
+      const dy = -Math.sin(pitch);
+      const dz = Math.cos(yaw) * cosP;
+      p.smokeAcc = (p.smokeAcc || 0) + Math.hypot(p.x - prevX, y - prevY, p.z - prevZ);
       const smoke = p.smokeAcc >= 0.24;
       if (smoke) p.smokeAcc = 0;
-      engine.fx.missileExhaust(p.x, y, p.z, p.vx / len, p.vz / len, {
+      engine.fx.missileExhaust(p.x, y, p.z, dx, dz, {
         enemy: !p.fromPlayer,
         smokeEvery: smoke,
         prevX,
+        prevY,
         prevZ,
+        dy,
       });
       return;
     }
@@ -660,8 +697,10 @@ export class ProjectilesController {
               Math.random
             );
             const jamHeading = Math.atan2(p.jammedTarget.x - p.x, p.jammedTarget.z - p.z);
-            p.vx = Math.sin(jamHeading) * p.speed;
-            p.vz = Math.cos(jamHeading) * p.speed;
+            p.yaw = jamHeading;
+            const horizSpeed = Math.hypot(p.vx, p.vz) || p.speed;
+            p.vx = Math.sin(jamHeading) * horizSpeed;
+            p.vz = Math.cos(jamHeading) * horizSpeed;
             p.mesh.rotation.y = jamHeading;
             if (engine.fx?.missileJammed) {
               engine.fx.missileJammed(p.x, p.flightY ?? 1.5, p.z);
@@ -757,15 +796,17 @@ export class ProjectilesController {
           p._fallbackTargetX = missileTargetX;
           p._fallbackTargetZ = missileTargetZ;
           if (!p.jammedTarget && !p.guidanceLost && hasMissileTarget) {
-            const curAngle = Math.atan2(p.vx, p.vz);
+            const curAngle = p.yaw ?? Math.atan2(p.vx, p.vz);
             const rawAngle = Math.atan2(missileTargetX - p.x, missileTargetZ - p.z);
             const rawDiff = Math.atan2(Math.sin(rawAngle - curAngle), Math.cos(rawAngle - curAngle));
             const absRawDiff = Math.abs(rawDiff);
             const distToTarget = Math.hypot(missileTargetX - p.x, missileTargetZ - p.z);
-            if (absRawDiff <= HOMING_SEEKER_HALF_ANGLE) {
+            const canCheckOvershoot = (p.age || 0) >= MISSILE_LAUNCH_TOTAL_SEC;
+            if (canCheckOvershoot && absRawDiff <= HOMING_SEEKER_HALF_ANGLE) {
               p._seekerAcquired = true;
             }
             const lostByOvershoot =
+              canCheckOvershoot &&
               absRawDiff > HOMING_SEEKER_HALF_ANGLE &&
               (p._seekerAcquired || distToTarget <= PLAYER_ATGM_CLOSE_SEEKER_DIST);
             if (lostByOvershoot || (p._postAcquireTurnRad || 0) >= PLAYER_ATGM_MAX_POST_ACQUIRE_TURN) {
@@ -783,12 +824,14 @@ export class ProjectilesController {
                 targetAngle,
                 turnRate * dt
               );
-              if (p._seekerAcquired) {
+              if (canCheckOvershoot && p._seekerAcquired) {
                 const stepTurn = Math.atan2(Math.sin(nextAngle - curAngle), Math.cos(nextAngle - curAngle));
                 p._postAcquireTurnRad = (p._postAcquireTurnRad || 0) + Math.abs(stepTurn);
               }
-              p.vx = Math.sin(nextAngle) * p.speed;
-              p.vz = Math.cos(nextAngle) * p.speed;
+              p.yaw = nextAngle;
+              const horizSpeed = Math.hypot(p.vx, p.vz) || 0.01;
+              p.vx = Math.sin(nextAngle) * horizSpeed;
+              p.vz = Math.cos(nextAngle) * horizSpeed;
               p.mesh.rotation.y = nextAngle;
             }
           }
@@ -840,32 +883,44 @@ export class ProjectilesController {
       }
 
       const prevX = p.x;
+      const prevY = p.flightY ?? (p.isMissile ? MISSILE_START_Y : 0.52);
       const prevZ = p.z;
-      p.x += p.vx * dt;
-      p.z += p.vz * dt;
-      p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, p.z - prevZ);
-      const flightY = p.isMissile
-        ? (p.fromPlayer && !p.trainFaction
-            ? updatePlayerMissileAltitude(p, missileTargetX, missileTargetZ, hasMissileTarget, dt, missileTargetY)
-            : p.flightDist > 0
-            ? THREE.MathUtils.lerp(
-                p.startFlightY ?? 0.9,
-                p.targetFlightY ?? 0.25,
-                Math.min(1, p.traveled / p.flightDist)
-              )
-            : 0.9)
-        : p.isFlame
-        ? 0.72
-        : p.flightDist > 0
-        ? THREE.MathUtils.lerp(
-            p.startFlightY ?? 0.52,
-            p.targetFlightY ?? 0.52,
-            Math.min(1, p.traveled / p.flightDist)
-          )
-        : 0.52;
-      p.flightY = flightY;
+      const isPlayerAtgm = p.isMissile && p.fromPlayer && !p.trainFaction;
+      let flightY;
+      if (isPlayerAtgm) {
+        flightY = stepPlayerMissileFlight(p, missileTargetX, missileTargetZ, hasMissileTarget, dt, missileTargetY);
+        p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, flightY - prevY, p.z - prevZ);
+      } else {
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+        p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, p.z - prevZ);
+        flightY = p.isMissile
+          ? (p.flightDist > 0
+              ? THREE.MathUtils.lerp(
+                  p.startFlightY ?? 0.9,
+                  p.targetFlightY ?? 0.25,
+                  Math.min(1, p.traveled / p.flightDist)
+                )
+              : 0.9)
+          : p.isFlame
+          ? 0.72
+          : p.flightDist > 0
+          ? THREE.MathUtils.lerp(
+              p.startFlightY ?? 0.52,
+              p.targetFlightY ?? 0.52,
+              Math.min(1, p.traveled / p.flightDist)
+            )
+          : 0.52;
+        p.flightY = flightY;
+      }
       p.mesh.position.set(p.x, flightY, p.z);
-      engine.emitProjectileTrail(p, prevX, prevZ, flightY);
+      engine.emitProjectileTrail(p, prevX, prevZ, flightY, prevY);
+
+      if (isPlayerAtgm && p.guidanceLost && flightY <= MISSILE_IMPACT_Y + 0.02) {
+        this.detonateLostMissile(p);
+        engine.removeProjectile(i);
+        continue;
+      }
 
       if (p.fromPlayer && p.isMissile) {
         if (engine.helicopterController?.tryApsIntercept?.(p)) {
@@ -966,7 +1021,7 @@ export class ProjectilesController {
       const { row, col } = engine.worldToGrid(p.x, p.z);
       const cell = engine.grid[row]?.[col];
 
-      if (p.fromPlayer && engine.enemyBaseAlive) {
+      if (p.fromPlayer && engine.enemyBaseAlive && (!isPlayerAtgm || flightY <= 2.4)) {
         const inCell = cell && cell.type === TileType.ENEMY_BASE;
         const ebCenter = engine.getEnemyBaseCenter();
         const inRadius = ebCenter && Math.hypot(ebCenter.x - p.x, ebCenter.z - p.z) <= 1.0;
@@ -1032,13 +1087,11 @@ export class ProjectilesController {
       // Player missiles cruise above every tile while aloft; once diving without a live lock,
       // they collide with obstacles and buildings like any other ordnance.
       const playerMissileAloft =
-        p.fromPlayer &&
-        !p.trainFaction &&
-        p.isMissile &&
+        isPlayerAtgm &&
         (flightY > 2.2 ||
           (!p.guidanceLost &&
-            ((p.traveled || 0) < MISSILE_CLIMB_DIST ||
-              (!p.jammedTarget && Boolean(p.targetHelicopter || p.targetEnemy || p.targetBase)))));
+            ((p.age || 0) < MISSILE_LAUNCH_TOTAL_SEC ||
+              (!p.jammedTarget && !p._inTerminalDive && Boolean(p.targetHelicopter || p.targetEnemy || p.targetBase)))));
       if (cell?.type === TileType.BOXES && !playerMissileAloft) {
         if (p.isMissile) engine.detonateMissile(p);
         engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer);
@@ -1225,7 +1278,7 @@ export class ProjectilesController {
       }
 
       if (p.fromPlayer) {
-        if (p.isMissile && engine.mines && engine.mines.length > 0) {
+        if (p.isMissile && (!isPlayerAtgm || flightY <= 2.4) && engine.mines && engine.mines.length > 0) {
           const mineTriggerDist = MISSILE.MINE_TRIGGER_RADIUS * TILE_SIZE;
           for (let m = engine.mines.length - 1; m >= 0; m--) {
             const mine = engine.mines[m];
@@ -1239,7 +1292,7 @@ export class ProjectilesController {
         }
 
         let hitTurret = false;
-        if (engine.defenseTurrets && engine.defenseTurrets.length > 0) {
+        if ((!isPlayerAtgm || flightY <= 2.4) && engine.defenseTurrets && engine.defenseTurrets.length > 0) {
           for (const turret of engine.defenseTurrets) {
             if (!turret.alive) continue;
             if (Math.hypot(turret.x - p.x, turret.z - p.z) <= turret.radius) {
@@ -1273,7 +1326,8 @@ export class ProjectilesController {
         }
 
         let hitEnemy = false;
-        for (const enemy of engine.enemies) {
+        if (!isPlayerAtgm || flightY <= 2.4) {
+          for (const enemy of engine.enemies) {
           const hitR = enemy.hitRadius ?? (enemy.isBoss ? TANK_HIT_RADIUS.DEFAULT_BOSS : TANK_HIT_RADIUS.DEFAULT);
           if (Math.hypot(enemy.x - p.x, enemy.z - p.z) <= hitR) {
             if (!p.trainFaction) engine.shotsHit++;
@@ -1368,6 +1422,7 @@ export class ProjectilesController {
             hitEnemy = true;
             break;
           }
+        }
         }
         if (hitEnemy) {
           engine.terrainDestruction?.igniteOilAt?.(p.x, p.z, 1.25);
