@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.5",
+    "version": "6.1.5",
+    "label": "v6.1.5",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "MAPS & VALIDATION",
+    "title": "Unified Map Validator, Battlefield Map Fixes, and Vltava Supply Crates",
+    "paragraphs": [
+      "Added a unified map validation suite (<code>scripts/validate-maps.mjs</code> and <code>scripts/map-validation/</code>) covering terrain schema, layer compatibility, road/rail/bridge geometry, prop and decal placement rules, gameplay connectivity, and cross-file manifest consistency, wired into <code>pnpm run check:maps</code> and <code>pnpm run lint</code>.",
+      "Fixed layer compatibility, road stubs and rail crossings, prop/decal overlaps, lamp orientations, blocked spawn/patrol waypoints, and removed the unused <code>fortifyPerimeter</code> flag across campaign, contract, and survival maps.",
+      "Replaced fixed power-up drops with standard supply crates (<code>boxes</code>) on the <code>Vltava Rail Escort</code> contract map."
+    ]
+  },
+  {
     "id": "v6.1.4",
     "version": "6.1.4",
     "label": "v6.1.4",

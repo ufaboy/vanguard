@@ -8,7 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
-  "enemyBase": {"cell":{"row":5,"col":20},"name":"Consortium Pass Fort","maxHp":48,"fortifyPerimeter":true},
+  "enemyBase": {"cell":{"row":5,"col":20},"name":"Consortium Pass Fort","maxHp":48},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "environment": {"theme":"alpine","tint":"#c5dcf2","fogColor":"#435366","groundColor":"#7d8891"},
   "design": {
