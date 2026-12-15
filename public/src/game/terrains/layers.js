@@ -44,6 +44,7 @@ const FACILITY_TILE_SET = new Set([
   TileType.RAIL_CAR,
   TileType.LOCOMOTIVE,
   TileType.RAIL_BRIDGE,
+  TileType.TURRET,
 ]);
 
 const DECORATION_TILE_SET = new Set([
@@ -211,6 +212,7 @@ const TILE_TYPE_TO_CONFIG = Object.freeze({
   [TileType.MUD]: SURFACE_CONFIGS[SURFACE_TYPES.MUD],
   [TileType.PAVERS]: SURFACE_CONFIGS[SURFACE_TYPES.PAVERS],
   [TileType.ASH]: SURFACE_CONFIGS[SURFACE_TYPES.ASH],
+  [TileType.TURRET]: SURFACE_CONFIGS[SURFACE_TYPES.TURRET_CANNON],
 });
 
 /** Catalog config for a numeric TileType, or null for unknown types. */

@@ -41,6 +41,7 @@ export const TileType = Object.freeze({
   MUD: 35,
   PAVERS: 36,
   ASH: 37,
+  TURRET: 38,
 });
 
 export const SURFACE_TYPES = Object.freeze({

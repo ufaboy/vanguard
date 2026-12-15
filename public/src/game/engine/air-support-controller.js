@@ -2237,7 +2237,6 @@ export class AirSupportController {
     );
     const isEmptyCell =
       EMPTY_MINE_SURFACES.has(cell.type) &&
-      !cell.defenseTurret?.alive &&
       !occupiedByTank &&
       !occupiedByMine;
 

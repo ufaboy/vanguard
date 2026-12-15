@@ -161,7 +161,7 @@ export class PowerupsController {
   }
 
   isAirDropLandingCell(cell) {
-    if (!cell || cell.defenseTurret?.alive || cell.isBurning) return false;
+    if (!cell || cell.isBurning) return false;
     return [
       TileType.EMPTY,
       TileType.ICE,
@@ -242,7 +242,7 @@ export class PowerupsController {
     for (let r = 1; r < size - 1; r++) {
       for (let c = 1; c < size - 1; c++) {
         const cell = engine.grid[r]?.[c];
-        if (!cell || !this.isAirDropLandingCell(cell) || cell.defenseTurret?.alive) continue;
+        if (!cell || !this.isAirDropLandingCell(cell)) continue;
         const dist = Math.hypot(r - ebCell.row, c - ebCell.col);
         if (dist < 1.5) continue;
         if (dist >= 2.0 && dist <= 6.0) {

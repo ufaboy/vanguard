@@ -446,7 +446,6 @@ export class ProjectilesController {
         }
       }
 
-      if (cell?.defenseTurret?.alive) return null;
       if (
         cell &&
         (cell.type === TileType.BOXES ||
@@ -457,6 +456,7 @@ export class ProjectilesController {
           cell.type === TileType.LOCOMOTIVE ||
           (cell.type === TileType.BRICK && !p.pierceBricks) ||
           cell.type === TileType.CONCRETE ||
+          cell.type === TileType.TURRET ||
           cell.type === TileType.HOUSE_1 ||
           cell.type === TileType.HOUSE_2 ||
           cell.type === TileType.LANDMARK ||
@@ -1007,8 +1007,10 @@ export class ProjectilesController {
         }
       }
 
-      const tallObsH = engine.getTallObstacleHeightAt?.(p.x, p.z) || 0;
+      const tallObsH = flightY > 2.2 ? (engine.getTallObstacleHeightAt?.(p.x, p.z) || 0) : 0;
       if (tallObsH > 2.2 && flightY <= tallObsH) {
+        const obsGp = engine.worldToGrid?.(p.x, p.z);
+        const obsCell = obsGp ? engine.grid?.[obsGp.row]?.[obsGp.col] : null;
         if (p.isThermobaric) {
           engine.detonateThermobaricAt(
             p.x,
@@ -1032,6 +1034,11 @@ export class ProjectilesController {
               p.airStrikeId ?? null
             );
           } else {
+            if (p.fromPlayer && engine.enemyBaseAlive && obsCell?.type === TileType.ENEMY_BASE) {
+              engine.damageEnemyBase(obsCell, 16, p.x, p.z);
+            } else if (!p.fromPlayer && obsCell?.type === TileType.BASE) {
+              engine.terrainDestruction.damageCommandBase(p.damage || 12, p.x, p.z);
+            }
             engine.detonateMissile(p);
           }
           engine.fx?.explosion?.(p.x, flightY, p.z, { scale: 1.0 });
@@ -1039,8 +1046,6 @@ export class ProjectilesController {
           engine.fx?.explosion?.(p.x, flightY, p.z, { scale: 0.7 });
           engine.spawnSparks?.(p.x, flightY, p.z, 0xf97316, 6);
           sound.playArmorHit?.({ x: p.x, z: p.z });
-          const obsGp = engine.worldToGrid?.(p.x, p.z);
-          const obsCell = obsGp ? engine.grid?.[obsGp.row]?.[obsGp.col] : null;
           if (obsCell?.worldStructure?.state === 'intact') {
             engine.terrainDestruction?.damageWorldStructure?.(
               obsCell.worldStructure,
@@ -1050,6 +1055,11 @@ export class ProjectilesController {
               p.vx || 0,
               p.vz || 0
             );
+          } else if (p.fromPlayer && engine.enemyBaseAlive && obsCell?.type === TileType.ENEMY_BASE) {
+            const citadelDmg = p.bulletPower === BULLET_POWER.HEAVY ? 8 : 4;
+            engine.damageEnemyBase(obsCell, citadelDmg, p.x, p.z);
+          } else if (!p.fromPlayer && obsCell?.type === TileType.BASE) {
+            engine.terrainDestruction.damageCommandBase(p.damage || 12, p.x, p.z);
           } else if (
             obsCell &&
             (obsCell.type === TileType.HOUSE_1 ||
@@ -1173,7 +1183,6 @@ export class ProjectilesController {
 
       if (p.isThermobaric && cell) {
         const hitsBlocking =
-          cell.defenseTurret?.alive ||
           [
             TileType.BOXES,
             TileType.BARREL,
@@ -1183,6 +1192,7 @@ export class ProjectilesController {
             TileType.LOCOMOTIVE,
             TileType.BRICK,
             TileType.CONCRETE,
+            TileType.TURRET,
             TileType.HOUSE_1,
             TileType.HOUSE_2,
             TileType.LANDMARK,

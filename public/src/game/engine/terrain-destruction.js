@@ -1142,7 +1142,6 @@ export class TerrainDestructionController {
     if (!cell || cell.object != null || cell.surface === TileType.DEEP_WATER || cell.type === TileType.DEEP_WATER) {
       return false;
     }
-    if (cell.defenseTurret?.alive) return false;
     if (engine.worldToGrid) {
       for (const p of engine.crushableProps || []) {
         if (!p || !p.alive || p === excludeProp) continue;

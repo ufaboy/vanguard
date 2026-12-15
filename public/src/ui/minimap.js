@@ -229,7 +229,7 @@ function renderOffscreenTerrain(grid) {
         ctx.fillRect(x + 0.5, y + 0.5, s - 1, s - 1);
         ctx.fillStyle = '#353a36';
         ctx.fillRect(x + 1, y + s - 1.5, s - 1.5, 1.2);
-      } else if (type === TileType.CONCRETE || type === TileType.LANDMARK || type === TileType.WATER_TOWER) {
+      } else if (type === TileType.CONCRETE || type === TileType.TURRET || type === TileType.LANDMARK || type === TileType.WATER_TOWER) {
         ctx.fillStyle = '#5a615c';
         ctx.fillRect(x + 0.4, y + 0.4, s - 0.8, s - 0.8);
       } else if (type === TileType.CRATER || type === TileType.RUBBLE) {

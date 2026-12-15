@@ -39,6 +39,7 @@ export const NAV_TILE = Object.freeze({
   GRAVEL: 34,
   MUD: 35,
   PAVERS: 36,
+  TURRET: 38,
 });
 
 export function tileTypeAt(grid, row, col) {
