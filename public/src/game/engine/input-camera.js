@@ -423,49 +423,7 @@ export class InputCameraController {
       engine.missileFpvHoldTimer = 0;
     }
 
-    if (engine.isMissilePipActive?.() && engine.pipCamera) {
-      const missile = engine.getActivePlayerAtgm?.();
-      if (missile) {
-        const yaw =
-          missile.yaw ??
-          (Math.hypot(missile.vx || 0, missile.vz || 0) > 0.001
-            ? Math.atan2(missile.vx, missile.vz)
-            : missile.mesh?.rotation?.y || 0);
-        const dirX = Math.sin(yaw);
-        const dirZ = Math.cos(yaw);
-        const flightY = missile.flightY ?? 0.9;
-        const pitch = THREE.MathUtils.clamp(missile.pitch ?? 0, -1.38, 1.32);
-        const cosP = Math.cos(pitch);
-        const sinP = Math.sin(pitch);
-
-        const camX = missile.x + dirX * cosP * MISSILE.PIP_NOSE_OFFSET;
-        const camY = Math.max(0.35, flightY - sinP * MISSILE.PIP_NOSE_OFFSET);
-        const camZ = missile.z + dirZ * cosP * MISSILE.PIP_NOSE_OFFSET;
-
-        const lookDist = MISSILE.FPV_LOOK_AHEAD;
-        const lookX = camX + dirX * cosP * lookDist;
-        const lookY = Math.max(0.15, camY - sinP * lookDist);
-        const lookZ = camZ + dirZ * cosP * lookDist;
-
-        engine.pipCamera.position.set(camX, camY, camZ);
-        if (this._lastPipMissile !== missile || !this._lastPipLook) {
-          this._lastPipMissile = missile;
-          this._lastPipLook = { x: lookX, y: lookY, z: lookZ };
-        } else {
-          const follow = MISSILE.PIP_LOOK_DAMP;
-          this._lastPipLook.x = THREE.MathUtils.damp(this._lastPipLook.x, lookX, follow, dt);
-          this._lastPipLook.y = THREE.MathUtils.damp(this._lastPipLook.y, lookY, follow, dt);
-          this._lastPipLook.z = THREE.MathUtils.damp(this._lastPipLook.z, lookZ, follow, dt);
-        }
-        engine.pipCamera.lookAt(this._lastPipLook.x, this._lastPipLook.y, this._lastPipLook.z);
-      } else {
-        this._lastPipMissile = null;
-        this._lastPipLook = null;
-      }
-    } else {
-      this._lastPipMissile = null;
-      this._lastPipLook = null;
-    }
+    engine.tacticalPip?.update(dt);
 
     if (engine.inspectMode) {
       const orbitAngle = elapsed * 0.45;

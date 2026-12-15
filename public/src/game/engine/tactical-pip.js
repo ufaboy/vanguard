@@ -1,0 +1,734 @@
+import * as THREE from 'three';
+import { t } from '../../i18n/index.js';
+import { MISSILE } from '../constants.js';
+import { DRONE_CONFIGS } from '../vehicles/drones.js';
+
+const POST_IMPACT_HOLD_SEC = 1.0;
+const PIP_LOOK_DAMP = MISSILE.PIP_LOOK_DAMP || 24;
+const PIP_POS_DAMP = 14;
+
+/** Returns true only on desktop viewports (pointer: fine + hover + width >= 1024px). */
+export function isDesktopPipViewport() {
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth < 1024) return false;
+  return Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches);
+}
+
+function getBomberPriorityMission(engine) {
+  const missions = engine.airSupportMissions || [];
+  let bomb = null;
+  let mine = null;
+  let flyby = null;
+  let hasPendingDrop = false;
+
+  for (const m of missions) {
+    if (!m) continue;
+    if (m.kind === 'AIR_ORDNANCE' && m.ordnanceType === 'BOMB') {
+      if (m.isPipTracked && m.spawned && m.curY != null && !bomb) bomb = m;
+      else if (!m.spawned) hasPendingDrop = true;
+    } else if (m.kind === 'AIR_MINE') {
+      if (m.isPipTracked && (m.delay ?? 0) <= 0 && m.curY != null && !mine) mine = m;
+      else if ((m.delay ?? 0) > 0) hasPendingDrop = true;
+    } else if (m.kind === 'BOMBER_AIRDROP') {
+      hasPendingDrop = true;
+    } else if (m.kind === 'BOMBER_FLYBY' && !flyby) {
+      flyby = m;
+    }
+  }
+
+  if (bomb) {
+    return {
+      channel: 'bomber',
+      subkind: 'bomb',
+      priority: 3,
+      key: bomb,
+      entity: bomb,
+      explosive: true,
+      hideMesh: null,
+      title: t('BOMBER CAM'),
+      badge: t('RELEASED'),
+    };
+  }
+  if (mine) {
+    return {
+      channel: 'bomber',
+      subkind: 'mine',
+      priority: 3,
+      key: mine,
+      entity: mine,
+      explosive: true,
+      holdBadge: t('RELEASED'),
+      hideMesh: null,
+      title: t('BOMBER CAM'),
+      badge: t('RELEASED'),
+    };
+  }
+  for (const drop of engine.airDrops || []) {
+    if (drop && !drop.landed && (drop.altitude ?? 0) > 0.2) {
+      return {
+        channel: 'bomber',
+        subkind: 'airdrop',
+        priority: 3,
+        key: drop,
+        entity: drop,
+        explosive: false,
+        hideMesh: null,
+        title: t('AIR DROP'),
+        badge: t('RELEASED'),
+      };
+    }
+  }
+  if (flyby && hasPendingDrop) {
+    return {
+      channel: 'bomber',
+      subkind: 'flyby',
+      priority: 3,
+      key: flyby,
+      entity: flyby,
+      explosive: false,
+      hideMesh: null,
+      title: flyby.isAirDrop ? t('AIR DROP') : t('BOMBER CAM'),
+      badge: t('APPROACH'),
+    };
+  }
+  return null;
+}
+
+function findNearestVisibleEnemyInRadius(engine, cx, cz, radius) {
+  let nearest = null;
+  let minDist = Infinity;
+  for (const e of engine.enemies || []) {
+    if (!e || e.hp <= 0) continue;
+    if (engine.isEnemyVisibleToPlayer && !engine.isEnemyVisibleToPlayer(e)) continue;
+    const d = Math.hypot(e.x - cx, e.z - cz);
+    if (d <= radius && d < minDist) {
+      minDist = d;
+      nearest = e;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * Coordinates the desktop-only Tactical PiP Monitor across ATGM, Thermobaric Missile,
+ * Bomber/Air Drop, AC-130 Gunship, and Recon Drone feeds with priority conflict resolution.
+ */
+export class TacticalPipController {
+  constructor(engine) {
+    this.engine = engine;
+    this._hudEl = null;
+    this._viewportEl = null;
+    this._titleEl = null;
+    this._badgeEl = null;
+    this._lastKey = null;
+    this._lastChannel = null;
+    this._lastLook = null;
+    this._lastCamPos = null;
+    this._lastExplosiveSnapshot = null;
+    this._holdState = null;
+    this._terminalAnchor = null;
+    this._lastBomberVel = null;
+    this._sizeVec = new THREE.Vector2();
+  }
+
+  /** Resolves the highest-priority live feed (without hold fallback). */
+  resolveLiveFeed() {
+    const { engine } = this;
+    const missile = engine.getActivePlayerAtgm?.();
+    if (missile) {
+      const jammed = Boolean(missile.jammedTarget || missile.guidanceLost);
+      return {
+        channel: 'atgm',
+        subkind: 'atgm',
+        priority: 1,
+        key: missile,
+        entity: missile,
+        explosive: true,
+        hideMesh: missile.mesh || null,
+        title: t('ATGM SEEKER'),
+        badge: jammed ? t('ECM JAMMED') : t('LIVE'),
+        jammed,
+      };
+    }
+
+    const missions = engine.airSupportMissions || [];
+    for (const m of missions) {
+      if (m?.kind === 'AIR_ORDNANCE' && m.ordnanceType === 'THERMO' && m.spawned && m.curY != null) {
+        return {
+          channel: 'thermo',
+          subkind: 'thermo',
+          priority: 2,
+          key: m,
+          entity: m,
+          explosive: true,
+          hideMesh: m.mesh || null,
+          title: t('THERMOBARIC'),
+          badge: t('INBOUND'),
+        };
+      }
+    }
+
+    const bomberFeed = getBomberPriorityMission(engine);
+    if (bomberFeed) return bomberFeed;
+
+    for (const m of missions) {
+      if (m?.kind === 'AC130' && (m.phase === 'approach' || m.phase === 'orbit')) {
+        const remSec = Math.max(1, Math.ceil((m.duration || 0) - (m.elapsed || 0)));
+        return {
+          channel: 'ac130',
+          subkind: 'ac130',
+          priority: 4,
+          key: m,
+          entity: m,
+          explosive: false,
+          hideMesh: m.mesh || null,
+          title: t('AC-130 GUNSHIP'),
+          badge: m.phase === 'orbit' ? t('ORBIT {sec}s', { sec: remSec }) : t('APPROACH'),
+        };
+      }
+    }
+
+    const drone = engine.reconDroneMission;
+    if (drone && (drone.phase === 'approach' || drone.phase === 'orbit')) {
+      const remSec = Math.max(1, Math.ceil((drone.duration || 0) - (drone.timer || 0)));
+      return {
+        channel: 'recon',
+        subkind: 'recon',
+        priority: 5,
+        key: drone,
+        entity: drone,
+        explosive: false,
+        hideMesh: drone.mesh || null,
+        title: t('RECON DRONE'),
+        badge: drone.phase === 'orbit' ? t('SCAN {sec}s', { sec: remSec }) : t('EN ROUTE'),
+      };
+    }
+
+    return null;
+  }
+
+  hasActiveFeed() {
+    return Boolean(this.resolveLiveFeed() || (this._holdState && this._holdState.timer > 0));
+  }
+
+  reset() {
+    this._lastKey = null;
+    this._lastChannel = null;
+    this._lastLook = null;
+    this._lastCamPos = null;
+    this._lastExplosiveSnapshot = null;
+    this._holdState = null;
+    this._terminalAnchor = null;
+    this._lastBomberVel = null;
+  }
+
+  hide() {
+    if (!this._hudEl?.isConnected && typeof document !== 'undefined') {
+      this._hudEl = document.getElementById('atgm-pip-hud');
+      this._viewportEl = this._hudEl?.querySelector('.atgm-pip-viewport') || null;
+      this._titleEl = this._hudEl?.querySelector('.atgm-pip-title-text') || null;
+      this._badgeEl = this._hudEl?.querySelector('.atgm-pip-badge') || null;
+    }
+    if (this._hudEl) {
+      this._hudEl.classList.add('hidden');
+      this._hudEl.classList.remove('is-jammed');
+    }
+  }
+
+  computeFeedPose(feed, dt = 0) {
+    const { engine } = this;
+    const e = feed.entity;
+
+    if (feed.channel === 'atgm') {
+      const yaw =
+        e.yaw ??
+        (Math.hypot(e.vx || 0, e.vz || 0) > 0.001
+          ? Math.atan2(e.vx, e.vz)
+          : e.mesh?.rotation?.y || 0);
+      const dirX = Math.sin(yaw);
+      const dirZ = Math.cos(yaw);
+      const flightY = e.flightY ?? 0.9;
+      const pitch = THREE.MathUtils.clamp(e.pitch ?? 0, -1.38, 1.32);
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+
+      const camX = e.x + dirX * cosP * MISSILE.PIP_NOSE_OFFSET;
+      const camY = Math.max(0.35, flightY - sinP * MISSILE.PIP_NOSE_OFFSET);
+      const camZ = e.z + dirZ * cosP * MISSILE.PIP_NOSE_OFFSET;
+
+      const tgt = e.targetHelicopter || e.targetEnemy || e.jammedTarget || e.lastKnownTarget;
+      const distToTarget = tgt ? Math.hypot(tgt.x - e.x, tgt.z - e.z) : Infinity;
+      const isBraking =
+        Boolean(e._inTerminalDive) ||
+        (Boolean(e.jammedTarget || e.guidanceLost) && flightY <= 3.5) ||
+        (!e.targetHelicopter && distToTarget <= 7.5);
+
+      if (isBraking) {
+        if (this._terminalAnchor?.key !== e) {
+          const base = this._lastCamPos || { x: camX, y: camY, z: camZ };
+          const hSpd = e.speed * 0.6;
+          this._terminalAnchor = {
+            key: e,
+            pos: { x: base.x, y: Math.max(3.2, base.y), z: base.z },
+            vel: {
+              x: Math.abs(e.vx || 0) > 0.2 ? e.vx : dirX * hSpd,
+              y: (e.vy || 0) * 0.35,
+              z: Math.abs(e.vz || 0) > 0.2 ? e.vz : dirZ * hSpd,
+            },
+            brakeRate: 5.0,
+            showMesh: false,
+          };
+        } else if (dt > 0) {
+          const a = this._terminalAnchor;
+          a.pos.x += a.vel.x * dt;
+          a.pos.y = Math.max(3.2, a.pos.y + a.vel.y * dt);
+          a.pos.z += a.vel.z * dt;
+          const decay = Math.exp(-a.brakeRate * dt);
+          a.vel.x *= decay;
+          a.vel.y *= decay;
+          a.vel.z *= decay;
+        }
+        const a = this._terminalAnchor;
+        const sep = Math.hypot(e.x - a.pos.x, flightY - a.pos.y, e.z - a.pos.z);
+        a.showMesh = sep >= 0.9;
+        const mY = Math.max(0.6, flightY);
+        const lookX = tgt ? tgt.x * 0.6 + e.x * 0.4 : e.x;
+        const lookY = tgt ? 0.85 * 0.6 + mY * 0.4 : mY;
+        const lookZ = tgt ? tgt.z * 0.6 + e.z * 0.4 : e.z;
+        return {
+          camX: a.pos.x,
+          camY: a.pos.y,
+          camZ: a.pos.z,
+          lookX,
+          lookY,
+          lookZ,
+          instantPos: true,
+          lookDamp: 6.0,
+          impactCam: { ...a.pos },
+          impactLook: tgt ? { x: tgt.x, y: 0.85, z: tgt.z } : { x: e.x, y: 0.85, z: e.z },
+        };
+      }
+
+      const lookDist = MISSILE.FPV_LOOK_AHEAD;
+      let lookX = camX + dirX * cosP * lookDist;
+      let lookY = Math.max(0.15, camY - sinP * lookDist);
+      let lookZ = camZ + dirZ * cosP * lookDist;
+      if ((e.age || 0) >= 0.5 && tgt && !e.targetHelicopter && distToTarget < 14) {
+        const blend = THREE.MathUtils.clamp((14 - distToTarget) / 6.5, 0, 1) * 0.3;
+        lookX = THREE.MathUtils.lerp(lookX, tgt.x, blend);
+        lookY = THREE.MathUtils.lerp(lookY, 0.85, blend);
+        lookZ = THREE.MathUtils.lerp(lookZ, tgt.z, blend);
+      }
+      return {
+        camX,
+        camY,
+        camZ,
+        lookX,
+        lookY,
+        lookZ,
+        instantPos: true,
+        impactCam: { x: e.x - dirX * 4.2, y: Math.max(3.2, flightY + 1.8), z: e.z - dirZ * 4.2 },
+        impactLook: { x: e.x, y: 0.85, z: e.z },
+      };
+    }
+
+    if (feed.channel === 'thermo') {
+      const dx = e.targetX - e.curX;
+      const dy = 0.5 - e.curY;
+      const dz = e.targetZ - e.curZ;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const uz = dz / len;
+      const hLen = Math.hypot(dx, dz) || 1;
+      const hx = dx / hLen;
+      const hz = dz / hLen;
+      const camX = e.curX + ux * 0.6;
+      const camY = Math.max(0.5, e.curY + uy * 0.6);
+      const camZ = e.curZ + uz * 0.6;
+
+      if (len <= 11.5 || e.curY <= 7.5) {
+        if (this._terminalAnchor?.key !== e) {
+          const base = this._lastCamPos || { x: camX, y: camY, z: camZ };
+          const dur = Math.max(0.5, e.maxTimer || 1.3);
+          this._terminalAnchor = {
+            key: e,
+            pos: { x: base.x, y: Math.max(4.5, base.y), z: base.z },
+            vel: {
+              x: (e.targetX - e.startX) / dur,
+              y: ((0.35 - e.startY) / dur) * 0.25,
+              z: (e.targetZ - e.startZ) / dur,
+            },
+            brakeRate: 4.2,
+            showMesh: false,
+          };
+        } else if (dt > 0) {
+          const a = this._terminalAnchor;
+          a.pos.x += a.vel.x * dt;
+          a.pos.y = Math.max(4.5, a.pos.y + a.vel.y * dt);
+          a.pos.z += a.vel.z * dt;
+          const decay = Math.exp(-a.brakeRate * dt);
+          a.vel.x *= decay;
+          a.vel.y *= decay;
+          a.vel.z *= decay;
+        }
+        const a = this._terminalAnchor;
+        const sep = Math.hypot(e.curX - a.pos.x, e.curY - a.pos.y, e.curZ - a.pos.z);
+        a.showMesh = sep >= 1.0;
+        const mY = Math.max(0.5, e.curY);
+        return {
+          camX: a.pos.x,
+          camY: a.pos.y,
+          camZ: a.pos.z,
+          lookX: e.targetX * 0.65 + e.curX * 0.35,
+          lookY: 0.8 * 0.65 + mY * 0.35,
+          lookZ: e.targetZ * 0.65 + e.curZ * 0.35,
+          instantPos: true,
+          lookDamp: 6.0,
+          impactCam: { ...a.pos },
+          impactLook: { x: e.targetX, y: 0.8, z: e.targetZ },
+        };
+      }
+
+      return {
+        camX,
+        camY,
+        camZ,
+        lookX: e.targetX,
+        lookY: 0.5,
+        lookZ: e.targetZ,
+        instantPos: true,
+        impactCam: {
+          x: e.targetX - hx * 6.5,
+          y: 4.5,
+          z: e.targetZ - hz * 6.5,
+        },
+        impactLook: { x: e.targetX, y: 0.8, z: e.targetZ },
+      };
+    }
+
+    if (feed.channel === 'bomber') {
+      if (feed.subkind === 'flyby') {
+        this._lastBomberVel = { x: e.vx || 0, z: e.vz || 0 };
+        const speed = Math.hypot(e.vx || 0, e.vz || 0) || 1;
+        const dx = (e.vx || 0) / speed;
+        const dz = (e.vz || 0) / speed;
+        const lookX = e.targetX ?? e.x + dx * 12;
+        const lookZ = e.targetZ ?? e.z + dz * 12;
+        return {
+          camX: e.x - dx * 7.5,
+          camY: Math.max(4.0, (e.y || 18) - 2.2),
+          camZ: e.z - dz * 7.5,
+          lookX,
+          lookY: 0.8,
+          lookZ,
+          instantPos: false,
+          posDamp: 6.0,
+          lookDamp: 6.0,
+        };
+      }
+      if (feed.subkind === 'airdrop') {
+        const crateY = e.altitude ?? 10;
+        const tx = e.targetX ?? e.x;
+        const tz = e.targetZ ?? e.z;
+        return {
+          camX: tx - 6.0,
+          camY: Math.max(4.5, crateY + 2.5),
+          camZ: tz - 6.0,
+          lookX: tx,
+          lookY: Math.max(0.5, crateY * 0.6),
+          lookZ: tz,
+          instantPos: false,
+          posDamp: 3.5,
+          lookDamp: 5.0,
+        };
+      }
+      const dx = e.targetX - e.startX;
+      const dz = e.targetZ - e.startZ;
+      const hLen = Math.hypot(dx, dz) || 1;
+      const ux = dx / hLen;
+      const uz = dz / hLen;
+      const isMine = feed.subkind === 'mine';
+      const fx = isMine ? (e.zoneX ?? e.targetX) : e.targetX;
+      const fz = isMine ? (e.zoneZ ?? e.targetZ) : e.targetZ;
+      const lookY = isMine ? 0.4 : 0.6;
+      if (this._terminalAnchor?.key !== e) {
+        const startPos = this._lastCamPos
+          ? { ...this._lastCamPos }
+          : { x: fx - ux * 13, y: 15.0, z: fz - uz * 13 };
+        this._terminalAnchor = {
+          key: e,
+          pos: startPos,
+          vel: {
+            x: (this._lastBomberVel?.x ?? ux * 12) * 0.55,
+            y: 0,
+            z: (this._lastBomberVel?.z ?? uz * 12) * 0.55,
+          },
+          brakeRate: 4.5,
+          showMesh: true,
+        };
+      } else if (dt > 0) {
+        const a = this._terminalAnchor;
+        a.pos.x += a.vel.x * dt;
+        a.pos.z += a.vel.z * dt;
+        const decay = Math.exp(-a.brakeRate * dt);
+        a.vel.x *= decay;
+        a.vel.z *= decay;
+      }
+      const a = this._terminalAnchor;
+      return {
+        camX: a.pos.x,
+        camY: a.pos.y,
+        camZ: a.pos.z,
+        lookX: fx,
+        lookY,
+        lookZ: fz,
+        instantPos: true,
+        lookDamp: 4.5,
+        impactCam: { ...a.pos },
+        impactLook: { x: fx, y: lookY, z: fz },
+      };
+    }
+
+    if (feed.channel === 'ac130') {
+      const gx = e.gunshipX ?? e.x;
+      const gz = e.gunshipZ ?? e.z;
+      const alt = e.altitude ?? 15;
+      const rx = e.x - gx;
+      const rz = e.z - gz;
+      const rLen = Math.hypot(rx, rz) || 1;
+      const sideX = rx / rLen;
+      const sideZ = rz / rLen;
+      const recoil = e.recoil || 0;
+      const useFireTarget =
+        e.lastFireTarget && (e.elapsed || 0) - (e.lastFireElapsed ?? -99) <= 2.2;
+      const lookX = useFireTarget ? e.lastFireTarget.x : e.x;
+      const lookZ = useFireTarget ? e.lastFireTarget.z : e.z;
+      return {
+        camX: gx + sideX * (1.4 - recoil * 0.16),
+        camY: Math.max(3.0, alt - 0.9 + recoil * 0.08),
+        camZ: gz + sideZ * (1.4 - recoil * 0.16),
+        lookX,
+        lookY: 0.6,
+        lookZ,
+        instantPos: true,
+      };
+    }
+
+    // Recon drone gimbal camera
+    const cfg = DRONE_CONFIGS.RECON_DRONE;
+    const radius = e.revealRadius ?? (cfg.revealRadiusCells ?? 7) * 2;
+    const targetEnemy =
+      e.phase === 'orbit' ? findNearestVisibleEnemyInRadius(engine, e.targetX, e.targetZ, radius) : null;
+    const lookX = targetEnemy ? targetEnemy.x : e.targetX;
+    const lookZ = targetEnemy ? targetEnemy.z : e.targetZ;
+    return {
+      camX: e.x,
+      camY: Math.max(1.2, (e.y || 7) - 0.65),
+      camZ: e.z,
+      lookX,
+      lookY: 0.6,
+      lookZ,
+      instantPos: true,
+    };
+  }
+
+  update(dt) {
+    const { engine } = this;
+    if (!engine.pipCamera || !isDesktopPipViewport() || !engine.missileFpvEnabled) {
+      this._lastKey = null;
+      this._lastChannel = null;
+      this._lastLook = null;
+      this._lastCamPos = null;
+      this._holdState = null;
+      this._terminalAnchor = null;
+      return;
+    }
+
+    const liveFeed = this.resolveLiveFeed();
+    if (this._holdState) {
+      if (liveFeed && liveFeed.priority <= this._holdState.priority) {
+        this._holdState = null;
+      } else {
+        this._holdState.timer -= dt;
+        if (this._holdState.timer <= 0) {
+          this._holdState = null;
+        }
+      }
+    }
+
+    if (!liveFeed && this._lastExplosiveSnapshot && !this._holdState) {
+      this._holdState = { ...this._lastExplosiveSnapshot, timer: POST_IMPACT_HOLD_SEC };
+      this._lastExplosiveSnapshot = null;
+    } else if (
+      liveFeed &&
+      this._lastExplosiveSnapshot &&
+      liveFeed.key !== this._lastExplosiveSnapshot.key &&
+      liveFeed.priority > this._lastExplosiveSnapshot.priority &&
+      !this._holdState
+    ) {
+      this._holdState = { ...this._lastExplosiveSnapshot, timer: POST_IMPACT_HOLD_SEC };
+      this._lastExplosiveSnapshot = null;
+    }
+
+    const activeFeed = this._holdState
+      ? {
+          channel: this._holdState.channel,
+          key: this._holdState,
+          title: this._holdState.title,
+          badge: this._holdState.badge || t('IMPACT'),
+          hideMesh: null,
+          isHold: true,
+        }
+      : liveFeed;
+
+    if (!activeFeed) {
+      this._lastKey = null;
+      this._lastChannel = null;
+      this._lastLook = null;
+      this._lastCamPos = null;
+      this._lastExplosiveSnapshot = null;
+      this._terminalAnchor = null;
+      return;
+    }
+
+    if (this._lastKey !== activeFeed.key && this._terminalAnchor?.key !== activeFeed.key) {
+      this._terminalAnchor = null;
+    }
+
+    if (activeFeed.isHold) {
+      const { camPos, lookPos } = this._holdState;
+      engine.pipCamera.position.set(camPos.x, camPos.y, camPos.z);
+      engine.pipCamera.lookAt(lookPos.x, lookPos.y, lookPos.z);
+      this._lastKey = activeFeed.key;
+      return;
+    }
+
+    const pose = this.computeFeedPose(activeFeed, dt);
+    if (activeFeed.explosive && pose.impactCam && pose.impactLook) {
+      const snapCam =
+        this._terminalAnchor?.key === activeFeed.key && this._lastCamPos
+          ? { x: this._lastCamPos.x, y: this._lastCamPos.y, z: this._lastCamPos.z }
+          : pose.impactCam;
+      this._lastExplosiveSnapshot = {
+        key: activeFeed.key,
+        priority: activeFeed.priority,
+        channel: activeFeed.channel,
+        title: activeFeed.title,
+        badge: activeFeed.holdBadge || t('IMPACT'),
+        camPos: snapCam,
+        lookPos: pose.impactLook,
+      };
+    } else if (!activeFeed.explosive && (!this._lastExplosiveSnapshot || liveFeed?.priority <= this._lastExplosiveSnapshot.priority)) {
+      this._lastExplosiveSnapshot = null;
+    }
+
+    const smoothBomberHandoff =
+      this._lastKey !== activeFeed.key &&
+      this._lastChannel === 'bomber' &&
+      activeFeed.channel === 'bomber' &&
+      Boolean(this._lastCamPos && this._lastLook);
+
+    if (!smoothBomberHandoff && (this._lastKey !== activeFeed.key || !this._lastLook || !this._lastCamPos)) {
+      this._lastKey = activeFeed.key;
+      this._lastChannel = activeFeed.channel;
+      this._lastCamPos = { x: pose.camX, y: pose.camY, z: pose.camZ };
+      this._lastLook = { x: pose.lookX, y: pose.lookY, z: pose.lookZ };
+    } else {
+      this._lastKey = activeFeed.key;
+      this._lastChannel = activeFeed.channel;
+      if (pose.instantPos) {
+        this._lastCamPos.x = pose.camX;
+        this._lastCamPos.y = pose.camY;
+        this._lastCamPos.z = pose.camZ;
+      } else {
+        const posDamp = pose.posDamp ?? PIP_POS_DAMP;
+        this._lastCamPos.x = THREE.MathUtils.damp(this._lastCamPos.x, pose.camX, posDamp, dt);
+        this._lastCamPos.y = THREE.MathUtils.damp(this._lastCamPos.y, pose.camY, posDamp, dt);
+        this._lastCamPos.z = THREE.MathUtils.damp(this._lastCamPos.z, pose.camZ, posDamp, dt);
+      }
+      const lookDamp = pose.lookDamp ?? PIP_LOOK_DAMP;
+      this._lastLook.x = THREE.MathUtils.damp(this._lastLook.x, pose.lookX, lookDamp, dt);
+      this._lastLook.y = THREE.MathUtils.damp(this._lastLook.y, pose.lookY, lookDamp, dt);
+      this._lastLook.z = THREE.MathUtils.damp(this._lastLook.z, pose.lookZ, lookDamp, dt);
+    }
+
+    engine.pipCamera.position.set(this._lastCamPos.x, this._lastCamPos.y, this._lastCamPos.z);
+    engine.pipCamera.lookAt(this._lastLook.x, this._lastLook.y, this._lastLook.z);
+  }
+
+  render() {
+    const { engine } = this;
+    if (!engine.isMissilePipActive() || !engine.pipCamera) {
+      this.hide();
+      return;
+    }
+
+    const activeFeed = this._holdState
+      ? {
+          channel: this._holdState.channel,
+          key: this._holdState,
+          title: this._holdState.title,
+          badge: this._holdState.badge || t('IMPACT'),
+          hideMesh: null,
+          jammed: false,
+        }
+      : this.resolveLiveFeed();
+
+    if (!activeFeed) {
+      this.hide();
+      return;
+    }
+
+    if (!this._hudEl?.isConnected && typeof document !== 'undefined') {
+      this._hudEl = document.getElementById('atgm-pip-hud');
+    }
+    if (!this._viewportEl?.isConnected && this._hudEl) {
+      this._viewportEl = this._hudEl.querySelector('.atgm-pip-viewport');
+      this._titleEl = this._hudEl.querySelector('.atgm-pip-title-text');
+      this._badgeEl = this._hudEl.querySelector('.atgm-pip-badge');
+    }
+
+    const pipEl = this._hudEl;
+    const viewportEl = this._viewportEl;
+    if (!pipEl || !viewportEl) {
+      this.hide();
+      return;
+    }
+
+    pipEl.classList.remove('hidden');
+    pipEl.dataset.channel = activeFeed.channel;
+    pipEl.classList.toggle('is-jammed', Boolean(activeFeed.jammed));
+    if (this._titleEl && this._titleEl.textContent !== activeFeed.title) {
+      this._titleEl.textContent = activeFeed.title;
+    }
+    if (this._badgeEl && this._badgeEl.textContent !== activeFeed.badge) {
+      this._badgeEl.textContent = activeFeed.badge;
+    }
+
+    const rect = viewportEl.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+
+    engine.pipCamera.aspect = rect.width / rect.height;
+    engine.pipCamera.updateProjectionMatrix();
+
+    const hideMesh =
+      this._terminalAnchor?.key && this._terminalAnchor.key === activeFeed.key && this._terminalAnchor.showMesh !== false
+        ? null
+        : activeFeed.hideMesh;
+    const prevVis = hideMesh?.visible;
+    if (hideMesh) hideMesh.visible = false;
+    try {
+      const size = engine.renderer.getSize(this._sizeVec);
+      const y = size.y - rect.bottom;
+      engine.renderer.setViewport(rect.left, y, rect.width, rect.height);
+      engine.renderer.setScissor(rect.left, y, rect.width, rect.height);
+      engine.renderer.setScissorTest(true);
+      engine.renderer.render(engine.scene, engine.pipCamera);
+      engine.renderer.setScissorTest(false);
+      engine.renderer.setViewport(0, 0, size.x, size.y);
+    } finally {
+      if (hideMesh) hideMesh.visible = prevVis;
+    }
+  }
+}

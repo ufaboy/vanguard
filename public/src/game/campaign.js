@@ -517,7 +517,7 @@ export const CAMPAIGN_MISSIONS = CAMPAIGN_CHAPTERS.flatMap(chapter => chapter.mi
   enemyTotal: mission.enemyRoster.reduce((total, group) => total + group.count, 0),
 })));
 
-function isLocalDevHost() {
+export function isLocalDevHost() {
   if (typeof location === 'undefined') return false;
   const host = location.hostname;
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';

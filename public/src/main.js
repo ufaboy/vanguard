@@ -239,6 +239,7 @@ function initApp() {
       <header id="top-telemetry" class="fixed top-4 left-4 z-20 flex flex-wrap items-center gap-3 bg-[#0B0F17]/95 border border-slate-700/70 px-4 py-2.5 rounded shadow-lg"></header>
       <div id="top-controls" class="fixed top-4 right-4 z-20 flex items-center gap-2"></div>
       <div id="top-compass" class="hidden fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none"></div>
+      <div id="mine-proximity-hud" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-20 pointer-events-none" aria-live="polite"></div>
       <div id="sensor-minimap" class="fixed top-16 right-4 z-20 bg-[#0B0F17]/95 border border-slate-700/80 rounded p-2 shadow-2xl"></div>
       <div id="atgm-pip-hud" class="hidden fixed z-20 pointer-events-none" aria-hidden="true"></div>
       <div id="contract-hud" class="hidden fixed top-20 left-4 z-20 flex flex-col gap-2 max-w-[min(560px,92vw)]"></div>
@@ -902,7 +903,7 @@ function renderUI(forceModals = false) {
   statusModal?.classList.toggle('menu-screen', menuVisible && state.menuPage !== 'battlefield');
   engine?.setSceneOccluded(menuVisible);
   if (menuVisible) {
-    for (const id of ['top-telemetry', 'top-compass', 'top-controls', 'sensor-minimap', 'atgm-pip-hud', 'boss-banner', 'target-badge', 'status-toast', 'modifiers-strip', 'garage-prompt', 'air-recon-hud', 'contract-hud', 'contract-action-bar', 'bottom-hud', 'upgrade-drawer']) {
+    for (const id of ['top-telemetry', 'top-compass', 'mine-proximity-hud', 'top-controls', 'sensor-minimap', 'atgm-pip-hud', 'boss-banner', 'target-badge', 'status-toast', 'modifiers-strip', 'garage-prompt', 'air-recon-hud', 'contract-hud', 'contract-action-bar', 'bottom-hud', 'upgrade-drawer']) {
       setHidden(document.getElementById(id), true);
     }
     setHidden(statusModal, false);
@@ -915,7 +916,7 @@ function renderUI(forceModals = false) {
   if (statusModal) delete statusModal.dataset.page;
 
   if (state.showUpgradeDrawer) {
-    for (const id of ['top-telemetry', 'top-compass', 'top-controls', 'sensor-minimap', 'atgm-pip-hud', 'boss-banner', 'target-badge', 'status-toast', 'modifiers-strip', 'garage-prompt', 'air-recon-hud', 'contract-hud', 'contract-action-bar', 'bottom-hud', 'status-modal']) {
+    for (const id of ['top-telemetry', 'top-compass', 'mine-proximity-hud', 'top-controls', 'sensor-minimap', 'atgm-pip-hud', 'boss-banner', 'target-badge', 'status-toast', 'modifiers-strip', 'garage-prompt', 'air-recon-hud', 'contract-hud', 'contract-action-bar', 'bottom-hud', 'status-modal']) {
       setHidden(document.getElementById(id), true);
     }
     renderGarageAndWorkshopDrawer(hud, upgrades);
@@ -925,7 +926,7 @@ function renderUI(forceModals = false) {
 
   const airReconHud = document.getElementById('air-recon-hud');
   if (hud.airSupportTargeting) {
-    for (const id of ['top-telemetry', 'top-compass', 'top-controls', 'sensor-minimap', 'atgm-pip-hud', 'boss-banner', 'target-badge', 'modifiers-strip', 'garage-prompt', 'contract-hud', 'contract-action-bar', 'bottom-hud', 'touch-controls', 'status-modal']) {
+    for (const id of ['top-telemetry', 'top-compass', 'mine-proximity-hud', 'top-controls', 'sensor-minimap', 'atgm-pip-hud', 'boss-banner', 'target-badge', 'modifiers-strip', 'garage-prompt', 'contract-hud', 'contract-action-bar', 'bottom-hud', 'touch-controls', 'status-modal']) {
       setHidden(document.getElementById(id), true);
     }
     const statusToast = document.getElementById('status-toast');

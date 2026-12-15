@@ -31,53 +31,101 @@ function computeThermobaricDamage(damage, dist, radius) {
   return base * 0.75 * (1 - t) + minDmg * t;
 }
 
-function collectMineMaterials(mesh) {
-  const materials = [];
-  if (typeof mesh?.traverse === 'function') {
-    mesh.traverse((child) => {
-      if (!child?.material) return;
-      const mats = Array.isArray(child.material) ? child.material : [child.material];
-      for (const mat of mats) {
-        if (!mat) continue;
-        materials.push({
-          mat,
-          baseOpacity: mat.opacity ?? 1,
-          baseTransparent: Boolean(mat.transparent),
-        });
-      }
-    });
-  }
-  return materials;
-}
-
-function applyMineRevealAlpha(mine, alpha) {
-  if (!mine?._materials?.length) return;
-  const clamped = Math.max(0, Math.min(1, alpha));
-  for (const entry of mine._materials) {
-    const { mat, baseOpacity, baseTransparent } = entry;
-    const nextTransparent = clamped < 1 || baseTransparent;
-    if (mat.transparent !== nextTransparent) {
-      mat.transparent = nextTransparent;
-      mat.needsUpdate = true;
-    }
-    mat.opacity = baseOpacity * clamped;
-  }
-}
-
 /** Manages land mines, artillery hazard zones, and area-of-effect explosions. */
 export class ExplosionsController {
   constructor(engine) {
     this.engine = engine;
+    this._mineBeepTimer = 0;
+  }
+
+  resetMineState() {
+    this._mineBeepTimer = 0;
+  }
+
+  ensureAlliedMineZone(airStrikeId, x, z, radius) {
+    const { engine } = this;
+    engine.mineZones ||= [];
+    const existing = engine.mineZones.find((zone) => zone.kind === 'allied' && zone.airStrikeId === airStrikeId);
+    if (existing) return existing;
+
+    const mesh = engine.modelFactory.createMineZoneMesh(radius, 'allied');
+    const groundY = engine.getGroundHeightAt?.(x, z) || 0;
+    mesh.position.set(x, groundY + 0.05, z);
+    engine.entityGroup.add(mesh);
+
+    const zone = {
+      id: engine.nextEnemyId++,
+      x,
+      z,
+      radius,
+      kind: 'allied',
+      airStrikeId,
+      mesh,
+    };
+    engine.mineZones.push(zone);
+    return zone;
+  }
+
+  registerDetectedMineZone(mine) {
+    const { engine } = this;
+    engine.mineZones ||= [];
+    const existing = engine.mineZones.find(
+      (zone) => zone.kind === 'detected' && Math.hypot(mine.x - zone.x, mine.z - zone.z) <= zone.radius * 0.85
+    );
+    if (existing) {
+      mine.zoneId = existing.id;
+      return existing;
+    }
+
+    const angle = Math.random() * Math.PI * 2;
+    const minOff = (LAND_MINE.ZONE_OFFSET_MIN_CELLS ?? 0.45) * TILE_SIZE;
+    const maxOff = (LAND_MINE.ZONE_OFFSET_MAX_CELLS ?? 0.95) * TILE_SIZE;
+    const offset = minOff + Math.random() * Math.max(0, maxOff - minOff);
+    const halfWorld = (GRID_SIZE * TILE_SIZE) * 0.5 - 1;
+    const zx = Math.max(-halfWorld, Math.min(halfWorld, mine.x + Math.cos(angle) * offset));
+    const zz = Math.max(-halfWorld, Math.min(halfWorld, mine.z + Math.sin(angle) * offset));
+    const radius = (LAND_MINE.ZONE_DETECTED_RADIUS_CELLS ?? 2.25) * TILE_SIZE;
+
+    const mesh = engine.modelFactory.createMineZoneMesh(radius, 'detected');
+    const groundY = engine.getGroundHeightAt?.(zx, zz) || 0;
+    mesh.position.set(zx, groundY + 0.05, zz);
+    engine.entityGroup.add(mesh);
+
+    const zone = {
+      id: engine.nextEnemyId++,
+      x: zx,
+      z: zz,
+      radius,
+      kind: 'detected',
+      airStrikeId: null,
+      mesh,
+    };
+    engine.mineZones.push(zone);
+    mine.zoneId = zone.id;
+    return zone;
+  }
+
+  pruneEmptyMineZones() {
+    const { engine } = this;
+    if (!Array.isArray(engine.mineZones) || engine.mineZones.length === 0) return;
+    for (let i = engine.mineZones.length - 1; i >= 0; i--) {
+      const zone = engine.mineZones[i];
+      if (!zone) {
+        engine.mineZones.splice(i, 1);
+        continue;
+      }
+      const hasMine = (engine.mines || []).some((m) => m && m.zoneId === zone.id);
+      if (!hasMine) {
+        if (zone.mesh) engine.entityGroup.remove(zone.mesh);
+        zone.mesh?.geometry?.dispose?.();
+        engine.mineZones.splice(i, 1);
+      }
+    }
   }
 
   plantMineAt(x, z, opts = {}) {
     const { engine } = this;
-    const mesh = engine.modelFactory.createLandMineMesh();
-    const groundY = engine.getGroundHeightAt?.(x, z) || 0;
-    mesh.position.set(x, groundY, z);
     const discovered = Boolean(opts.discovered);
-    const revealAlpha = discovered ? 1 : 0;
-    mesh.visible = discovered;
     const mine = {
       id: engine.nextEnemyId++,
       x,
@@ -89,50 +137,53 @@ export class ExplosionsController {
       isAirSupport: Boolean(opts.isAirSupport),
       airStrikeId: opts.airStrikeId ?? null,
       discovered,
-      revealAlpha,
-      _materials: collectMineMaterials(mesh),
-      mesh,
+      zoneId: null,
+      mesh: null,
     };
-    if (!discovered) {
-      applyMineRevealAlpha(mine, 0);
+    if (opts.isAirSupport && opts.airStrikeId) {
+      const zone = this.ensureAlliedMineZone(
+        opts.airStrikeId,
+        opts.zoneX ?? x,
+        opts.zoneZ ?? z,
+        opts.zoneRadius ?? 4 * TILE_SIZE
+      );
+      mine.zoneId = zone.id;
     }
-    engine.entityGroup.add(mesh);
     if (!opts.silent) sound.playMinePlant();
 
     engine.mines.push(mine);
   }
 
-  updateMines(dt, elapsed) {
+  updateMines(dt) {
     const { engine } = this;
     const detectRadius = LAND_MINE.DETECT_RADIUS_CELLS * TILE_SIZE;
-    const fadeSec = Math.max(0.01, LAND_MINE.REVEAL_FADE_SEC || 0.25);
+    let nearestDist = Infinity;
+    let nearestKind = null;
 
     for (let i = engine.mines.length - 1; i >= 0; i--) {
       const m = engine.mines[i];
       if (!m) continue;
       if (m.armTimer > 0) m.armTimer -= dt;
 
+      const playerDist = Math.hypot(engine.playerX - m.x, engine.playerZ - m.z);
+      if (playerDist <= detectRadius && playerDist < nearestDist) {
+        nearestDist = playerDist;
+        nearestKind = m.isAirSupport ? 'allied' : 'enemy';
+      }
+
       if (!m.discovered) {
-        const playerNear = Math.hypot(engine.playerX - m.x, engine.playerZ - m.z) <= detectRadius;
         const reconRevealed = Boolean(engine.isPointRevealedByReconDrone?.(m.x, m.z));
-        if (playerNear || reconRevealed) {
+        if (playerDist <= detectRadius || reconRevealed) {
           m.discovered = true;
-          if (m.mesh) m.mesh.visible = true;
+          if (!m.isAirSupport && !m.zoneId) {
+            this.registerDetectedMineZone(m);
+          }
           sound.playMineDetect();
         }
       }
 
-      if (m.discovered) {
-        if (m.mesh) m.mesh.rotation.y = elapsed * 1.5;
-        if (m.revealAlpha < 1) {
-          m.revealAlpha = Math.min(1, m.revealAlpha + dt / fadeSec);
-          applyMineRevealAlpha(m, m.revealAlpha);
-        }
-      }
-
       if (m.armTimer <= 0) {
-        const hitPlayer =
-          Math.hypot(engine.playerX - m.x, engine.playerZ - m.z) <= LAND_MINE.TRIGGER_RADIUS;
+        const hitPlayer = playerDist <= LAND_MINE.TRIGGER_RADIUS;
         const hitEnemy =
           m.neutral &&
           engine.enemies.some(
@@ -147,13 +198,33 @@ export class ExplosionsController {
         }
       }
     }
+
+    if (engine.playerHp > 0 && nearestDist <= detectRadius) {
+      const nearDist = LAND_MINE.PROXIMITY_NEAR_DIST ?? 7.0;
+      const critDist = LAND_MINE.PROXIMITY_CRITICAL_DIST ?? 4.0;
+      const tier = nearestDist < critDist ? 'critical' : nearestDist < nearDist ? 'near' : 'far';
+      engine.mineProximity = { dist: nearestDist, tier, kind: nearestKind };
+      this._mineBeepTimer -= dt;
+      if (this._mineBeepTimer <= 0) {
+        sound.playMineProximityBeep(tier);
+        this._mineBeepTimer =
+          tier === 'critical'
+            ? (LAND_MINE.BEEP_INTERVAL_CRITICAL ?? 0.18)
+            : tier === 'near'
+              ? (LAND_MINE.BEEP_INTERVAL_NEAR ?? 0.42)
+              : (LAND_MINE.BEEP_INTERVAL_FAR ?? 0.85);
+      }
+    } else {
+      engine.mineProximity = null;
+      this._mineBeepTimer = 0;
+    }
   }
 
   detonateMine(index, { triggeredByPlayer = false } = {}) {
     const { engine } = this;
     const m = engine.mines[index];
     if (!m) return;
-    engine.entityGroup.remove(m.mesh);
+    if (m.mesh) engine.entityGroup.remove(m.mesh);
     engine.mines.splice(index, 1);
     const blastRadius = LAND_MINE.BLAST_RADIUS_CELLS * TILE_SIZE;
     const damage = m.damage ?? LAND_MINE.DAMAGE;
@@ -206,6 +277,7 @@ export class ExplosionsController {
         i = Math.min(i, engine.mines.length);
       }
     }
+    this.pruneEmptyMineZones();
   }
 
   createArtilleryStrike(

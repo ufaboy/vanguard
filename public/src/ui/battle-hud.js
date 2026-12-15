@@ -17,6 +17,7 @@ export function renderBattlefieldHud({
 }) {
   const topTelemetry = document.getElementById('top-telemetry');
   const topCompass = document.getElementById('top-compass');
+  const mineProximityHud = document.getElementById('mine-proximity-hud');
   const topControls = document.getElementById('top-controls');
   const atgmPip = document.getElementById('atgm-pip-hud');
   const bossBanner = document.getElementById('boss-banner');
@@ -204,8 +205,8 @@ export function renderBattlefieldHud({
           data-action="toggle-missile-fpv"
           aria-pressed="${Boolean(state.missileFpvEnabled)}"
           class="hud-util-btn${state.missileFpvEnabled ? ' is-active-cyan' : ''}"
-          title="${t('ATGM Seeker Camera [V]')}"
-          aria-label="${t('ATGM Seeker Camera [V]')}"
+          title="${t('Tactical Camera Feed [V]')}"
+          aria-label="${t('Tactical Camera Feed [V]')}"
         >
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="7"/>
@@ -246,7 +247,7 @@ export function renderBattlefieldHud({
     }
   }
 
-  // 2b. ATGM Seeker PiP Monitor (shown/positioned by engine scissor pass when missile is in flight)
+  // 2b. Tactical PiP Monitor (shown/positioned on desktop by TacticalPipController)
   if (atgmPip && !atgmPip.__rendered) {
     atgmPip.__rendered = true;
     setHtml(atgmPip, `
@@ -265,10 +266,14 @@ export function renderBattlefieldHud({
             <path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             <circle cx="32" cy="32" r="1.8" fill="currentColor"/>
           </svg>
+          <svg class="atgm-pip-reticle-gunship" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <path d="M22 22h10M22 22v10M58 22H48M58 22v10M22 58h10M22 58V48M58 58H48M58 58V48" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+            <path d="M40 12v14M40 54v14M12 40h14M54 40h14" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.85"/>
+            <circle cx="40" cy="40" r="2" fill="currentColor"/>
+          </svg>
           <div class="atgm-pip-header">
-            <span class="atgm-pip-title"><i class="atgm-pip-dot" aria-hidden="true"></i>${t('ATGM SEEKER')}</span>
-            <span class="atgm-pip-badge is-live">${t('LIVE')}</span>
-            <span class="atgm-pip-badge is-jam">${t('ECM JAMMED')}</span>
+            <span class="atgm-pip-title"><i class="atgm-pip-dot" aria-hidden="true"></i><span class="atgm-pip-title-text">${t('ATGM SEEKER')}</span></span>
+            <span class="atgm-pip-badge">${t('LIVE')}</span>
           </div>
         </div>
       </div>
@@ -417,6 +422,51 @@ export function renderBattlefieldHud({
 
   if (ecmVignette) {
     setHidden(ecmVignette, !(hud.status === GameStatus.PLAYING && Boolean(hud.apsJammed)));
+  }
+
+  // 4b. Mine Proximity Detector Widget
+  if (mineProximityHud) {
+    const prox =
+      (hud.status === GameStatus.PLAYING || hud.status === GameStatus.BOSS_INTRO)
+        ? hud.mineProximity
+        : null;
+    if (prox) {
+      const tier = prox.tier === 'critical' ? 'critical' : prox.tier === 'near' ? 'near' : 'far';
+      const distLabel =
+        tier === 'critical'
+          ? t('DANGER (<4m)')
+          : tier === 'near'
+            ? t('NEAR (~4–7m)')
+            : t('FAR (~8–10m)');
+      const activeBars = tier === 'critical' ? 3 : tier === 'near' ? 2 : 1;
+      const proxKey = `${tier}|${distLabel}`;
+      if (mineProximityHud.__proxKey !== proxKey) {
+        mineProximityHud.__proxKey = proxKey;
+        setHtml(
+          mineProximityHud,
+          `<div class="mine-prox-card mine-prox-${tier}">
+            <svg class="mine-prox-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="6" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8" />
+              <circle cx="12" cy="12" r="2.1" fill="currentColor" />
+              <path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22M4.9 4.9l2.3 2.3M16.8 16.8l2.3 2.3M19.1 4.9l-2.3 2.3M7.2 16.8l-2.3 2.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <div class="mine-prox-text">
+              <span class="mine-prox-title">${t('MINE PROXIMITY')}</span>
+              <span class="mine-prox-dist">${distLabel}</span>
+            </div>
+            <div class="mine-prox-bars" aria-hidden="true">
+              <span class="mine-prox-bar ${activeBars >= 1 ? 'is-on' : ''}"></span>
+              <span class="mine-prox-bar ${activeBars >= 2 ? 'is-on' : ''}"></span>
+              <span class="mine-prox-bar ${activeBars >= 3 ? 'is-on' : ''}"></span>
+            </div>
+          </div>`
+        );
+      }
+      setHidden(mineProximityHud, false);
+    } else {
+      mineProximityHud.__proxKey = '';
+      setHidden(mineProximityHud, true);
+    }
   }
 
   // 5. Active Modifiers Strip

@@ -158,6 +158,14 @@ export function buildHudSnapshot(engine) {
     discoveredMines: (engine.mines || [])
       .filter((m) => m && m.discovered)
       .map((m) => ({ id: m.id, x: m.x, z: m.z })),
+    mineZones: (engine.mineZones || []).map((z) => ({
+      id: z.id,
+      x: z.x,
+      z: z.z,
+      radius: z.radius,
+      kind: z.kind,
+    })),
+    mineProximity: engine.mineProximity ? { ...engine.mineProximity } : null,
     lootContainers: engine.lootContainers.map((c) => ({
       id: c.id,
       x: c.x,

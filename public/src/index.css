@@ -9365,18 +9365,52 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
 }
 
 /* ============================================================================
-   ATGM Seeker PiP Monitor
+   Tactical PiP Monitor (Desktop-only, 25% viewport width)
    ============================================================================ */
 
 #atgm-pip-hud {
+  --pip-accent: 56, 189, 248;
+  --pip-badge-border: rgba(52, 211, 153, 0.55);
+  --pip-badge-color: #6ee7b7;
+  display: none;
   position: fixed;
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  width: min(clamp(260px, 24vw, 380px), max(210px, calc((100vh - 290px) * 16 / 9)));
+  width: min(25vw, calc((100vh - 240px) * 16 / 9));
   aspect-ratio: 16 / 9;
   z-index: 20;
   pointer-events: none;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  #atgm-pip-hud:not(.hidden) {
+    display: block;
+  }
+}
+
+#atgm-pip-hud[data-channel="thermo"] {
+  --pip-accent: 249, 115, 22;
+  --pip-badge-border: rgba(251, 146, 60, 0.65);
+  --pip-badge-color: #fed7aa;
+}
+
+#atgm-pip-hud[data-channel="bomber"] {
+  --pip-accent: 251, 191, 36;
+  --pip-badge-border: rgba(251, 191, 36, 0.6);
+  --pip-badge-color: #fde68a;
+}
+
+#atgm-pip-hud[data-channel="ac130"] {
+  --pip-accent: 74, 222, 128;
+  --pip-badge-border: rgba(74, 222, 128, 0.65);
+  --pip-badge-color: #bbf7d0;
+}
+
+#atgm-pip-hud[data-channel="recon"] {
+  --pip-accent: 45, 212, 191;
+  --pip-badge-border: rgba(45, 212, 191, 0.6);
+  --pip-badge-color: #99f6e4;
 }
 
 .atgm-pip-frame {
@@ -9386,7 +9420,7 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
   padding: 4px;
   box-sizing: border-box;
   border-radius: 6px;
-  border: 1.5px solid rgba(56, 189, 248, 0.72);
+  border: 1.5px solid rgba(var(--pip-accent), 0.72);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(15, 23, 42, 0.9);
   background: transparent;
 }
@@ -9413,6 +9447,16 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
   pointer-events: none;
 }
 
+#atgm-pip-hud[data-channel="ac130"] .atgm-pip-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(74, 222, 128, 0.08) 0px,
+    rgba(74, 222, 128, 0.08) 1px,
+    rgba(2, 24, 10, 0.14) 1px,
+    rgba(2, 24, 10, 0.14) 3px
+  );
+}
+
 .atgm-pip-vignette {
   position: absolute;
   inset: 0;
@@ -9430,7 +9474,7 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
   position: absolute;
   width: 12px;
   height: 12px;
-  border-color: rgba(56, 189, 248, 0.85);
+  border-color: rgba(var(--pip-accent), 0.85);
   border-style: solid;
   border-width: 0;
 }
@@ -9440,15 +9484,30 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
 .atgm-pip-corner.bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
 .atgm-pip-corner.br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
 
-.atgm-pip-reticle {
+.atgm-pip-reticle,
+.atgm-pip-reticle-gunship {
   position: absolute;
   top: 50%;
   left: 50%;
   width: 48px;
   height: 48px;
   transform: translate(-50%, -50%);
-  color: rgba(56, 189, 248, 0.9);
+  color: rgba(var(--pip-accent), 0.9);
   pointer-events: none;
+}
+
+.atgm-pip-reticle-gunship {
+  display: none;
+  width: 64px;
+  height: 64px;
+}
+
+#atgm-pip-hud[data-channel="ac130"] .atgm-pip-reticle {
+  display: none;
+}
+
+#atgm-pip-hud[data-channel="ac130"] .atgm-pip-reticle-gunship {
+  display: block;
 }
 
 .atgm-pip-header {
@@ -9475,8 +9534,8 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
   padding: 2px 7px;
   border-radius: 3px;
   background: rgba(11, 15, 23, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  color: #e0f2fe;
+  border: 1px solid rgba(var(--pip-accent), 0.45);
+  color: #f1f5f9;
 }
 
 .atgm-pip-dot {
@@ -9484,23 +9543,16 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.9);
+  background: rgb(var(--pip-accent));
+  box-shadow: 0 0 8px rgba(var(--pip-accent), 0.9);
 }
 
 .atgm-pip-badge {
   padding: 2px 7px;
   border-radius: 3px;
   background: rgba(11, 15, 23, 0.85);
-  border: 1px solid rgba(52, 211, 153, 0.55);
-  color: #6ee7b7;
-}
-
-.atgm-pip-badge.is-jam {
-  display: none;
-  border-color: rgba(245, 158, 11, 0.85);
-  color: #fcd34d;
-  background: rgba(69, 26, 3, 0.88);
+  border: 1px solid var(--pip-badge-border);
+  color: var(--pip-badge-color);
 }
 
 #atgm-pip-hud.is-jammed .atgm-pip-frame {
@@ -9528,10 +9580,105 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
   );
 }
 
-#atgm-pip-hud.is-jammed .atgm-pip-badge.is-live {
-  display: none;
+#atgm-pip-hud.is-jammed .atgm-pip-badge {
+  border-color: rgba(245, 158, 11, 0.85);
+  color: #fcd34d;
+  background: rgba(69, 26, 3, 0.88);
 }
 
-#atgm-pip-hud.is-jammed .atgm-pip-badge.is-jam {
-  display: inline-block;
+@keyframes mine-prox-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.55), 0 8px 24px rgba(0, 0, 0, 0.65);
+    border-color: rgba(239, 68, 68, 0.95);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px rgba(239, 68, 68, 0.55), 0 8px 24px rgba(0, 0, 0, 0.75);
+    border-color: rgba(254, 202, 202, 0.95);
+  }
+}
+
+.mine-prox-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: rgb(11 15 23 / 0.95);
+  border: 1.5px solid rgba(245, 158, 11, 0.8);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.mine-prox-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.mine-prox-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.mine-prox-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mine-prox-dist {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mine-prox-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 20px;
+  margin-left: 4px;
+}
+
+.mine-prox-bar {
+  width: 6px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.mine-prox-bar:nth-child(1) { height: 8px; }
+.mine-prox-bar:nth-child(2) { height: 14px; }
+.mine-prox-bar:nth-child(3) { height: 20px; }
+
+.mine-prox-far {
+  border-color: rgba(245, 158, 11, 0.85);
+  color: #fbbf24;
+}
+.mine-prox-far .mine-prox-bar.is-on {
+  background: #f59e0b;
+  border-color: #fde68a;
+}
+
+.mine-prox-near {
+  border-color: rgba(249, 115, 22, 0.9);
+  color: #fb923c;
+}
+.mine-prox-near .mine-prox-bar.is-on {
+  background: #f97316;
+  border-color: #fed7aa;
+}
+
+.mine-prox-critical {
+  border-color: rgba(239, 68, 68, 0.95);
+  color: #fca5a5;
+  background: rgb(28 10 14 / 0.96);
+  animation: mine-prox-pulse 0.45s ease-in-out infinite;
+}
+.mine-prox-critical .mine-prox-bar.is-on {
+  background: #ef4444;
+  border-color: #fecaca;
 }

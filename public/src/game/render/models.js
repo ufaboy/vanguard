@@ -1708,7 +1708,8 @@ export class ModelFactory extends TextureGenerator {
     const group = new THREE.Group();
     const applied = this.propModels?.apply(group, 'LAND_MINE');
     if (applied) {
-      // Clone shared PropModels materials per mine so reveal alpha never clobbers other mines or props.
+      group.scale.setScalar(0.5);
+      // Clone shared PropModels materials per mine so per-instance edits never clobber other mines or props.
       group.traverse((child) => {
         if (!child.isMesh || !child.material) return;
         if (Array.isArray(child.material)) {
@@ -1718,32 +1719,92 @@ export class ModelFactory extends TextureGenerator {
         }
       });
     } else {
-      const bodyGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.14, 12);
+      const bodyGeo = new THREE.CylinderGeometry(0.21, 0.24, 0.07, 12);
       const bodyMat = new THREE.MeshStandardMaterial({
         color: 0x334155,
         roughness: 0.55,
         metalness: 0.65,
       });
       const body = new THREE.Mesh(bodyGeo, bodyMat);
-      body.position.y = 0.07;
+      body.position.y = 0.035;
       body.castShadow = true;
       body.receiveShadow = true;
       group.add(body);
     }
 
-    const ringGeo = new THREE.RingGeometry(0.68, 0.78, 22);
-    ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xef4444,
-      transparent: true,
-      opacity: 0.5,
-      side: THREE.DoubleSide,
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 0.03;
-    group.add(ring);
-
     return markOwned(group, { geometries: true, materials: true });
+  }
+
+  getMineZoneMaterial(kind = 'detected') {
+    const key = kind === 'allied' ? 'allied' : 'detected';
+    this.mineZoneMats ||= {};
+    if (this.mineZoneMats[key]) return this.mineZoneMats[key];
+
+    const color = key === 'allied' ? 0xf59e0b : 0xef4444;
+    if (typeof document === 'undefined') {
+      this.mineZoneMats[key] = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      return this.mineZoneMats[key];
+    }
+
+    if (!this.mineZoneTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 512;
+      const ctx = c.getContext('2d');
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(256, 256, 236, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 8;
+      for (let d = -512; d <= 1024; d += 28) {
+        ctx.beginPath();
+        ctx.moveTo(d, 0);
+        ctx.lineTo(d - 512, 512);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 7;
+      ctx.setLineDash([22, 14]);
+      ctx.beginPath();
+      ctx.arc(256, 256, 236, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.center.set(0.5, 0.5);
+      this.mineZoneTex = tex;
+    }
+
+    this.mineZoneMats[key] = new THREE.MeshBasicMaterial({
+      map: this.mineZoneTex,
+      color,
+      transparent: true,
+      opacity: key === 'allied' ? 0.48 : 0.52,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    return this.mineZoneMats[key];
+  }
+
+  createMineZoneMesh(radius, kind = 'detected') {
+    const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, this.getMineZoneMaterial(kind));
+    mesh.renderOrder = 3;
+    return markOwned(mesh, { geometries: true, materials: false });
   }
 
   getRepairZoneMaterial() {
