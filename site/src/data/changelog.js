@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.1.6",
+    "version": "6.1.6",
+    "label": "v6.1.6",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "AIR SUPPORT",
+    "title": "AC-130 Targeting for Enemy Armored Trains and Ships",
+    "paragraphs": [
+      "Updated <code>AirSupportController.pickAc130Target</code> so AC-130 Spooky now targets live enemy armored train units and enemy ships (including Corvettes, prioritizing live ship turrets in range before falling back to the hull) alongside ground enemies."
+    ]
+  },
+  {
     "id": "v6.1.5",
     "version": "6.1.5",
     "label": "v6.1.5",

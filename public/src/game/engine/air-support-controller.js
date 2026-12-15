@@ -27,6 +27,8 @@ import { sound } from '../sound.js';
 import { GameStatus, TileType } from '../types.js';
 import { AIRCRAFT_CONFIGS } from '../vehicles/aircraft.js';
 import { DRONE_CONFIGS } from '../vehicles/drones.js';
+import { TRAIN_FACTIONS } from '../vehicles/trains.js';
+import { gap, localPoint } from './ship-movement.js';
 
 const STRIKE_VARIANTS = Object.freeze({
   STRIKE_BOMBS: AIR_SUPPORT.STRIKE_BOMBS,
@@ -1419,18 +1421,58 @@ export class AirSupportController {
 
   pickAc130Target(zoneX, zoneZ, radius) {
     const { engine } = this;
-    // Priority 1: Live enemies in radius
-    let bestEnemy = null;
+    // Priority 1: Live hostile combat units in radius (tanks, enemy trains, enemy ships)
+    let bestTarget = null;
     let bestDist = Infinity;
     for (const e of engine.enemies || []) {
       if (!e || e.hp <= 0) continue;
       const d = Math.hypot(e.x - zoneX, e.z - zoneZ);
       if (d <= radius && d < bestDist) {
         bestDist = d;
-        bestEnemy = e;
+        bestTarget = { x: e.x, z: e.z };
       }
     }
-    if (bestEnemy) return { x: bestEnemy.x, z: bestEnemy.z };
+    for (const train of engine.trainController?.trains || []) {
+      if (!train || train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ENEMY) continue;
+      for (const unit of train.units || []) {
+        if (!unit?.alive) continue;
+        const d = Math.hypot(unit.x - zoneX, unit.z - zoneZ);
+        if (d <= radius + (unit.cfg?.hitRadius ?? 0) && d < bestDist) {
+          bestDist = d;
+          bestTarget = { x: unit.x, z: unit.z };
+        }
+      }
+    }
+    for (const ship of engine.ships || []) {
+      if (!ship || !ship.inside || ship.hp <= 0 || ship.faction !== 'ENEMY') continue;
+      const shipDist = gap(ship, zoneX, zoneZ);
+      if (shipDist > radius) continue;
+      let aim = null;
+      let aimDist = Infinity;
+      for (const part of Object.values(ship.turrets || {})) {
+        if (!part || part.hp <= 0) continue;
+        const d = Math.hypot(part.x - zoneX, part.z - zoneZ);
+        if (d <= radius + (part.radius ?? 0) && d < aimDist) {
+          aimDist = d;
+          aim = { x: part.x, z: part.z };
+        }
+      }
+      if (!aim) {
+        const dx = zoneX - ship.x;
+        const dz = zoneZ - ship.z;
+        const c = Math.cos(ship.yaw);
+        const s = Math.sin(ship.yaw);
+        const lx = Math.max(-ship.halfWidth * 0.7, Math.min(ship.halfWidth * 0.7, dx * c - dz * s));
+        const lz = Math.max(-ship.halfLength * 0.85, Math.min(ship.halfLength * 0.85, dx * s + dz * c));
+        aim = localPoint(ship, lx, lz);
+        aimDist = shipDist;
+      }
+      if (aimDist < bestDist) {
+        bestDist = aimDist;
+        bestTarget = aim;
+      }
+    }
+    if (bestTarget) return bestTarget;
 
     // Priority 2: Defense turrets in radius
     for (const turret of engine.defenseTurrets || []) {
