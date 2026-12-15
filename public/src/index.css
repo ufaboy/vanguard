@@ -954,27 +954,6 @@ body[data-page="contract"] .menu-page {
 .component-repair button { flex-shrink:0; background:#7f1d1d; border:1px solid #f87171; border-radius:3px; color:#fff; padding:6px 10px; font-size:11px; font-weight:700; cursor:pointer; }
 .component-repair button:disabled { opacity:.5; cursor:not-allowed; }
 
-/* Simplified horizontal ammunition & charge rows inside the Garage sidebar. */
-.garage-supplies{flex-shrink:0;margin-top:auto;padding-top:10px;border-top:1px solid #2b3837}
-.garage-supplies-head{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;color:#93a39e;margin-bottom:7px}
-.garage-supply-list{display:flex;flex-direction:column;gap:6px}
-.garage-supply-row{--supply-color:#7dd3fc;display:grid;grid-template-columns:24px minmax(0,1fr) 114px;align-items:center;gap:10px;padding:7px 9px;background:#152125;border:1px solid #2b3a3e;border-radius:5px}
-.garage-supply-row.supply-cannon{--supply-color:#38bdf8}
-.garage-supply-row.supply-aps{--supply-color:#7dd3fc}
-.garage-supply-row.supply-missile{--supply-color:#fbbf75}
-.garage-supply-icon{color:var(--supply-color);display:flex;align-items:center;justify-content:center}
-.garage-supply-icon svg{width:20px;height:20px}
-.garage-supply-info{display:flex;flex-direction:column;gap:4px;min-width:0}
-.garage-supply-meta{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.garage-supply-meta strong{font-size:12.5px;font-weight:600;color:#f1f5f9}
-.garage-supply-meta span{font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--supply-color);font-variant-numeric:tabular-nums}
-.garage-supply-meta small{font-size:10px;color:#8ea19d;font-weight:500}
-.garage-supply-bar{height:4px;background:#0c1417;border-radius:2px;overflow:hidden}
-.garage-supply-bar i{display:block;height:100%;background:var(--supply-color);border-radius:2px;transition:width .18s ease}
-.garage-supply-btn{height:30px;padding:0 10px;border:1px solid var(--supply-color);border-radius:4px;background:var(--supply-color);color:#0f191d;font-family:var(--font-mono);font-size:11px;font-weight:800;white-space:nowrap;text-align:center}
-.garage-supply-btn:hover:not(:disabled){filter:brightness(1.12)}
-.garage-supply-btn:disabled{background:#1f2a2d;border-color:#3a484b;color:#7f918d;cursor:not-allowed}
-.garage-supply-row.is-full .garage-supply-btn{background:#172b22;border-color:#4b7d62;color:#9ee2b5}
 
 /* Multi-page navigation & standalone scrollable pages */
 html:has(body.scrollable-page), body.scrollable-page { overflow-y: auto; height: auto; min-height: 100%; }
@@ -5139,144 +5118,84 @@ body[data-page="contracts"] .menu-page {
   white-space: nowrap;
 }
 
-/* --- Garage HQ Command Skill Tree --- */
+/* --- Garage HQ Command: equipment bays --- */
 .garage-hq-panel {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.garage-hq-branches {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
 }
 
 .garage-hq-branch {
-  --hq-accent: #38bdf8;
-  --hq-accent-bg: rgba(56, 189, 248, 0.1);
-  --hq-accent-border: rgba(56, 189, 248, 0.35);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  --hq-accent: #6fa3bf;
 }
 
 .garage-hq-branch.branch-air_strike {
-  --hq-accent: #f59e0b;
-  --hq-accent-bg: rgba(245, 158, 11, 0.1);
-  --hq-accent-border: rgba(245, 158, 11, 0.35);
+  --hq-accent: #d9a14a;
 }
 
 .garage-hq-branch.branch-logistics {
-  --hq-accent: #34d399;
-  --hq-accent-bg: rgba(52, 211, 153, 0.1);
-  --hq-accent-border: rgba(52, 211, 153, 0.35);
+  --hq-accent: #8fb46a;
 }
 
 .garage-hq-branch.branch-hq_passives {
-  --hq-accent: #38bdf8;
-  --hq-accent-bg: rgba(56, 189, 248, 0.1);
-  --hq-accent-border: rgba(56, 189, 248, 0.35);
-}
-
-.garage-hq-branch-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--hq-accent);
-}
-
-.garage-hq-branch-icon {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
-.garage-hq-branch-title {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--hq-accent);
-}
-
-.garage-hq-branch-line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--hq-accent-border), transparent);
-}
-
-.garage-hq-branch-count {
-  font-size: 12px;
-  font-weight: 700;
-  color: #94a3b8;
-  font-variant-numeric: tabular-nums;
+  --hq-accent: #6fa3bf;
 }
 
 .garage-hq-nodes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .garage-hq-node {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 13px;
-  border-radius: 6px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid rgba(71, 85, 105, 0.78);
-  transition: border-color 140ms ease, background 140ms ease;
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 11px;
+  background: #152125;
+  border: 1px solid #2a3736;
+  border-left: 3px solid var(--hq-accent);
+  border-radius: 3px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.garage-hq-node:hover {
+  background: #1a282b;
 }
 
 .garage-hq-node.is-ready {
-  border-color: rgba(251, 191, 36, 0.45);
-}
-
-.garage-hq-node.is-ready:hover {
-  border-color: rgba(251, 191, 36, 0.8);
-  background: rgba(20, 30, 52, 0.96);
-}
-
-.garage-hq-node.is-maxed {
-  border-color: rgba(52, 211, 153, 0.65);
-  background: rgba(12, 28, 34, 0.94);
+  border-color: #4f5a44;
+  border-left-color: var(--hq-accent);
 }
 
 .garage-hq-node.is-locked {
-  border-color: rgba(51, 65, 85, 0.7);
-  background: rgba(11, 17, 29, 0.92);
-}
-
-.garage-hq-node-top {
-  display: flex;
-  align-items: center;
-  gap: 11px;
+  background: #121b1e;
+  border-left-color: #3a4844;
 }
 
 .garage-hq-art {
-  flex: 0 0 84px;
-  height: 52px;
+  position: relative;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
-  background: var(--hq-accent-bg);
-  border: 1px solid var(--hq-accent-border);
-  color: #e2e8f0;
-  padding: 4px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  border: 1px solid #2d3b39;
+  background:
+    radial-gradient(circle at 4px 4px, #4b5a55 1.2px, transparent 1.6px),
+    radial-gradient(circle at calc(100% - 4px) 4px, #4b5a55 1.2px, transparent 1.6px),
+    radial-gradient(circle at 4px calc(100% - 4px), #4b5a55 1.2px, transparent 1.6px),
+    radial-gradient(circle at calc(100% - 4px) calc(100% - 4px), #4b5a55 1.2px, transparent 1.6px),
+    #0e171a;
+  color: #dfe5dc;
 }
 
 .garage-hq-node.is-locked .garage-hq-art {
-  opacity: 0.55;
+  opacity: 0.45;
+  filter: grayscale(1);
 }
 
 .garage-hq-art svg {
@@ -5285,138 +5204,133 @@ body[data-page="contracts"] .menu-page {
   display: block;
 }
 
-.garage-hq-meta {
-  flex: 1;
+.garage-hq-body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
-.garage-hq-node-head {
+.garage-hq-title {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #f8fafc;
-}
-
-.garage-hq-node-head strong {
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
-.garage-hq-lvl {
-  flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 800;
-  color: #fbbf24;
-  font-variant-numeric: tabular-nums;
+.garage-hq-title strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  color: #f1ede2;
+}
+
+.garage-hq-node.is-locked .garage-hq-title strong {
+  color: #8f9e97;
 }
 
 .garage-hq-pips {
   display: flex;
-  gap: 5px;
-}
-
-.garage-hq-pips i {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(51, 65, 85, 0.9);
-}
-
-.garage-hq-pips i.filled {
-  background: var(--hq-accent, #fbbf24);
-}
-
-.garage-hq-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  align-content: center;
-  gap: 8px;
-  min-height: 54px;
-  box-sizing: border-box;
-  padding: 6px 9px;
-  border-radius: 4px;
-  background: rgba(11, 15, 23, 0.55);
-  border: 1px solid rgba(51, 65, 85, 0.55);
-}
-
-.garage-hq-stats.is-maxed {
-  grid-template-columns: 1fr;
-  justify-items: center;
-}
-
-.garage-hq-effect {
-  font-size: 14px;
-  font-weight: 600;
-  color: #e2e8f0;
-  line-height: 1.35;
-  text-align: left;
-}
-
-.garage-hq-stats.is-maxed .garage-hq-effect {
-  text-align: center;
-}
-
-.garage-hq-arrow {
-  color: #fbbf24;
-  font-weight: 800;
-  font-size: 14px;
+  gap: 3px;
   flex-shrink: 0;
 }
 
+.garage-hq-pips i {
+  display: block;
+  width: 14px;
+  height: 4px;
+  border-radius: 1px;
+  background: #33413d;
+}
+
+.garage-hq-pips i.filled {
+  background: var(--hq-accent);
+}
+
+.garage-hq-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+  color: #a9b7ae;
+}
+
+.garage-hq-arrow {
+  color: #7f9389;
+}
+
 .garage-hq-next {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #34d399;
-  line-height: 1.35;
-  text-align: right;
+  color: #b7d79b;
 }
 
 .garage-hq-btn {
-  margin-top: auto;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 8px 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(251, 191, 36, 0.78);
-  background: rgba(146, 64, 14, 0.5);
-  color: #fef3c7;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  gap: 1px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid #e1b35f;
+  border-radius: 3px;
+  background: #d7ad63;
+  color: #18211d;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
   text-align: center;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.garage-hq-btn small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  opacity: 0.8;
+}
+
+.garage-hq-btn b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .garage-hq-btn:hover:not(:disabled) {
-  background: rgba(180, 83, 9, 0.68);
-  border-color: #fcd34d;
+  background: #edc480;
 }
 
 .garage-hq-btn:disabled {
-  opacity: 0.68;
-  border-color: rgba(71, 85, 105, 0.75);
-  background: rgba(15, 23, 42, 0.9);
-  color: #94a3b8;
+  background: #1c2729;
+  border-color: #354441;
+  color: #93a398;
   cursor: not-allowed;
 }
 
+.garage-hq-btn.is-rank-locked {
+  flex-direction: row;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #c9a46a;
+}
+
 .garage-hq-node.is-maxed .garage-hq-btn {
-  opacity: 1;
-  border-color: rgba(52, 211, 153, 0.55);
-  background: rgba(6, 78, 59, 0.35);
-  color: #6ee7b7;
+  background: transparent;
+  border: 1px dashed #4f5f4c;
+  color: #9fbf86;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  cursor: default;
 }
 
 .garage-hq-lock-icon {
@@ -5426,13 +5340,13 @@ body[data-page="contracts"] .menu-page {
 }
 
 @media (max-width: 1120px) {
-  .garage-hq-art {
-    flex: 0 0 68px;
-    height: 44px;
+  .garage-hq-node {
+    grid-template-columns: 60px minmax(0, 1fr) 104px;
+    gap: 9px;
   }
 
-  .garage-hq-node-head {
-    font-size: 15px;
+  .garage-hq-art {
+    height: 38px;
   }
 }
 
@@ -5527,347 +5441,303 @@ body[data-page="contracts"] .menu-page {
   color: #38bdf8;
 }
 
-.garage-supplies-panel {
+/* --- Garage ammo rack: one inventory slot per consumable --- */
+.garage-ammo-rack {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.garage-ammo-rack-label {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #2b3837;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #93a39e;
 }
 
-.garage-supplies-panel .garage-supplies-head {
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: #cbd5e1;
+.garage-ammo-rack-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #2b3837;
 }
 
-.garage-supplies-panel .garage-supply-list {
+.garage-ammo-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 
-@media (max-width: 520px) {
-  .garage-supplies-panel .garage-supplies-head {
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: #cbd5e1;
-}
-
-.garage-supplies-panel .garage-supply-list {
-    grid-template-columns: 1fr;
-  }
-}
-
-.garage-supply-tile {
+.garage-ammo-slot {
   --supply-color: #7dd3fc;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 11px 12px;
-  border-radius: 6px;
-  background: #131f24;
-  border: 1px solid #2b3a3e;
-  border-top: 2px solid var(--supply-color);
   min-width: 0;
+  border: 1px solid #2a3736;
+  border-top: 3px solid var(--supply-color);
+  border-radius: 3px;
+  background: #152125;
+  overflow: hidden;
 }
 
-.garage-supply-tile.is-wide {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+.garage-ammo-slot.supply-cannon { --supply-color: #e5ad51; }
+.garage-ammo-slot.supply-aps { --supply-color: #7dd3fc; }
+.garage-ammo-slot.supply-missile { --supply-color: #fb923c; }
+.garage-ammo-slot.supply-recon { --supply-color: #6ee7b7; }
+.garage-ammo-slot.supply-smoke { --supply-color: #cbd5e1; }
+
+.garage-ammo-slot.is-uninstalled {
+  --supply-color: #3d4a47;
 }
 
-.garage-supply-tile.supply-cannon { --supply-color: #38bdf8; }
-.garage-supply-tile.supply-aps { --supply-color: #7dd3fc; }
-.garage-supply-tile.supply-missile { --supply-color: #fbbf75; }
-.garage-supply-tile.supply-recon { --supply-color: #34d399; }
-.garage-supply-tile.supply-smoke { --supply-color: #94a3b8; }
-
-.garage-supply-tile.is-full {
-  background: #122421;
-  border-color: rgba(52, 211, 153, 0.45);
-  border-top-color: #34d399;
+.garage-ammo-slot.is-empty {
+  border-color: #7a3a2c;
+  border-top-color: #ef4444;
 }
 
-.garage-supply-tile-head {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-
-.garage-supply-tile-visual {
-  position: relative;
+.garage-ammo-visual {
+  height: 50px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  background:
+    radial-gradient(circle at 50% 120%, rgb(255 255 255 / 0.05), transparent 70%),
+    #0e171a;
+  border-bottom: 1px solid #22302f;
 }
 
-.garage-supply-tile-icon {
-  width: 72px;
-  height: 72px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: #0c161d;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  color: var(--supply-color);
+.garage-ammo-visual svg {
+  width: 38px;
+  height: 38px;
 }
 
-.garage-supply-tile.is-wide .garage-supply-tile-icon {
-  width: 72px;
-  height: 72px;
+.garage-ammo-slot.is-uninstalled .garage-ammo-visual svg {
+  opacity: 0.35;
+  filter: grayscale(1);
 }
 
-.garage-supply-tile-icon svg {
-  width: 58px;
-  height: 58px;
-  display: block;
-}
-
-.garage-supply-tile-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #065f46;
-  border: 1.5px solid #34d399;
-  color: #6ee7b7;
+.garage-ammo-name {
+  padding: 6px 8px 0;
+  font-family: var(--font-display);
   font-size: 13px;
-  font-weight: 900;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.garage-supply-tile-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  min-width: 0;
-}
-
-.garage-supply-tile-title {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.15;
-  color: #f8fafc;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #c9d2c8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
-.garage-supply-tile-role {
-  font-family: var(--font-mono, monospace);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 3px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  color: var(--supply-color);
-}
-
-.garage-supply-tile-role.is-owned {
-  background: rgba(6, 78, 59, 0.4);
-  border-color: rgba(52, 211, 153, 0.45);
-  color: #34d399;
-}
-
-.garage-supply-tile-desc {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.38;
-  color: #d1dde5;
-  min-height: 39px;
-}
-
-.garage-supply-tile-desc.is-compact {
-  min-height: 0;
-  margin-bottom: 4px;
-}
-
-.garage-supply-wide-body {
+/* Stock readout: the number the player actually scans for. */
+.garage-ammo-stock {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 4px;
   min-width: 0;
-}
-
-.garage-supply-wide-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.garage-supply-tile-count {
-  font-family: var(--font-mono, monospace);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--supply-color);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.garage-supply-tile-count small {
-  font-size: 14px;
-  font-weight: 600;
-  color: #94a3b8;
-}
-
-.garage-supply-full-tag {
-  font-family: var(--font-mono, monospace);
-  font-size: 13px;
-  font-weight: 800;
-  color: #34d399;
-  letter-spacing: 0.04em;
-}
-
-.garage-supply-tile .garage-supply-bar {
-  flex: 0 0 auto;
-  width: 100%;
-  height: 7px;
-}
-
-.garage-supply-inline-count {
-  height: 44px;
-  padding: 0 10px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  background: #0c161d;
-  border: 1px solid #2b3a3e;
-  font-family: var(--font-mono, monospace);
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--supply-color);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.garage-supply-inline-count small {
-  font-size: 13px;
-  font-weight: 600;
-  color: #94a3b8;
-}
-
-.garage-supply-tile-actions {
-  width: 100%;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: auto;
-}
-
-.garage-supply-tile-actions.is-row {
-  flex-direction: row;
-  align-items: center;
-}
-
-.garage-supply-tile-actions.is-wide-actions {
-  width: 210px;
-  gap: 8px;
-  margin-top: 0;
-}
-
-.garage-supply-btn.is-tile-primary {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-family: var(--font-mono, monospace);
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.garage-supply-btn.is-tile-primary small {
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0.9;
-}
-
-.garage-supply-btn.is-tile-max {
-  width: 68px;
-  min-width: 68px;
-  height: 44px;
   padding: 0 8px;
   font-family: var(--font-mono, monospace);
-  font-size: 14px;
-  font-weight: 800;
-  background: transparent;
-  color: var(--supply-color);
-}
-
-.garage-supply-btn.is-tile-max:hover:not(:disabled) {
-  background: rgba(56, 189, 248, 0.14);
-}
-
-.garage-supply-btn.is-tile-install {
-  width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 5px;
-  border: 1px solid rgba(251, 191, 36, 0.8);
-  background: rgba(120, 53, 15, 0.65);
-  color: #fef3c7;
-  font-family: var(--font-mono, monospace);
-  font-size: 16px;
-  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
-.garage-supply-btn.is-tile-install:hover:not(:disabled) {
-  background: rgba(180, 83, 9, 0.9);
+.garage-ammo-stock b {
+  font-size: 22px;
+  font-weight: 800;
+  color: #f4efe2;
 }
 
-.garage-supply-btn.is-tile-install:disabled {
-  border-color: rgba(71, 85, 105, 0.75);
-  background: #0f172a;
-  color: #94a3b8;
+.garage-ammo-stock small {
+  font-size: 13px;
+  font-weight: 700;
+  color: #7f918d;
+  white-space: nowrap;
+}
+
+.garage-ammo-stock b.is-ok {
+  color: #9fbf86;
+}
+
+.garage-ammo-stock b.is-off {
+  color: #4f5d59;
+}
+
+.garage-ammo-slot.is-empty .garage-ammo-stock b {
+  color: #f87171;
+}
+
+/* "Fill up" chip beside the count. */
+.garage-ammo-max {
+  flex-shrink: 0;
+  margin-left: auto;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid #a98848;
+  border-radius: 11px;
+  background: transparent;
+  color: #e9bc68;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.garage-ammo-max:hover:not(:disabled) {
+  background: #2a2a1f;
+  border-color: #e1b35f;
+}
+
+.garage-ammo-max:disabled {
+  border-color: #33413e;
+  color: #55655f;
   cursor: not-allowed;
 }
 
-.garage-supply-installed-bar {
-  width: 100%;
-  height: 44px;
-  box-sizing: border-box;
-  display: inline-flex;
+.garage-ammo-bar {
+  height: 4px;
+  margin: 5px 8px 0;
+  background: #0c1417;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.garage-ammo-bar i {
+  display: block;
+  height: 100%;
+  background: var(--supply-color);
+  transition: width 0.18s ease;
+}
+
+.garage-ammo-actions {
+  display: flex;
+  margin-top: auto;
+  padding: 8px;
+}
+
+.garage-ammo-btn {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 5px;
-  border: 1px solid rgba(52, 211, 153, 0.5);
-  background: rgba(6, 78, 59, 0.35);
-  color: #34d399;
+  padding: 0 6px;
+  border: 1px solid #e1b35f;
+  border-radius: 3px;
+  background: #d7ad63;
+  color: #18211d;
   font-family: var(--font-mono, monospace);
-  font-size: 15px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.garage-ammo-btn b {
+  font-size: 13.5px;
   font-weight: 800;
+}
+
+.garage-ammo-btn.is-install {
+  gap: 4px;
+}
+
+.garage-ammo-btn.is-install span {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+.garage-ammo-btn:hover:not(:disabled) {
+  background: #edc480;
+}
+
+.garage-ammo-btn:disabled {
+  background: #1c2729;
+  border-color: #33413e;
+  color: #6f807b;
+  cursor: not-allowed;
+}
+
+.garage-ammo-installed {
+  flex: 1;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #4f5f4c;
+  border-radius: 3px;
+  color: #9fbf86;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+@media (max-width: 1360px) {
+  .garage-ammo-btn {
+    gap: 4px;
+  }
+
+  .garage-ammo-btn span {
+    font-size: 11px;
+  }
+
+  .garage-ammo-btn.is-install span {
+    display: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  .garage-ammo-name {
+    padding: 5px 6px 0;
+    font-size: 12px;
+  }
+
+  .garage-ammo-stock {
+    gap: 3px;
+    padding: 0 6px;
+  }
+
+  .garage-ammo-stock b {
+    font-size: 18px;
+  }
+
+  .garage-ammo-stock small {
+    font-size: 11px;
+  }
+
+  .garage-ammo-max {
+    height: 20px;
+    padding: 0 5px;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .garage-ammo-bar {
+    margin: 4px 6px 0;
+  }
+
+  .garage-ammo-actions {
+    padding: 6px;
+  }
+
+  .garage-ammo-btn {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  .garage-ammo-btn b {
+    font-size: 12px;
+  }
+
+  .garage-ammo-btn span {
+    display: none;
+  }
 }
 
 /* Right-side Tank Telemetry Card */
@@ -5980,104 +5850,6 @@ body[data-page="contracts"] .menu-page {
   gap: 8px;
 }
 
-.garage-row-btn {
-  flex-shrink: 0;
-  width: 116px;
-  height: 34px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(251, 191, 36, 0.75);
-  background: rgba(120, 53, 15, 0.55);
-  color: #fef3c7;
-  font-family: var(--font-mono, monospace);
-  font-size: 13px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.garage-row-plus {
-  font-size: 17px;
-  font-weight: 900;
-  line-height: 1;
-  color: #fbbf24;
-}
-
-.garage-row-btn:hover:not(:disabled) {
-  background: rgba(146, 64, 14, 0.8);
-}
-
-.garage-row-btn:disabled {
-  opacity: 0.45;
-  border-color: rgba(71, 85, 105, 0.7);
-  background: rgba(15, 23, 42, 0.85);
-  color: #94a3b8;
-  cursor: not-allowed;
-}
-
-.garage-row-btn.is-repair {
-  border-color: rgba(248, 113, 113, 0.8);
-  background: rgba(127, 29, 29, 0.65);
-  color: #fecaca;
-}
-
-.garage-row-max {
-  flex-shrink: 0;
-  width: 116px;
-  height: 34px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-family: var(--font-mono, monospace);
-  font-size: 12px;
-  font-weight: 800;
-  color: #34d399;
-  padding: 0 8px;
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  border-radius: 4px;
-  background: rgba(6, 78, 59, 0.35);
-}
-
-.garage-supply-btn {
-  width: auto;
-  min-width: 108px;
-  padding: 0 12px;
-  height: 32px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.garage-supply-actions .garage-supply-btn {
-  min-width: 52px;
-  padding: 0 10px;
-}
-
-.garage-supply-actions .garage-supply-btn.is-max {
-  min-width: 48px;
-  padding: 0 9px;
-}
-
-.garage-supply-plus {
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.garage-supply-actions .garage-row-max {
-  width: 108px;
-  height: 32px;
-}
 
 .garage-callout-card {
   position: absolute;
@@ -6168,59 +5940,61 @@ body[data-page="contracts"] .menu-page {
 }
 
 /* ==========================================================================
-   GARAGE INTERACTIVE BLUEPRINT SCHEMATIC
+   GARAGE SERVICE BAY: component plates around the tank schematic
    ========================================================================== */
 
 .garage-blueprint {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.garage-blueprint-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 2px;
-}
-
-.garage-blueprint-total {
-  font-family: var(--font-mono, monospace);
-  font-size: 14px;
-  font-weight: 700;
-  color: #e9bc68;
-  background: #172327;
-  border: 1px solid #2d3d3c;
-  padding: 2px 8px;
-  border-radius: 3px;
 }
 
 .garage-blueprint-stage {
   position: relative;
-  height: auto;
-  border-radius: 6px;
-  background: #0c1418;
-  border: 1px solid #283738;
-  padding: 10px;
+  padding: 16px 10px;
+  border: 1px solid #2a3736;
+  border-radius: 3px;
+  background:
+    linear-gradient(rgba(201, 186, 140, 0.045) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(201, 186, 140, 0.045) 1px, transparent 1px) 0 0 / 22px 22px,
+    #0d1518;
   box-sizing: border-box;
+}
+
+/* Hazard tape on the bay's top and bottom edges. */
+.garage-blueprint-stage::before,
+.garage-blueprint-stage::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: repeating-linear-gradient(135deg, #c99a3e 0 9px, #161d1f 9px 18px);
+  opacity: 0.7;
+}
+
+.garage-blueprint-stage::before {
+  top: 0;
+}
+
+.garage-blueprint-stage::after {
+  bottom: 0;
 }
 
 .garage-bp-layout {
   display: grid;
-  grid-template-columns: 196px minmax(216px, 1fr) 196px;
+  grid-template-columns: 196px minmax(180px, 1fr) 196px;
   align-items: stretch;
-  gap: 0;
 }
 
 @media (max-width: 1360px) {
   .garage-bp-layout {
-    grid-template-columns: 176px minmax(180px, 1fr) 176px;
+    grid-template-columns: 176px minmax(160px, 1fr) 176px;
   }
 }
 
 @media (max-width: 1120px) {
   .garage-bp-layout {
-    grid-template-columns: 158px minmax(140px, 1fr) 158px;
+    grid-template-columns: 158px minmax(130px, 1fr) 158px;
   }
 }
 
@@ -6240,57 +6014,93 @@ body[data-page="contracts"] .menu-page {
 }
 
 .garage-blueprint-svg {
-  position: static;
   width: 100%;
   height: 100%;
-  min-height: 380px;
+  min-height: 360px;
   display: block;
   pointer-events: none;
 }
 
 .garage-blueprint-svg .bp-grid line {
-  stroke: rgba(56, 189, 248, 0.09);
+  stroke: rgba(201, 186, 140, 0.1);
   stroke-width: 1;
-  stroke-dasharray: 4 4;
+  stroke-dasharray: 3 5;
 }
 
-.garage-blueprint-svg .bp-tank rect,
-.garage-blueprint-svg .bp-tank polygon {
-  fill: rgba(20, 34, 40, 0.88);
-  stroke: rgba(148, 163, 184, 0.62);
+.garage-blueprint-svg .bp-tank :is(rect, polygon, circle, ellipse, polyline, line, path) {
+  fill: rgba(28, 38, 36, 0.92);
+  stroke: rgba(214, 204, 172, 0.55);
   stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: stroke 0.15s;
 }
 
 .garage-blueprint-svg .bp-tank .bp-tank-turret {
-  fill: rgba(30, 48, 58, 0.94);
-  stroke: rgba(186, 198, 214, 0.85);
+  fill: rgba(40, 50, 44, 0.96);
+  stroke: rgba(226, 216, 186, 0.8);
   stroke-width: 2.2;
 }
 
 .garage-blueprint-svg .bp-tank .bp-tank-detail {
-  fill: rgba(15, 23, 42, 0.9);
-  stroke: rgba(100, 116, 139, 0.72);
+  fill: rgba(16, 24, 24, 0.9);
+  stroke: rgba(160, 156, 132, 0.6);
   stroke-width: 1.3;
+}
+
+.garage-blueprint-svg .bp-tank .bp-part :is(polyline, line, path),
+.garage-blueprint-svg .bp-tank .bp-tank-frame {
+  fill: none;
+}
+
+.garage-blueprint-svg .bp-tank .bp-tank-frame {
+  stroke: rgba(201, 186, 140, 0.45);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+/* The selected component's parts glow amber; a faulted component reads red. */
+.garage-blueprint-svg .bp-part.is-active :is(rect, polygon, circle, ellipse, polyline, line, path) {
+  stroke: #e5ad51;
+}
+
+.garage-blueprint-svg .bp-part.is-active .bp-tank-turret {
+  fill: rgba(70, 58, 30, 0.96);
+}
+
+.garage-blueprint-svg .bp-part.is-faulted :is(rect, polygon, circle, ellipse, polyline, line, path) {
+  stroke: #f87171;
 }
 
 .garage-blueprint-svg .bp-connector polyline {
   fill: none;
-  stroke: rgba(100, 116, 139, 0.52);
-  stroke-width: 1.8;
+  stroke: rgba(160, 156, 132, 0.4);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .garage-blueprint-svg .bp-connector circle {
-  fill: #64748b;
-  stroke: #0c1418;
+  fill: #6b7466;
+  stroke: #0d1518;
   stroke-width: 1.8;
 }
 
 .garage-blueprint-svg .bp-connector .bp-anchor-ring {
-  fill: rgba(251, 191, 36, 0.16);
-  stroke: #fbbf24;
+  fill: rgba(229, 173, 81, 0.16);
+  stroke: #e5ad51;
   stroke-width: 1.5;
+}
+
+.garage-blueprint-svg .bp-connector.is-active polyline {
+  stroke: #e5ad51;
+  stroke-width: 2.4;
+  stroke-dasharray: none;
+}
+
+.garage-blueprint-svg .bp-connector.is-active circle {
+  fill: #e5ad51;
 }
 
 .garage-blueprint-svg .bp-connector.is-faulted .bp-anchor-ring {
@@ -6298,93 +6108,110 @@ body[data-page="contracts"] .menu-page {
   stroke: #f87171;
 }
 
-.garage-blueprint-svg .bp-connector.is-active polyline {
-  stroke: #fbbf24;
-  stroke-width: 2.6;
-}
-
-.garage-blueprint-svg .bp-connector.is-active circle {
-  fill: #fbbf24;
-}
-
 .garage-blueprint-svg .bp-connector.is-faulted polyline {
   stroke: #f87171;
   stroke-width: 2;
+  stroke-dasharray: none;
 }
 
 .garage-blueprint-svg .bp-connector.is-faulted circle {
   fill: #f87171;
 }
 
+/* Component plate: steel tag with a tier-coloured edge. */
 .garage-bp-node {
+  position: relative;
   width: 100%;
-  padding: 9px 11px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  text-align: left;
-  justify-content: space-between;
   gap: 6px;
-  border-radius: 5px;
-  border: 1px solid #2b3a3b;
-  border-left: 3px solid #334155;
-  background: rgba(17, 27, 32, 0.96);
-  color: #cbd5e1;
-  cursor: default;
-  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+  padding: 8px 9px 9px 11px;
+  border: 1px solid #2a3736;
+  border-left: 3px solid var(--tier-bar, #4b5a55);
+  border-radius: 3px;
+  background: #152125;
+  color: #d9ded6;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
 }
 
 .garage-bp-node:hover {
-  background: #1a2930;
-  border-color: #475569;
-  color: #f8fafc;
+  background: #1a282b;
+  border-color: #3d4c47;
+  border-left-color: var(--tier-bar, #4b5a55);
 }
 
 .garage-bp-node.is-selected {
-  background: #232d26;
-  border-color: rgba(251, 191, 36, 0.8);
-  border-left-color: #fbbf24;
-  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.28);
-  color: #fef3c7;
+  background: #212b22;
+  border-color: #e5ad51;
+  border-left-color: #e5ad51;
+  box-shadow: inset 0 0 0 1px rgba(229, 173, 81, 0.25);
 }
 
 .garage-bp-node.is-faulted {
-  border-color: rgba(248, 113, 113, 0.8);
+  background: #2a1619;
+  border-color: #a94450;
   border-left-color: #ef4444;
-  background: rgba(69, 10, 10, 0.78);
   color: #fecaca;
 }
 
 .garage-bp-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 7px;
+  min-width: 0;
+}
+
+.garage-bp-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: #c9b98c;
+}
+
+.garage-bp-node .garage-bp-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.garage-bp-node.is-selected .garage-bp-icon {
+  color: #e5ad51;
+}
+
+.garage-bp-node.is-faulted .garage-bp-icon {
+  color: #f87171;
 }
 
 .garage-bp-top .garage-tab-name {
-  font-size: 16px;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 700;
-  color: #f1f5f9;
+  letter-spacing: 0.03em;
+  color: #f1ede2;
 }
 
 .garage-bp-tier {
-  font-family: var(--font-mono, monospace);
-  font-size: 13px;
-  font-weight: 800;
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: var(--tier-bg, #1e293b);
-  color: var(--tier-color, #94a3b8);
   flex-shrink: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border: 1px solid var(--tier-bar, #4b5a55);
+  border-radius: 2px;
+  color: var(--tier-color, #b6c0b4);
+  background: #0e171a;
 }
 
 .garage-bp-spec {
   font-family: var(--font-mono, monospace);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: #a9b7ae;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6395,78 +6222,85 @@ body[data-page="contracts"] .menu-page {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
+  gap: 3px;
 }
 
 .garage-bp-node .garage-tier-bars i {
-  flex: 1;
   width: auto;
   height: 4px;
+  border-radius: 1px;
+  background: #33413d;
 }
 
 .garage-bp-node .garage-tier-bars i.filled {
-  background: var(--tier-bar, #94a3b8);
+  background: var(--tier-bar, #c8a968);
 }
 
 .garage-bp-btn {
   width: 100%;
-  height: 38px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 4px;
-  border: 1px solid rgba(251, 191, 36, 0.78);
-  background: rgba(120, 53, 15, 0.62);
-  color: #fef3c7;
-  font-family: var(--font-mono, monospace);
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  padding: 0 8px;
-}
-
-.garage-bp-btn .garage-row-plus {
-  font-size: 19px;
-}
-
-.garage-bp-btn.is-upgrade:hover:not(:disabled) {
-  background: rgba(180, 83, 9, 0.88);
-}
-
-.garage-bp-btn.is-upgrade:disabled {
-  border-color: rgba(71, 85, 105, 0.7);
-  background: rgba(15, 23, 42, 0.9);
-  color: #94a3b8;
-  cursor: not-allowed;
-}
-
-.garage-bp-btn.is-repair {
-  border-color: rgba(248, 113, 113, 0.85);
-  background: rgba(127, 29, 29, 0.78);
-  color: #fecaca;
-}
-
-.garage-bp-btn.is-repair:hover:not(:disabled) {
-  background: rgba(153, 27, 27, 0.92);
-}
-
-.garage-bp-max {
-  width: 100%;
-  height: 38px;
+  height: 32px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border-radius: 4px;
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  background: rgba(6, 78, 59, 0.35);
-  color: #34d399;
+  padding: 0 8px;
+  border: 1px solid #e1b35f;
+  border-radius: 3px;
+  background: #d7ad63;
+  color: #18211d;
   font-family: var(--font-mono, monospace);
   font-size: 14px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.garage-bp-btn .garage-row-plus {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.garage-bp-btn.is-upgrade:hover:not(:disabled) {
+  background: #edc480;
+}
+
+.garage-bp-btn.is-upgrade:disabled {
+  background: #1c2729;
+  border-color: #354441;
+  color: #93a398;
+  cursor: not-allowed;
+}
+
+.garage-bp-btn.is-repair {
+  border-color: #f87171;
+  background: #7f1d1d;
+  color: #fee2e2;
+  font-size: 12.5px;
+}
+
+.garage-bp-btn.is-repair:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.garage-bp-btn.is-repair:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.garage-bp-max {
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #4f5f4c;
+  border-radius: 3px;
+  color: #9fbf86;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
 }
 
 .hud-mod-top {
@@ -9509,6 +9343,61 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
 #atgm-pip-hud[data-channel="ac130"] .atgm-pip-reticle-gunship {
   display: block;
 }
+
+.atgm-pip-targets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.atgm-pip-target {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  pointer-events: none;
+  color: rgba(56, 189, 248, 0.78);
+  filter: drop-shadow(0 0 2px rgba(2, 6, 23, 0.9));
+  will-change: transform;
+}
+
+.atgm-pip-target > span {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-color: currentColor;
+  border-style: solid;
+  border-width: 0;
+}
+
+.atgm-pip-target > .tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+.atgm-pip-target > .tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+.atgm-pip-target > .bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.atgm-pip-target > .br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+.atgm-pip-target.is-locked {
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
+  color: rgba(239, 68, 68, 0.96);
+  filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.7));
+  z-index: 2;
+}
+
+.atgm-pip-target.is-locked > span {
+  width: 8px;
+  height: 8px;
+}
+
+.atgm-pip-target.is-locked > .tl { border-top-width: 2px; border-left-width: 2px; }
+.atgm-pip-target.is-locked > .tr { border-top-width: 2px; border-right-width: 2px; }
+.atgm-pip-target.is-locked > .bl { border-bottom-width: 2px; border-left-width: 2px; }
+.atgm-pip-target.is-locked > .br { border-bottom-width: 2px; border-right-width: 2px; }
 
 .atgm-pip-header {
   position: absolute;

@@ -24,6 +24,7 @@ import { DRONE_CONFIGS } from './game/vehicles/drones.js';
 import { PLAYER_TANK_CONFIG } from './game/vehicles/tanks.js';
 import { N_, formatNumber, t } from './i18n/index.js';
 import { STRIKE_SILHOUETTES } from './ui/air-recon-hud.js';
+import { BLUEPRINT_RADAR_ANCHOR, blueprintCannonAnchorX, renderBlueprintTank } from './garage-blueprint.js';
 
 const HQ_NODE_SILHOUETTES = Object.freeze({
   ...STRIKE_SILHOUETTES,
@@ -79,13 +80,17 @@ const HQ_NODE_SILHOUETTES = Object.freeze({
   `,
 });
 
-const HQ_BRANCH_ICONS = Object.freeze({
-  air_strike: `<svg viewBox="0 0 16 16" class="garage-hq-branch-icon" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="1" x2="8" y2="4.5" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="11.5" x2="8" y2="15" stroke="currentColor" stroke-width="1.5"/><line x1="1" y1="8" x2="4.5" y2="8" stroke="currentColor" stroke-width="1.5"/><line x1="11.5" y1="8" x2="15" y2="8" stroke="currentColor" stroke-width="1.5"/></svg>`,
-  logistics: `<svg viewBox="0 0 16 16" class="garage-hq-branch-icon" aria-hidden="true"><rect x="2.5" y="6" width="11" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 6 L8 2 L12 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><line x1="8" y1="8" x2="8" y2="12" stroke="currentColor" stroke-width="1.5"/><line x1="6" y1="10" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>`,
-  hq_passives: `<svg viewBox="0 0 16 16" class="garage-hq-branch-icon" aria-hidden="true"><path d="M8 1.5 L13.5 3.8 V8.2 C13.5 11.4, 11.1 13.6, 8 14.8 C4.9 13.6, 2.5 11.4, 2.5 8.2 V3.8 Z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>`,
+const TRACK_ICON_ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
+const TRACK_ICONS = Object.freeze({
+  cannon: `<svg ${TRACK_ICON_ATTRS}><rect x="3" y="12" width="9" height="6" rx="1.5"/><path d="M12 14h9M12 16h9"/><path d="M5 12V9h5v3"/><circle cx="7.5" cy="20" r="1"/></svg>`,
+  armor: `<svg ${TRACK_ICON_ATTRS}><path d="M12 3l7 3v5c0 4.6-3 8.3-7 10-4-1.7-7-5.4-7-10V6z"/><path d="M12 7v10M8.5 9.5h7"/></svg>`,
+  chassis: `<svg ${TRACK_ICON_ATTRS}><rect x="2.5" y="8" width="19" height="9" rx="4.5"/><circle cx="7" cy="12.5" r="1.6"/><circle cx="12" cy="12.5" r="1.6"/><circle cx="17" cy="12.5" r="1.6"/></svg>`,
+  radar: `<svg ${TRACK_ICON_ATTRS}><path d="M5 19l3-6"/><path d="M4 8a9 9 0 0 0 9 9"/><path d="M4 8l9 9"/><path d="M15 4a5 5 0 0 1 5 5M15 7a2 2 0 0 1 2 2"/><path d="M3 21h8"/></svg>`,
+  frame: `<svg ${TRACK_ICON_ATTRS}><rect x="3" y="6" width="18" height="12" rx="1"/><path d="M3 6l18 12M21 6L3 18"/></svg>`,
+  engine: `<svg ${TRACK_ICON_ATTRS}><path d="M5 9h3V6h6v3h3l2 3v4h-2v2H8l-3-3z"/><path d="M2 11v4M10 4h2"/></svg>`,
 });
 
-const HQ_LOCK_ICON = `<svg viewBox="0 0 16 16" class="garage-hq-lock-icon" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7 V5 a3 3 0 0 1 6 0 V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+const HQ_LOCK_ICON =`<svg viewBox="0 0 16 16" class="garage-hq-lock-icon" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7 V5 a3 3 0 0 1 6 0 V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
 
 export const GARAGE_TRACKS = [
   { key: 'cannon', label: N_('Cannon'), role: N_('Firepower'), summary: N_('Hit harder. Defeat heavier armor.') },
@@ -201,19 +206,17 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const hqTotalLevels = visibleHqNodes.reduce((sum, n) => sum + getHqNodeLevel(hqTree, n.id), 0);
   const hqMaxLevels = visibleHqNodes.length * HQ_TREE_MAX_LEVEL;
 
-  const supplyMeta = {
-    cannon: { role: N_('AMMO'), desc: N_('Main cannon AP ammunition') },
-    aps: { role: N_('AUTO'), desc: N_('Auto-intercepts incoming shells & missiles') },
-    missile: { role: N_('ATGM'), desc: N_('Fires homing rockets at enemy tanks') },
-    recon: { role: N_('RECON'), desc: N_('Scouts terrain and reveals hidden enemies') },
-    smoke: { role: N_('COVER'), desc: N_('Deploys smoke cloud to break enemy aim') },
+  const supplyDesc = {
+    cannon: N_('Main cannon AP ammunition'),
+    aps: N_('Auto-intercepts incoming shells & missiles'),
+    missile: N_('Fires homing rockets at enemy tanks'),
+    recon: N_('Scouts terrain and reveals hidden enemies'),
+    smoke: N_('Deploys smoke cloud to break enemy aim'),
   };
 
   const supplyCard = (kind, sourceLabel, count, max, unitPrice, packSize, action, amountLabel) => {
     const label = t(sourceLabel);
-    const meta = supplyMeta[kind];
-    const roleLabel = t(meta.role);
-    const descText = t(meta.desc);
+    const descText = t(supplyDesc[kind]);
     const full = count >= max;
     const affordable = credits >= unitPrice;
     const pct = max > 0 ? Math.min(100, Math.round((count / max) * 100)) : 0;
@@ -227,6 +230,15 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       ? '<path d="M17 31C11 31 7 26.5 8 21C9 16 13.5 13 18.5 14C21.5 8.5 28.5 7 34 10.5C39.5 8 46.5 10.5 48.5 16C53.5 17 56.5 21.5 55.5 26.5C54.5 31 50 33.5 45 33.5H17Z" fill="#cbd5e1" fill-opacity="0.88" stroke="#f8fafc" stroke-width="2"/><path d="M22 28C18 28 15 25 16 21.5C17 18.5 20.5 17 24 18C26.5 14.5 32 14 36 16.5C40 15 44.5 17.5 45.5 21.5C48.5 22 50 25 49 27.5C48 29.5 45.5 30.5 42.5 30.5H22Z" fill="#f1f5f9" opacity="0.65"/><rect x="22" y="34" width="20" height="22" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="2.2"/><rect x="26" y="30" width="12" height="4" rx="1" fill="#64748b" stroke="#cbd5e1" stroke-width="1.5"/><rect x="22" y="42" width="20" height="5" fill="#eab308"/><circle cx="18" cy="34" r="3" fill="none" stroke="#e2e8f0" stroke-width="2"/>'
       : '<path d="M25 25L32 7L39 25V49H25V25Z" fill="#334155" stroke="#7dd3fc" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 25L32 8L38 25H26Z" fill="#38bdf8"/><rect x="25" y="25" width="14" height="5" fill="#f59e0b"/><rect x="25" y="32" width="14" height="17" fill="#b45309" opacity="0.9"/><rect x="22" y="49" width="20" height="6" rx="1.5" fill="#d97706" stroke="#fde68a" stroke-width="1.8"/><line x1="29" y1="15" x2="29" y2="46" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>';
     const glyph = `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">${icon}</svg>`;
+    const slot = (stateClass, stockHtml, fillPct, actionsHtml) => `
+      <div class="garage-ammo-slot supply-${kind} ${stateClass}" title="${escape(`${label} — ${descText}`)}">
+        <div class="garage-ammo-visual">${glyph}</div>
+        <strong class="garage-ammo-name">${label}</strong>
+        <div class="garage-ammo-stock">${stockHtml}</div>
+        <div class="garage-ammo-bar" aria-hidden="true"><i style="width:${fillPct}%"></i></div>
+        <div class="garage-ammo-actions">${actionsHtml}</div>
+      </div>
+    `;
 
     if (kind === 'recon' || (kind === 'smoke' && !smokeOwned) || (kind === 'aps' && !apsOwned) || (kind === 'missile' && !atgmOwned)) {
       const modOwned = kind === 'recon' ? full : false;
@@ -238,31 +250,20 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
         : !modAffordable
         ? `${label} — ${t('Insufficient credits (${cost})', { cost: money(modPrice) })}`
         : `${label} — $${money(modPrice)}`;
-      return `
-        <div class="garage-supply-tile supply-${kind} ${modOwned ? 'is-full' : ''}" title="${escape(modTitle)}">
-          <div class="garage-supply-tile-head">
-            <div class="garage-supply-tile-visual">
-              <span class="garage-supply-tile-icon">${glyph}</span>
-              ${modOwned ? '<span class="garage-supply-tile-badge">✓</span>' : ''}
-            </div>
-            <div class="garage-supply-tile-meta">
-              <strong class="garage-supply-tile-title">${label}</strong>
-              <span class="garage-supply-tile-role ${modOwned ? 'is-owned' : ''}">${modOwned ? t('INSTALLED') : roleLabel}</span>
-            </div>
-          </div>
-          <p class="garage-supply-tile-desc">${escape(descText)}</p>
-          <div class="garage-supply-tile-actions">
-            ${modOwned
-              ? `<div class="garage-supply-installed-bar">✓ ${t('INSTALLED')}</div>`
-              : `<button
-                  class="garage-supply-btn is-tile-install ${modAffordable ? 'is-ready' : ''}"
-                  data-action="${modAction}"
-                  title="${escape(modTitle)}"
-                  ${modAffordable ? '' : 'disabled'}
-                ><span>${t('Install')} · $${money(modPrice)}</span></button>`}
-          </div>
-        </div>
-      `;
+      return slot(
+        modOwned ? 'is-full' : 'is-uninstalled',
+        modOwned ? '<b class="is-ok">✓</b>' : '<b class="is-off">—</b>',
+        modOwned ? 100 : 0,
+        modOwned
+          ? `<div class="garage-ammo-installed">${t('INSTALLED')}</div>`
+          : `<button
+              type="button"
+              class="garage-ammo-btn is-install"
+              data-action="${modAction}"
+              title="${escape(modTitle)}"
+              ${modAffordable ? '' : 'disabled'}
+            ><span>${t('Install')}</span><b>$${money(modPrice)}</b></button>`
+      );
     }
 
     const missing = Math.max(0, max - count);
@@ -281,93 +282,38 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       ? `${label} — ${t('Insufficient credits (${cost})', { cost: money(unitPrice) })}`
       : `${label} — ${t('Fill to max (${cost})', { cost: money(maxCost) })}`;
 
-    if (kind === 'cannon') {
-      return `
-        <div class="garage-supply-tile is-wide supply-${kind} ${full ? 'is-full' : ''}" title="${escape(label)}">
-          <div class="garage-supply-tile-visual">
-            <span class="garage-supply-tile-icon">${glyph}</span>
-            ${full ? '<span class="garage-supply-tile-badge">✓</span>' : ''}
-          </div>
-          <div class="garage-supply-wide-body">
-            <div class="garage-supply-wide-top">
-              <strong class="garage-supply-tile-title">${label}</strong>
-              <span class="garage-supply-tile-count">${count}<small> / ${max}</small>${full ? ` <span class="garage-supply-full-tag">· ${t('FULL')}</span>` : ''}</span>
-            </div>
-            <p class="garage-supply-tile-desc is-compact">${escape(descText)}</p>
-            <div class="garage-supply-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-          </div>
-          <div class="garage-supply-tile-actions is-row is-wide-actions">
-            <button
-              class="garage-supply-btn is-tile-primary"
-              data-action="${action}"
-              title="${escape(primaryTitle)}"
-              ${full || !affordable ? 'disabled' : ''}
-            >
-              <span>${amountLabel}</span>
-              <small>$${money(unitPrice)}</small>
-            </button>
-            <button
-              class="garage-supply-btn is-max is-tile-max"
-              data-action="buy-max-supply"
-              data-kind="${kind}"
-              title="${escape(maxTitle)}"
-              ${full || maxPacks <= 0 ? 'disabled' : ''}
-            >
-              ${t('MAX')}
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="garage-supply-tile supply-${kind} ${full ? 'is-full' : ''}" title="${escape(label)}">
-        <div class="garage-supply-tile-head">
-          <div class="garage-supply-tile-visual">
-            <span class="garage-supply-tile-icon">${glyph}</span>
-            ${full ? '<span class="garage-supply-tile-badge">✓</span>' : ''}
-          </div>
-          <div class="garage-supply-tile-meta">
-            <strong class="garage-supply-tile-title">${label}</strong>
-            <span class="garage-supply-tile-role">${roleLabel}</span>
-          </div>
-        </div>
-        <p class="garage-supply-tile-desc">${escape(descText)}</p>
-        <div class="garage-supply-tile-actions is-row">
-          <span class="garage-supply-inline-count">${count}<small>/${max}</small></span>
-          <button
-            class="garage-supply-btn is-tile-primary"
-            data-action="${action}"
-            title="${escape(primaryTitle)}"
-            ${full || !affordable ? 'disabled' : ''}
-          >
-            <span>${amountLabel}</span>
-            <small>$${money(unitPrice)}</small>
-          </button>
-          <button
-            class="garage-supply-btn is-max is-tile-max"
-            data-action="buy-max-supply"
-            data-kind="${kind}"
-            title="${escape(maxTitle)}"
-            ${full || maxPacks <= 0 ? 'disabled' : ''}
-          >
-            ${t('MAX')}
-          </button>
-        </div>
-      </div>
-    `;
+    return slot(
+      full ? 'is-full' : count === 0 ? 'is-empty' : '',
+      `<b>${count}</b><small>/ ${max}</small>
+      <button
+        type="button"
+        class="garage-ammo-max"
+        data-action="buy-max-supply"
+        data-kind="${kind}"
+        title="${escape(maxTitle)}"
+        ${full || maxPacks <= 0 ? 'disabled' : ''}
+      >${t('MAX')}</button>`,
+      pct,
+      `<button
+        type="button"
+        class="garage-ammo-btn"
+        data-action="${action}"
+        title="${escape(primaryTitle)}"
+        ${full || !affordable ? 'disabled' : ''}
+      ><span>${amountLabel}</span><b>$${money(unitPrice)}</b></button>`
+    );
   };
 
   const trackCosts = hud.trackUpgradeCosts || { 2: 300, 3: 750, 4: 1500, 5: 3000 };
-  const totalUpgrades = GARAGE_TRACKS.reduce((sum, item) => sum + (upgrades[item.key] || 1), 0);
   const leftTracks = ['cannon', 'armor', 'chassis'];
   const rightTracks = ['radar', 'frame', 'engine'];
   const bpOrder = [...leftTracks, ...rightTracks];
+  const cannonAnchorX = blueprintCannonAnchorX(upgrades.cannon);
   const bpAnchors = {
-    cannon: { points: '0,62 54,62 110,82', cx: 110, cy: 82 },
+    cannon: { points: `0,62 54,62 ${cannonAnchorX},82`, cx: cannonAnchorX, cy: 82 },
     armor: { points: '0,190 42,190 76,174', cx: 76, cy: 174 },
     chassis: { points: '0,318 24,318 45,264', cx: 45, cy: 264 },
-    radar: { points: '220,62 168,62 134,168', cx: 134, cy: 168 },
+    radar: { points: `220,62 168,62 ${BLUEPRINT_RADAR_ANCHOR.cx},${BLUEPRINT_RADAR_ANCHOR.cy}`, ...BLUEPRINT_RADAR_ANCHOR },
     frame: { points: '220,190 178,190 156,204', cx: 156, cy: 204 },
     engine: { points: '220,318 168,318 122,258', cx: 122, cy: 258 },
   };
@@ -402,6 +348,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
         style="--tier-color:${tierMeta.color};--tier-bg:${tierMeta.bg};--tier-bar:${tierMeta.bar}"
       >
         <div class="garage-bp-top">
+          <span class="garage-bp-icon" aria-hidden="true">${TRACK_ICONS[item.key] || ''}</span>
           <span class="garage-tab-name">${t(item.label)}</span>
           <span class="garage-bp-tier">MK ${tierMeta.roman}</span>
         </div>
@@ -414,10 +361,6 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
 
   const componentsPanelHtml = `
     <nav class="garage-blueprint" aria-label="${t('Tank upgrade systems')}">
-      <div class="garage-blueprint-head">
-        <span class="garage-eyebrow">${t('SYSTEMS SCHEMATIC')}</span>
-        <span class="garage-blueprint-total">${totalUpgrades} / ${GARAGE_TRACKS.length * 5}</span>
-      </div>
       <div class="garage-blueprint-stage">
         <div class="garage-bp-layout">
           <div class="garage-bp-col is-left">
@@ -431,38 +374,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
                 <line x1="12" y1="318" x2="208" y2="318" />
                 <line x1="110" y1="14" x2="110" y2="366" />
               </g>
-              <g class="bp-tank">
-                <rect x="32" y="96" width="26" height="208" rx="4" />
-                <rect x="162" y="96" width="26" height="208" rx="4" />
-                <line x1="35" y1="120" x2="55" y2="120" class="bp-tank-detail" />
-                <line x1="35" y1="148" x2="55" y2="148" class="bp-tank-detail" />
-                <line x1="35" y1="176" x2="55" y2="176" class="bp-tank-detail" />
-                <line x1="35" y1="204" x2="55" y2="204" class="bp-tank-detail" />
-                <line x1="35" y1="232" x2="55" y2="232" class="bp-tank-detail" />
-                <line x1="35" y1="260" x2="55" y2="260" class="bp-tank-detail" />
-                <line x1="35" y1="286" x2="55" y2="286" class="bp-tank-detail" />
-                <line x1="165" y1="120" x2="185" y2="120" class="bp-tank-detail" />
-                <line x1="165" y1="148" x2="185" y2="148" class="bp-tank-detail" />
-                <line x1="165" y1="176" x2="185" y2="176" class="bp-tank-detail" />
-                <line x1="165" y1="204" x2="185" y2="204" class="bp-tank-detail" />
-                <line x1="165" y1="232" x2="185" y2="232" class="bp-tank-detail" />
-                <line x1="165" y1="260" x2="185" y2="260" class="bp-tank-detail" />
-                <line x1="165" y1="286" x2="185" y2="286" class="bp-tank-detail" />
-                <polygon points="62,100 158,100 162,126 162,296 58,296 58,126" />
-                <polygon points="64,100 156,100 144,124 76,124" class="bp-tank-detail" />
-                <rect x="98" y="108" width="24" height="10" rx="2" class="bp-tank-detail" />
-                <rect x="72" y="240" width="76" height="42" rx="3" class="bp-tank-detail" />
-                <line x1="80" y1="250" x2="140" y2="250" class="bp-tank-detail" />
-                <line x1="80" y1="259" x2="140" y2="259" class="bp-tank-detail" />
-                <line x1="80" y1="268" x2="140" y2="268" class="bp-tank-detail" />
-                <line x1="80" y1="276" x2="140" y2="276" class="bp-tank-detail" />
-                <polygon points="76,142 144,142 154,168 146,216 74,216 66,168" class="bp-tank-turret" />
-                <circle cx="94" cy="178" r="10" class="bp-tank-detail" />
-                <rect x="103" y="26" width="14" height="118" rx="2" class="bp-tank-turret" />
-                <rect x="99" y="72" width="22" height="20" rx="2" class="bp-tank-turret" />
-                <rect x="98" y="16" width="24" height="12" rx="2" class="bp-tank-turret" />
-                <circle cx="134" cy="168" r="7" class="bp-tank-detail" />
-              </g>
+              ${renderBlueprintTank(upgrades, { aps: apsOwned, atgm: atgmOwned, smoke: smokeOwned }, { selected: track.key, faults })}
               ${bpOrder.map(key => {
                 const anchor = bpAnchors[key];
                 const isSel = key === track.key;
@@ -487,11 +399,9 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   `;
 
   const suppliesSectionHtml = `
-    <section class="garage-supplies-panel" aria-label="${t('AMMUNITION &amp; CHARGES')}">
-      <div class="garage-supplies-head">
-        <span>${t('AMMUNITION &amp; CHARGES')}</span>
-      </div>
-      <div class="garage-supply-list">
+    <section class="garage-ammo-rack" aria-label="${t('AMMUNITION &amp; CHARGES')}">
+      <div class="garage-ammo-rack-label">${t('AMMUNITION &amp; CHARGES')}</div>
+      <div class="garage-ammo-grid">
         ${supplyCard('cannon', N_('Shells'), cannonTotal, cannonMax, CANNON_AMMO.CREDIT_PRICE_PER_PACK, CANNON_AMMO.SHELLS_PER_PACK, 'buy-cannon-ammo', `+${CANNON_AMMO.SHELLS_PER_PACK}`)}
         ${supplyCard('aps', N_('APS'), apsTotal, apsMax, apsPrice, 1, 'buy-aps-charge', '+1')}
         ${supplyCard('missile', N_('Missile'), missileTotal, missileMax, MISSILE.CREDIT_PRICE, 1, 'buy-missile', '+1')}
@@ -503,26 +413,11 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
 
   const hqPanelHtml = `
     <div class="garage-hq-panel">
-      <div class="garage-component-head">
-        <div>
-          <span class="garage-eyebrow">${t('COMMAND CENTER')} · ${t('{n} / {max} LVL', { n: hqTotalLevels, max: hqMaxLevels })}</span>
-          <h2>${t('HQ COMMAND')}</h2>
-        </div>
-      </div>
-      <div class="garage-hq-branches">
         ${HQ_TREE_BRANCHES.map(branch => {
           const nodes = visibleHqNodes.filter(n => n.branch === branch.id);
           if (!nodes.length) return '';
-          const branchLvl = nodes.reduce((sum, n) => sum + getHqNodeLevel(hqTree, n.id), 0);
-          const branchMax = nodes.length * HQ_TREE_MAX_LEVEL;
           return `
-            <section class="garage-hq-branch branch-${branch.id}">
-              <div class="garage-hq-branch-head">
-                ${HQ_BRANCH_ICONS[branch.id] || ''}
-                <h3 class="garage-hq-branch-title">${escape(t(branch.label))}</h3>
-                <span class="garage-hq-branch-line" aria-hidden="true"></span>
-                <span class="garage-hq-branch-count">${branchLvl}/${branchMax}</span>
-              </div>
+            <section class="garage-hq-branch branch-${branch.id}" aria-label="${escape(t(branch.label))}">
               <div class="garage-hq-nodes">
                 ${nodes.map(node => {
                   const lvl = getHqNodeLevel(hqTree, node.id);
@@ -536,12 +431,8 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
                     playerRankId,
                     profileMode,
                   });
-                  const pips = [1, 2, 3].map(i => `<i class="${i <= lvl ? 'filled' : ''}"></i>`).join('');
-                  const btnLabel = maxedNode
-                    ? t('MAX')
-                    : check.cost != null
-                    ? `$${money(check.cost)}`
-                    : '—';
+                  const pips = Array.from({ length: HQ_TREE_MAX_LEVEL }, (_, i) => `<i class="${i < lvl ? 'filled' : ''}"></i>`).join('');
+                  const btnLabel = check.cost != null ? `$${money(check.cost)}` : '—';
                   const stateClass = maxedNode
                     ? 'is-maxed'
                     : check.reasonCode === 'RANK'
@@ -551,20 +442,17 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
                     : '';
                   const isRankLocked = check.reasonCode === 'RANK';
                   return `
-                    <div class="garage-hq-node ${stateClass}">
-                      <div class="garage-hq-node-top">
-                        <div class="garage-hq-art">${HQ_NODE_SILHOUETTES[node.id] || ''}</div>
-                        <div class="garage-hq-meta">
-                          <div class="garage-hq-node-head">
-                            <strong>${escape(t(node.name))}</strong>
-                            <span class="garage-hq-lvl">LV ${lvl}/${HQ_TREE_MAX_LEVEL}</span>
-                          </div>
-                          <div class="garage-hq-pips" aria-hidden="true">${pips}</div>
+                    <div class="garage-hq-node ${stateClass}" title="${escape(t(node.summary))}">
+                      <div class="garage-hq-art">${HQ_NODE_SILHOUETTES[node.id] || ''}</div>
+                      <div class="garage-hq-body">
+                        <div class="garage-hq-title">
+                          <strong>${escape(t(node.name))}</strong>
+                          <span class="garage-hq-pips" aria-hidden="true">${pips}</span>
                         </div>
-                      </div>
-                      <div class="garage-hq-stats ${nextSpec ? '' : 'is-maxed'}">
-                        <div class="garage-hq-effect">${escape(t(currSpec.label))}</div>
-                        ${nextSpec ? `<span class="garage-hq-arrow" aria-hidden="true">→</span><div class="garage-hq-next">${escape(t(nextSpec.label))}</div>` : ''}
+                        <div class="garage-hq-stats">
+                          <span class="garage-hq-effect">${escape(t(currSpec.label))}</span>
+                          ${nextSpec ? `<span class="garage-hq-arrow" aria-hidden="true">→</span><span class="garage-hq-next">${escape(t(nextSpec.label))}</span>` : ''}
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -577,7 +465,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
                         ${maxedNode
                           ? t('MAXED')
                           : (check.ok || check.reasonCode === 'CREDITS')
-                          ? `${t('UPGRADE')} · ${btnLabel}`
+                          ? `<small>${t('UPGRADE')}</small><b>${btnLabel}</b>`
                           : `${HQ_LOCK_ICON}<span>${escape(check.reason)}</span>`}
                       </button>
                     </div>
@@ -587,7 +475,6 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
             </section>
           `;
         }).join('')}
-      </div>
     </div>
   `;
 

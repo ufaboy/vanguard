@@ -261,6 +261,7 @@ export function renderBattlefieldHud({
             <span class="atgm-pip-corner bl"></span>
             <span class="atgm-pip-corner br"></span>
           </div>
+          <div class="atgm-pip-targets" aria-hidden="true"></div>
           <svg class="atgm-pip-reticle" viewBox="0 0 64 64" fill="none" aria-hidden="true">
             <circle cx="32" cy="32" r="14" stroke="currentColor" stroke-width="1.25" stroke-opacity="0.7" stroke-dasharray="4 3"/>
             <path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>

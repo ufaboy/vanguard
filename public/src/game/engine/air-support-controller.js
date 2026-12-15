@@ -840,6 +840,11 @@ export class AirSupportController {
       const entryX = targetX + Math.cos(entryAngle) * orbitRadius;
       const entryZ = targetZ + Math.sin(entryAngle) * orbitRadius;
       const heading = Math.atan2(entryX - startX, entryZ - startZ);
+      const aimDx = targetX - startX;
+      const aimDz = targetZ - startZ;
+      const aimHorizDist = Math.hypot(aimDx, aimDz) || 1e-4;
+      const aimYaw = Math.atan2(aimDx, aimDz);
+      const aimPitch = Math.atan2(0.6 - orbitHeight, aimHorizDist);
       const gunshipMesh = this.createAc130Mesh();
       if (gunshipMesh && engine.fxGroup) {
         gunshipMesh.position.set(startX, orbitHeight, startZ);
@@ -875,6 +880,11 @@ export class AirSupportController {
         fireTimer: 0.25,
         fireInterval: fireIntervalSec,
         orbitAngle: entryAngle,
+        aimYaw,
+        aimPitch,
+        aimX: targetX,
+        aimZ: targetZ,
+        lockedTarget: null,
         zoneMesh,
         mesh: gunshipMesh,
       });
@@ -1569,6 +1579,49 @@ export class AirSupportController {
       this.spinAircraftProps(m.mesh, dt);
     }
 
+    let target = null;
+    let desiredX = m.x;
+    let desiredZ = m.z;
+    if (m.phase === 'orbit' && m.elapsed < m.duration) {
+      target = this.resolveAc130Target(m);
+      if (target) {
+        desiredX = target.x;
+        desiredZ = target.z;
+      }
+    } else {
+      m.lockedTarget = null;
+    }
+
+    const aimDx = desiredX - gunshipX;
+    const aimDz = desiredZ - gunshipZ;
+    const aimHorizDist = Math.hypot(aimDx, aimDz) || 1e-4;
+    const desiredYaw = Math.atan2(aimDx, aimDz);
+    const desiredPitch = Math.atan2(0.6 - orbitH, aimHorizDist);
+    if (m.aimYaw === undefined) m.aimYaw = desiredYaw;
+    if (m.aimPitch === undefined) m.aimPitch = desiredPitch;
+
+    const slewRate = acCfg.gunSlewRate ?? 3.0;
+    const dYaw = wrapAngle(desiredYaw - m.aimYaw);
+    const dPitch = desiredPitch - m.aimPitch;
+    const cosP = Math.max(0.25, Math.cos(m.aimPitch));
+    const angErr = Math.hypot(dYaw * cosP, dPitch);
+    const maxStep = slewRate * dt;
+    let angErrAfter = 0;
+    if (angErr <= maxStep || angErr <= 1e-6) {
+      m.aimYaw = desiredYaw;
+      m.aimPitch = desiredPitch;
+    } else {
+      const ratio = maxStep / angErr;
+      m.aimYaw = wrapAngle(m.aimYaw + dYaw * ratio);
+      m.aimPitch += dPitch * ratio;
+      angErrAfter = angErr - maxStep;
+    }
+
+    const clampedPitch = Math.min(-0.08, m.aimPitch);
+    const groundDist = Math.min(80, (orbitH - 0.6) / Math.tan(-clampedPitch));
+    m.aimX = gunshipX + Math.sin(m.aimYaw) * groundDist;
+    m.aimZ = gunshipZ + Math.cos(m.aimYaw) * groundDist;
+
     if (m.phase === 'depart') {
       const exitLimit = (GRID_SIZE * TILE_SIZE) / 2 + 24;
       if (
@@ -1581,16 +1634,18 @@ export class AirSupportController {
     }
 
     if (m.phase === 'orbit') {
-      m.fireTimer -= dt;
-      if (m.fireTimer <= 0 && m.elapsed < m.duration) {
+      m.fireTimer = Math.max(0, m.fireTimer - dt);
+      if (
+        m.fireTimer <= 0 &&
+        m.elapsed < m.duration &&
+        target &&
+        angErrAfter <= (acCfg.gunFireToleranceRad ?? 0.05)
+      ) {
         m.fireTimer = m.fireInterval;
-        const target = this.pickAc130Target(m.x, m.z, m.radius);
-        if (target) {
-          m.lastFireTarget = { x: target.x, z: target.z };
-          m.lastFireElapsed = m.elapsed;
-          m.recoil = 1.0;
-          this.fireAc130Shell(gunshipX, gunshipZ, target.x, target.z, orbitH, m.airStrikeId || null);
-        }
+        m.lastFireTarget = { x: target.x, z: target.z };
+        m.lastFireElapsed = m.elapsed;
+        m.recoil = 1.0;
+        this.fireAc130Shell(gunshipX, gunshipZ, target.x, target.z, orbitH, m.airStrikeId || null);
       }
     }
 
@@ -1982,7 +2037,105 @@ export class AirSupportController {
     );
   }
 
-  pickAc130Target(zoneX, zoneZ, radius) {
+  validateAc130Target(locked, zoneX, zoneZ, radius) {
+    if (!locked) return null;
+    const { engine } = this;
+    if (locked.kind === 'enemy') {
+      const e = locked.ref;
+      if (!e || e.hp <= 0) return null;
+      if (Math.hypot(e.x - zoneX, e.z - zoneZ) > radius) return null;
+      return { ...locked, x: e.x, z: e.z };
+    }
+    if (locked.kind === 'trainUnit') {
+      const { train, unit } = locked.ref || {};
+      if (
+        !train ||
+        train.offscreen ||
+        train.inTunnel ||
+        train.destroyed ||
+        train.faction !== TRAIN_FACTIONS.ENEMY ||
+        !unit?.alive
+      ) {
+        return null;
+      }
+      if (Math.hypot(unit.x - zoneX, unit.z - zoneZ) > radius + (unit.cfg?.hitRadius ?? 0)) {
+        return null;
+      }
+      return { ...locked, x: unit.x, z: unit.z };
+    }
+    if (locked.kind === 'ship') {
+      const { ship, part } = locked.ref || {};
+      if (!ship || !ship.inside || ship.hp <= 0 || ship.faction !== 'ENEMY') return null;
+      if (gap(ship, zoneX, zoneZ) > radius) return null;
+      if (part) {
+        if (part.hp <= 0) return null;
+        if (Math.hypot(part.x - zoneX, part.z - zoneZ) > radius + (part.radius ?? 0)) return null;
+        return { ...locked, x: part.x, z: part.z };
+      }
+      const dx = zoneX - ship.x;
+      const dz = zoneZ - ship.z;
+      const c = Math.cos(ship.yaw);
+      const s = Math.sin(ship.yaw);
+      const lx = Math.max(-ship.halfWidth * 0.7, Math.min(ship.halfWidth * 0.7, dx * c - dz * s));
+      const lz = Math.max(-ship.halfLength * 0.85, Math.min(ship.halfLength * 0.85, dx * s + dz * c));
+      const aim = localPoint(ship, lx, lz);
+      return { ...locked, x: aim.x, z: aim.z };
+    }
+    if (locked.kind === 'turret') {
+      const turret = locked.ref;
+      if (!turret?.alive) return null;
+      if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) > radius) return null;
+      return { ...locked, x: turret.x, z: turret.z };
+    }
+    if (locked.kind === 'enemyBase') {
+      if (!engine.enemyBaseAlive || !engine._enemyBaseCell) return null;
+      const eb = engine.gridToWorld(engine._enemyBaseCell.row, engine._enemyBaseCell.col);
+      if (Math.hypot(eb.x - zoneX, eb.z - zoneZ) > radius + TILE_SIZE) return null;
+      return { ...locked, x: eb.x, z: eb.z };
+    }
+    if (locked.kind === 'factory') {
+      const st = locked.ref;
+      if (!st?.production || st.state !== 'intact' || st.hp <= 0) return null;
+      if (Math.hypot(st.x - zoneX, st.z - zoneZ) > radius + TILE_SIZE * 2.5) return null;
+      return { ...locked, x: st.x, z: st.z };
+    }
+    if (locked.kind === 'mine') {
+      const mine = locked.ref;
+      if (!mine || !(engine.mines || []).includes(mine)) return null;
+      if (Math.hypot(mine.x - zoneX, mine.z - zoneZ) > radius) return null;
+      return { ...locked, x: mine.x, z: mine.z };
+    }
+    if (locked.kind === 'tile') {
+      const cell = engine.grid?.[locked.row]?.[locked.col];
+      if (!cell || !AC130_DESTRUCTIBLE_TILES.has(cell.type)) return null;
+      return locked;
+    }
+    return null;
+  }
+
+  resolveAc130Target(m) {
+    const preferX = m.aimX ?? m.x;
+    const preferZ = m.aimZ ?? m.z;
+    const valid = this.validateAc130Target(m.lockedTarget, m.x, m.z, m.radius);
+    if (valid) {
+      if (valid.priority === 1) {
+        m.lockedTarget = valid;
+        return valid;
+      }
+      const higher = this.pickAc130Target(m.x, m.z, m.radius, preferX, preferZ);
+      if (higher && higher.priority < valid.priority) {
+        m.lockedTarget = higher;
+        return higher;
+      }
+      m.lockedTarget = valid;
+      return valid;
+    }
+    const next = this.pickAc130Target(m.x, m.z, m.radius, preferX, preferZ);
+    m.lockedTarget = next;
+    return next;
+  }
+
+  pickAc130Target(zoneX, zoneZ, radius, preferX = zoneX, preferZ = zoneZ) {
     const { engine } = this;
     // Priority 1: Live hostile combat units in radius (tanks, enemy trains, enemy ships)
     let bestTarget = null;
@@ -1992,7 +2145,7 @@ export class AirSupportController {
       const d = Math.hypot(e.x - zoneX, e.z - zoneZ);
       if (d <= radius && d < bestDist) {
         bestDist = d;
-        bestTarget = { x: e.x, z: e.z };
+        bestTarget = { priority: 1, kind: 'enemy', ref: e, x: e.x, z: e.z };
       }
     }
     for (const train of engine.trainController?.trains || []) {
@@ -2002,7 +2155,7 @@ export class AirSupportController {
         const d = Math.hypot(unit.x - zoneX, unit.z - zoneZ);
         if (d <= radius + (unit.cfg?.hitRadius ?? 0) && d < bestDist) {
           bestDist = d;
-          bestTarget = { x: unit.x, z: unit.z };
+          bestTarget = { priority: 1, kind: 'trainUnit', ref: { train, unit }, x: unit.x, z: unit.z };
         }
       }
     }
@@ -2011,6 +2164,7 @@ export class AirSupportController {
       const shipDist = gap(ship, zoneX, zoneZ);
       if (shipDist > radius) continue;
       let aim = null;
+      let aimPart = null;
       let aimDist = Infinity;
       for (const part of Object.values(ship.turrets || {})) {
         if (!part || part.hp <= 0) continue;
@@ -2018,6 +2172,7 @@ export class AirSupportController {
         if (d <= radius + (part.radius ?? 0) && d < aimDist) {
           aimDist = d;
           aim = { x: part.x, z: part.z };
+          aimPart = part;
         }
       }
       if (!aim) {
@@ -2032,7 +2187,7 @@ export class AirSupportController {
       }
       if (aimDist < bestDist) {
         bestDist = aimDist;
-        bestTarget = aim;
+        bestTarget = { priority: 1, kind: 'ship', ref: { ship, part: aimPart }, x: aim.x, z: aim.z };
       }
     }
     if (bestTarget) return bestTarget;
@@ -2041,7 +2196,7 @@ export class AirSupportController {
     for (const turret of engine.defenseTurrets || []) {
       if (!turret.alive) continue;
       if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) <= radius) {
-        return { x: turret.x, z: turret.z };
+        return { priority: 2, kind: 'turret', ref: turret, x: turret.x, z: turret.z };
       }
     }
 
@@ -2049,7 +2204,7 @@ export class AirSupportController {
     if (engine.enemyBaseAlive && engine._enemyBaseCell) {
       const eb = engine.gridToWorld(engine._enemyBaseCell.row, engine._enemyBaseCell.col);
       if (Math.hypot(eb.x - zoneX, eb.z - zoneZ) <= radius + TILE_SIZE) {
-        return eb;
+        return { priority: 3, kind: 'enemyBase', x: eb.x, z: eb.z };
       }
     }
     let bestFactory = null;
@@ -2062,15 +2217,16 @@ export class AirSupportController {
         bestFactory = st;
       }
     }
-    if (bestFactory) return { x: bestFactory.x, z: bestFactory.z };
+    if (bestFactory) return { priority: 3, kind: 'factory', ref: bestFactory, x: bestFactory.x, z: bestFactory.z };
 
     // Priority 4: Mines or destructible obstacles in radius
     for (const mine of engine.mines || []) {
       if (Math.hypot(mine.x - zoneX, mine.z - zoneZ) <= radius) {
-        return { x: mine.x, z: mine.z };
+        return { priority: 4, kind: 'mine', ref: mine, x: mine.x, z: mine.z };
       }
     }
-    const candidates = [];
+    let bestTile = null;
+    let bestTileDist = Infinity;
     const minG = engine.worldToGrid(zoneX - radius, zoneZ - radius);
     const maxG = engine.worldToGrid(zoneX + radius, zoneZ + radius);
     const minRow = Math.max(0, minG.row - 1);
@@ -2083,14 +2239,15 @@ export class AirSupportController {
         if (!cell || !AC130_DESTRUCTIBLE_TILES.has(cell.type)) continue;
         const pos = engine.gridToWorld(r, c);
         if (Math.hypot(pos.x - zoneX, pos.z - zoneZ) <= radius) {
-          candidates.push(pos);
+          const dPref = Math.hypot(pos.x - preferX, pos.z - preferZ);
+          if (dPref < bestTileDist) {
+            bestTileDist = dPref;
+            bestTile = { priority: 4, kind: 'tile', row: r, col: c, x: pos.x, z: pos.z };
+          }
         }
       }
     }
-    if (candidates.length > 0) {
-      return candidates[Math.floor(Math.random() * candidates.length)];
-    }
-    return null;
+    return bestTile;
   }
 
   fireAc130Shell(startX, startZ, targetX, targetZ, startHeight = 24, airStrikeId = null) {

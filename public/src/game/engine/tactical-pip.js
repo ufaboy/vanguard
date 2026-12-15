@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { t } from '../../i18n/index.js';
 import { MISSILE } from '../constants.js';
 import { DRONE_CONFIGS } from '../vehicles/drones.js';
+import { TRAIN_FACTIONS } from '../vehicles/trains.js';
+import { gap, localPoint } from './ship-movement.js';
 
 const POST_IMPACT_HOLD_SEC = 1.0;
 const PIP_LOOK_DAMP = MISSILE.PIP_LOOK_DAMP || 24;
@@ -118,8 +120,11 @@ export class TacticalPipController {
     this.engine = engine;
     this._hudEl = null;
     this._viewportEl = null;
+    this._targetsEl = null;
     this._titleEl = null;
     this._badgeEl = null;
+    this._targetMarkerPool = [];
+    this._projVec = new THREE.Vector3();
     this._lastKey = null;
     this._lastChannel = null;
     this._lastLook = null;
@@ -249,12 +254,153 @@ export class TacticalPipController {
     this._holdState = null;
     this._terminalAnchor = null;
     this._lastBomberVel = null;
+    this.clearTargetMarkers();
+  }
+
+  clearTargetMarkers() {
+    for (const el of this._targetMarkerPool) {
+      if (el) el.style.display = 'none';
+    }
+  }
+
+  getOrCreateTargetMarker(index) {
+    let el = this._targetMarkerPool[index];
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'atgm-pip-target';
+    for (const cls of ['tl', 'tr', 'bl', 'br']) {
+      const corner = document.createElement('span');
+      corner.className = cls;
+      el.appendChild(corner);
+    }
+    this._targetsEl.appendChild(el);
+    this._targetMarkerPool[index] = el;
+    return el;
+  }
+
+  collectAc130Targets(mission) {
+    const { engine } = this;
+    const zoneX = mission.x;
+    const zoneZ = mission.z;
+    const radius = mission.radius;
+    const locked = mission.lockedTarget || null;
+    const targets = [];
+    let matchedLocked = false;
+
+    const isSameLocked = (kind, ref) => {
+      if (!locked || locked.kind !== kind) return false;
+      if (kind === 'enemy' || kind === 'turret') return locked.ref === ref;
+      if (kind === 'trainUnit') return locked.ref?.unit === ref;
+      if (kind === 'ship') {
+        return locked.ref?.part
+          ? locked.ref.part === ref.part
+          : locked.ref?.ship === ref.ship && !ref.part;
+      }
+      return false;
+    };
+
+    for (const e of engine.enemies || []) {
+      if (!e || e.hp <= 0) continue;
+      if (engine.isEnemyVisibleToPlayer && !engine.isEnemyVisibleToPlayer(e)) continue;
+      if (Math.hypot(e.x - zoneX, e.z - zoneZ) > radius) continue;
+      const isLocked = isSameLocked('enemy', e);
+      if (isLocked) matchedLocked = true;
+      targets.push({ x: e.x, y: 0.8, z: e.z, locked: isLocked });
+    }
+
+    for (const train of engine.trainController?.trains || []) {
+      if (!train || train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ENEMY) {
+        continue;
+      }
+      for (const unit of train.units || []) {
+        if (!unit?.alive) continue;
+        if (Math.hypot(unit.x - zoneX, unit.z - zoneZ) > radius + (unit.cfg?.hitRadius ?? 0)) continue;
+        const isLocked = isSameLocked('trainUnit', unit);
+        if (isLocked) matchedLocked = true;
+        targets.push({ x: unit.x, y: 0.9, z: unit.z, locked: isLocked });
+      }
+    }
+
+    for (const ship of engine.ships || []) {
+      if (!ship || !ship.inside || ship.hp <= 0 || ship.faction !== 'ENEMY') continue;
+      if (gap(ship, zoneX, zoneZ) > radius) continue;
+      let addedPart = false;
+      for (const part of Object.values(ship.turrets || {})) {
+        if (!part || part.hp <= 0) continue;
+        if (Math.hypot(part.x - zoneX, part.z - zoneZ) > radius + (part.radius ?? 0)) continue;
+        addedPart = true;
+        const isLocked = isSameLocked('ship', { ship, part });
+        if (isLocked) matchedLocked = true;
+        targets.push({ x: part.x, y: 1.2, z: part.z, locked: isLocked });
+      }
+      if (!addedPart) {
+        const dx = zoneX - ship.x;
+        const dz = zoneZ - ship.z;
+        const c = Math.cos(ship.yaw);
+        const s = Math.sin(ship.yaw);
+        const lx = Math.max(-ship.halfWidth * 0.7, Math.min(ship.halfWidth * 0.7, dx * c - dz * s));
+        const lz = Math.max(-ship.halfLength * 0.85, Math.min(ship.halfLength * 0.85, dx * s + dz * c));
+        const aim = localPoint(ship, lx, lz);
+        const isLocked = isSameLocked('ship', { ship, part: null });
+        if (isLocked) matchedLocked = true;
+        targets.push({ x: aim.x, y: 1.0, z: aim.z, locked: isLocked });
+      }
+    }
+
+    for (const turret of engine.defenseTurrets || []) {
+      if (!turret?.alive) continue;
+      if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) > radius) continue;
+      const isLocked = isSameLocked('turret', turret);
+      if (isLocked) matchedLocked = true;
+      targets.push({ x: turret.x, y: 0.8, z: turret.z, locked: isLocked });
+    }
+
+    if (locked && !matchedLocked) {
+      targets.push({
+        x: locked.x,
+        y: locked.kind === 'tile' || locked.kind === 'mine' ? 0.45 : 0.9,
+        z: locked.z,
+        locked: true,
+      });
+    }
+
+    return targets;
+  }
+
+  updateAc130TargetMarkers(activeFeed, rect) {
+    if (!this._targetsEl?.isConnected && this._hudEl) {
+      this._targetsEl = this._hudEl.querySelector('.atgm-pip-targets') || null;
+    }
+    if (!this._targetsEl || activeFeed?.channel !== 'ac130' || activeFeed?.isHold || !activeFeed?.entity) {
+      this.clearTargetMarkers();
+      return;
+    }
+
+    const targets = this.collectAc130Targets(activeFeed.entity);
+    const cam = this.engine.pipCamera;
+    let used = 0;
+
+    for (const tgt of targets) {
+      const v = this._projVec.set(tgt.x, tgt.y, tgt.z).project(cam);
+      if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.96) continue;
+      const px = (v.x * 0.5 + 0.5) * rect.width;
+      const py = (-v.y * 0.5 + 0.5) * rect.height;
+      const el = this.getOrCreateTargetMarker(used++);
+      el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+      el.classList.toggle('is-locked', Boolean(tgt.locked));
+      el.style.display = 'block';
+    }
+
+    for (let i = used; i < this._targetMarkerPool.length; i++) {
+      this._targetMarkerPool[i].style.display = 'none';
+    }
   }
 
   hide() {
     if (!this._hudEl?.isConnected && typeof document !== 'undefined') {
       this._hudEl = document.getElementById('atgm-pip-hud');
       this._viewportEl = this._hudEl?.querySelector('.atgm-pip-viewport') || null;
+      this._targetsEl = this._hudEl?.querySelector('.atgm-pip-targets') || null;
       this._titleEl = this._hudEl?.querySelector('.atgm-pip-title-text') || null;
       this._badgeEl = this._hudEl?.querySelector('.atgm-pip-badge') || null;
     }
@@ -262,6 +408,7 @@ export class TacticalPipController {
       this._hudEl.classList.add('hidden');
       this._hudEl.classList.remove('is-jammed');
     }
+    this.clearTargetMarkers();
   }
 
   computeFeedPose(feed, dt = 0) {
@@ -565,10 +712,8 @@ export class TacticalPipController {
       const sideX = rx / rLen;
       const sideZ = rz / rLen;
       const recoil = e.recoil || 0;
-      const useFireTarget =
-        e.lastFireTarget && (e.elapsed || 0) - (e.lastFireElapsed ?? -99) <= 2.2;
-      const lookX = useFireTarget ? e.lastFireTarget.x : e.x;
-      const lookZ = useFireTarget ? e.lastFireTarget.z : e.z;
+      const lookX = e.aimX ?? e.x;
+      const lookZ = e.aimZ ?? e.z;
       return {
         camX: gx + sideX * (1.4 - recoil * 0.16),
         camY: Math.max(3.0, alt - 0.9 + recoil * 0.08),
@@ -577,6 +722,7 @@ export class TacticalPipController {
         lookY: 0.6,
         lookZ,
         instantPos: true,
+        lookDamp: 12,
       };
     }
 
@@ -792,6 +938,7 @@ export class TacticalPipController {
       engine.renderer.render(engine.scene, engine.pipCamera);
       engine.renderer.setScissorTest(false);
       engine.renderer.setViewport(0, 0, size.x, size.y);
+      this.updateAc130TargetMarkers(activeFeed, rect);
     } finally {
       if (hideMesh) hideMesh.visible = prevVis;
     }
