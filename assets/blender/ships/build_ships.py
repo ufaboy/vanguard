@@ -6,6 +6,9 @@ from pathlib import Path
 from math import pi, sin, cos, ceil
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from vertex_ao import bake_vertex_ao  # noqa: E402
+
 args = sys.argv[sys.argv.index('--')+1:]
 game = args[1:2] == ['game']
 out = Path(args[0])
@@ -54,21 +57,25 @@ def paint(name, color, metal=.2, rough=.46, grain=0):
         link(bump.outputs[0],shader.inputs['Normal'])
     return m
 
+# Service-worn paint: in-service hulls read darker and greyer than factory swatches.
 sea = paint('Sea','175364',.26,.24,.76)
-white = paint('Ivory','f4eedc')
-grey = paint('Haze grey','a4b3be',grain=.55)
-light = paint('Pale grey','c1cdd3')
-dark = paint('Graphite','26323c')
-deck = paint('Non-slip','526372',grain=1.3)
-steel = paint('Galvanized','88959c',.72,.32)
+# Navy: hull and superstructure share one matte haze grey.
+grey = paint('Haze grey','7f878b',grain=.55)
+light = paint('Pale grey','7f878b')
+white = paint('Marking white','c9c8bf')
+deck = paint('Non-slip','3d454b',grain=1.3)
+# Barge: grimy merchant colours.
+cream = paint('Ivory','bdb59f')
+blue = paint('Marine blue','26343a',grain=.65)
+teal = paint('Deck green','4f6460',grain=.7)
+wood = paint('Weathered steel','6e5642',grain=1.6)
+dark = paint('Graphite','2b3034')
+steel = paint('Galvanized','6f777b',.72,.32)
 black = paint('Rubber','161b20',0,.68)
 glass = paint('Smoked glass','123242',.53,.12)
-blue = paint('Marine blue','204558',grain=.65)
-rust = paint('Oxide','a63c23',grain=1.2)
-teal = paint('Deck green','327775',grain=.7)
-wood = paint('Weathered steel','926748',grain=1.6)
-yellow = paint('Safety yellow','ffb42a')
-orange = paint('Rescue','fb5216')
+rust = paint('Oxide','7e3a24',grain=1.2)
+yellow = paint('Safety yellow','c99a3a')
+orange = paint('Rescue','d4562a')
 red = paint('Port','c72216')
 green = paint('Starboard','22d896')
 sides = [-1,1]
@@ -179,20 +186,20 @@ def vents(x,y,z,length,height):
     for j in range(1,7):
         block(x,y,z+j*height/7,length,.21,.045,steel,0)
 
-def dome(x,y,z,r):
+def dome(x,y,z,r,m=white):
     rings = []
     lat, lon = (4,8) if game else (10,32)
     for j in range(lat):
         a = j*pi/(2*lat-1.8)
         rings.append([(x+r*cos(a)*cos(i*2*pi/lon),y+r*cos(a)*sin(i*2*pi/lon),z+r*sin(a)) for i in range(lon)])
-    loft('Dome',rings,white)
-    post(x,y,z-r*.78,r*.79,r,white,n=32)
+    loft('Dome',rings,m)
+    post(x,y,z-r*.78,r*.79,r,m,n=32)
 
-def buoy(x,y,z):
+def buoy(x,y,z,m=white):
     ring(x,y,z,.44,.108,orange,True)
     for i in sides:
-        block(x+i*.44,y,z-.09,.23,.23,.18,white)
-        block(x,y,z+i*.44-.11,.18,.23,.22,white)
+        block(x+i*.44,y,z-.09,.23,.23,.18,m)
+        block(x,y,z+i*.44-.11,.18,.23,.22,m)
 
 def barge():
     group('Pontoon')
@@ -209,27 +216,27 @@ def barge():
         rail((-31,s*9.2,3),(-23,s*9.2,3),yellow)
         rail((32,s*8,3),(33,s*6,3),yellow)
     rail((33,-6,3),(33,6,3),yellow)
-    letters('D 08',30.55,0,3.02,2.35,white).rotation_euler.z = pi/2
+    letters('D 08',30.55,0,3.02,2.35,cream).rotation_euler.z = pi/2
     group('Aft deckhouse')
-    block(-27.5,0,3,8,14,3.3,white,.14)
+    block(-27.5,0,3,8,14,3.3,cream,.14)
     block(-27.5,0,3,8.1,14.1,.58,teal)
     block(-27.5,0,6.3,8.7,15,.32,teal)
-    block(-26.4,0,6.62,5.4,10,2.9,white,.1)
+    block(-26.4,0,6.62,5.4,10,2.9,cream,.1)
     block(-26.4,0,7.7,5.55,10.2,1.58,glass,.08,1.06)
     for i in range(-4,5):
-        rod((-23.62,i*1.15,7.68),(-23.44,i*1.21,9.3),.082,white)
+        rod((-23.62,i*1.15,7.68),(-23.44,i*1.21,9.3),.082,cream)
     block(-26.4,0,9.29,6.5,11.6,.31,orange)
-    block(-26.4,0,9.6,6,11,.12,white)
+    block(-26.4,0,9.6,6,11,.12,cream)
     for s in sides:
         for i in range(5):
-            rod((-28.8+i*1.2,s*5.1,7.7),(-28.8+i*1.2,s*5.42,9.32),.075,white)
+            rod((-28.8+i*1.2,s*5.1,7.7),(-28.8+i*1.2,s*5.42,9.32),.075,cream)
         rail((-31.55,s*7.24,6.62),(-23.4,s*7.24,6.62),yellow)
         vents(-28,s*7.04,4.35,3,1.42)
-        buoy(-25.2,s*7.16,5)
+        buoy(-25.2,s*7.16,5,cream)
         block(-30.35,s*5.5,6.6,1.62,1.65,3.84,orange,.12,.85,-.45)
         for y in [5.12,5.88]:
             post(-30.8,s*y,10.44,.82,.33,black)
-        dome(-26,s*3.5,10.36,.68)
+        dome(-26,s*3.5,10.36,.68,cream)
         for i in range(3):
             block(-23.48,s*(2.4+i*1.55),4.63,.15,1.06,1.03,glass)
     block(-23.44,0,3.1,.18,1.45,2.68,teal)
@@ -237,16 +244,16 @@ def barge():
     rail((-32.46,-7.9,3),(-32.46,7.9,3),yellow)
     rail((-31.66,-5,6.62),(-31.66,5,6.62),yellow)
     for i in range(-4,5):
-        rod((-29.18,i*1.15,7.68),(-29.35,i*1.21,9.3),.082,white)
+        rod((-29.18,i*1.15,7.68),(-29.35,i*1.21,9.3),.082,cream)
     for i in [-3,-2,-1,1,2,3]:
         block(-31.51,i*1.83,4.63,.15,1.23,1.03,glass)
     block(-31.55,0,3.1,.18,1.34,2.68,teal)
     for s in sides:
         post(-27,s*2.32,13.16,.31,.14,red if s==1 else green)
-        rod((-27,s*2.28,13),(-27,0,11.42),.066,white)
+        rod((-27,s*2.28,13),(-27,0,11.42),.066,cream)
         rod((-26.2,s*4.7,9.72),(-26.6,s*4.7,13.1),.04,dark)
-    post(-27,0,9.7,5.8,.29,white,.1)
-    block(-27,0,13,.58,5,.16,white)
+    post(-27,0,9.7,5.8,.29,cream,.1)
+    block(-27,0,13,.58,5,.16,cream)
     block(-27,0,15.41,.51,3.73,.32,dark)
     post(-25,0,9.7,3.8,.06,dark)
 
@@ -460,13 +467,22 @@ def export_game():
     mat.use_backface_culling = True
     mat.diffuse_color = (1,1,1,1)
     mat.roughness = .64
+    HULLS = ('BARGE', 'CORVETTE')
     for name, (verts, faces, colors, origin) in groups.items():
         obj = mesh(name, verts, faces, mat)
         obj.location = origin
         data = obj.data
-        attr = data.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='POINT')
-        for dest, color in zip(attr.data, colors):
-            dest.color = color
+        # Contact shading: water at z = 0 darkens the hull near the waterline, weakly.
+        # Pivots float above it, so their parts skip the water term.
+        ao = bake_vertex_ao(data, distance=2.5, ground=name in HULLS, ground_weight=.35)
+        # Copy before adding attributes: that reallocates storage and stales `ao`.
+        shades = [d.color[0] for d in ao.data]
+        data.color_attributes.remove(ao)
+        attr = data.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='CORNER')
+        for loop, dest, k in zip(data.loops, attr.data, shades):
+            dest.color = (*(c*k for c in colors[loop.vertex_index][:3]), 1)
+        # glTF ACTIVE exports the render colour, which still names the removed AO layer.
+        data.color_attributes.active_color_name = data.color_attributes.default_color_name = 'Paint'
         print(name, len(data.loop_triangles), 'triangles')
     for name in ('SalvoYaw', 'BowYaw'):
         bpy.data.objects[name].parent = bpy.data.objects['CORVETTE']
