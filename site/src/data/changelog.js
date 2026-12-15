@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.5.0",
+    "version": "6.5.0",
+    "label": "v6.5.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-15",
+    "tag": "NAVAL COMBAT & CAMPAIGN",
+    "title": "Patrolling Corvette Boss on Sector 32 & Mammoth Relocation",
+    "paragraphs": [
+      "Sector 32 (<em>Nice: Côte d'Azur</em>) now features a patrolling enemy <strong>Corvette</strong> boss cruising along the eastern sea lane from mission start with both bow direct-fire cannon (line-of-sight targeting) and aft indirect artillery salvo battery enabled; victory requires clearing all waves and sinking the Corvette (<code>requiredShips</code> in <code>skirmish.js</code>), alongside updated map layout and spawn/HQ positions.",
+      "Relocated the rebuilt <strong>Mammoth MK-V</strong> sector boss to Sector 31 (<em>Provence Lavender</em>), updated campaign briefings and rosters across all locales, and removed the rigid <code>gameplay_hq_cover</code> map-validation check."
+    ]
+  },
+  {
     "id": "v6.4.1",
     "version": "6.4.1",
     "label": "v6.4.1",

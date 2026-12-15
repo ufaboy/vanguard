@@ -406,24 +406,24 @@ export const CAMPAIGN_CHAPTERS = [
         "id": "campaign-31",
         "number": 31,
         "name": N_("Provence Lavender"),
-        "objective": N_("Hunt down all Consortium snipers and scouts across the plateau"),
-        "briefing": N_("We've got them cornered against the Mediterranean! To buy time on the coastal highway, Kaelen seeded the lavender plateaus with lethal sniper screens. Keep your vehicles at high speed, sweep the dry gullies, and root their tank destroyers out of the hillside villages. Clear Provence—the next stop is the sea!"),
-        "layout": N_("Mont Blanc is down and orbital tracking is restored! The convoy just broke south across the sun-scorched Valensole Plateau of Haute-Provence. Rolling waves of purple lavender and dry limestone gullies hide long-range Consortium tank destroyers and sniper units. They've dug in along stone hilltop hamlets and dry riverbeds, waiting to bleed our spearhead as we race toward the coast."),
-        "difficulty": N_("Very high"),
+        "objective": N_("Clear the plateau sniper screen and destroy the rebuilt Mammoth MK-V"),
+        "briefing": N_("We've got them cornered against the Mediterranean, and Kaelen dredged the monster up from the dirt! To buy time on the coastal highway, he seeded the lavender plateaus with lethal sniper screens and deployed the rebuilt Mammoth MK-V behind them. Sweep the dry gullies, root out their tank destroyers, and dismantle Mammoth for the final time!"),
+        "layout": N_("Mont Blanc is down and orbital tracking is restored! The convoy just broke south across the sun-scorched Valensole Plateau of Haute-Provence. Rolling waves of purple lavender and dry limestone gullies hide long-range Consortium tank destroyers, sniper units, and the salvaged remains of Mammoth from Dresden—rebuilt with heavy reactive plating to hold the upland road."),
+        "difficulty": N_("Boss sector"),
         "status": "available",
-        "enemyRoster": [{"type":"SCOUT","count":5,"phase":"regular"},{"type":"STANDARD","count":8,"phase":"regular"},{"type":"STEALTH","count":4,"phase":"regular"},{"type":"STRIKER","count":2,"phase":"regular"},{"type":"SAPPER","count":1,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"JAMMER","count":2,"phase":"regular"},{"type":"ARMOR","count":2,"phase":"regular"}],
+        "enemyRoster": [{"type":"SCOUT","count":5,"phase":"regular"},{"type":"STANDARD","count":8,"phase":"regular"},{"type":"STEALTH","count":4,"phase":"regular"},{"type":"STRIKER","count":2,"phase":"regular"},{"type":"SAPPER","count":1,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"JAMMER","count":2,"phase":"regular"},{"type":"ARMOR","count":2,"phase":"regular"},{"type":"BOSS_MAMMOTH","count":1,"phase":"boss"}],
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
         "id": "campaign-32",
         "number": 32,
         "name": N_("Nice: Côte d'Azur"),
-        "objective": N_("Clear the coastal escort and destroy the rebuilt Mammoth MK-V"),
-        "briefing": N_("He dredged the monster up from the dirt! The rebuilt Mammoth is sitting on the Promenade des Anglais, daring us to cross. Behind it, Kaelen's haulers are already grinding into the Pyrenean passes. We don't have time for a siege. Flush their ambushes out of the Old Town, hit the beach, and dismantle Mammoth for the final time. Break their coastal wall—we're taking the fight to Spain!"),
-        "layout": N_("Turquoise waves lap the Baie des Anges and palm trees line the Promenade des Anglais, but seismic sensors just registered a nightmare. The metal beast from the Elbe didn't stay buried. Kaelen salvaged the shattered remains of Mammoth from Dresden, rebuilt it with heavy reactive plating, and deployed Mammoth II right across the beachfront. It's holding the Riviera road to buy the MV Iron Sovereign time to berth in Barcelona."),
+        "objective": N_("Clear the coastal garrison and sink the patrolling Corvette"),
+        "briefing": N_("We've reached the Riviera, and the Consortium brought naval fire support! An armed patrol Corvette is cruising along the Baie des Anges, shelling the Promenade des Anglais while Kaelen's coastal garrison holds the Old Town. Use the buildings for cover from its bow cannon, dodge its aft artillery salvos, clear the sector, and sink that ship!"),
+        "layout": N_("Turquoise waves lap the Baie des Anges and palm trees line the Promenade des Anglais, but a Consortium patrol Corvette is holding the eastern sea lane. From offshore deep water, its direct-fire bow gun and aft artillery battery cover the beachfront and Port Lympia quays while ground units ambush from Vieux Nice and Castle Hill."),
         "difficulty": N_("Boss sector"),
         "status": "available",
-        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":4,"phase":"regular"},{"type":"HOVER","count":4,"phase":"regular"},{"type":"FLAMETHROWER","count":2,"phase":"regular"},{"type":"ARMOR","count":4,"phase":"regular"},{"type":"SAPPER","count":1,"phase":"regular"},{"type":"ENGINEER","count":2,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"STEALTH","count":2,"phase":"regular"},{"type":"JAMMER","count":1,"phase":"regular"},{"type":"STRIKER","count":2,"phase":"regular"},{"type":"BOSS_MAMMOTH","count":1,"phase":"boss"}],
+        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":4,"phase":"regular"},{"type":"HOVER","count":4,"phase":"regular"},{"type":"FLAMETHROWER","count":2,"phase":"regular"},{"type":"ARMOR","count":4,"phase":"regular"},{"type":"SAPPER","count":1,"phase":"regular"},{"type":"ENGINEER","count":2,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"STEALTH","count":2,"phase":"regular"},{"type":"JAMMER","count":1,"phase":"regular"},{"type":"STRIKER","count":2,"phase":"regular"}],
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       }
     ]

@@ -22,10 +22,11 @@ export class ShipCombat {
     const consider = (candidate, side) => {
       if (side === faction || side === 'NEUTRAL' || candidate.hp <= 0) return;
       const distance = Math.hypot(candidate.x-unit.x,candidate.z-unit.z);
-      if (distance < range) {
-        best = candidate;
-        range = distance;
-      }
+      if (distance >= range) return;
+      if (unit.name !== 'aft' && typeof engine.hasLineOfSight === 'function' &&
+          !engine.hasLineOfSight(unit.x, unit.z, candidate.x, candidate.z)) return;
+      best = candidate;
+      range = distance;
     };
     if (faction === 'ENEMY') consider({ x: engine.playerX, z: engine.playerZ, hp: engine.playerHp },'ALLY');
     else for (const e of engine.enemies) consider(e,'ENEMY');
