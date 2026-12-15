@@ -6,6 +6,7 @@ import { checkDeadCode } from './lint-dead-code.mjs';
 import { checkModelCompression } from './lint-models.mjs';
 import { checkProjectRules } from './lint-rules.mjs';
 import { checkCatalogInvariants } from './lint-catalog.mjs';
+import { checkMaps } from './validate-maps.mjs';
 
 function getJsFiles(dir, extensions = ['.js']) {
   let results = [];
@@ -96,7 +97,16 @@ if (catalogProblems.length > 0) {
   process.exit(1);
 }
 
+const mapCheck = await checkMaps();
+for (const problem of mapCheck.errors) {
+  console.error(`${problem.file}  [${problem.code}] ${problem.message}`);
+}
+if (mapCheck.errors.length > 0) {
+  console.error(`Lint failed: ${mapCheck.errors.length} map validation error(s).`);
+  process.exit(1);
+}
+
 console.log(
-  `Lint passed: checked ${files.length} source files successfully (syntax + method calls + unused code + compressed models + project rules + catalog invariants).`
+  `Lint passed: checked ${files.length} source files and ${mapCheck.mapsChecked} maps successfully (syntax + method calls + unused code + compressed models + project rules + catalog invariants + maps).`
 );
 

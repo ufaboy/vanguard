@@ -106,6 +106,6 @@
     "structure": [["windmill",10,10],["windmill",24,36]],
     "rotations": [[14,13,3,1,90],[27,6,2,2,90]],
     "decal": [["label",8,6,1,"LAVENDER FIELDS"],["label",19,19,1,"HILL VILLAGE"],["label",17,32,1,"DRY RIVERBED"]],
-    "prop": [["shrub",14,8],["shrub",15,8],["shrub",14,30],["shrub",15,30],["shrub",16,30],["fence",21,18],["fence",21,21]]
+    "prop": [["shrub",14,8],["shrub",15,8],["shrub",14,30],["shrub",15,30],["shrub",16,30]]
   }
 }

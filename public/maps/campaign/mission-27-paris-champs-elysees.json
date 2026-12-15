@@ -120,6 +120,6 @@
     "house1": [[0,11,3,2,7],[0,26,2,3,3],[2,26,2,1,3],[6,33,1,4,3],[9,15,2,3,10],[9,26,2,3,7],[11,26,1,1,7],[13,6,2,4,0],[13,27,2,3,3],[15,6,2,2,0],[24,24,2,2,4],[24,38,4,2,3],[28,16,2,2,2],[37,12,2,4,0],[37,24,2,4,5],[38,30,2,4,3]],
     "landmark": [["ARC_DE_TRIOMPHE",4,18],["EIFFEL_TOWER",7,6],["CONCORDE_OBELISK",32,19]],
     "decal": [["label",1,19,1.5,"PLACE DE L ETOILE"],["label",11,7,1.3,"TROCADERO"],["label",14,35,1.3,"PARC MONCEAU"],["label",24,19,1.5,"CHAMPS ELYSEES"],["label",25,9,1.3,"GRAND PALAIS"],["label",20,31,1.3,"ELYSEE"],["label",31,19,1.5,"CONCORDE"],["label",27,3,1.1,"PONT ALEXANDRE III"],["crosswalk",13,19,2],["parking",34,30],["parking",34,31],["parking",34,32],["crosswalk",13,20]],
-    "prop": [["lamp",9,18],["lamp",9,21],["lamp",22,18],["lamp",25,21],["lamp",35,13],["lamp",35,26],["car_wreck",11,20,90],["car",33,36,90],["car_wreck",19,11,90],["barricade",8,19]]
+    "prop": [["lamp",9,18],["lamp",22,18],["lamp",25,21,180],["lamp",35,13],["lamp",35,26,90],["car",33,36,90],["barricade",8,19]]
   }
 }
