@@ -65,7 +65,7 @@ export function loadPreferences() {
     soundEnabled: true,
     cameraPreset: 'ISOMETRIC',
     cameraZoom: null,
-    missileFpvEnabled: false,
+    missileFpvEnabled: true,
     difficulty: DEFAULT_DIFFICULTY,
     hardMode: false,
     graphicsQuality: isMobileOrTabletDevice() ? 'low' : 'high',

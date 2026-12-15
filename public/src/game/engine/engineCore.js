@@ -168,7 +168,7 @@ export class TankGameEngine {
     this.cameraPreset = 'ISOMETRIC';
     this.cameraAzimuth = DEFAULT_CAMERA_AZIMUTH;
     this.targetCameraAzimuth = DEFAULT_CAMERA_AZIMUTH;
-    this.missileFpvEnabled = false;
+    this.missileFpvEnabled = true;
     this.missileFpvHoldTimer = 0;
     this.difficulty = DEFAULT_DIFFICULTY;
     this.activeMissionDifficulty = DEFAULT_DIFFICULTY;
@@ -414,6 +414,7 @@ export class TankGameEngine {
     this.camera.position.set(28, 34, 28);
     this.camera.lookAt(0, 0, 0);
     this.fpvCamera = new THREE.PerspectiveCamera(MISSILE.FPV_FOV, aspect, 0.15, 250);
+    this.pipCamera = new THREE.PerspectiveCamera(MISSILE.PIP_FOV, 16 / 9, 0.1, 250);
 
     this.modelFactory = new ModelFactory(this.renderer, this.isSoftwareGl, options.pregenerated);
     this.modelFactory.onConcreteModelsReady = () => {
@@ -915,38 +916,118 @@ export class TankGameEngine {
     this.setDifficulty(enabled ? 'hard' : 'normal');
   }
 
-  getActivePlayerMissile() {
+  getActiveVictoryFpvShot() {
     if (!Array.isArray(this.projectiles)) return null;
     for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
       const p = this.projectiles[i];
-      if (p?.fromPlayer && (p?.isMissile || p?.isVictoryFpvShot)) return p;
+      if (p?.fromPlayer && p?.isVictoryFpvShot) return p;
     }
     return null;
   }
 
-  isMissileFpvActive() {
+  getActivePlayerAtgm() {
+    if (!Array.isArray(this.projectiles)) return null;
+    for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
+      const p = this.projectiles[i];
+      if (p?.fromPlayer && p?.isMissile && !p?.isVictoryFpvShot) return p;
+    }
+    return null;
+  }
+
+  isVictoryFpvActive() {
     return (
       Boolean(this.missileFpvEnabled) &&
       this.status === GameStatus.PLAYING &&
       !this.isGarageOpen &&
       !this.inspectMode &&
       !this.airSupportTargeting &&
-      Boolean(this.getActivePlayerMissile() || this.missileFpvHoldTimer > 0)
+      Boolean(this.getActiveVictoryFpvShot() || this.missileFpvHoldTimer > 0)
+    );
+  }
+
+  isMissileFpvActive() {
+    return this.isVictoryFpvActive();
+  }
+
+  isMissilePipActive() {
+    return (
+      Boolean(this.missileFpvEnabled) &&
+      this.status === GameStatus.PLAYING &&
+      !this.isGarageOpen &&
+      !this.inspectMode &&
+      !this.airSupportTargeting &&
+      !this.isVictoryFpvActive() &&
+      Boolean(this.getActivePlayerAtgm())
     );
   }
 
   getActiveCamera() {
-    return this.isMissileFpvActive() && this.fpvCamera ? this.fpvCamera : this.camera;
+    return this.isVictoryFpvActive() && this.fpvCamera ? this.fpvCamera : this.camera;
   }
 
-  /** Slow-motion time scale while riding a player missile or final victory shell in FPV chase cam. */
+  /** Slow-motion time scale while riding the final victory shell in fullscreen FPV chase cam. */
   getTimeScale() {
-    if (!this.isMissileFpvActive()) return 1;
-    const activeProj = this.getActivePlayerMissile();
+    if (!this.isVictoryFpvActive()) return 1;
+    const activeProj = this.getActiveVictoryFpvShot();
     if (activeProj && activeProj.isVictoryFpvShot && !activeProj.isMissile) {
       return MISSILE.FPV_VICTORY_SHELL_TIME_SCALE;
     }
     return MISSILE.FPV_TIME_SCALE;
+  }
+
+  hideMissilePip() {
+    if (!this._atgmPipEl?.isConnected) {
+      this._atgmPipEl = typeof document !== 'undefined' ? document.getElementById('atgm-pip-hud') : null;
+      this._atgmPipViewportEl = this._atgmPipEl?.querySelector('.atgm-pip-viewport') || null;
+    }
+    if (this._atgmPipEl) {
+      this._atgmPipEl.classList.add('hidden');
+      this._atgmPipEl.classList.remove('is-jammed');
+    }
+  }
+
+  renderMissilePip() {
+    const missile = this.isMissilePipActive() ? this.getActivePlayerAtgm() : null;
+    if (!missile || !this.pipCamera) {
+      this.hideMissilePip();
+      return;
+    }
+    if (!this._atgmPipEl?.isConnected) {
+      this._atgmPipEl = typeof document !== 'undefined' ? document.getElementById('atgm-pip-hud') : null;
+      this._atgmPipViewportEl = this._atgmPipEl?.querySelector('.atgm-pip-viewport') || null;
+    }
+    if (!this._atgmPipViewportEl?.isConnected) {
+      this._atgmPipViewportEl = this._atgmPipEl?.querySelector('.atgm-pip-viewport') || null;
+    }
+    const pipEl = this._atgmPipEl;
+    const viewportEl = this._atgmPipViewportEl;
+    if (!pipEl || !viewportEl) {
+      this.hideMissilePip();
+      return;
+    }
+    pipEl.classList.remove('hidden');
+    pipEl.classList.toggle('is-jammed', Boolean(missile.jammedTarget || missile.guidanceLost));
+
+    const rect = viewportEl.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+
+    this.pipCamera.aspect = rect.width / rect.height;
+    this.pipCamera.updateProjectionMatrix();
+
+    const prevVis = missile.mesh?.visible;
+    if (missile.mesh) missile.mesh.visible = false;
+    try {
+      const size = this.renderer.getSize((this._pipSizeVec ||= new THREE.Vector2()));
+      const y = size.y - rect.bottom;
+      this.renderer.setViewport(rect.left, y, rect.width, rect.height);
+      this.renderer.setScissor(rect.left, y, rect.width, rect.height);
+      this.renderer.setScissorTest(true);
+      this.renderer.render(this.scene, this.pipCamera);
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, size.x, size.y);
+    } finally {
+      if (missile.mesh) missile.mesh.visible = prevVis;
+    }
   }
 
   /** Frame-rate cap in fps (0 = unlimited, follow the display refresh rate). */
@@ -1573,6 +1654,7 @@ export class TankGameEngine {
         if (perf) perf.recordPhase('textures', performance.now() - t0);
 
         if (this.isGarageOpen) {
+          this.hideMissilePip();
           if (!this._garageWindowEl?.isConnected) {
             this._garageWindowEl = document.querySelector('.garage-stage-window');
             this._garageWindowRect = null;
@@ -1603,6 +1685,7 @@ export class TankGameEngine {
             this.applyPixelRatio();
           }
           this.renderer.render(this.scene, this.getActiveCamera());
+          this.renderMissilePip();
           if (perf) perf.recordPhase('render', performance.now() - t0);
           if (this.status === GameStatus.PLAYING) this.updateDynamicResolution(rawDelta);
 
@@ -2321,6 +2404,8 @@ export class TankGameEngine {
     this._garageRectObserver?.disconnect();
     this._garageRectObserver = null;
     this._garageWindowRect = null;
+    this._atgmPipEl = null;
+    this._atgmPipViewportEl = null;
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);
     if (this.handlePageHide) {

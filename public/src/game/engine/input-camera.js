@@ -366,7 +366,7 @@ export class InputCameraController {
       !engine.airSupportTargeting &&
       Boolean(engine.fpvCamera);
     if (canFpv) {
-      const missile = engine.getActivePlayerMissile?.();
+      const missile = engine.getActiveVictoryFpvShot?.();
       if (missile) {
         engine.missileFpvHoldTimer = 0;
         const speed = Math.hypot(missile.vx || 0, missile.vz || 0);
@@ -417,6 +417,46 @@ export class InputCameraController {
     } else {
       this._lastFpvMissile = null;
       engine.missileFpvHoldTimer = 0;
+    }
+
+    if (engine.isMissilePipActive?.() && engine.pipCamera) {
+      const missile = engine.getActivePlayerAtgm?.();
+      if (missile) {
+        const speed = Math.hypot(missile.vx || 0, missile.vz || 0);
+        const dirX = speed > 0.001 ? missile.vx / speed : Math.sin(missile.mesh?.rotation?.y || 0);
+        const dirZ = speed > 0.001 ? missile.vz / speed : Math.cos(missile.mesh?.rotation?.y || 0);
+        const flightY = missile.flightY ?? 0.9;
+        const pitch = THREE.MathUtils.clamp(missile.pitch ?? 0, -0.85, 1.1);
+        const cosP = Math.cos(pitch);
+        const sinP = Math.sin(pitch);
+
+        const camX = missile.x + dirX * cosP * MISSILE.PIP_NOSE_OFFSET;
+        const camY = Math.max(0.35, flightY - sinP * MISSILE.PIP_NOSE_OFFSET);
+        const camZ = missile.z + dirZ * cosP * MISSILE.PIP_NOSE_OFFSET;
+
+        const lookDist = MISSILE.FPV_LOOK_AHEAD;
+        const lookX = camX + dirX * cosP * lookDist;
+        const lookY = Math.max(0.15, camY - sinP * lookDist);
+        const lookZ = camZ + dirZ * cosP * lookDist;
+
+        engine.pipCamera.position.set(camX, camY, camZ);
+        if (this._lastPipMissile !== missile || !this._lastPipLook) {
+          this._lastPipMissile = missile;
+          this._lastPipLook = { x: lookX, y: lookY, z: lookZ };
+        } else {
+          const follow = MISSILE.PIP_LOOK_DAMP;
+          this._lastPipLook.x = THREE.MathUtils.damp(this._lastPipLook.x, lookX, follow, dt);
+          this._lastPipLook.y = THREE.MathUtils.damp(this._lastPipLook.y, lookY, follow, dt);
+          this._lastPipLook.z = THREE.MathUtils.damp(this._lastPipLook.z, lookZ, follow, dt);
+        }
+        engine.pipCamera.lookAt(this._lastPipLook.x, this._lastPipLook.y, this._lastPipLook.z);
+      } else {
+        this._lastPipMissile = null;
+        this._lastPipLook = null;
+      }
+    } else {
+      this._lastPipMissile = null;
+      this._lastPipLook = null;
     }
 
     if (engine.inspectMode) {

@@ -9363,3 +9363,175 @@ body.scrollable-page[data-page="workshop"] .menu-page > .workshop-content {
 @media (max-width: 580px) {
   .workshop-workspace { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+   ATGM Seeker PiP Monitor
+   ============================================================================ */
+
+#atgm-pip-hud {
+  position: fixed;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(clamp(260px, 24vw, 380px), max(210px, calc((100vh - 290px) * 16 / 9)));
+  aspect-ratio: 16 / 9;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.atgm-pip-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1.5px solid rgba(56, 189, 248, 0.72);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(15, 23, 42, 0.9);
+  background: transparent;
+}
+
+.atgm-pip-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  background: transparent;
+}
+
+.atgm-pip-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+}
+
+.atgm-pip-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 52%, rgba(2, 6, 23, 0.62) 100%);
+  pointer-events: none;
+}
+
+.atgm-pip-corners {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+}
+
+.atgm-pip-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: rgba(56, 189, 248, 0.85);
+  border-style: solid;
+  border-width: 0;
+}
+
+.atgm-pip-corner.tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.atgm-pip-corner.tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.atgm-pip-corner.bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.atgm-pip-corner.br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+
+.atgm-pip-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  transform: translate(-50%, -50%);
+  color: rgba(56, 189, 248, 0.9);
+  pointer-events: none;
+}
+
+.atgm-pip-header {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.atgm-pip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(11, 15, 23, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+
+.atgm-pip-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.9);
+}
+
+.atgm-pip-badge {
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(11, 15, 23, 0.85);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+}
+
+.atgm-pip-badge.is-jam {
+  display: none;
+  border-color: rgba(245, 158, 11, 0.85);
+  color: #fcd34d;
+  background: rgba(69, 26, 3, 0.88);
+}
+
+#atgm-pip-hud.is-jammed .atgm-pip-frame {
+  border-color: rgba(245, 158, 11, 0.88);
+}
+
+#atgm-pip-hud.is-jammed .atgm-pip-corner,
+#atgm-pip-hud.is-jammed .atgm-pip-reticle {
+  border-color: rgba(245, 158, 11, 0.9);
+  color: rgba(245, 158, 11, 0.95);
+}
+
+#atgm-pip-hud.is-jammed .atgm-pip-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.95);
+}
+
+#atgm-pip-hud.is-jammed .atgm-pip-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(245, 158, 11, 0.12) 0px,
+    rgba(245, 158, 11, 0.12) 2px,
+    rgba(11, 15, 23, 0.18) 2px,
+    rgba(11, 15, 23, 0.18) 4px
+  );
+}
+
+#atgm-pip-hud.is-jammed .atgm-pip-badge.is-live {
+  display: none;
+}
+
+#atgm-pip-hud.is-jammed .atgm-pip-badge.is-jam {
+  display: inline-block;
+}

@@ -718,4 +718,8 @@ export default {
   "Guard the IRON EXPRESS armored train as it fights its way across Prague's river bridges.": "Chroń pociąg pancerny IRON EXPRESS, gdy przebija się przez praskie mosty na rzece.",
   "Ambush teams are converging on the Vltava crossings to stop the IRON EXPRESS dead in its tracks. Clear the northern yards, hold the bridgeheads against flanking hovercraft and artillery, and punch the train through to safety.": "Oddziały wroga zbiegają się nad przeprawami na Wełtawie, by zatrzymać IRON EXPRESS. Oczyść północne tory, utrzymaj przyczółki przed poduszkowcami i artylerią i przeprowadź pociąg w bezpieczne miejsce.",
   "Play again": "Zagraj ponownie",
+  "ATGM Seeker Camera [V]": "Kamera głowicy ATGM [V]",
+  "ATGM SEEKER": "GŁOWICA ATGM",
+  "LIVE": "NA ŻYWO",
+  "Show a nose-mounted ATGM seeker feed in a side monitor while keeping full tank control. Press V during combat to toggle.": "Wyświetla obraz z głowicy w nosie pocisku ATGM w bocznym monitorze przy zachowaniu pełnej kontroli nad czołgiem. Naciśnij V w walce, aby przełączyć.",
 };

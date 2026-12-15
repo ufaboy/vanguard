@@ -646,4 +646,8 @@ export default {
   "Guard the IRON EXPRESS armored train as it fights its way across Prague's river bridges.": "프라하의 강 다리를 건너 돌파하는 장갑열차 IRON EXPRESS를 호위하세요.",
   "Ambush teams are converging on the Vltava crossings to stop the IRON EXPRESS dead in its tracks. Clear the northern yards, hold the bridgeheads against flanking hovercraft and artillery, and punch the train through to safety.": "IRON EXPRESS를 멈춰 세우기 위해 매복 부대가 블타바 철교로 집결하고 있습니다. 북부 조차장을 정리하고 호버 전차와 포병의 측면 공격으로부터 교두보를 지켜 열차를 안전하게 통과시키세요.",
   "Play again": "다시 플레이",
+  "ATGM Seeker Camera [V]": "ATGM 탐색기 카메라 [V]",
+  "ATGM SEEKER": "ATGM 탐색기",
+  "LIVE": "실시간",
+  "Show a nose-mounted ATGM seeker feed in a side monitor while keeping full tank control. Press V during combat to toggle.": "전차 조작을 유지한 채 측면 모니터에 ATGM 기수 탐색기 화면을 표시합니다. 전투 중 V 키로 전환.",
 };

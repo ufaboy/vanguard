@@ -349,6 +349,9 @@ export const MISSILE = Object.freeze({
   FPV_LOOK_AHEAD: 7.5, // World units ahead of the missile the camera looks at
   FPV_LOOK_DROP: 0.5, // World units the look-at point sits below the missile's altitude
   FPV_MIN_LOOK_HEIGHT: 0.25, // Lowest altitude of the look-at point
+  PIP_FOV: 68, // Vertical field of view (degrees) of the nose-mounted ATGM seeker PiP camera
+  PIP_NOSE_OFFSET: 0.55, // World units ahead of the missile center for the seeker nose camera
+  PIP_LOOK_DAMP: 24, // Look-at smoothing rate for the seeker PiP camera
 });
 
 export const ENEMY_MISSILE = Object.freeze({

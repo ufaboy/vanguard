@@ -18,6 +18,7 @@ export function renderBattlefieldHud({
   const topTelemetry = document.getElementById('top-telemetry');
   const topCompass = document.getElementById('top-compass');
   const topControls = document.getElementById('top-controls');
+  const atgmPip = document.getElementById('atgm-pip-hud');
   const bossBanner = document.getElementById('boss-banner');
   const helicopterBanner = document.getElementById('helicopter-banner');
   const targetBadge = document.getElementById('target-badge');
@@ -203,8 +204,8 @@ export function renderBattlefieldHud({
           data-action="toggle-missile-fpv"
           aria-pressed="${Boolean(state.missileFpvEnabled)}"
           class="hud-util-btn${state.missileFpvEnabled ? ' is-active-cyan' : ''}"
-          title="${t('Missile Chase Camera [V]')}"
-          aria-label="${t('Missile Chase Camera [V]')}"
+          title="${t('ATGM Seeker Camera [V]')}"
+          aria-label="${t('ATGM Seeker Camera [V]')}"
         >
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="7"/>
@@ -243,6 +244,35 @@ export function renderBattlefieldHud({
       </div>
     `);
     }
+  }
+
+  // 2b. ATGM Seeker PiP Monitor (shown/positioned by engine scissor pass when missile is in flight)
+  if (atgmPip && !atgmPip.__rendered) {
+    atgmPip.__rendered = true;
+    setHtml(atgmPip, `
+      <div class="atgm-pip-frame">
+        <div class="atgm-pip-viewport">
+          <div class="atgm-pip-scanlines" aria-hidden="true"></div>
+          <div class="atgm-pip-vignette" aria-hidden="true"></div>
+          <div class="atgm-pip-corners" aria-hidden="true">
+            <span class="atgm-pip-corner tl"></span>
+            <span class="atgm-pip-corner tr"></span>
+            <span class="atgm-pip-corner bl"></span>
+            <span class="atgm-pip-corner br"></span>
+          </div>
+          <svg class="atgm-pip-reticle" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="14" stroke="currentColor" stroke-width="1.25" stroke-opacity="0.7" stroke-dasharray="4 3"/>
+            <path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="1.8" fill="currentColor"/>
+          </svg>
+          <div class="atgm-pip-header">
+            <span class="atgm-pip-title"><i class="atgm-pip-dot" aria-hidden="true"></i>${t('ATGM SEEKER')}</span>
+            <span class="atgm-pip-badge is-live">${t('LIVE')}</span>
+            <span class="atgm-pip-badge is-jam">${t('ECM JAMMED')}</span>
+          </div>
+        </div>
+      </div>
+    `);
   }
 
   // 3. Boss Condition Banner
