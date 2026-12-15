@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.3.1",
+    "version": "6.3.1",
+    "label": "v6.3.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-15",
+    "tag": "VISUALS",
+    "title": "Service-Worn Bridges and Defense Turrets",
+    "paragraphs": [
+      "Road bridges now use their own weathered, grime-darkened stone, so parapets and coping no longer glare over the river; other landmarks keep their palette.",
+      "The railway bridge and all three defense turrets (cannon, howitzer, MLRS) get a darker, low-metallic service finish that no longer mirrors the bright sky, darker concrete barbettes, and baked vertex ambient occlusion."
+    ]
+  },
+  {
     "id": "v6.3.0",
     "version": "6.3.0",
     "label": "v6.3.0",
