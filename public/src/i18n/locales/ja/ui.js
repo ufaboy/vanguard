@@ -647,4 +647,8 @@ export default {
   "Guard the IRON EXPRESS armored train as it fights its way across Prague's river bridges.": "プラハの川に架かる鉄橋を突破する味方装甲列車IRON EXPRESSを護衛せよ。",
   "Ambush teams are converging on the Vltava crossings to stop the IRON EXPRESS dead in its tracks. Clear the northern yards, hold the bridgeheads against flanking hovercraft and artillery, and punch the train through to safety.": "IRON EXPRESSを足止めしようと、待ち伏せ部隊がヴルタヴァ川の鉄橋へ集結している。北の操車場を掃討し、側面からのホバー戦車や砲撃をしのいで列車を安全圏へ送り届けろ。",
   "Play again": "もう一度プレイ",
+  "ATGM Seeker Camera [V]": "ATGM シーカーカメラ [V]",
+  "ATGM SEEKER": "ATGM シーカー",
+  "LIVE": "LIVE",
+  "Show a nose-mounted ATGM seeker feed in a side monitor while keeping full tank control. Press V during combat to toggle.": "戦車の操作を維持したまま、サイドモニターにATGM機首シーカー映像を表示します。戦闘中にVキーで切り替え。",
 };

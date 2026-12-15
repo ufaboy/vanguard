@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.2.0",
+    "version": "6.2.0",
+    "label": "v6.2.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-15",
+    "tag": "COMBAT & HUD",
+    "title": "ATGM Seeker Picture-in-Picture Camera Monitor",
+    "paragraphs": [
+      "Replaced the fullscreen ATGM chase camera with a nose-mounted 16:9 Picture-in-Picture seeker monitor on the right side of the battlefield HUD, allowing players to watch the missile's flight while keeping full tank control at normal <code>1.0x</code> combat speed.",
+      "Enabled the ATGM seeker feed by default (toggleable with <code>[V]</code> or in Settings), styled with a tactical reticle, scanlines, vignette, <code>LIVE</code> / <code>ECM JAMMED</code> status badges, and instant close on impact, while preserving the fullscreen slow-motion chase camera for the final victory cannon shell.",
+      "Added translations for all new seeker monitor and settings strings across all 7 extra locales (<code>de</code>, <code>es</code>, <code>fr</code>, <code>ja</code>, <code>ko</code>, <code>pl</code>, <code>pt-BR</code>)."
+    ]
+  },
+  {
     "id": "v6.1.8",
     "version": "6.1.8",
     "label": "v6.1.8",

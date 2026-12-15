@@ -49,7 +49,7 @@ export function renderSettings(state, cameraLabels) {
     ),
     settingRow(
       t('Missile FPV'),
-      t('Follow launched ATGM missiles from a behind-the-missile chase perspective in slow motion. Press V during combat to toggle.'),
+      t('Show a nose-mounted ATGM seeker feed in a side monitor while keeping full tank control. Press V during combat to toggle.'),
       `<button class="menu-secondary" data-action="toggle-missile-fpv" aria-pressed="${Boolean(state.missileFpvEnabled)}">${state.missileFpvEnabled ? t('On') : t('Off')}</button>`
     ),
     settingRow(
