@@ -725,6 +725,39 @@ export class SoundManager {
     }
   }
 
+  playMineProximityBeep(tier = 'far') {
+    const ctx = this.ensureContext();
+    if (!ctx || typeof ctx.createOscillator !== 'function') return;
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const isCritical = tier === 'critical';
+      const isNear = tier === 'near';
+      const dur = isCritical ? 0.075 : isNear ? 0.065 : 0.06;
+      const peakGain = isCritical ? 0.14 : isNear ? 0.10 : 0.07;
+
+      osc.type = isCritical ? 'triangle' : 'sine';
+      if (isCritical) {
+        osc.frequency.setValueAtTime(1880, t);
+        osc.frequency.exponentialRampToValueAtTime(2100, t + dur);
+      } else {
+        osc.frequency.setValueAtTime(isNear ? 1480 : 1150, t);
+      }
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(peakGain, t + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(gain);
+      gain.connect(this.compressor || ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.01);
+    } catch {
+      // Ignore Web Audio errors in headless/test environments.
+    }
+  }
+
   // Boss approach music (10 s): played on the 'boss-approach' gameplay event, peaks as the boss enters
   playBossIntro() {
     const ctx = this.ensureContext();

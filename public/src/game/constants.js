@@ -430,7 +430,15 @@ export const LAND_MINE = Object.freeze({
   BLAST_RADIUS_CELLS: 2.25, // Blast radius in grid cells (4.5m world units)
   CHAIN_RADIUS_RATIO: 0.85, // Fraction of blast radius that triggers adjacent mines
   TRIGGER_RADIUS: 1.65, // Proximity detonation radius in world units (~0.82 cells)
-  DETECT_RADIUS_CELLS: 3, // Proximity radius in grid cells to detect hidden mines
+  DETECT_RADIUS_CELLS: 5, // Proximity radius in grid cells (10m) to detect hidden mines
+  PROXIMITY_NEAR_DIST: 7.0, // World distance threshold (m) for NEAR proximity tier
+  PROXIMITY_CRITICAL_DIST: 4.0, // World distance threshold (m) for DANGER proximity tier
+  ZONE_DETECTED_RADIUS_CELLS: 2.25, // Radius in grid cells for approximate detected mine zone
+  ZONE_OFFSET_MIN_CELLS: 0.45, // Min random center offset in grid cells for detected mine zone
+  ZONE_OFFSET_MAX_CELLS: 0.95, // Max random center offset in grid cells for detected mine zone
+  BEEP_INTERVAL_FAR: 0.85, // Proximity detector beep interval (s) in FAR tier
+  BEEP_INTERVAL_NEAR: 0.42, // Proximity detector beep interval (s) in NEAR tier
+  BEEP_INTERVAL_CRITICAL: 0.18, // Proximity detector beep interval (s) in CRITICAL tier
   REVEAL_FADE_SEC: 0.25, // Smooth 3D fade-in duration when a mine is discovered
   ARM_SEC: 0.8, // Arming delay after deployment in seconds
 });

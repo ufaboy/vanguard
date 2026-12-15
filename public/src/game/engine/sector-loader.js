@@ -251,6 +251,15 @@ export class SectorLoaderController {
     sound.stopEngineLoop();
     engine.projectiles = [];
     engine.mines = [];
+    if (engine.mineZones) {
+      for (const z of engine.mineZones) {
+        if (z.mesh) engine.entityGroup.remove(z.mesh);
+        z.mesh?.geometry?.dispose?.();
+      }
+    }
+    engine.mineZones = [];
+    engine.mineProximity = null;
+    engine.explosions?.resetMineState?.();
     engine.lasers = [];
     engine.hazardZones = [];
     engine.burningForests = [];

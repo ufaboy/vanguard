@@ -33,6 +33,7 @@ import { AirSupportController } from './air-support-controller.js';
 import { HelicopterController } from './helicopter-controller.js';
 import { WreckController } from './wreck-controller.js';
 import { ReconDroneController } from './recon-drone-controller.js';
+import { TacticalPipController, isDesktopPipViewport } from './tactical-pip.js';
 import { DEFAULT_CAMERA_AZIMUTH, InputCameraController } from './input-camera.js';
 import { PhysicsController } from './physics.js';
 import { ExplosionsController } from './explosions.js';
@@ -318,6 +319,8 @@ export class TankGameEngine {
     this.enemyHelicopters = [];
     this.projectiles = [];
     this.mines = [];
+    this.mineZones = [];
+    this.mineProximity = null;
     this.lasers = [];
     this.hazardZones = [];
     this.airSupportMissions = [];
@@ -415,6 +418,7 @@ export class TankGameEngine {
     this.camera.lookAt(0, 0, 0);
     this.fpvCamera = new THREE.PerspectiveCamera(MISSILE.FPV_FOV, aspect, 0.15, 250);
     this.pipCamera = new THREE.PerspectiveCamera(MISSILE.PIP_FOV, 16 / 9, 0.1, 250);
+    this.tacticalPip = new TacticalPipController(this);
 
     this.modelFactory = new ModelFactory(this.renderer, this.isSoftwareGl, options.pregenerated);
     this.modelFactory.onConcreteModelsReady = () => {
@@ -951,13 +955,14 @@ export class TankGameEngine {
 
   isMissilePipActive() {
     return (
+      isDesktopPipViewport() &&
       Boolean(this.missileFpvEnabled) &&
       this.status === GameStatus.PLAYING &&
       !this.isGarageOpen &&
       !this.inspectMode &&
       !this.airSupportTargeting &&
       !this.isVictoryFpvActive() &&
-      Boolean(this.getActivePlayerAtgm())
+      Boolean(this.tacticalPip?.hasActiveFeed())
     );
   }
 
@@ -976,58 +981,11 @@ export class TankGameEngine {
   }
 
   hideMissilePip() {
-    if (!this._atgmPipEl?.isConnected) {
-      this._atgmPipEl = typeof document !== 'undefined' ? document.getElementById('atgm-pip-hud') : null;
-      this._atgmPipViewportEl = this._atgmPipEl?.querySelector('.atgm-pip-viewport') || null;
-    }
-    if (this._atgmPipEl) {
-      this._atgmPipEl.classList.add('hidden');
-      this._atgmPipEl.classList.remove('is-jammed');
-    }
+    this.tacticalPip?.hide();
   }
 
   renderMissilePip() {
-    const missile = this.isMissilePipActive() ? this.getActivePlayerAtgm() : null;
-    if (!missile || !this.pipCamera) {
-      this.hideMissilePip();
-      return;
-    }
-    if (!this._atgmPipEl?.isConnected) {
-      this._atgmPipEl = typeof document !== 'undefined' ? document.getElementById('atgm-pip-hud') : null;
-      this._atgmPipViewportEl = this._atgmPipEl?.querySelector('.atgm-pip-viewport') || null;
-    }
-    if (!this._atgmPipViewportEl?.isConnected) {
-      this._atgmPipViewportEl = this._atgmPipEl?.querySelector('.atgm-pip-viewport') || null;
-    }
-    const pipEl = this._atgmPipEl;
-    const viewportEl = this._atgmPipViewportEl;
-    if (!pipEl || !viewportEl) {
-      this.hideMissilePip();
-      return;
-    }
-    pipEl.classList.remove('hidden');
-    pipEl.classList.toggle('is-jammed', Boolean(missile.jammedTarget || missile.guidanceLost));
-
-    const rect = viewportEl.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return;
-
-    this.pipCamera.aspect = rect.width / rect.height;
-    this.pipCamera.updateProjectionMatrix();
-
-    const prevVis = missile.mesh?.visible;
-    if (missile.mesh) missile.mesh.visible = false;
-    try {
-      const size = this.renderer.getSize((this._pipSizeVec ||= new THREE.Vector2()));
-      const y = size.y - rect.bottom;
-      this.renderer.setViewport(rect.left, y, rect.width, rect.height);
-      this.renderer.setScissor(rect.left, y, rect.width, rect.height);
-      this.renderer.setScissorTest(true);
-      this.renderer.render(this.scene, this.pipCamera);
-      this.renderer.setScissorTest(false);
-      this.renderer.setViewport(0, 0, size.x, size.y);
-    } finally {
-      if (missile.mesh) missile.mesh.visible = prevVis;
-    }
+    this.tacticalPip?.render();
   }
 
   /** Frame-rate cap in fps (0 = unlimited, follow the display refresh rate). */
@@ -1193,6 +1151,7 @@ export class TankGameEngine {
   }
 
   loadSector(sectorIdx, startPlaying = true) {
+    this.tacticalPip?.reset();
     return this.sectorLoader.loadSector(sectorIdx, startPlaying);
   }
 
@@ -2361,6 +2320,7 @@ export class TankGameEngine {
   checkAndIgniteForestOnEnemyKill(enemy) { this.forestFire.checkAndIgniteOnEnemyKill(enemy); }
 
   dispose() {
+    this.tacticalPip?.reset();
     this._shipController?.reset();
     this.isDisposed = true;
     this.scenarioRuntime.end();
@@ -2404,8 +2364,6 @@ export class TankGameEngine {
     this._garageRectObserver?.disconnect();
     this._garageRectObserver = null;
     this._garageWindowRect = null;
-    this._atgmPipEl = null;
-    this._atgmPipViewportEl = null;
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);
     if (this.handlePageHide) {

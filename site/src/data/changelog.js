@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.3.0",
+    "version": "6.3.0",
+    "label": "v6.3.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-15",
+    "tag": "COMBAT & HUD",
+    "title": "Universal Tactical PiP Monitor & Mine Proximity Detector",
+    "paragraphs": [
+      "Upgraded the desktop-only PiP side monitor (25% viewport width) into a unified <strong>Tactical Feed</strong> supporting ATGM, Thermobaric Missiles, Bomber and Air Drop runs, the AC-130 Gunship (port-side cannon camera with phosphor-green FLIR styling and firing recoil), and the Recon Drone gimbal, complete with priority conflict resolution, smooth coast-to-stop braking, and a 1-second post-impact hold.",
+      "Added a 3-tier <strong>Mine Proximity Detector</strong> HUD and audio alert (<code>FAR</code> / <code>NEAR</code> / <code>DANGER</code>) with expanded 5-cell hidden mine detection and approximate mine-zone overlays on the minimap."
+    ]
+  },
+  {
     "id": "v6.2.2",
     "version": "6.2.2",
     "label": "v6.2.2",

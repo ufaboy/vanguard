@@ -7,6 +7,7 @@ import {
   getRankProgress,
   isAirStrikeVariantUnlocked,
 } from '../../sim/medals.js';
+import { isLocalDevHost } from '../campaign.js';
 import { AIR_ORDNANCE, CANNONS } from '../components/ordnance.js';
 import {
   AIR_SUPPORT,
@@ -705,6 +706,8 @@ export class AirSupportController {
       x: bomberStartX,
       y: altitude,
       z: bomberStartZ,
+      targetX,
+      targetZ,
       vx: dirX * bomberSpeed,
       vz: dirZ * bomberSpeed,
       life: flybySec,
@@ -740,6 +743,7 @@ export class AirSupportController {
       const damage = hq?.bombDamage ?? cfg.damage;
       const flyby = this.spawnStrategicBomberFlyby(launch, targetX, targetZ, cfg.flightSec);
 
+      let lastBomb = null;
       for (let i = 0; i < bombCount; i++) {
         const dropOffset = (i - (bombCount - 1) * 0.5) * cfg.scatterCells * TILE_SIZE * 0.85;
         const lateral = (Math.random() - 0.5) * cfg.scatterCells * TILE_SIZE * 0.7;
@@ -747,7 +751,7 @@ export class AirSupportController {
         const bz = targetZ + flyby.dirZ * dropOffset + flyby.dirX * lateral;
         // Bomb releases from the bomber as it passes over the release point ahead of the target
         const { releaseX, releaseZ, releaseDelay } = this.computeBomberRelease(flyby, bx, bz);
-        engine.airSupportMissions.push({
+        const bombMission = {
           kind: 'AIR_ORDNANCE',
           ordnanceType: 'BOMB',
           airStrikeId,
@@ -765,8 +769,11 @@ export class AirSupportController {
           spawned: false,
           mesh: null,
           ringMesh: null,
-        });
+        };
+        engine.airSupportMissions.push(bombMission);
+        if (!lastBomb || releaseDelay >= lastBomb.delay) lastBomb = bombMission;
       }
+      if (lastBomb) lastBomb.isPipTracked = true;
       engine.setStatusBanner(t('AIR STRIKE INBOUND — {n}× BOMBS ON TARGET', { n: bombCount }), 2.8);
     } else if (variant === 'STRIKE_THERMO') {
       const cfg = AIR_SUPPORT.STRIKE_THERMO;
@@ -876,13 +883,19 @@ export class AirSupportController {
     const count = Math.max(1, hq?.mineCount ?? cfg.mineCount ?? 7);
     const blastRadius = LAND_MINE.BLAST_RADIUS_CELLS * TILE_SIZE;
     const minSafeDist = Math.max(blastRadius * 1.05, blastRadius * LAND_MINE.CHAIN_RADIUS_RATIO + 0.9);
+    const airStrikeId = `air_mines_${engine.nextEnemyId++}`;
     const offsets = computeAirMineOffsets(count, half, minSafeDist);
+    let lastMine = null;
     for (const { dx, dz } of offsets) {
       const mx = targetX + dx;
       const mz = targetZ + dz;
       const { releaseX, releaseZ, releaseDelay } = this.computeBomberRelease(flyby, mx, mz);
-      engine.airSupportMissions.push({
+      const mineMission = {
         kind: 'AIR_MINE',
+        airStrikeId,
+        zoneX: targetX,
+        zoneZ: targetZ,
+        zoneRadius: half,
         startX: releaseX,
         startY: flyby.altitude - 0.5,
         startZ: releaseZ,
@@ -892,8 +905,11 @@ export class AirSupportController {
         timer: cfg.flightSec,
         maxTimer: cfg.flightSec,
         mesh: null,
-      });
+      };
+      engine.airSupportMissions.push(mineMission);
+      if (!lastMine || releaseDelay >= lastMine.delay) lastMine = mineMission;
     }
+    if (lastMine) lastMine.isPipTracked = true;
     engine.setStatusBanner(t('AIR MINES DEPLOYED — CARPET MINEFIELD INBOUND'), 2.8);
   }
 
@@ -1009,7 +1025,7 @@ export class AirSupportController {
     }
 
     if (wasStrikeActive && !this.hasActiveStrike()) {
-      engine.airStrikeCooldown = AIR_SUPPORT.STRIKE_COOLDOWN_SEC;
+      engine.airStrikeCooldown = isLocalDevHost() ? 0 : AIR_SUPPORT.STRIKE_COOLDOWN_SEC;
       engine.emitHudUpdate?.();
     }
   }
@@ -1103,7 +1119,7 @@ export class AirSupportController {
             m.exitZ = fallback.z;
           }
         }
-        engine.airRepairCooldown = AIR_SUPPORT.REPAIR.cooldownSec;
+        engine.airRepairCooldown = isLocalDevHost() ? 0 : AIR_SUPPORT.REPAIR.cooldownSec;
         engine.emitHudUpdate?.();
       }
       return false;
@@ -1213,6 +1229,9 @@ export class AirSupportController {
     const curX = THREE.MathUtils.lerp(m.startX, m.targetX, isBomb ? Math.pow(progress, 0.85) : progress);
     const curZ = THREE.MathUtils.lerp(m.startZ, m.targetZ, isBomb ? Math.pow(progress, 0.85) : progress);
     const curY = THREE.MathUtils.lerp(m.startY, 0.35, progress * progress);
+    m.curX = curX;
+    m.curY = curY;
+    m.curZ = curZ;
 
     if (m.mesh) {
       m.mesh.position.set(curX, curY, curZ);
@@ -1386,6 +1405,8 @@ export class AirSupportController {
 
     m.gunshipX = gunshipX;
     m.gunshipZ = gunshipZ;
+    m.altitude = orbitH;
+    m.recoil = Math.max(0, (m.recoil || 0) - dt * 7.5);
     if (m.mesh) {
       m.mesh.position.set(gunshipX, orbitH, gunshipZ);
       m.mesh.rotation.order = 'YXZ';
@@ -1411,6 +1432,9 @@ export class AirSupportController {
         m.fireTimer = m.fireInterval;
         const target = this.pickAc130Target(m.x, m.z, m.radius);
         if (target) {
+          m.lastFireTarget = { x: target.x, z: target.z };
+          m.lastFireElapsed = m.elapsed;
+          m.recoil = 1.0;
           this.fireAc130Shell(gunshipX, gunshipZ, target.x, target.z, orbitH, m.airStrikeId || null);
         }
       }
@@ -1594,13 +1618,20 @@ export class AirSupportController {
     const curX = THREE.MathUtils.lerp(m.startX, m.targetX, Math.pow(progress, 0.85));
     const curZ = THREE.MathUtils.lerp(m.startZ, m.targetZ, Math.pow(progress, 0.85));
     const curY = THREE.MathUtils.lerp(m.startY, 0.05, progress * progress);
+    m.curX = curX;
+    m.curY = curY;
+    m.curZ = curZ;
     if (m.mesh) {
       m.mesh.position.set(curX, curY, curZ);
       m.mesh.rotation.y += dt * 4;
     }
 
     if (m.timer <= 0) {
-      this.resolveAirMineLanding(m.targetX, m.targetZ, m.airStrikeId || null);
+      this.resolveAirMineLanding(m.targetX, m.targetZ, m.airStrikeId || null, {
+        zoneX: m.zoneX,
+        zoneZ: m.zoneZ,
+        zoneRadius: m.zoneRadius,
+      });
       return true;
     }
     return false;
@@ -1635,7 +1666,7 @@ export class AirSupportController {
    * - Empty open surface (no tank/turret/base/mine/obstacle): plants neutral mine.
    * - Anything else (wall, box, forest, tank, turret, base, mine): detonates immediately!
    */
-  resolveAirMineLanding(x, z, airStrikeId = null) {
+  resolveAirMineLanding(x, z, airStrikeId = null, zoneInfo = null) {
     const { engine } = this;
     const gridPos = engine.worldToGrid ? engine.worldToGrid(x, z) : null;
     const cell =
@@ -1669,7 +1700,16 @@ export class AirSupportController {
       !occupiedByMine;
 
     if (isEmptyCell) {
-      engine.explosions?.plantMineAt(x, z, { neutral: true, armTimer: 0.4, discovered: true, isAirSupport: true, airStrikeId });
+      engine.explosions?.plantMineAt(x, z, {
+        neutral: true,
+        armTimer: 0.4,
+        discovered: true,
+        isAirSupport: true,
+        airStrikeId,
+        zoneX: zoneInfo?.zoneX ?? x,
+        zoneZ: zoneInfo?.zoneZ ?? z,
+        zoneRadius: zoneInfo?.zoneRadius,
+      });
     } else {
       const blastRadius = LAND_MINE.BLAST_RADIUS_CELLS * TILE_SIZE;
       engine.fx?.shockwave?.(x, 0.1, z, 0.35, blastRadius, 0xff5a14, 0.48);

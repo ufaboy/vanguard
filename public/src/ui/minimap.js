@@ -439,20 +439,25 @@ export function renderNorthUpSensorMinimap(hud) {
     setAttr(mm.hq, 'opacity', hqOpacity.toFixed(2));
   }
 
-  const mines = (hud.discoveredMines || []).filter(
-    (m) => Math.hypot(m.x - playerX, m.z - playerZ) <= RADAR_RANGE
+  const mineZones = (hud.mineZones || []).filter(
+    (z) => Math.hypot(z.x - playerX, z.z - playerZ) <= RADAR_RANGE + z.radius
   );
-  const mineNodes = syncPool(mm.mines, 'g', mines.length);
-  mines.forEach((m, i) => {
-    const node = mineNodes[i];
-    if (!node.__built) {
-      node.__built = true;
-      node.innerHTML =
-        '<circle cx="0" cy="0" r="3.1" fill="#f59e0b" stroke="#1c1917" stroke-width="0.75" />' +
-        '<path d="M-1.5,-1.5 L1.5,1.5 M1.5,-1.5 L-1.5,1.5" stroke="#1c1917" stroke-width="0.9" stroke-linecap="round" />';
-    }
-    const pos = toRadar(m.x, m.z);
-    setAttr(node, 'transform', `translate(${fmt(pos.x)}, ${fmt(pos.y)})`);
+  const mineZoneNodes = syncPool(mm.mines, 'circle', mineZones.length);
+  const zoneScale = RADAR_RADIUS / RADAR_RANGE;
+  mineZones.forEach((z, i) => {
+    const node = mineZoneNodes[i];
+    const rawX = (z.x - playerX) * zoneScale;
+    const rawY = (z.z - playerZ) * zoneScale;
+    const cx = R_CENTER + rawX * cosCam - rawY * sinCam;
+    const cy = R_CENTER + rawX * sinCam + rawY * cosCam;
+    const isAllied = z.kind === 'allied';
+    setAttr(node, 'cx', fmt(cx));
+    setAttr(node, 'cy', fmt(cy));
+    setAttr(node, 'r', fmt(z.radius * zoneScale));
+    setAttr(node, 'fill', isAllied ? 'rgba(245, 158, 11, 0.22)' : 'rgba(239, 68, 68, 0.24)');
+    setAttr(node, 'stroke', isAllied ? '#f59e0b' : '#ef4444');
+    setAttr(node, 'stroke-width', '1.1');
+    setAttr(node, 'stroke-dasharray', '3.5 2.5');
   });
 
   const ecmStage = hud.apsJammed ? 2 : hud.radarJammed ? 1 : 0;
