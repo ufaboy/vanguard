@@ -483,13 +483,16 @@ export function renderNorthUpSensorMinimap(hud) {
   const contactNodes = syncPool(mm.contacts, 'g', contacts.length);
   contacts.forEach((c, i) => {
     const node = contactNodes[i];
-    const isHeli = c.kind === 'helicopter';
-    if (!node.__built || node.__isHeli !== isHeli) {
+    const isHeli = c.kind === 'helicopter' || c.kind === 'allied_heli';
+    const isAlliedHeli = c.kind === 'allied_heli';
+    if (!node.__built || node.__isHeli !== isHeli || node.__isAlliedHeli !== isAlliedHeli) {
       node.__built = true;
       node.__isHeli = isHeli;
+      node.__isAlliedHeli = isAlliedHeli;
+      const stroke = isAlliedHeli ? '#a7f3d0' : '#fef08a';
       node.innerHTML = isHeli
-        ? '<polygon points="0,-6 5.5,0 0,6 -5.5,0" stroke="#fef08a" stroke-width="0.9" />' +
-          '<path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#fef08a" stroke-width="1.1" stroke-linecap="round" />'
+        ? `<polygon points="0,-6 5.5,0 0,6 -5.5,0" stroke="${stroke}" stroke-width="0.9" />` +
+          `<path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="${stroke}" stroke-width="1.1" stroke-linecap="round" />`
         : '<polygon points="0,-4.4 4.4,0 0,4.4 -4.4,0" stroke="#1a0505" stroke-width="0.7" />' +
           '<polygon points="0,-8.8 3.2,-5.8 1.6,-5.8 0,-7.3 -1.6,-5.8 -3.2,-5.8" />';
     }
@@ -506,7 +509,7 @@ export function renderNorthUpSensorMinimap(hud) {
       const flicker = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(seed * 2.9));
       opacity *= flicker;
     }
-    const fill = isHeli ? '#f59e0b' : c.active ? '#ef4444' : '#f97316';
+    const fill = isAlliedHeli ? '#10b981' : isHeli ? '#f59e0b' : c.active ? '#ef4444' : '#f97316';
     setAttr(node, 'transform', `translate(${fmt(rx)}, ${fmt(ry)})`);
     setAttr(node, 'fill', fill);
     setAttr(node, 'opacity', opacity.toFixed(2));

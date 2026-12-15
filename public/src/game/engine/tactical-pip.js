@@ -45,8 +45,8 @@ function getBomberPriorityMission(engine) {
       entity: bomb,
       explosive: true,
       hideMesh: null,
-      title: t('BOMBER CAM'),
-      badge: t('RELEASED'),
+      title: t('FPV DISPLAY'),
+      badge: t('BOMBER · RELEASED'),
     };
   }
   if (mine) {
@@ -57,10 +57,10 @@ function getBomberPriorityMission(engine) {
       key: mine,
       entity: mine,
       explosive: true,
-      holdBadge: t('RELEASED'),
+      holdBadge: t('BOMBER · RELEASED'),
       hideMesh: null,
-      title: t('BOMBER CAM'),
-      badge: t('RELEASED'),
+      title: t('FPV DISPLAY'),
+      badge: t('BOMBER · RELEASED'),
     };
   }
   for (const drop of engine.airDrops || []) {
@@ -73,8 +73,8 @@ function getBomberPriorityMission(engine) {
         entity: drop,
         explosive: false,
         hideMesh: null,
-        title: t('AIR DROP'),
-        badge: t('RELEASED'),
+        title: t('FPV DISPLAY'),
+        badge: t('AIR DROP · RELEASED'),
       };
     }
   }
@@ -87,8 +87,8 @@ function getBomberPriorityMission(engine) {
       entity: flyby,
       explosive: false,
       hideMesh: null,
-      title: flyby.isAirDrop ? t('AIR DROP') : t('BOMBER CAM'),
-      badge: t('APPROACH'),
+      title: t('FPV DISPLAY'),
+      badge: flyby.isAirDrop ? t('AIR DROP · APPROACH') : t('BOMBER · APPROACH'),
     };
   }
   return null;
@@ -145,8 +145,8 @@ export class TacticalPipController {
         entity: missile,
         explosive: true,
         hideMesh: missile.mesh || null,
-        title: t('ATGM SEEKER'),
-        badge: jammed ? t('ECM JAMMED') : t('LIVE'),
+        title: t('FPV DISPLAY'),
+        badge: jammed ? t('ATGM · ECM JAMMED') : t('ATGM · LIVE'),
         jammed,
       };
     }
@@ -162,14 +162,43 @@ export class TacticalPipController {
           entity: m,
           explosive: true,
           hideMesh: m.mesh || null,
-          title: t('THERMOBARIC'),
-          badge: t('INBOUND'),
+          title: t('FPV DISPLAY'),
+          badge: t('THERMO · INBOUND'),
         };
       }
     }
 
     const bomberFeed = getBomberPriorityMission(engine);
     if (bomberFeed) return bomberFeed;
+
+    for (const m of missions) {
+      if (m?.kind === 'ALLIED_HELI' && (m.phase === 'approach' || m.phase === 'patrol' || m.phase === 'crashing')) {
+        const remSec = Math.max(1, Math.ceil((m.duration || 0) - (m.elapsed || 0)));
+        const badge =
+          m.phase === 'crashing'
+            ? t('HELI · MAYDAY')
+            : m.ecmJammed
+            ? t('HELI · ECM JAMMED')
+            : m.phase === 'approach'
+            ? t('HELI · APPROACH')
+            : m.currentTarget
+            ? t('HELI · ENGAGING')
+            : t('HELI · PATROL {sec}s', { sec: remSec });
+        return {
+          channel: 'heli',
+          subkind: 'heli',
+          priority: 4,
+          key: m,
+          entity: m,
+          explosive: m.phase === 'crashing',
+          holdBadge: t('HELI · DOWN'),
+          hideMesh: m.mesh || null,
+          title: t('FPV DISPLAY'),
+          badge,
+          jammed: Boolean(m.ecmJammed || m.phase === 'crashing'),
+        };
+      }
+    }
 
     for (const m of missions) {
       if (m?.kind === 'AC130' && (m.phase === 'approach' || m.phase === 'orbit')) {
@@ -182,8 +211,8 @@ export class TacticalPipController {
           entity: m,
           explosive: false,
           hideMesh: m.mesh || null,
-          title: t('AC-130 GUNSHIP'),
-          badge: m.phase === 'orbit' ? t('ORBIT {sec}s', { sec: remSec }) : t('APPROACH'),
+          title: t('FPV DISPLAY'),
+          badge: m.phase === 'orbit' ? t('AC-130 · ORBIT {sec}s', { sec: remSec }) : t('AC-130 · APPROACH'),
         };
       }
     }
@@ -199,8 +228,8 @@ export class TacticalPipController {
         entity: drone,
         explosive: false,
         hideMesh: drone.mesh || null,
-        title: t('RECON DRONE'),
-        badge: drone.phase === 'orbit' ? t('SCAN {sec}s', { sec: remSec }) : t('EN ROUTE'),
+        title: t('FPV DISPLAY'),
+        badge: drone.phase === 'orbit' ? t('RECON · SCAN {sec}s', { sec: remSec }) : t('RECON · EN ROUTE'),
       };
     }
 
@@ -487,6 +516,42 @@ export class TacticalPipController {
         lookDamp: 4.5,
         impactCam: { ...a.pos },
         impactLook: { x: fx, y: lookY, z: fz },
+      };
+    }
+
+    if (feed.channel === 'heli') {
+      const yaw = e.yaw || 0;
+      const fwdX = Math.sin(yaw);
+      const fwdZ = Math.cos(yaw);
+      const camX = e.x + fwdX * 1.1;
+      const camY = Math.max(1.2, (e.y || 6) - 0.55);
+      const camZ = e.z + fwdZ * 1.1;
+      if (e.phase === 'crashing') {
+        const lookX = e.x + fwdX * 6.0;
+        const lookZ = e.z + fwdZ * 6.0;
+        return {
+          camX,
+          camY,
+          camZ,
+          lookX,
+          lookY: 0.4,
+          lookZ,
+          instantPos: true,
+          lookDamp: 8.0,
+          impactCam: { x: e.x - fwdX * 5.0, y: 4.0, z: e.z - fwdZ * 5.0 },
+          impactLook: { x: e.x, y: 0.5, z: e.z },
+        };
+      }
+      return {
+        camX,
+        camY,
+        camZ,
+        lookX: e.x + fwdX * 10.5,
+        lookY: 0.7,
+        lookZ: e.z + fwdZ * 10.5,
+        instantPos: false,
+        posDamp: 12,
+        lookDamp: 6.0,
       };
     }
 

@@ -48,8 +48,8 @@ export function renderSettings(state, cameraLabels) {
       `<button class="menu-secondary" data-action="cycle-camera">${t(cameraLabels[state.cameraPreset])} ↻</button>`
     ),
     settingRow(
-      t('Tactical Feed (PiP)'),
-      t('Show a live side monitor for ATGM, airstrikes, AC-130, and recon drone on desktop. Press V during combat to toggle.'),
+      t('FPV Display'),
+      t('Show a live side monitor for ATGM, airstrikes, attack helicopter, AC-130, and recon drone on desktop. Press V during combat to toggle.'),
       `<button class="menu-secondary" data-action="toggle-missile-fpv" aria-pressed="${Boolean(state.missileFpvEnabled)}">${state.missileFpvEnabled ? t('On') : t('Off')}</button>`
     ),
     settingRow(

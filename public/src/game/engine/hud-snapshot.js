@@ -115,6 +115,17 @@ export function buildHudSnapshot(engine) {
         source: 'air',
         kind: 'helicopter',
       })),
+    ...(engine.airSupportMissions || [])
+      .filter((m) => m && m.kind === 'ALLIED_HELI' && (m.phase === 'approach' || m.phase === 'patrol'))
+      .map((m) => ({
+        enemyId: m.airStrikeId || 'allied_heli',
+        x: m.x,
+        z: m.z,
+        active: true,
+        age: 0,
+        source: 'air',
+        kind: 'allied_heli',
+      })),
   ];
 
   return {

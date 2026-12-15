@@ -43,6 +43,19 @@ export const HQ_TREE_NODES = Object.freeze([
     ]),
   }),
   Object.freeze({
+    id: 'STRIKE_HELI',
+    branch: 'air_strike',
+    strikeVariantId: 'STRIKE_HELI',
+    name: N_('Attack Helicopter'),
+    summary: N_('Extends gunship patrol duration, patrol radius, rocket salvo size, and APS flares.'),
+    costs: Object.freeze([0, 2000, 4200]),
+    levels: Object.freeze([
+      Object.freeze({ durationSec: 20, radiusCells: 8.0, rocketSalvoCount: 4, apsCharges: 1, label: N_('20s patrol · 4 rockets · 1 APS') }),
+      Object.freeze({ durationSec: 25, radiusCells: 10.0, rocketSalvoCount: 5, apsCharges: 2, label: N_('25s patrol · 5 rockets · 2 APS') }),
+      Object.freeze({ durationSec: 30, radiusCells: 12.0, rocketSalvoCount: 6, apsCharges: 2, label: N_('30s patrol · 6 rockets · 2 APS') }),
+    ]),
+  }),
+  Object.freeze({
     id: 'STRIKE_THERMO',
     branch: 'air_strike',
     strikeVariantId: 'STRIKE_THERMO',
@@ -63,9 +76,9 @@ export const HQ_TREE_NODES = Object.freeze([
     summary: N_('Extends gunship loiter time, patrol radius, and cannon fire rate.'),
     costs: Object.freeze([0, 2500, 5000]),
     levels: Object.freeze([
-      Object.freeze({ durationSec: 15, fireIntervalSec: 0.7, radiusCells: 5.5, label: N_('15s loiter · 0.7s RoF') }),
-      Object.freeze({ durationSec: 20, fireIntervalSec: 0.6, radiusCells: 6.0, label: N_('20s loiter · 0.6s RoF') }),
-      Object.freeze({ durationSec: 25, fireIntervalSec: 0.5, radiusCells: 6.5, label: N_('25s loiter · 0.5s RoF') }),
+      Object.freeze({ durationSec: 15, fireIntervalSec: 0.7, radiusCells: 10.0, label: N_('15s loiter · 0.7s RoF') }),
+      Object.freeze({ durationSec: 20, fireIntervalSec: 0.6, radiusCells: 12.0, label: N_('20s loiter · 0.6s RoF') }),
+      Object.freeze({ durationSec: 25, fireIntervalSec: 0.5, radiusCells: 14.0, label: N_('25s loiter · 0.5s RoF') }),
     ]),
   }),
 
@@ -221,6 +234,7 @@ export function getHqBonuses(hqTree) {
 
   const bombs = levelData('STRIKE_BOMBS');
   const mines = levelData('STRIKE_MINES');
+  const heli = levelData('STRIKE_HELI');
   const thermo = levelData('STRIKE_THERMO');
   const ac130 = levelData('STRIKE_AC130');
   const airdrop = levelData('AIRDROP');
@@ -234,6 +248,10 @@ export function getHqBonuses(hqTree) {
     bombDamage: bombs.damage,
     mineCount: mines.mineCount,
     mineZoneHalfCells: mines.zoneHalfCells,
+    heliDurationSec: heli.durationSec,
+    heliRadiusCells: heli.radiusCells,
+    heliRocketSalvoCount: heli.rocketSalvoCount,
+    heliApsCharges: heli.apsCharges,
     thermoRadiusCells: thermo.radiusCells,
     thermoDamage: thermo.damage,
     thermoPenetration: thermo.penetration,

@@ -57,7 +57,7 @@ import {
   POWERUP_TYPES,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
-import { GameStatus } from '../types.js';
+import { GameStatus, TileType } from '../types.js';
 import { PLAYER_TANK_CONFIG } from '../vehicles/tanks.js';
 import {
   GRID_SIZE,
@@ -297,6 +297,7 @@ export class TankGameEngine {
     this.baseHp = 1;
     this.baseMaxHp = 1;
     this.baseLandmarkMesh = null;
+    this.landmarkColliders = [];
     this.enemyBaseAlive = false;
     this._enemyBaseCell = null;
     this.inForest = false;
@@ -933,7 +934,7 @@ export class TankGameEngine {
     if (!Array.isArray(this.projectiles)) return null;
     for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
       const p = this.projectiles[i];
-      if (p?.fromPlayer && p?.isMissile && !p?.isVictoryFpvShot) return p;
+      if (p?.fromPlayer && p?.isMissile && !p?.isVictoryFpvShot && !p?.isAirSupport) return p;
     }
     return null;
   }
@@ -1934,7 +1935,39 @@ export class TankGameEngine {
 
   updateBossSecondaryWeapons(e, dt, s) { this.enemyCombat.updateBossSecondaryWeapons(e, dt, s); }
 
-  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true) { return this.enemyCombat.spawnEnemyHomingMissile(x, z, dirX, dirZ, homing); }
+  /** Returns the height of the tallest landmark bounding box covering (x, z), or 0 if clear. */
+  getLandmarkHeightAt(x, z, pad = 0) {
+    let maxH = 0;
+    for (const lm of this.landmarkColliders || []) {
+      if (x >= lm.minX - pad && x <= lm.maxX + pad && z >= lm.minZ - pad && z <= lm.maxZ + pad) {
+        if (lm.height > maxH) maxH = lm.height;
+      }
+    }
+    return maxH;
+  }
+
+  /** Returns the 3D obstacle height at (x, z) across landmarks, intact world structures, and tall buildings. */
+  getTallObstacleHeightAt(x, z) {
+    let maxH = this.getLandmarkHeightAt(x, z, 0);
+    const gp = this.worldToGrid?.(x, z);
+    const cell = gp ? this.grid?.[gp.row]?.[gp.col] : null;
+    if (cell) {
+      if (cell.worldStructure && cell.worldStructure.state === 'intact') {
+        maxH = Math.max(maxH, cell.worldStructure.spec?.height ?? 4.5);
+      } else if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
+        maxH = Math.max(maxH, 3.6);
+      } else if (cell.type === TileType.WATER_TOWER) {
+        maxH = Math.max(maxH, 4.2);
+      } else if (cell.type === TileType.BASE || cell.type === TileType.ENEMY_BASE) {
+        maxH = Math.max(maxH, 3.0);
+      } else if (cell.type === TileType.LANDMARK) {
+        maxH = Math.max(maxH, 6.0);
+      }
+    }
+    return maxH;
+  }
+
+  spawnEnemyHomingMissile(x, z, dirX, dirZ, homing = true, mammothSalvo = false, extraOpts = {}) { return this.enemyCombat.spawnEnemyHomingMissile(x, z, dirX, dirZ, homing, mammothSalvo, extraOpts); }
 
   crushBossObstacles(x, z, radius) { return this.enemyCombat.crushBossObstacles(x, z, radius); }
 

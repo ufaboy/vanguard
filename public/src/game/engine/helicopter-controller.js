@@ -537,6 +537,53 @@ export class HelicopterController {
     return false;
   }
 
+  /** Applies allied air-to-air autocannon fire to an enemy attack helicopter. */
+  damageFromAlliedFire(heli, projectile) {
+    const { engine } = this;
+    if (!heli || heli.hullHitsRemaining <= 0 || heli.phase === 'crashing' || heli.phase === 'depart') {
+      return false;
+    }
+    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    heli._alliedChipDamage = (heli._alliedChipDamage || 0) + 0.2;
+    engine.spawnSparks?.(projectile.x, projectile.flightY ?? heli.y, projectile.z, 0xfbbf24, 5);
+    if (heli._alliedChipDamage < 1.0) return true;
+
+    heli._alliedChipDamage -= 1.0;
+    heli.hullHitsRemaining -= 1;
+    this.clearTelegraph(heli);
+    if (heli.hullHitsRemaining > 0) {
+      heli.enraged = true;
+      heli.phase = 'reposition';
+      heli.phaseTimer = 0;
+      heli.burstRemaining = 0;
+      const nextPos = this.pickStandoffPoint();
+      heli.targetX = nextPos.x;
+      heli.targetZ = nextPos.z;
+      engine.fx?.explosion?.(heli.x, heli.y, heli.z, { scale: 1.15 });
+      sound.playExplosion?.(1.1, { x: heli.x, z: heli.z });
+    } else {
+      heli.phase = 'crashing';
+      heli.phaseTimer = 0;
+      heli.burstRemaining = 0;
+      const reward = cfg.rewardCredits;
+      if (engine.addBattleCredits) {
+        engine.addBattleCredits(reward);
+      } else if (engine.playerSave) {
+        engine.playerSave.credits = (engine.playerSave.credits || 0) + reward;
+        engine.creditsEarnedThisMission = (engine.creditsEarnedThisMission || 0) + reward;
+        engine.syncCampaignCredits?.();
+        engine.saveRepo?.savePlayerSave?.(engine.playerSave);
+      }
+      engine.fx?.explosion?.(heli.x, heli.y, heli.z, { scale: 1.5 });
+      sound.playExplosion?.(1.3, { x: heli.x, z: heli.z });
+      if (!engine.workshopRun) {
+        engine.setStatusBanner?.(t('ENEMY GUNSHIP SHOT DOWN! +{credits} CR', { credits: reward }), 2.8);
+      }
+    }
+    engine.emitHudUpdate?.();
+    return true;
+  }
+
   /** Predicts the player's position using current velocity and estimated projectile flight time. */
   predictPlayerPoint(heli, projectileSpeed, leadFactor = 0.65) {
     const { engine } = this;
@@ -828,7 +875,13 @@ export class HelicopterController {
 
       const bob = (freq, amp) => cfg.hoverAltitude + Math.sin(elapsed * freq) * amp;
       const easeY = (targetY, rate) => {
-        heli.y = THREE.MathUtils.lerp(heli.y, targetY, Math.min(1, dt * rate));
+        const clearH = Math.max(
+          engine.getLandmarkHeightAt?.(heli.x, heli.z, 2.2) || 0,
+          engine.getLandmarkHeightAt?.(heli.x + heli.vx * 0.9, heli.z + heli.vz * 0.9, 2.0) || 0
+        );
+        const finalY = clearH > 0 ? Math.max(targetY, clearH + 1.8) : targetY;
+        const climbRate = finalY > heli.y && clearH > 0 ? Math.max(rate, 3.8) : rate;
+        heli.y = THREE.MathUtils.lerp(heli.y, finalY, Math.min(1, dt * climbRate));
       };
 
       if (heli.phase === 'approach') {
@@ -916,8 +969,9 @@ export class HelicopterController {
         heli.x += heli.vx * dt;
         heli.z += heli.vz * dt;
         heli.y -= Math.min(HELI_CRASH_DESCENT_SPEED, 1.5 + heli.phaseTimer * 5.0) * dt;
-        if (heli.y <= 0.6) {
-          engine.fx?.explosion?.(heli.x, 0.7, heli.z, { scale: 2.2 });
+        const hitLmH = engine.getLandmarkHeightAt?.(heli.x, heli.z, 0.3) || 0;
+        if (heli.y <= 0.6 || (hitLmH > 0 && heli.y <= hitLmH)) {
+          engine.fx?.explosion?.(heli.x, Math.max(0.7, heli.y), heli.z, { scale: 2.2 });
           sound.playExplosion?.(1.6, { x: heli.x, z: heli.z });
           engine.screenShake = Math.max(engine.screenShake || 0, 0.9);
           engine.detonateExplosionAt?.(
@@ -932,7 +986,7 @@ export class HelicopterController {
             'HELI_CRASH'
           );
           // Wreckage intentionally drops no item crates.
-          this.spawnWreck(heli.x, heli.z, heli.yaw);
+          if (heli.y <= 1.2) this.spawnWreck(heli.x, heli.z, heli.yaw);
           this.disposeHelicopterVisuals(heli);
           list.splice(i, 1);
           engine.emitHudUpdate?.();
@@ -948,6 +1002,19 @@ export class HelicopterController {
         }
         easeY(cfg.approachAltitude + 5, 0.8);
         this.turnTo(heli, this.courseOrAimYaw(heli), dt);
+      }
+
+      if (heli.phase !== 'crashing') {
+        const hitLmH = engine.getLandmarkHeightAt?.(heli.x, heli.z, 0.3) || 0;
+        if (hitLmH > 0 && heli.y <= hitLmH) {
+          this.clearTelegraph(heli);
+          engine.fx?.explosion?.(heli.x, Math.max(0.7, heli.y), heli.z, { scale: 2.0 });
+          sound.playExplosion?.(1.5, { x: heli.x, z: heli.z });
+          this.disposeHelicopterVisuals(heli);
+          list.splice(i, 1);
+          engine.emitHudUpdate?.();
+          continue;
+        }
       }
 
       this.updateAttitude(heli, dt);
