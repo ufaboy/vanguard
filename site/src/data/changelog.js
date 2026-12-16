@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.8.0",
+    "version": "6.8.0",
+    "label": "v6.8.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-16",
+    "tag": "SMOKE & MAPS",
+    "title": "Visible Tucha-S Smoke Launchers & Realistic Smoke Screen",
+    "paragraphs": [
+      "Installing the Smoke module now mounts a Tucha-S grenade discharger bank of four tubes on each turret flank of the Vanguard, both on the battlefield and in the garage.",
+      "The smoke screen is rebuilt: deploying it fires a salvo of grenades along ballistic arcs that airburst into white aerosol clouds with burning fragments, then a dense billowing cloud drifts with the wind and thins out at the end of its 8-second cover. Gameplay rules (radius, duration, broken enemy locks) are unchanged.",
+      "Mobile enemy HQs may now be placed on road tiles, and map validation no longer flags them as road obstructions."
+    ]
+  },
+  {
     "id": "v6.7.1",
     "version": "6.7.1",
     "label": "v6.7.1",

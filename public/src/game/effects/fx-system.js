@@ -662,6 +662,10 @@ export class FxSystem {
         this.emitters.splice(i, 1);
         continue;
       }
+      if (e.kind === 'screen') {
+        this.updateScreenEmitter(e, dt);
+        continue;
+      }
       const strength = 1 - e.age / e.life;
       e.acc += dt;
       const interval = (e.kind === 'burn' ? 0.045 : 0.09) / this.q;
@@ -1701,6 +1705,165 @@ export class FxSystem {
         tex: FxTex.FIRE,
         ramp: RAMP_FIRE,
         heat: 1.2,
+      });
+    }
+  }
+
+  /**
+   * Tucha-S smoke screen around `(x, z)`: a salvo of grenades arcs out from the turret flanks over
+   * the forward half (`dirX`, `dirZ` = turret facing), each airbursts into a white aerosol bloom with
+   * burning fragments, then a wind-drifted cloud keeps billowing for `duration` and thins out over
+   * its last seconds. Purely visual: the blocking zone lives in the engine's `smokeClouds`.
+   */
+  smokeScreen(x, z, { radius = 9.5, duration = 8, dirX = 0, dirZ = 1, launchY = 0.55 } = {}) {
+    const gy = this.getGroundHeight ? this.getGroundHeight(x, z) : 0;
+    const baseAng = Math.atan2(dirX, dirZ);
+    const windAng = rand(0, Math.PI * 2);
+    const windSpeed = rand(0.15, 0.35);
+    const windX = Math.sin(windAng) * windSpeed;
+    const windZ = Math.cos(windAng) * windSpeed;
+
+    // Discharge pops at the launchers.
+    for (const side of [-1, 1]) {
+      const sx = x + Math.cos(baseAng) * side * 0.32;
+      const sz = z - Math.sin(baseAng) * side * 0.32;
+      this.point('glow', {
+        x: sx, y: gy + launchY, z: sz,
+        life: 0.09, size: 0.55, size1: 0.8,
+        color: [1, 0.86, 0.6], tex: FxTex.FLARE, fadeOut: true,
+      });
+      for (let k = 0; k < this.n(3); k++) {
+        this.point('smoke', {
+          x: sx, y: gy + launchY, z: sz,
+          vx: rand(-0.6, 0.6) + Math.sin(baseAng + side * 0.9) * 1.2,
+          vy: rand(0.4, 1.0),
+          vz: rand(-0.6, 0.6) + Math.cos(baseAng + side * 0.9) * 1.2,
+          drag: 2.2,
+          life: rand(0.9, 1.4),
+          size: 0.3, size1: rand(0.9, 1.3),
+          color: [0.82, 0.81, 0.79], alpha: 0.6,
+          tex: FxTex.SMOKE, ramp: RAMP_SMOKE, fadeIn: 0.05,
+          rotV: rand(-1, 1),
+        });
+      }
+    }
+
+    const grenades = 8;
+    const gravity = 14;
+    for (let i = 0; i < grenades; i++) {
+      const side = i < grenades / 2 ? -1 : 1;
+      const k = (i % (grenades / 2)) / (grenades / 2 - 1);
+      const ang = baseAng + side * (0.25 + k * 1.75) + rand(-0.12, 0.12);
+      const dist = radius * rand(0.5, 0.78);
+      const bx = x + Math.sin(ang) * dist;
+      const bz = z + Math.cos(ang) * dist;
+      const bgy = this.getGroundHeight ? this.getGroundHeight(bx, bz) : gy;
+      const by = bgy + rand(1.6, 2.4);
+      const sx = x + Math.cos(baseAng) * side * 0.3;
+      const sz = z - Math.sin(baseAng) * side * 0.3;
+      const sy = gy + launchY;
+      const T = rand(0.42, 0.56);
+      const delay = (i % (grenades / 2)) * 0.045 + (side > 0 ? 0.02 : 0);
+      const vx = (bx - sx) / T;
+      const vz = (bz - sz) / T;
+      const vy = (by - sy + 0.5 * gravity * T * T) / T;
+
+      // Burning grenade in flight.
+      this.point('glow', {
+        x: sx, y: sy, z: sz, vx, vy, vz, gravity,
+        delay, life: T, size: 0.22, size1: 0.2,
+        color: [1, 0.78, 0.45], tex: FxTex.GLOW, fadeOut: false, floor: 0,
+      });
+      // Thin smoke trail along the arc.
+      const trail = this.n(6);
+      for (let s = 1; s <= trail; s++) {
+        const tt = (s / (trail + 1)) * T;
+        this.point('smoke', {
+          x: sx + vx * tt,
+          y: sy + vy * tt - 0.5 * gravity * tt * tt,
+          z: sz + vz * tt,
+          vx: windX, vy: 0.15, vz: windZ,
+          delay: delay + tt,
+          life: rand(1.2, 1.8),
+          size: 0.22, size1: rand(0.8, 1.1),
+          color: [0.88, 0.88, 0.86], alpha: 0.42,
+          tex: FxTex.SMOKE, ramp: RAMP_SMOKE, fadeIn: 0.04, floor: 0,
+          rotV: rand(-0.8, 0.8),
+        });
+      }
+      this.schedule(delay + T, () => this.smokeGrenadeBurst(bx, by, bz, bgy, windX, windZ));
+    }
+
+    this.emitters.push({
+      kind: 'screen', x, y: gy, z, life: duration, age: 0, acc: 0, scale: 1,
+      radius, windX, windZ,
+    });
+  }
+
+  /** One smoke grenade airburst: flash, falling burning fragments and a fast-blooming aerosol cloud. */
+  smokeGrenadeBurst(x, y, z, groundY, windX, windZ) {
+    this.point('glow', {
+      x, y, z, life: 0.12, size: 1.1, size1: 1.6,
+      color: [1, 0.92, 0.75], tex: FxTex.FLARE, fadeOut: true,
+    });
+    this.flash(x, y, z, 0xfff0d0, 1.2);
+    for (let i = 0; i < this.n(7); i++) {
+      const a = rand(0, Math.PI * 2);
+      const sp = rand(2, 4.5);
+      this.streak({
+        x, y, z,
+        vx: Math.cos(a) * sp, vy: rand(-0.5, 2.5), vz: Math.sin(a) * sp,
+        gravity: 7, drag: 1.4,
+        life: rand(0.5, 0.9), len: 0.05, width: 0.05,
+        color: [1, 0.9, 0.7],
+      });
+    }
+    for (let i = 0; i < this.n(9); i++) {
+      const a = rand(0, Math.PI * 2);
+      const sp = rand(2.5, 6);
+      const size1 = rand(4.4, 6.2);
+      this.point('smoke', {
+        x, y, z,
+        vx: Math.cos(a) * sp + windX, vy: rand(-1.4, 0.6), vz: Math.sin(a) * sp + windZ,
+        drag: 1.9, gravity: 0.25,
+        life: rand(5, 6.4),
+        size: rand(0.9, 1.4), size1,
+        color: [0.9, 0.9, 0.89], alpha: rand(0.78, 0.92),
+        tex: FxTex.CLOUD, fadeIn: 0.05,
+        floor: groundY + size1 * 0.3,
+        rotV: rand(-0.25, 0.25),
+      });
+    }
+  }
+
+  /** Sustains an active smoke screen: billowing puffs across the disc that drift with its wind. */
+  updateScreenEmitter(e, dt) {
+    const spawnUntil = e.life - 2.6;
+    if (e.age < 0.55 || e.age > spawnUntil) return;
+    e.acc += dt;
+    const interval = 1 / (22 * this.q);
+    while (e.acc >= interval) {
+      e.acc -= interval;
+      const a = rand(0, Math.PI * 2);
+      const r = e.radius * (0.28 + 0.66 * Math.sqrt(Math.random()));
+      const h = rand(0.3, 2.4);
+      const size = rand(3, 4.2);
+      const size1 = size * rand(1.3, 1.6);
+      const shade = 0.7 + 0.2 * (h / 2.4);
+      this.point('smoke', {
+        x: e.x + Math.cos(a) * r,
+        y: e.y + h,
+        z: e.z + Math.sin(a) * r,
+        vx: e.windX + rand(-0.12, 0.12),
+        vy: rand(0.02, 0.12),
+        vz: e.windZ + rand(-0.12, 0.12),
+        life: rand(4, 5),
+        size, size1,
+        color: [shade, shade, shade * 1.01],
+        alpha: rand(0.68, 0.82),
+        tex: FxTex.CLOUD, fadeIn: 0.7,
+        floor: e.y + size1 * 0.3,
+        rotV: rand(-0.12, 0.12),
       });
     }
   }
