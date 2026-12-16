@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.9.0",
+    "version": "6.9.0",
+    "label": "v6.9.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-16",
+    "tag": "AIR SUPPORT",
+    "title": "Unified Helicopter Behaviors, Ammo Limits & Thermobaric Dive FPV",
+    "paragraphs": [
+      "Unified allied and enemy attack helicopters onto a shared <code>HelicopterUnit</code> runtime with pluggable <code>AlliedHelicopterBehavior</code> and <code>EnemyHelicopterBehavior</code> rulesets and a canonical <code>HELICOPTER_BASE</code> profile.",
+      "Added finite ammunition to both helicopters (<code>2 / 3 / 4</code> rocket salvos of 4 rockets, <code>20 / 30 / 40</code> autocannon rounds, and <code>0 / 1 / 2</code> APS charges across HQ tiers; enemy helicopters deploy with Tier 2 specs) and rebalanced patrol/engagement radii for both <code>STRIKE_HELI</code> (<code>6.5 / 8.0 / 9.5</code>) and <code>STRIKE_AC130</code> (<code>8.0 / 9.5 / 11.0</code>, tighter orbit and recon radius). Allied gunships no longer fire during approach, prioritize <code>[T]</code> targets, enemy clusters, and heavy armor for rocket salvos with velocity lead and center-ring spread, and fire a final RTB shot at a nearby destructible structure if the patrol timer expires with ammo remaining.",
+      "Raised the thermobaric missile (<code>STRIKE_THERMO</code>) cruise altitude to <code>24</code> above map landmarks with a smooth terminal dive onto the target, and updated its Tactical FPV Display feed to track the cruise and dive using the same nose-camera principle as ATGMs."
+    ]
+  },
+  {
     "id": "v6.8.0",
     "version": "6.8.0",
     "label": "v6.8.0",

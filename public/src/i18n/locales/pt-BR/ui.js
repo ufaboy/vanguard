@@ -780,4 +780,10 @@ export default {
   "20s patrol · 4 rockets · 1 APS": "Patrulha 20s · 4 foguetes · 1 APS",
   "25s patrol · 5 rockets · 2 APS": "Patrulha 25s · 5 foguetes · 2 APS",
   "30s patrol · 6 rockets · 2 APS": "Patrulha 30s · 6 foguetes · 2 APS",
+  "15s patrol · 3 rockets · 0 APS": "Patrulha 15s · 3 foguetes · 0 APS",
+  "18s patrol · 4 rockets · 1 APS": "Patrulha 18s · 4 foguetes · 1 APS",
+  "22s patrol · 5 rockets · 1 APS": "Patrulha 22s · 5 foguetes · 1 APS",
+  "15s · 2 salvos · 20 cannon · 0 APS": "15s · 2 salvas · 20 canhão · 0 APS",
+  "18s · 3 salvos · 30 cannon · 1 APS": "18s · 3 salvas · 30 canhão · 1 APS",
+  "22s · 4 salvos · 40 cannon · 2 APS": "22s · 4 salvas · 40 canhão · 2 APS",
 };

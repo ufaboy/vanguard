@@ -706,4 +706,10 @@ export default {
   "20s patrol · 4 rockets · 1 APS": "20秒哨戒 · ロケット4発 · 1 APS",
   "25s patrol · 5 rockets · 2 APS": "25秒哨戒 · ロケット5発 · 2 APS",
   "30s patrol · 6 rockets · 2 APS": "30秒哨戒 · ロケット6発 · 2 APS",
+  "15s patrol · 3 rockets · 0 APS": "15秒哨戒 · ロケット3発 · 0 APS",
+  "18s patrol · 4 rockets · 1 APS": "18秒哨戒 · ロケット4発 · 1 APS",
+  "22s patrol · 5 rockets · 1 APS": "22秒哨戒 · ロケット5発 · 1 APS",
+  "15s · 2 salvos · 20 cannon · 0 APS": "15秒 · ロケット2斉射 · 機関砲20発 · 0 APS",
+  "18s · 3 salvos · 30 cannon · 1 APS": "18秒 · ロケット3斉射 · 機関砲30発 · 1 APS",
+  "22s · 4 salvos · 40 cannon · 2 APS": "22秒 · ロケット4斉射 · 機関砲40発 · 2 APS",
 };

@@ -1,5 +1,48 @@
 /** Aircraft Configurations (Strategic Bomber and AC-130 Spooky Gunship). */
 
+/** Canonical base configuration shared by all gunship helicopters (flight, defense, weapons, crash). */
+const HELICOPTER_BASE = Object.freeze({
+  modelUrl: './models/air_helicopter.glb', // Gunship 3D GLB model path
+  wreckModelUrl: './models/air_helicopter_wreck.glb', // Burnt-out wreck GLB spawned at crash site
+  wreckBurnSec: 12.0, // Seconds the crash wreck burns before despawning
+  scale: 0.28, // World scale factor (19 m real model -> ~5.4 world units)
+  cruiseSpeed: 9.5, // Nominal cruise speed (world units/sec)
+  departSpeed: 13.0, // Exit flight speed when leaving the arena (world units/sec)
+  accel: 5.0, // Forward/lateral acceleration rate (world units/sec^2)
+  decel: 4.0, // Braking deceleration when arriving at a hover point (world units/sec^2)
+  turnRate: 2.42, // Maximum yaw angular speed (rad/sec)
+  turnAccel: 4.37, // Yaw angular acceleration (rad/sec^2)
+  turnGain: 2.07, // Proportional gain chasing target heading
+  maxPitchRad: 0.2, // Maximum nose-down/up pitch angle at cruise speed (rad)
+  maxBankRad: 0.32, // Maximum roll/bank angle during turns and side-slips (rad)
+  attitudeResponse: 2.8, // Pitch/roll smoothing response rate (1/sec)
+  hoverAltitude: 6.0, // Nominal combat hover height above ground (world units)
+  approachAltitude: 10.5, // Entry and climb-out altitude (world units)
+  apsDetectRadiusCells: 3.0, // Incoming ATGM detection radius for flare APS (grid cells)
+  apsCharges: 0, // Base ATGM-intercepting flare charges (Lv1 default)
+  apsRearmSec: 0.35, // Delay between consecutive APS flare interceptions (sec)
+  hullHitsToDestroy: 2, // Direct hull hits required to shoot down the gunship
+  hitRadiusWorld: 2.1, // Collision hit sphere radius for anti-air projectiles (world units)
+  autocannonAmmo: 20, // Total chin-gun rounds carried per sortie (Lv1 default)
+  autocannonBursts: 3, // Rounds fired per chin-gun burst
+  autocannonIntervalSec: 0.12, // Time between rounds inside a chin-gun burst (sec)
+  autocannonBurstCooldownSec: 2.4, // Cooldown between chin-gun bursts (sec)
+  autocannonDamage: 5, // Damage per chin-gun autocannon round
+  autocannonPenetration: 24, // Armor penetration of chin-gun rounds
+  autocannonSpeed: 42, // Projectile speed of chin-gun rounds (world units/sec)
+  autocannonSpreadWorld: 0.5, // Random aim jitter of chin-gun rounds (world units)
+  rocketSalvos: 2, // Total rocket salvos carried per sortie (Lv1 default)
+  rocketSalvoCount: 4, // Fixed number of rockets fired per salvo
+  rocketSalvoCooldownSec: 6.0, // Cooldown between unguided rocket salvos (sec)
+  rocketDamage: 10, // Splash damage per rocket in a salvo
+  rocketPenetration: 22, // Armor penetration per rocket
+  rocketBlastCells: 1.2, // Splash explosion radius per rocket (grid cells)
+  rocketSpeed: 34, // Rocket flight speed (world units/sec)
+  rocketSpreadCells: 1.4, // Impact dispersion radius of a rocket salvo (grid cells)
+  crashBlastCells: 2.0, // Explosion radius when the crashing gunship hits the ground (grid cells)
+  crashBlastDamage: 20, // Splash damage dealt by the crashing gunship impact
+});
+
 export const AIRCRAFT_CONFIGS = Object.freeze({
   STRATEGIC_BOMBER: Object.freeze({
     id: 'STRATEGIC_BOMBER',
@@ -17,7 +60,7 @@ export const AIRCRAFT_CONFIGS = Object.freeze({
     scale: 1,
     approachSpeed: 20,
     departSpeed: 25,
-    orbitRadiusRatio: 0.3,
+    orbitRadiusRatio: 0.24,
     orbitHeight: 15.5,
     orbitAngularSpeed: 0.55,
     bankAngleRad: 0.22,
@@ -33,108 +76,31 @@ export const AIRCRAFT_CONFIGS = Object.freeze({
     gunSlewRate: 3.0,
     gunFireToleranceRad: 0.05,
     weaponId: 'CANNON_Mk2',
-    reconRadiusCells: 20,
+    reconRadiusCells: 16,
   }),
   ATTACK_HELICOPTER: Object.freeze({
-    id: 'ATTACK_HELICOPTER',
-    modelUrl: './models/air_helicopter.glb',
-    // Burnt-out wreck left where the gunship crashes (stays until the sector ends)
-    wreckModelUrl: './models/air_helicopter_wreck.glb',
-    wreckBurnSec: 12.0,
-    // The GLBs are built at real scale (1 unit = 1 m, ~19 m long): 0.28 -> ~5.4 world units
-    scale: 0.28,
-    // Flight model (world units, seconds): speeds are top speeds reached through `accel`;
-    // the gunship brakes with `decel` to arrive at a hover point instead of stopping dead.
-    cruiseSpeed: 8.5,
-    enragedSpeed: 10.5,
-    departSpeed: 12.0,
-    accel: 4.5,
-    decel: 3.6,
-    // Yaw: rate cap (rad/s), how fast that rate builds up (rad/s^2) and how hard it chases the heading
-    turnRate: 2.07,
-    turnAccel: 3.68,
-    turnGain: 1.84,
-    // Attitude: nose-down pitch at cruise speed and bank at full sideways speed / turn (rad)
-    maxPitchRad: 0.2,
-    maxBankRad: 0.32,
-    attitudeResponse: 2.5,
-    hoverAltitude: 6.2,
-    approachAltitude: 10.5,
-    preferredMinCells: 6.5,
-    preferredMaxCells: 10.5,
-    attackCycles: 5,
-    // Raid length and reposition timeout scale with the faster, more aggressive flight model
-    maxRaidSec: 65.0,
-    telegraphSec: 1.1,
-    telegraphTrackSec: 0.55,
-    rocketLeadFactor: 0.65,
-    repositionSec: 3.5,
-    apsCharges: 2,
-    apsDetectRadiusCells: 3.0,
-    apsRearmSec: 0.35,
-    hullHitsToDestroy: 2,
-    hitRadiusWorld: 2.1,
-    rocketSalvoCount: 6,
-    rocketSpreadCells: 1.9,
-    rocketDamage: 18,
-    rocketPenetration: 35,
-    rocketBlastCells: 1.35,
-    rocketSpeed: 32,
-    // Chin gun: own fire cycle, independent of the rocket attack and with no aiming delay;
-    // a burst of autocannonBursts rounds every autocannonBurstCooldownSec while the player is in range
-    autocannonBursts: 5,
-    autocannonIntervalSec: 0.12,
-    autocannonBurstCooldownSec: 2.3,
-    autocannonRangeCells: 14,
-    // Hover after a rocket salvo before repositioning
-    postSalvoSec: 0.35,
-    autocannonDamage: 7,
-    autocannonPenetration: 25,
-    autocannonSpeed: 40,
-    autocannonLeadFactor: 0.75,
-    autocannonSpreadWorld: 0.65,
-    rewardCredits: 450,
-    rewardScore: 1200,
-    crashBlastCells: 2.2,
-    crashBlastDamage: 25,
+    ...HELICOPTER_BASE,
+    id: 'ATTACK_HELICOPTER', // Enemy attack helicopter miniboss config ID (Tier 2 stats, enemy behavior)
+    enragedSpeed: 11.5, // Faster reposition speed after taking a hull hit (world units/sec)
+    preferredMinCells: 6.5, // Minimum standoff distance from player tank (grid cells)
+    preferredMaxCells: 10.5, // Maximum standoff distance from player tank (grid cells)
+    maxRaidSec: 65.0, // Hard time limit for the entire raid before forced departure (sec)
+    telegraphSec: 1.1, // Warning telegraph duration before firing a rocket salvo (sec)
+    telegraphTrackSec: 0.55, // Initial portion of telegraph that tracks player movement (sec)
+    rocketLeadFactor: 0.65, // Velocity lead factor used for rocket telegraph aiming
+    repositionSec: 3.5, // Timeout when flying to a new standoff point (sec)
+    postSalvoSec: 0.35, // Brief hover pause after a rocket salvo before repositioning (sec)
+    apsCharges: 1, // Tier 2 ATGM-intercepting flare charges per raid
+    rocketSalvos: 3, // Tier 2 rocket salvo count per raid
+    autocannonAmmo: 30, // Tier 2 chin-gun rounds carried per raid
+    autocannonRangeCells: 14, // Maximum engagement range for chin-gun bursts (grid cells)
+    autocannonLeadFactor: 0.75, // Velocity lead factor for enemy chin-gun aiming
+    rewardCredits: 450, // Credits awarded for shooting down the enemy gunship
+    rewardScore: 1200, // Score points awarded for shooting down the enemy gunship
   }),
   ALLIED_HELICOPTER: Object.freeze({
-    id: 'ALLIED_HELICOPTER',
-    modelUrl: './models/air_helicopter.glb',
-    wreckModelUrl: './models/air_helicopter_wreck.glb',
-    wreckBurnSec: 12.0,
-    scale: 0.28,
-    cruiseSpeed: 9.5,
-    departSpeed: 13.0,
-    accel: 5.0,
-    decel: 4.0,
-    turnRate: 2.42,
-    turnAccel: 4.37,
-    turnGain: 2.07,
-    maxPitchRad: 0.2,
-    maxBankRad: 0.32,
-    attitudeResponse: 2.8,
-    hoverAltitude: 6.0,
-    approachAltitude: 10.5,
-    reconRadiusCells: 18,
-    hitRadiusWorld: 2.1,
-    apsDetectRadiusCells: 3.2,
-    apsRearmSec: 0.35,
-    hullHitsToDestroy: 2,
-    autocannonBursts: 4,
-    autocannonIntervalSec: 0.12,
-    autocannonBurstCooldownSec: 1.6,
-    autocannonDamage: 7,
-    autocannonPenetration: 24,
-    autocannonSpeed: 42,
-    autocannonSpreadWorld: 0.5,
-    rocketSalvoCooldownSec: 4.2,
-    rocketDamage: 14,
-    rocketPenetration: 28,
-    rocketBlastCells: 1.2,
-    rocketSpeed: 34,
-    rocketSpreadCells: 1.4,
-    crashBlastCells: 2.0,
-    crashBlastDamage: 20,
+    ...HELICOPTER_BASE,
+    id: 'ALLIED_HELICOPTER', // Player air-support gunship config ID (uses HELICOPTER_BASE weapon/flight defaults)
+    reconRadiusCells: 14, // Fog-of-war reveal radius around the allied gunship (grid cells)
   }),
 });

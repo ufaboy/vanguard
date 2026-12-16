@@ -506,20 +506,20 @@ export class TacticalPipController {
       const dy = 0.5 - e.curY;
       const dz = e.targetZ - e.curZ;
       const len = Math.hypot(dx, dy, dz) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
-      const uz = dz / len;
       const hLen = Math.hypot(dx, dz) || 1;
       const hx = dx / hLen;
       const hz = dz / hLen;
-      const camX = e.curX + ux * 0.6;
-      const camY = Math.max(0.5, e.curY + uy * 0.6);
-      const camZ = e.curZ + uz * 0.6;
+      const pitch = e.pitch ?? 0;
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+      const camX = e.curX + hx * cosP * 0.6;
+      const camY = Math.max(0.5, e.curY - sinP * 0.6);
+      const camZ = e.curZ + hz * cosP * 0.6;
 
       if (len <= 11.5 || e.curY <= 7.5) {
         if (this._terminalAnchor?.key !== e) {
           const base = this._lastCamPos || { x: camX, y: camY, z: camZ };
-          const dur = Math.max(0.5, e.maxTimer || 1.3);
+          const dur = Math.max(0.5, e.maxTimer || 1.6);
           this._terminalAnchor = {
             key: e,
             pos: { x: base.x, y: Math.max(4.5, base.y), z: base.z },
@@ -559,13 +559,23 @@ export class TacticalPipController {
         };
       }
 
+      const lookDist = MISSILE.FPV_LOOK_AHEAD;
+      let lookX = camX + hx * cosP * lookDist;
+      let lookY = Math.max(0.15, camY - sinP * lookDist);
+      let lookZ = camZ + hz * cosP * lookDist;
+      const diveBlend = THREE.MathUtils.clamp(e.diveProgress ?? 0, 0, 1);
+      if (diveBlend > 0) {
+        lookX = THREE.MathUtils.lerp(lookX, e.targetX, diveBlend * 0.75);
+        lookY = THREE.MathUtils.lerp(lookY, 0.8, diveBlend * 0.75);
+        lookZ = THREE.MathUtils.lerp(lookZ, e.targetZ, diveBlend * 0.75);
+      }
       return {
         camX,
         camY,
         camZ,
-        lookX: e.targetX,
-        lookY: 0.5,
-        lookZ: e.targetZ,
+        lookX,
+        lookY,
+        lookZ,
         instantPos: true,
         impactCam: {
           x: e.targetX - hx * 6.5,
