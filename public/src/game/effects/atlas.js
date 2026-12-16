@@ -5,7 +5,7 @@ import * as THREE from 'three';
 /** GPU-friendly combat effects renderer. */
 
 export const ATLAS_COLS = 4;
-export const ATLAS_ROWS = 2;
+export const ATLAS_ROWS = 3;
 const CELL = 128;
 
 export const FxTex = Object.freeze({
@@ -17,6 +17,7 @@ export const FxTex = Object.freeze({
   SPARK: 5,
   MOTE: 6,
   RING: 7,
+  CLOUD: 8,
 });
 
 export const RAMP_NONE = 0;
@@ -242,6 +243,30 @@ function buildAtlas() {
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.fillRect(cx - h, cy - h, CELL, CELL);
+  });
+
+  // Soft billow for long-lived smoke screens: lumpy silhouette, smooth body, lit from the top-left.
+  cell(FxTex.CLOUD, (cx, cy) => {
+    blobCloud(ctx, cx, cy, h * 0.36, 46, 0.26, h * 0.2, h * 0.5);
+    ctx.globalCompositeOperation = 'source-atop';
+    const shade = ctx.createRadialGradient(cx - h * 0.28, cy - h * 0.32, 0, cx - h * 0.28, cy - h * 0.32, h * 1.25);
+    shade.addColorStop(0, 'rgba(255,255,255,1)');
+    shade.addColorStop(0.55, 'rgba(226,227,229,1)');
+    shade.addColorStop(1, 'rgba(168,170,174,1)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(cx - h, cy - h, CELL, CELL);
+    for (let i = 0; i < 7; i++) {
+      const bx = cx + rand(-h * 0.4, h * 0.5);
+      const by = cy + rand(-h * 0.2, h * 0.55);
+      const br = rand(h * 0.18, h * 0.34);
+      const g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+      g.addColorStop(0, 'rgba(150,152,156,0.22)');
+      g.addColorStop(1, 'rgba(150,152,156,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    radialMask(ctx, cx, cy, h - 2, 0.3);
   });
 
   const tex = new THREE.CanvasTexture(canvas);

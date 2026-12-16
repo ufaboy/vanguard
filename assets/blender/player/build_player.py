@@ -10,6 +10,7 @@ player's current upgrades (see models.js `applyPlayerGlb`):
   C1..C4, C5_Housing + C5_Barrel_L/R   cannon tiers (C5 barrels recoil independently)
   APS_Pod_0..3, Missile_Pod, Missile_Warhead_0/1   standalone modules
   Recon_Bay, Recon_Drone_Docked   RECON_DRONE launch cradle (right turret roof) and parked drone
+  Smoke_Launcher   SMOKE module: Tucha-S grenade discharger banks on both turret flanks
 Agreed with the user: Standard size, satin gold + dark bronze/graphite camo, gold command
 livery, commander optics mast, allied blue IFF beacons.
 
@@ -797,6 +798,33 @@ for sx in (1, -1):
     g.rod('dark', (dx + 0.08, by + sx * 0.06, dz + 0.045), (dx + 0.08, by + sx * 0.08, dz), 0.007, 6)
     g.rod('dark', (dx - 0.1, by + sx * 0.08, dz), (dx + 0.1, by + sx * 0.08, dz), 0.008, 6)  # skid
 done(g, TURRET_P, 'MOD', bevel=0)
+
+# SMOKE module (Tucha-S): a bank of four grenade dischargers on each turret flank, ahead of the
+# chevron insignia and behind the cheek armour (x 0.2..0.8 stays clear of every A1..A5 turret tier).
+# The tubes fan from forward-quarter to the side, raised 30 deg, like the 902 Tucha racks.
+g = Group('Smoke_Launcher')
+SMK_X = (0.22, 0.4, 0.58, 0.76)
+SMK_EL = math.radians(30)
+SMK_LEN, SMK_R = 0.42, 0.078
+for s in (1, -1):
+    wall_y = s * 1.25
+    # mounting plate on the flank, bracket shelf, firing-cable junction box and conduit
+    g.box('gun', (0.74, 0.05, 0.2), T((0.49, wall_y + s * 0.03, 2.03)))
+    g.box('paint', (0.7, 0.14, 0.05), T((0.49, wall_y + s * 0.1, 1.95)))
+    g.box('trim', (0.72, 0.015, 0.025), T((0.49, wall_y + s * 0.17, 1.965)))
+    g.box('dark', (0.12, 0.08, 0.1), T((0.09, wall_y + s * 0.05, 1.98)))
+    g.tube('dark', [(0.09, wall_y + s * 0.07, 1.93), (0.2, wall_y + s * 0.1, 1.91), (0.7, wall_y + s * 0.1, 1.91)], 0.012)
+    for i, x in enumerate(SMK_X):
+        az = math.radians(12 + i * 14)                     # front tube points most forward
+        d = Vector((math.cos(SMK_EL) * math.cos(az), s * math.cos(SMK_EL) * math.sin(az), math.sin(SMK_EL)))
+        base = Vector((x, wall_y + s * 0.12, 1.99))
+        tip = base + d * SMK_LEN
+        g.rod('gun', base - d * 0.04, tip, SMK_R, 18)                       # discharger tube
+        g.rod('paint', base - d * 0.02, base + d * 0.09, SMK_R + 0.012, 18)   # breech collar
+        g.rod('trim', tip - d * 0.03, tip + d * 0.005, SMK_R + 0.01, 18)    # gold muzzle rim
+        g.rod('drum', tip - d * 0.06, tip + d * 0.012, SMK_R - 0.018, 14)   # loaded grenade nose
+        g.box('dark', (0.05, 0.04, 0.06), T(base + Vector((0, 0, -0.06))))  # firing contact
+done(g, TURRET_P, 'MOD', bevel=0.004)
 
 # ===========================================================================
 # Stage, tier-configuration renders, save

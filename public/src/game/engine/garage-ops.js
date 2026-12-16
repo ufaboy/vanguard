@@ -94,6 +94,7 @@ export class GarageOps {
     if (!e.isGarageOpen) return false;
     e.garageStage?.update?.(dt, e.effectiveUpgrades, e.missileAmmo, e.apsAmmo, elapsed, {
       atgm: Boolean(e.atgmOwned),
+      smoke: Boolean(e.smokeOwned),
       recon: Boolean(e.reconDroneOwned),
       reconDocked: !e.reconDroneMission,
     });
