@@ -604,6 +604,7 @@ export class EnemyAiController {
       : e.enemyClass === EnemyClass.FLAMETHROWER
       ? cell?.type === TileType.BOXES
       : cell?.type === TileType.BOXES ||
+        cell?.type === TileType.CONTAINER ||
         cell?.type === TileType.BRICK ||
         cell?.type === TileType.CONCRETE ||
         cell?.type === TileType.HOUSE_1 ||
@@ -1707,6 +1708,13 @@ export class EnemyAiController {
         if (isTryingToMove) {
           engine.enemyCombat?.crushBoxObstacles?.(nextX, e.z, radius, false);
           if (e.hp <= 0 || e._removed) continue;
+          const contX = engine.enemyCombat?.crushContainerObstacles?.(nextX, e.z, radius, {
+            mass: enemyMass,
+            hasDozer: enemyHasDozer,
+            isBoss: Boolean(e.isBoss),
+            canHover: Boolean(e.stats?.canHover),
+          });
+          if (contX?.slow) e.wreckSlowTimer = WRECK_SLOW_DURATION;
           if (e.isBoss) {
             engine.crushBossObstacles?.(nextX, e.z, radius);
             if (engine.enemyCombat?.crushHedgehogObstacles?.(nextX, e.z, radius)) {
@@ -1734,6 +1742,13 @@ export class EnemyAiController {
         if (isTryingToMove) {
           engine.enemyCombat?.crushBoxObstacles?.(e.x, nextZ, radius, false);
           if (e.hp <= 0 || e._removed) continue;
+          const contZ = engine.enemyCombat?.crushContainerObstacles?.(e.x, nextZ, radius, {
+            mass: enemyMass,
+            hasDozer: enemyHasDozer,
+            isBoss: Boolean(e.isBoss),
+            canHover: Boolean(e.stats?.canHover),
+          });
+          if (contZ?.slow) e.wreckSlowTimer = WRECK_SLOW_DURATION;
           if (e.isBoss) {
             engine.crushBossObstacles?.(e.x, nextZ, radius);
             if (engine.enemyCombat?.crushHedgehogObstacles?.(e.x, nextZ, radius)) {
@@ -1791,6 +1806,7 @@ export class EnemyAiController {
               (aheadCell.type === TileType.BOXES ||
                 (canFlameBreach &&
                   (aheadCell.type === TileType.BRICK ||
+                    aheadCell.type === TileType.CONTAINER ||
                     aheadCell.type === TileType.CONCRETE ||
                     aheadCell.type === TileType.HOUSE_1 ||
                     aheadCell.type === TileType.HOUSE_2))) &&

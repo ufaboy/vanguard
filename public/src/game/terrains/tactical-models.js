@@ -364,7 +364,7 @@ export function createRailTJunctionLeftBlock(factory, x = 0, z = 0, rotationDeg 
   return buildRailTJunction(factory, x, z, rotationDeg, 'RAIL_T_JUNCTION_LEFT_3X3');
 }
 
-/** Corrugated steel shipping container (8 HP), authored as a fixed two-cell object. */
+/** Corrugated steel shipping container (2 HP), authored as a fixed two-cell object. */
 export function createContainerBlock(factory, colorIndex = 0, orientation = 'ns', spanCells = 2) {
   const isPair = spanCells >= 2;
   const paintHex = CONTAINER_COLORS[Math.abs(colorIndex) % CONTAINER_COLORS.length];
@@ -377,7 +377,7 @@ export function createContainerBlock(factory, colorIndex = 0, orientation = 'ns'
   return markOwned(group, { geometries: false, materials: false });
 }
 
-export function updateContainerDamage(factory, mesh, hp, maxHp = 8) {
+export function updateContainerDamage(factory, mesh, hp, maxHp = 2) {
   if (!mesh) return;
   if (mesh.userData?.tacticalGlbKey && factory.tacticalModels?.ready) {
     const paintHex = hp <= maxHp * 0.5 ? 0x334155 : (mesh.userData.containerPaintHex ?? CONTAINER_COLORS[0]);

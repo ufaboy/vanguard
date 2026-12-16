@@ -36,6 +36,7 @@ import { analyticsManager } from '../../app/analyticsManager.js';
 import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
 import { EnemyClass, TANK_CONFIGS, TileType } from '../types.js';
 import { t } from '../../i18n/index.js';
+import { canTankCrushContainer } from './wreck-controller.js';
 
 export const HEDGEHOG_CRUSH_SLOW_DURATION = 0.5;
 export const HEDGEHOG_CRUSH_SLOW_MULT = 0.5;
@@ -169,6 +170,7 @@ export class EnemyCombatController {
         cell &&
         cell.hp > 0 &&
         (cell.type === TileType.BOXES ||
+          cell.type === TileType.CONTAINER ||
           cell.type === TileType.BRICK ||
           cell.type === TileType.CONCRETE ||
           cell.type === TileType.HOUSE_1 ||
@@ -566,6 +568,7 @@ export class EnemyCombatController {
         if (
           cell.type === TileType.FOREST ||
           cell.type === TileType.BOXES ||
+          cell.type === TileType.CONTAINER ||
           cell.type === TileType.BRICK ||
           cell.type === TileType.CONCRETE ||
           cell.type === TileType.HOUSE_1 ||
@@ -892,7 +895,7 @@ export class EnemyCombatController {
       for (let c = minCol; c <= maxCol; c++) {
         const cell = engine.grid[r]?.[c];
         if (!cell) continue;
-        if (cell.type === TileType.BRICK || cell.type === TileType.BOXES) {
+        if (cell.type === TileType.BRICK || cell.type === TileType.BOXES || cell.type === TileType.CONTAINER) {
           engine.destroyTileCell(cell);
           crushed = true;
         }
@@ -903,6 +906,38 @@ export class EnemyCombatController {
       engine.screenShake = Math.max(engine.screenShake || 0, 0.14);
     }
     return crushed;
+  }
+
+  /**
+   * Crushes shipping containers under standard/heavy tanks (mass >= 90, non-hover), dozer carriers, or bosses.
+   * Non-boss tanks without a dozer blade take a brief wreck-like impact slowdown.
+   */
+  crushContainerObstacles(x, z, radius, { mass = 0, hasDozer = false, isBoss = false, canHover = false } = {}) {
+    const { engine } = this;
+    if (!canTankCrushContainer({ mass, hasDozer, isBoss, canHover }) || !engine.grid?.length) {
+      return { crushed: false, slow: false };
+    }
+    const half = (GRID_SIZE * TILE_SIZE) / 2;
+    const minCol = Math.max(0, Math.floor((x - radius + half) / TILE_SIZE));
+    const maxCol = Math.min(GRID_SIZE - 1, Math.floor((x + radius + half) / TILE_SIZE));
+    const minRow = Math.max(0, Math.floor((z - radius + half) / TILE_SIZE));
+    const maxRow = Math.min(GRID_SIZE - 1, Math.floor((z + radius + half) / TILE_SIZE));
+    let crushed = false;
+    for (let r = minRow; r <= maxRow; r++) {
+      for (let c = minCol; c <= maxCol; c++) {
+        const cell = engine.grid[r]?.[c];
+        if (!cell || cell.type !== TileType.CONTAINER) continue;
+        if (engine.scenarioHost?.isIndestructible?.(cell)) continue;
+        engine.destroyTileCell(cell);
+        crushed = true;
+      }
+    }
+    if (crushed) {
+      sound.playArmorHit({ x, z });
+      engine.screenShake = Math.max(engine.screenShake || 0, 0.16);
+      engine.emitHudUpdate();
+    }
+    return { crushed, slow: crushed && !(isBoss || hasDozer) };
   }
 
   /** Crushes Czech hedgehog obstacles under CH5 quad-tracks or boss hulls, leaving no debris. */

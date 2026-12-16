@@ -741,11 +741,23 @@ export class PlayerController {
 
     const radius = 0.72;
     const playerMass = engine.playerStats?.totalMass ?? 90;
+    const playerCanHover = Boolean(engine.playerStats?.canHover);
     const canCrushHedgehog = Boolean(engine.playerStats?.canCrushHedgehog);
     const isMoving = Math.abs(engine.playerVx) > 0.05 || Math.abs(engine.playerVz) > 0.05;
     const nextX = engine.playerX + engine.playerVx * dt;
     if (isMoving) {
       engine.enemyCombat.crushBoxObstacles(nextX, engine.playerZ, radius, true);
+      const contX = engine.enemyCombat.crushContainerObstacles(nextX, engine.playerZ, radius, {
+        mass: playerMass,
+        hasDozer: playerHasDozer,
+        isBoss: false,
+        canHover: playerCanHover,
+      });
+      if (contX.slow) {
+        engine.playerWreckSlowTimer = WRECK_SLOW_DURATION;
+        engine.playerVx *= 0.65;
+        engine.playerVz *= 0.65;
+      }
       if (canCrushHedgehog && engine.enemyCombat.crushHedgehogObstacles(nextX, engine.playerZ, radius)) {
         engine.playerHedgehogSlowTimer = HEDGEHOG_CRUSH_SLOW_DURATION;
         engine.playerVx *= HEDGEHOG_CRUSH_SLOW_MULT;
@@ -818,6 +830,17 @@ export class PlayerController {
     const nextZ = engine.playerZ + engine.playerVz * dt;
     if (isMoving) {
       engine.enemyCombat.crushBoxObstacles(engine.playerX, nextZ, radius, true);
+      const contZ = engine.enemyCombat.crushContainerObstacles(engine.playerX, nextZ, radius, {
+        mass: playerMass,
+        hasDozer: playerHasDozer,
+        isBoss: false,
+        canHover: playerCanHover,
+      });
+      if (contZ.slow) {
+        engine.playerWreckSlowTimer = WRECK_SLOW_DURATION;
+        engine.playerVx *= 0.65;
+        engine.playerVz *= 0.65;
+      }
       if (canCrushHedgehog && engine.enemyCombat.crushHedgehogObstacles(engine.playerX, nextZ, radius)) {
         engine.playerHedgehogSlowTimer = HEDGEHOG_CRUSH_SLOW_DURATION;
         engine.playerVx *= HEDGEHOG_CRUSH_SLOW_MULT;

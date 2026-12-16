@@ -376,7 +376,7 @@ export class TerrainDestructionController {
       engine.fx.armorHit(hitX, 0.85, hitZ, { scale: 0.9, colorHex: 0x38bdf8 });
     } else if (cell.type === TileType.CONTAINER) {
       engine.fx.armorHit(hitX, 0.75, hitZ, { scale: 0.9, colorHex: 0xf59e0b });
-      engine.modelFactory.updateContainerDamage?.(cell.mesh, cell.hp, cell.maxHp || 8);
+      engine.modelFactory.updateContainerDamage?.(cell.mesh, cell.hp, cell.maxHp || 2);
     } else if (cell.type === TileType.RAIL_CAR) {
       engine.fx.armorHit(hitX, 0.85, hitZ, { scale: 0.95, colorHex: 0xf97316 });
       engine.modelFactory.updateRailCarDamage?.(cell.mesh, cell.hp, cell.maxHp || 10);
@@ -423,7 +423,7 @@ export class TerrainDestructionController {
     return { dx: hitX - centre.x, dz: hitZ - centre.z };
   }
 
-  destroyTileCell(cell) {
+  destroyTileCell(cell, { _fromPartner = false } = {}) {
     const { engine } = this;
     if (!cell || engine.scenarioHost.isIndestructible(cell) || cell.type === TileType.EMPTY || cell.railWreck) return;
     engine.scenarioHost.onCellDamaged(cell, false);
@@ -444,6 +444,14 @@ export class TerrainDestructionController {
     const prevMesh = cell.mesh;
     const buildingInfo = prevMesh?.userData?.building;
     const partner = cell.pairPartner || null;
+    const wasContainer = cell.type === TileType.CONTAINER;
+    let lootX = x;
+    let lootZ = z;
+    if (wasContainer && !_fromPartner && partner) {
+      const partnerPos = engine.gridToWorld(partner.row, partner.col);
+      lootX = (x + partnerPos.x) * 0.5;
+      lootZ = (z + partnerPos.z) * 0.5;
+    }
     if (partner) {
       cell.pairPartner = null;
       partner.pairPartner = null;
@@ -505,16 +513,20 @@ export class TerrainDestructionController {
     engine.fx.blockDestroyed(
       x,
       z,
-      wasBoxes ? 'boxes' : wasConcrete ? 'concrete' : wasForest ? 'forest' : 'brick'
+      wasBoxes ? 'boxes' : wasContainer ? 'container' : wasConcrete ? 'concrete' : wasForest ? 'forest' : 'brick'
     );
+    if (wasContainer && !_fromPartner) {
+      sound.playObjectHit({ x: lootX, z: lootZ });
+      engine.fx.armorHit(lootX, 0.75, lootZ, { scale: 1.15, colorHex: 0xf59e0b });
+    }
 
-    if (wasBoxes && engine.boxPowerUpPool && engine.createPowerUpEntity) {
+    if ((wasBoxes || (wasContainer && !_fromPartner)) && engine.boxPowerUpPool && engine.createPowerUpEntity) {
       const type = rollBoxLoot(engine.boxPowerUpPool, Math.random, engine);
-      if (type) engine.createPowerUpEntity(type, x, z);
+      if (type) engine.createPowerUpEntity(type, wasContainer ? lootX : x, wasContainer ? lootZ : z);
     }
 
     if (partner && partner.type !== TileType.EMPTY) {
-      this.destroyTileCell(partner);
+      this.destroyTileCell(partner, { _fromPartner: true });
     }
   }
 

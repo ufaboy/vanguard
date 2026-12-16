@@ -33,6 +33,7 @@ export const NAV_TILE = Object.freeze({
   HOUSE_1: 21,
   HOUSE_2: 22,
   STONE: 23,
+  CONTAINER: 26,
   GRASS: 24,
   TRENCH: 32,
   SNOW: 33,
@@ -65,6 +66,7 @@ function isCoverTile(type) {
     type === NAV_TILE.HOUSE_1 ||
     type === NAV_TILE.HOUSE_2 ||
     type === NAV_TILE.BOXES ||
+    type === NAV_TILE.CONTAINER ||
     type === NAV_TILE.BARREL ||
     type === NAV_TILE.WATER_TOWER ||
     type === NAV_TILE.LANDMARK ||
@@ -76,6 +78,7 @@ function isCoverTile(type) {
 function isBreachableTile(type) {
   return (
     type === NAV_TILE.BOXES ||
+    type === NAV_TILE.CONTAINER ||
     type === NAV_TILE.BRICK ||
     type === NAV_TILE.CONCRETE ||
     type === NAV_TILE.HOUSE_1 ||
@@ -88,6 +91,7 @@ function isBossCrushableTile(type) {
   return (
     type === NAV_TILE.BRICK ||
     type === NAV_TILE.BOXES ||
+    type === NAV_TILE.CONTAINER ||
     type === NAV_TILE.WATER_TOWER ||
     type === NAV_TILE.HEDGEHOG
   );
@@ -278,6 +282,8 @@ export function findPath(
         ? 3
         : type === NAV_TILE.BOXES
         ? 3
+        : type === NAV_TILE.CONTAINER
+        ? 4
         : type === NAV_TILE.BRICK
         ? 6
         : 22;

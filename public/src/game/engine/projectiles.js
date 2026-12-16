@@ -1251,7 +1251,14 @@ export class ProjectilesController {
           continue;
         } else if (cell.type === TileType.CONTAINER || cell.type === TileType.RAIL_CAR || cell.type === TileType.LOCOMOTIVE) {
           if (p.isMissile) engine.detonateMissile(p);
-          const cargoDmg = p.isMissile ? 4 : p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
+          const isAutocannon = p.weaponId === 'AUTOCANNON' || p.weaponId === 'HELI_AUTOCANNON';
+          const cargoDmg = p.isMissile
+            ? 4
+            : p.bulletPower === BULLET_POWER.HEAVY
+            ? 2
+            : cell.type === TileType.CONTAINER && isAutocannon
+            ? 0.5
+            : 1;
           engine.damageTileCell(cell, cargoDmg, p.x, p.z, p.fromPlayer);
           engine.removeProjectile(i);
           continue;

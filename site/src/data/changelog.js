@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.7.1",
+    "version": "6.7.1",
+    "label": "v6.7.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-16",
+    "tag": "COMBAT & CAMPAIGN",
+    "title": "Destructible Loot Containers & Campaign Map Refinements",
+    "paragraphs": [
+      "Shipping containers (<code>TileType.CONTAINER</code>) now have <code>2 HP</code> (2 hits from standard <code>Mk1–Mk3</code> cannons, 4 rounds from rapid autocannons, or 1 hit from heavy <code>Mk4–Mk5</code> shells and blasts) and can be crushed on contact by standard/heavy tanks (mass &ge; 90, non-hover), <code>DOZER_BLADE</code> carriers, and bosses with a brief impact slowdown for non-dozer tanks. Destroyed containers clear cleanly with steel sparks, drop one field Power-Up from the supply cache pool at the container center, and are recognized as breachable obstacles by enemy AI and pathfinding.",
+      "Updated terrain, cover, and layout details across 22 campaign sectors (Sectors 1–15, 28–29, and 33–37)."
+    ]
+  },
+  {
     "id": "v6.7.0",
     "version": "6.7.0",
     "label": "v6.7.0",

@@ -1470,8 +1470,9 @@ export class FxSystem {
     }
     const concrete = kind === 'concrete';
     const wood = kind === 'boxes';
-    const dust = wood ? [0.55, 0.43, 0.27] : concrete ? [0.62, 0.61, 0.58] : [0.6, 0.42, 0.32];
-    const chunk = wood ? [0.48, 0.29, 0.12] : concrete ? [0.55, 0.55, 0.53] : [0.64, 0.29, 0.19];
+    const steel = kind === 'container';
+    const dust = wood ? [0.55, 0.43, 0.27] : steel ? [0.42, 0.46, 0.52] : concrete ? [0.62, 0.61, 0.58] : [0.6, 0.42, 0.32];
+    const chunk = wood ? [0.48, 0.29, 0.12] : steel ? [0.35, 0.42, 0.50] : concrete ? [0.55, 0.55, 0.53] : [0.64, 0.29, 0.19];
     const nd = this.n(12);
     for (let i = 0; i < nd; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1514,7 +1515,10 @@ export class FxSystem {
         rotV: rand(-10, 10),
       });
     }
-    this.shockwave(x, 0.06, z, 0.4, 1.8, concrete ? 0xc8c2b8 : 0xc89070, 0.45, 0.35);
+    this.shockwave(x, 0.06, z, 0.4, 1.8, steel ? 0xf59e0b : concrete ? 0xc8c2b8 : 0xc89070, 0.45, 0.35);
+    if (steel) {
+      this.sparks(x, 0.6, z, 0xf59e0b, 14, { speed: 3.2, up: 1.8 });
+    }
   }
 
   /** Emerald nanite repair motes and welding glints. */
