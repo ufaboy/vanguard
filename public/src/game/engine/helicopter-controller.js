@@ -14,11 +14,11 @@ import { sound } from '../sound.js';
 import { GameStatus } from '../types.js';
 import { AIRCRAFT_CONFIGS } from '../vehicles/aircraft.js';
 import { warmupObject } from './gpu-warmup.js';
+import { EnemyHelicopterBehavior } from './helicopter-behaviors.js';
 import { HelicopterUnit } from './helicopter-unit.js';
 
 const HELI_SHADOW_Y = 0.06;
 const HELI_TELEGRAPH_Y = 0.08;
-const HELI_CRASH_DESCENT_SPEED = 6.5;
 // Lifts the wreck's flat ash / melted-alloy patches just off the ground (below TANK_RIDE_HEIGHT)
 const HELI_WRECK_Y = 0.012;
 const PROJECT = new THREE.Matrix4();
@@ -343,7 +343,7 @@ export class HelicopterController {
     const { engine } = this;
     if (!engine || engine.status !== GameStatus.PLAYING) return null;
     if (!engine.enemyHelicopters) engine.enemyHelicopters = [];
-    const unit = new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER, overrides);
+    const unit = new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER, overrides, EnemyHelicopterBehavior);
     const cfg = unit.cfg;
     const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
     const edgeMargin = 8;
@@ -398,7 +398,6 @@ export class HelicopterController {
       phase: 'approach',
       phaseTimer: 0,
       raidElapsed: 0,
-      cyclesCompleted: 0,
       enraged: false,
       apsCharges: cfg.apsCharges,
       apsMaxCharges: cfg.apsCharges,
@@ -417,6 +416,7 @@ export class HelicopterController {
       shadowMesh,
       soundHandle: sound.startAircraftLoop?.('helicopter_loop', { x: startX, z: startZ }) || null,
     };
+    unit.initAmmoState(heli);
 
     engine.enemyHelicopters.push(heli);
     sound.playBossAlarm?.({ x: startX, z: startZ });
@@ -601,7 +601,7 @@ export class HelicopterController {
 
   fireRocketSalvo(heli) {
     const { engine } = this;
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    const cfg = heli.unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const spreadWorld = cfg.rocketSpreadCells * TILE_SIZE;
     sound.playRocketSalvo?.({ x: heli.x, z: heli.z });
 
@@ -646,7 +646,7 @@ export class HelicopterController {
 
   fireAutocannonRound(heli) {
     const { engine } = this;
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    const cfg = heli.unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const aim = this.predictPlayerPoint(heli, cfg.autocannonSpeed, cfg.autocannonLeadFactor ?? 0.75);
     const spread = cfg.autocannonSpreadWorld ?? 0.65;
     const tx = aim.x + (Math.random() - 0.5) * spread;
@@ -679,33 +679,11 @@ export class HelicopterController {
    * Inertial steering toward (tx, tz): accelerates at most `accel`, and with `arrive` brakes
    * with `decel` so it comes to a hover on the point. Returns the remaining distance.
    */
-  steer(heli, tx, tz, maxSpeed, dt, arrive = true) {
-    const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER);
-    return unit.steer(heli, tx, tz, maxSpeed, dt, arrive);
-  }
-
-  /** Bleeds off speed and holds position (hovering over the current spot). */
-  hold(heli, dt) {
-    return this.steer(heli, heli.x, heli.z, 0, dt);
-  }
-
-  /** Turns the nose toward `targetYaw` with a capped, gradually building yaw rate. */
-  turnTo(heli, targetYaw, dt) {
-    const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER);
-    unit.turnTo(heli, targetYaw, dt);
-  }
-
   /** Heading while flying: along the course when moving, otherwise toward the player. */
   courseOrAimYaw(heli) {
     const { engine } = this;
     if (Math.hypot(heli.vx, heli.vz) > 1.5) return Math.atan2(heli.vx, heli.vz);
     return Math.atan2((engine.playerX ?? 0) - heli.x, (engine.playerZ ?? 0) - heli.z);
-  }
-
-  /** Nose-down pitch with forward speed (flare when braking), bank into turns and side-slips. */
-  updateAttitude(heli, dt) {
-    const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER);
-    unit.updateAttitude(heli, dt);
   }
 
   /**
@@ -747,15 +725,18 @@ export class HelicopterController {
    */
   updateAutocannon(heli, dt) {
     const { engine } = this;
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    if (heli.phase === 'crashing' || heli.phase === 'depart') {
+    const unit = heli.unit;
+    const cfg = unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    if (heli.phase === 'crashing' || heli.phase === 'depart' || (unit && !unit.hasAutocannonAmmo(heli))) {
       heli.burstRemaining = 0;
       return;
     }
     if (heli.burstRemaining > 0) {
       heli.burstTimer -= dt;
       if (heli.burstTimer <= 0) {
-        this.fireAutocannonRound(heli);
+        if (!unit || unit.consumeAutocannonRound(heli)) {
+          this.fireAutocannonRound(heli);
+        }
         heli.burstRemaining -= 1;
         heli.burstTimer = cfg.autocannonIntervalSec;
       }
@@ -765,7 +746,7 @@ export class HelicopterController {
     if (heli.gunCooldown > 0) return;
     const dist = Math.hypot((engine.playerX ?? 0) - heli.x, (engine.playerZ ?? 0) - heli.z);
     if (dist > cfg.autocannonRangeCells * TILE_SIZE) return;
-    heli.burstRemaining = cfg.autocannonBursts;
+    heli.burstRemaining = Math.min(cfg.autocannonBursts, heli.autocannonAmmoRemaining ?? cfg.autocannonBursts);
     heli.burstTimer = 0;
     heli.gunCooldown = cfg.autocannonBurstCooldownSec;
   }
@@ -813,180 +794,13 @@ export class HelicopterController {
 
     const list = engine.enemyHelicopters;
     if (!list?.length) return;
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
-
     for (let i = list.length - 1; i >= 0; i--) {
       const heli = list[i];
-      heli.raidElapsed += dt;
-      if (heli.apsRearmTimer > 0) heli.apsRearmTimer = Math.max(0, heli.apsRearmTimer - dt);
-
-      this.spinRotors(heli.mesh, dt);
-      this.spinRotors(heli.shadowMesh, dt);
-      if (heli.soundHandle) {
-        sound.updateAircraftLoop?.(heli.soundHandle, { x: heli.x, z: heli.z });
-      }
-
-      if (heli.hullHitsRemaining < heli.hullHitsMax || heli.phase === 'crashing') {
-        this.emitDamageFx(heli, dt);
-      }
-
-      this.updateAutocannon(heli, dt);
-
-      const bob = (freq, amp) => cfg.hoverAltitude + Math.sin(elapsed * freq) * amp;
-      const easeY = (targetY, rate) => {
-        const clearH = Math.max(
-          engine.getLandmarkHeightAt?.(heli.x, heli.z, 2.2) || 0,
-          engine.getLandmarkHeightAt?.(heli.x + heli.vx * 0.9, heli.z + heli.vz * 0.9, 2.0) || 0
-        );
-        const finalY = clearH > 0 ? Math.max(targetY, clearH + 1.8) : targetY;
-        const climbRate = finalY > heli.y && clearH > 0 ? Math.max(rate, 3.8) : rate;
-        heli.y = THREE.MathUtils.lerp(heli.y, finalY, Math.min(1, dt * climbRate));
-      };
-
-      if (heli.phase === 'approach') {
-        const dist = this.steer(heli, heli.targetX, heli.targetZ, cfg.cruiseSpeed, dt);
-        easeY(bob(3.2, 0.16), 1.2);
-        this.turnTo(heli, this.courseOrAimYaw(heli), dt);
-        if (dist <= 1.2 && Math.hypot(heli.vx, heli.vz) < 1.2) this.beginTelegraph(heli);
-      } else if (heli.phase === 'reposition') {
-        heli.phaseTimer += dt;
-        const speed = heli.enraged ? cfg.enragedSpeed : cfg.cruiseSpeed;
-        const dist = this.steer(heli, heli.targetX, heli.targetZ, speed, dt);
-        easeY(bob(3.2, 0.16), 1.5);
-        this.turnTo(heli, this.courseOrAimYaw(heli), dt);
-        const settled = dist <= 1.0 && Math.hypot(heli.vx, heli.vz) < 1.2;
-        if (settled || heli.phaseTimer >= cfg.repositionSec + 1.5) this.beginTelegraph(heli);
-      } else if (heli.phase === 'hover_telegraph') {
-        this.hold(heli, dt);
-        easeY(bob(4.0, 0.14), 2.0);
-        const aimAngle = Math.atan2((engine.playerX ?? 0) - heli.x, (engine.playerZ ?? 0) - heli.z);
-        this.turnTo(heli, aimAngle, dt);
-        heli.phaseTimer -= dt;
-
-        const lockThreshold = Math.max(0, cfg.telegraphSec - (cfg.telegraphTrackSec ?? 0));
-        if (heli.phaseTimer > lockThreshold) {
-          const aim = this.predictPlayerPoint(heli, cfg.rocketSpeed, cfg.rocketLeadFactor ?? 0.65);
-          const k = Math.min(1, dt * 8);
-          heli.telegraphX += (aim.x - heli.telegraphX) * k;
-          heli.telegraphZ += (aim.z - heli.telegraphZ) * k;
-          heli.telegraphMesh?.position.set(heli.telegraphX, HELI_TELEGRAPH_Y, heli.telegraphZ);
-        } else if (!heli.telegraphLocked) {
-          heli.telegraphLocked = true;
-          if (heli.telegraphMesh?.userData) {
-            heli.telegraphMesh.userData.fillMat.color.setHex(0xef4444);
-            heli.telegraphMesh.userData.ringMat.color.setHex(0xf87171);
-          }
-        }
-
-        if (heli.telegraphMesh?.userData) {
-          const pulseFreq = heli.telegraphLocked ? 18 : 10;
-          const pulse = 0.5 + 0.5 * Math.sin(elapsed * pulseFreq);
-          heli.telegraphMesh.userData.fillMat.opacity = (heli.telegraphLocked ? 0.2 : 0.14) + pulse * 0.16;
-          heli.telegraphMesh.userData.ringMat.opacity = (heli.telegraphLocked ? 0.6 : 0.45) + pulse * 0.35;
-        }
-
-        if (heli.phaseTimer <= 0) {
-          this.clearTelegraph(heli);
-          this.fireRocketSalvo(heli);
-          heli.phase = 'firing';
-          heli.phaseTimer = cfg.postSalvoSec;
-        }
-      } else if (heli.phase === 'firing') {
-        // Short hover after the salvo; the chin gun keeps firing on its own cycle
-        this.hold(heli, dt);
-        easeY(bob(4.0, 0.14), 2.0);
-        const aimAngle = Math.atan2((engine.playerX ?? 0) - heli.x, (engine.playerZ ?? 0) - heli.z);
-        this.turnTo(heli, aimAngle, dt);
-        heli.phaseTimer -= dt;
-        if (heli.phaseTimer <= 0) {
-          heli.cyclesCompleted += 1;
-          if (heli.cyclesCompleted >= cfg.attackCycles || heli.raidElapsed >= cfg.maxRaidSec) {
-            heli.phase = 'depart';
-            const outAngle = Math.atan2(heli.x, heli.z);
-            heli.targetX = Math.sin(outAngle) * (halfArena + 16);
-            heli.targetZ = Math.cos(outAngle) * (halfArena + 16);
-            engine.setStatusBanner?.(t('ENEMY GUNSHIP DEPARTING'), 2.0);
-            engine.emitHudUpdate?.();
-          } else {
-            heli.phase = 'reposition';
-            heli.phaseTimer = 0;
-            const nextPos = this.pickStandoffPoint();
-            heli.targetX = nextPos.x;
-            heli.targetZ = nextPos.z;
-          }
-        }
-      } else if (heli.phase === 'crashing') {
-        // Lost tail rotor: the spin builds up, forward speed bleeds off, the fall accelerates
-        heli.phaseTimer += dt;
-        heli.yawRate = Math.min(5.5, heli.yawRate + 4.0 * dt);
-        heli.yaw = wrapAngle(heli.yaw + heli.yawRate * dt);
-        const drag = Math.exp(-0.8 * dt);
-        heli.vx *= drag;
-        heli.vz *= drag;
-        heli.ax = 0;
-        heli.az = 0;
-        heli.x += heli.vx * dt;
-        heli.z += heli.vz * dt;
-        heli.y -= Math.min(HELI_CRASH_DESCENT_SPEED, 1.5 + heli.phaseTimer * 5.0) * dt;
-        const hitLmH = engine.getLandmarkHeightAt?.(heli.x, heli.z, 0.3) || 0;
-        if (heli.y <= 0.6 || (hitLmH > 0 && heli.y <= hitLmH)) {
-          engine.fx?.explosion?.(heli.x, Math.max(0.7, heli.y), heli.z, { scale: 2.2 });
-          sound.playExplosion?.(1.6, { x: heli.x, z: heli.z });
-          engine.screenShake = Math.max(engine.screenShake || 0, 0.9);
-          engine.detonateExplosionAt?.(
-            heli.x,
-            heli.z,
-            cfg.crashBlastCells * TILE_SIZE,
-            cfg.crashBlastDamage,
-            false,
-            null,
-            false,
-            30,
-            'HELI_CRASH'
-          );
-          // Wreckage intentionally drops no item crates.
-          if (heli.y <= 1.2) this.spawnWreck(heli.x, heli.z, heli.yaw);
-          this.disposeHelicopterVisuals(heli);
-          list.splice(i, 1);
-          engine.emitHudUpdate?.();
-          continue;
-        }
-      } else if (heli.phase === 'depart') {
-        const dist = this.steer(heli, heli.targetX, heli.targetZ, cfg.departSpeed, dt, false);
-        if (dist <= 1.5 || Math.abs(heli.x) > halfArena + 14 || Math.abs(heli.z) > halfArena + 14) {
-          this.disposeHelicopterVisuals(heli);
-          list.splice(i, 1);
-          engine.emitHudUpdate?.();
-          continue;
-        }
-        easeY(cfg.approachAltitude + 5, 0.8);
-        this.turnTo(heli, this.courseOrAimYaw(heli), dt);
-      }
-
-      if (heli.phase !== 'crashing') {
-        const hitLmH = engine.getLandmarkHeightAt?.(heli.x, heli.z, 0.3) || 0;
-        if (hitLmH > 0 && heli.y <= hitLmH) {
-          this.clearTelegraph(heli);
-          engine.fx?.explosion?.(heli.x, Math.max(0.7, heli.y), heli.z, { scale: 2.0 });
-          sound.playExplosion?.(1.5, { x: heli.x, z: heli.z });
-          this.disposeHelicopterVisuals(heli);
-          list.splice(i, 1);
-          engine.emitHudUpdate?.();
-          continue;
-        }
-      }
-
-      this.updateAttitude(heli, dt);
-      if (heli.mesh) {
-        heli.mesh.position.set(heli.x, heli.y, heli.z);
-        heli.mesh.rotation.order = 'YXZ';
-        heli.mesh.rotation.set(heli.pitch, heli.yaw, heli.roll);
-      }
-      if (heli.shadowMesh?.userData.planar && heli.mesh) {
-        this.syncPlanarShadow(heli);
-      } else if (heli.shadowMesh) {
-        heli.shadowMesh.position.set(heli.x, HELI_SHADOW_Y, heli.z);
+      const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER, {}, EnemyHelicopterBehavior);
+      if (unit.update({ engine, controller: this }, heli, dt, elapsed)) {
+        this.disposeHelicopterVisuals(heli);
+        list.splice(i, 1);
+        engine.emitHudUpdate?.();
       }
     }
   }

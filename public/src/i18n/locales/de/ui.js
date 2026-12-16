@@ -783,4 +783,7 @@ export default {
   "15s patrol · 3 rockets · 0 APS": "15 s Patrouille · 3 Raketen · 0 APS",
   "18s patrol · 4 rockets · 1 APS": "18 s Patrouille · 4 Raketen · 1 APS",
   "22s patrol · 5 rockets · 1 APS": "22 s Patrouille · 5 Raketen · 1 APS",
+  "15s · 2 salvos · 20 cannon · 0 APS": "15 s · 2 Salven · 20 Kanone · 0 APS",
+  "18s · 3 salvos · 30 cannon · 1 APS": "18 s · 3 Salven · 30 Kanone · 1 APS",
+  "22s · 4 salvos · 40 cannon · 2 APS": "22 s · 4 Salven · 40 Kanone · 2 APS",
 };

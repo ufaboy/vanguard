@@ -708,4 +708,7 @@ export default {
   "15s patrol · 3 rockets · 0 APS": "15초 초계 · 로켓 3발 · 0 APS",
   "18s patrol · 4 rockets · 1 APS": "18초 초계 · 로켓 4발 · 1 APS",
   "22s patrol · 5 rockets · 1 APS": "22초 초계 · 로켓 5발 · 1 APS",
+  "15s · 2 salvos · 20 cannon · 0 APS": "15초 · 2회 일제사격 · 기관포 20발 · 0 APS",
+  "18s · 3 salvos · 30 cannon · 1 APS": "18초 · 3회 일제사격 · 기관포 30발 · 1 APS",
+  "22s · 4 salvos · 40 cannon · 2 APS": "22초 · 4회 일제사격 · 기관포 40발 · 2 APS",
 };

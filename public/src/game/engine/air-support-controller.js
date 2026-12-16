@@ -7,7 +7,6 @@ import {
   getRankProgress,
   isAirStrikeVariantUnlocked,
 } from '../../sim/medals.js';
-import { JAMMER_ECM, isPointWithinJammerRadius } from '../../sim/jammer.js';
 import { isLocalDevHost } from '../campaign.js';
 import { AIR_ORDNANCE, CANNONS } from '../components/ordnance.js';
 import {
@@ -25,6 +24,7 @@ import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { disposeOwned, markOwned } from '../render/dispose.js';
 import { getSharedGltfLoader } from '../render/gltf-loader.js';
 import { warmupObject } from './gpu-warmup.js';
+import { AlliedHelicopterBehavior } from './helicopter-behaviors.js';
 import { HelicopterUnit } from './helicopter-unit.js';
 import { sound } from '../sound.js';
 import { GameStatus, TileType } from '../types.js';
@@ -925,13 +925,21 @@ export class AirSupportController {
     const radiusCells = hq?.heliRadiusCells ?? cfg.radiusCells;
     const durationSec = hq?.heliDurationSec ?? cfg.durationSec;
     const rocketSalvoCount = hq?.heliRocketSalvoCount ?? cfg.rocketSalvoCount;
+    const rocketSalvos = hq?.heliRocketSalvos ?? cfg.rocketSalvos;
+    const autocannonAmmo = hq?.heliAutocannonAmmo ?? cfg.autocannonAmmo;
     const apsCharges = hq?.heliApsCharges ?? cfg.apsCharges;
-    const unit = new HelicopterUnit(AIRCRAFT_CONFIGS.ALLIED_HELICOPTER, {
-      durationSec,
-      radiusCells,
-      rocketSalvoCount,
-      apsCharges,
-    });
+    const unit = new HelicopterUnit(
+      AIRCRAFT_CONFIGS.ALLIED_HELICOPTER,
+      {
+        durationSec,
+        radiusCells,
+        rocketSalvoCount,
+        rocketSalvos,
+        autocannonAmmo,
+        apsCharges,
+      },
+      AlliedHelicopterBehavior
+    );
     const heliCfg = unit.cfg;
     const radius = radiusCells * TILE_SIZE;
     const zoneMesh = this.createAc130ZoneRing(targetX, targetZ, radius, 0x10b981);
@@ -951,7 +959,7 @@ export class AirSupportController {
       mesh.rotation.y = yaw;
       engine.fxGroup.add(mesh);
     }
-    engine.airSupportMissions.push({
+    const mission = {
       kind: 'ALLIED_HELI',
       unit,
       airStrikeId,
@@ -995,7 +1003,9 @@ export class AirSupportController {
       smokeTimer: 0,
       zoneMesh,
       mesh,
-    });
+    };
+    unit.initAmmoState(mission);
+    engine.airSupportMissions.push(mission);
     engine.setStatusBanner(t('ALLIED GUNSHIP ON STATION — {sec}s SUPPORT', { sec: durationSec }), 3.0);
   }
 
@@ -1843,230 +1853,8 @@ export class AirSupportController {
   }
 
   updateAlliedHelicopter(m, dt) {
-    const { engine } = this;
-    const unit = m.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ALLIED_HELICOPTER);
-    const cfg = unit.cfg;
-    if ((m.apsRearmTimer || 0) > 0) m.apsRearmTimer = Math.max(0, m.apsRearmTimer - dt);
-
-    if (m.phase === 'crashing') {
-      m.crashTimer = (m.crashTimer || 0) + dt;
-      m.y = Math.max(0, m.y - 6.5 * dt);
-      m.x += m.vx * 0.5 * dt;
-      m.z += m.vz * 0.5 * dt;
-      m.yaw = wrapAngle(m.yaw + dt * 5.2);
-      m.crashPitch = Math.min(0.45, (m.crashPitch || 0) + dt * 0.5);
-      m.smokeTimer = (m.smokeTimer || 0) - dt;
-      if (m.smokeTimer <= 0) {
-        m.smokeTimer = 0.06;
-        engine.fx?.damageSmoke?.(m.x, m.y, m.z);
-        engine.fx?.flameJet?.(m.x, m.y, m.z, 0, 0, 0.7);
-      }
-      if (m.mesh) {
-        m.mesh.position.set(m.x, m.y, m.z);
-        m.mesh.rotation.order = 'YXZ';
-        m.mesh.rotation.y = m.yaw;
-        m.mesh.rotation.x = m.crashPitch;
-        m.mesh.rotation.z = 0.35;
-        HelicopterUnit.spinRotors(m.mesh, dt * 0.4);
-      }
-      const crashLmH = engine.getLandmarkHeightAt?.(m.x, m.z, 0.3) || 0;
-      if (m.y <= 0.35 || m.crashTimer >= 3.0 || (crashLmH > 0 && m.y <= crashLmH)) {
-        const blastR = (cfg.crashBlastCells ?? 2.0) * TILE_SIZE;
-        engine.fx?.explosion?.(m.x, Math.max(0.4, m.y), m.z, { scale: 1.6 });
-        engine.fx?.shockwave?.(m.x, 0.1, m.z, 0.4, blastR, 0xf97316, 0.48);
-        sound.playExplosion?.(1.3, { x: m.x, z: m.z });
-        engine.detonateExplosionAt?.(
-          m.x,
-          m.z,
-          blastR,
-          cfg.crashBlastDamage ?? 20,
-          true,
-          null,
-          false,
-          30,
-          'ALLIED_HELI_CRASH',
-          m.airStrikeId || null
-        );
-        if (m.y <= 1.2) engine.helicopterController?.spawnWreck?.(m.x, m.z, m.yaw);
-        return true;
-      }
-      return false;
-    }
-
-    if (m.phase === 'approach' || m.phase === 'patrol') {
-      if (Number.isFinite(engine.playerX) && Number.isFinite(engine.playerZ)) {
-        m.targetX = engine.playerX;
-        m.targetZ = engine.playerZ;
-        m.zoneMesh?.position?.set(m.targetX, 0.08, m.targetZ);
-      }
-    }
-
-    const ecmRadius = JAMMER_ECM.SYSTEM_RADIUS_CELLS * 2 * TILE_SIZE;
-    m.ecmJammed = isPointWithinJammerRadius(m.x, m.z, engine.enemies, ecmRadius)
-      || isPointWithinJammerRadius(m.targetX, m.targetZ, engine.enemies, ecmRadius);
-
-    // Acquire target in/near zone (visible enemies only)
-    const target = m.phase === 'depart' ? null : this.pickAlliedHeliTarget(m.targetX, m.targetZ, m.radius);
-    m.currentTarget = target;
-
-    let goalX = m.targetX;
-    let goalZ = m.targetZ;
-    let goalY = cfg.hoverAltitude;
-    let maxSpeed = cfg.cruiseSpeed;
-    let desiredYaw = m.yaw;
-
-    if (m.phase === 'approach') {
-      const distToZone = Math.hypot(m.targetX - m.x, m.targetZ - m.z);
-      if (target) {
-        desiredYaw = Math.atan2(target.x - m.x, target.z - m.z);
-        goalY = THREE.MathUtils.lerp(cfg.hoverAltitude, cfg.approachAltitude, THREE.MathUtils.clamp(distToZone / 18, 0, 1));
-      } else {
-        desiredYaw = Math.atan2(m.targetX - m.x, m.targetZ - m.z);
-        goalY = THREE.MathUtils.lerp(cfg.hoverAltitude, cfg.approachAltitude, THREE.MathUtils.clamp(distToZone / 18, 0, 1));
-      }
-      if (distToZone <= m.radius) {
-        m.phase = 'patrol';
-      }
-    } else if (m.phase === 'patrol') {
-      m.elapsed += dt;
-      if (m.elapsed >= m.duration) {
-        m.phase = 'depart';
-        m.departElapsed = 0;
-        const launch = this.getAlliedSideLaunchPos(m.x);
-        m.departTargetX = launch.x;
-        m.departTargetZ = launch.z + (launch.z >= 0 ? 18 : -18);
-        if (m.zoneMesh) {
-          engine.fxGroup?.remove?.(m.zoneMesh);
-          disposeOwned(m.zoneMesh);
-          m.zoneMesh = null;
-        }
-      } else if (target) {
-        // Hold standoff around target inside/near patrol zone
-        const dx = m.x - target.x;
-        const dz = m.z - target.z;
-        const dist = Math.hypot(dx, dz) || 1;
-        const standoff = Math.min(m.radius * 0.72, 6.5);
-        const nx = dx / dist;
-        const nz = dz / dist;
-        goalX = THREE.MathUtils.lerp(m.targetX, target.x + nx * standoff, 0.65);
-        goalZ = THREE.MathUtils.lerp(m.targetZ, target.z + nz * standoff, 0.65);
-        desiredYaw = Math.atan2(target.x - m.x, target.z - m.z);
-      } else {
-        // Patrol orbit inside designated zone
-        const orbitR = Math.max(2.5, m.radius * 0.62);
-        m.patrolAngle = (m.patrolAngle || 0) + dt * 0.65;
-        goalX = m.targetX + Math.cos(m.patrolAngle) * orbitR;
-        goalZ = m.targetZ + Math.sin(m.patrolAngle) * orbitR;
-        const moveDx = goalX - m.x;
-        const moveDz = goalZ - m.z;
-        if (Math.hypot(moveDx, moveDz) > 0.3) {
-          desiredYaw = Math.atan2(moveDx, moveDz);
-        }
-      }
-    } else {
-      // depart
-      m.departElapsed = (m.departElapsed || 0) + dt;
-      goalX = m.departTargetX ?? m.x;
-      goalZ = m.departTargetZ ?? (m.z + 40);
-      goalY = cfg.approachAltitude + 3.5;
-      maxSpeed = cfg.departSpeed;
-      desiredYaw = Math.atan2(goalX - m.x, goalZ - m.z);
-    }
-
-    // Inertial steering & attitude via shared HelicopterUnit
-    unit.steer(m, goalX, goalZ, maxSpeed, dt, m.phase !== 'depart');
-    const clearH = Math.max(
-      engine.getLandmarkHeightAt?.(m.x, m.z, 2.2) || 0,
-      engine.getLandmarkHeightAt?.(m.x + m.vx * 0.9, m.z + m.vz * 0.9, 2.0) || 0
-    );
-    unit.easeAltitude(engine, m, goalY, clearH > 0 ? 3.8 : 2.2, dt);
-
-    const hitLmH = engine.getLandmarkHeightAt?.(m.x, m.z, 0.3) || 0;
-    if (hitLmH > 0 && m.y <= hitLmH) {
-      const blastR = (cfg.crashBlastCells ?? 2.0) * TILE_SIZE;
-      engine.fx?.explosion?.(m.x, Math.max(0.4, m.y), m.z, { scale: 1.6 });
-      engine.fx?.shockwave?.(m.x, 0.1, m.z, 0.4, blastR, 0xf97316, 0.48);
-      sound.playExplosion?.(1.3, { x: m.x, z: m.z });
-      engine.detonateExplosionAt?.(
-        m.x,
-        m.z,
-        blastR,
-        cfg.crashBlastDamage ?? 20,
-        true,
-        null,
-        false,
-        30,
-        'ALLIED_HELI_CRASH',
-        m.airStrikeId || null
-      );
-      engine.setStatusBanner?.(t('ALLIED GUNSHIP SHOT DOWN!'), 2.8);
-      engine.emitHudUpdate?.();
-      return true;
-    }
-
-    unit.turnTo(m, desiredYaw, dt);
-    unit.updateAttitude(m, dt);
-
-    if (m.mesh) {
-      m.mesh.position.set(m.x, m.y, m.z);
-      m.mesh.rotation.order = 'YXZ';
-      m.mesh.rotation.y = m.yaw;
-      m.mesh.rotation.x = m.pitch;
-      m.mesh.rotation.z = m.roll;
-      HelicopterUnit.spinRotors(m.mesh, dt);
-    }
-
-    if (m.phase === 'depart') {
-      const exitLimit = (GRID_SIZE * TILE_SIZE) / 2 + 22;
-      if (Math.abs(m.x) > exitLimit || Math.abs(m.z) > exitLimit || m.departElapsed > 10) {
-        return true;
-      }
-      return false;
-    }
-
-    // Weapons (engage only once on station in patrol phase)
-    if (target && m.phase === 'patrol') {
-      {
-        if (m.autocannonBurstRemaining > 0) {
-          m.autocannonBurstTimer -= dt;
-          if (m.autocannonBurstTimer <= 0) {
-            m.autocannonBurstTimer = cfg.autocannonIntervalSec;
-            m.autocannonBurstRemaining -= 1;
-            this.fireAlliedHeliAutocannon(m, target);
-          }
-        } else {
-          m.autocannonCooldown -= dt;
-          if (m.autocannonCooldown <= 0) {
-            m.autocannonCooldown = cfg.autocannonBurstCooldownSec;
-            m.autocannonBurstRemaining = cfg.autocannonBursts;
-            m.autocannonBurstTimer = 0;
-          }
-        }
-
-        if (!target.isEnemyHeli) {
-          if (m.rocketPending > 0) {
-            m.rocketStaggerTimer -= dt;
-            if (m.rocketStaggerTimer <= 0) {
-              m.rocketStaggerTimer = 0.1;
-              m.rocketPending -= 1;
-              const rTarget = m.rocketTarget || target;
-              this.fireAlliedHeliRocket(m, rTarget);
-            }
-          } else {
-            m.rocketCooldown -= dt;
-            if (m.rocketCooldown <= 0) {
-              m.rocketCooldown = cfg.rocketSalvoCooldownSec;
-              m.rocketPending = m.rocketSalvoCount ?? 4;
-              m.rocketStaggerTimer = 0;
-              m.rocketTarget = { x: target.x, z: target.z };
-              sound.playRocketSalvo?.({ x: m.x, z: m.z });
-            }
-          }
-        }
-      }
-    }
-
-    return false;
+    const unit = m.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ALLIED_HELICOPTER, {}, AlliedHelicopterBehavior);
+    return unit.update({ engine: this.engine, controller: this }, m, dt);
   }
 
   pickAlliedHeliTarget(zoneX, zoneZ, radius) {

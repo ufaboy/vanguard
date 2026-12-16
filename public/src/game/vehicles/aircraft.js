@@ -18,10 +18,12 @@ const HELICOPTER_BASE = Object.freeze({
   attitudeResponse: 2.8, // Pitch/roll smoothing response rate (1/sec)
   hoverAltitude: 6.0, // Nominal combat hover height above ground (world units)
   approachAltitude: 10.5, // Entry and climb-out altitude (world units)
-  apsDetectRadiusCells: 3.2, // Incoming ATGM detection radius for flare APS (grid cells)
+  apsDetectRadiusCells: 3.0, // Incoming ATGM detection radius for flare APS (grid cells)
+  apsCharges: 0, // Base ATGM-intercepting flare charges (Lv1 default)
   apsRearmSec: 0.35, // Delay between consecutive APS flare interceptions (sec)
   hullHitsToDestroy: 2, // Direct hull hits required to shoot down the gunship
   hitRadiusWorld: 2.1, // Collision hit sphere radius for anti-air projectiles (world units)
+  autocannonAmmo: 20, // Total chin-gun rounds carried per sortie (Lv1 default)
   autocannonBursts: 3, // Rounds fired per chin-gun burst
   autocannonIntervalSec: 0.12, // Time between rounds inside a chin-gun burst (sec)
   autocannonBurstCooldownSec: 2.4, // Cooldown between chin-gun bursts (sec)
@@ -29,6 +31,8 @@ const HELICOPTER_BASE = Object.freeze({
   autocannonPenetration: 24, // Armor penetration of chin-gun rounds
   autocannonSpeed: 42, // Projectile speed of chin-gun rounds (world units/sec)
   autocannonSpreadWorld: 0.5, // Random aim jitter of chin-gun rounds (world units)
+  rocketSalvos: 2, // Total rocket salvos carried per sortie (Lv1 default)
+  rocketSalvoCount: 4, // Fixed number of rockets fired per salvo
   rocketSalvoCooldownSec: 6.0, // Cooldown between unguided rocket salvos (sec)
   rocketDamage: 10, // Splash damage per rocket in a salvo
   rocketPenetration: 22, // Armor penetration per rocket
@@ -76,46 +80,23 @@ export const AIRCRAFT_CONFIGS = Object.freeze({
   }),
   ATTACK_HELICOPTER: Object.freeze({
     ...HELICOPTER_BASE,
-    id: 'ATTACK_HELICOPTER', // Enemy attack helicopter miniboss config ID
-    cruiseSpeed: 8.5, // Slightly slower patrol cruise speed than allied gunship (world units/sec)
-    enragedSpeed: 10.5, // Faster reposition speed after taking a hull hit (world units/sec)
-    departSpeed: 12.0, // Exit flight speed after completing raid cycles (world units/sec)
-    accel: 4.5, // Acceleration rate (world units/sec^2)
-    decel: 3.6, // Braking deceleration (world units/sec^2)
-    turnRate: 2.07, // Maximum yaw angular speed (rad/sec)
-    turnAccel: 3.68, // Yaw angular acceleration (rad/sec^2)
-    turnGain: 1.84, // Proportional heading gain
-    attitudeResponse: 2.5, // Pitch/roll smoothing response rate (1/sec)
-    hoverAltitude: 6.2, // Combat hover height above ground (world units)
+    id: 'ATTACK_HELICOPTER', // Enemy attack helicopter miniboss config ID (Tier 2 stats, enemy behavior)
+    enragedSpeed: 11.5, // Faster reposition speed after taking a hull hit (world units/sec)
     preferredMinCells: 6.5, // Minimum standoff distance from player tank (grid cells)
     preferredMaxCells: 10.5, // Maximum standoff distance from player tank (grid cells)
-    attackCycles: 5, // Number of rocket salvo cycles before departing
     maxRaidSec: 65.0, // Hard time limit for the entire raid before forced departure (sec)
     telegraphSec: 1.1, // Warning telegraph duration before firing a rocket salvo (sec)
     telegraphTrackSec: 0.55, // Initial portion of telegraph that tracks player movement (sec)
     rocketLeadFactor: 0.65, // Velocity lead factor used for rocket telegraph aiming
     repositionSec: 3.5, // Timeout when flying to a new standoff point (sec)
     postSalvoSec: 0.35, // Brief hover pause after a rocket salvo before repositioning (sec)
-    apsCharges: 2, // Number of ATGM-intercepting flare charges per raid
-    apsDetectRadiusCells: 3.0, // Incoming ATGM detection radius for flare APS (grid cells)
-    rocketSalvoCount: 6, // Rockets fired per telegraphed salvo
-    rocketSpreadCells: 1.9, // Dispersion radius of enemy rocket salvo (grid cells)
-    rocketDamage: 18, // Splash damage per enemy rocket
-    rocketPenetration: 35, // Armor penetration per enemy rocket
-    rocketBlastCells: 1.35, // Splash explosion radius per enemy rocket (grid cells)
-    rocketSpeed: 32, // Enemy rocket flight speed (world units/sec)
-    autocannonBursts: 5, // Rounds fired per chin-gun burst
-    autocannonBurstCooldownSec: 2.3, // Cooldown between chin-gun bursts (sec)
+    apsCharges: 1, // Tier 2 ATGM-intercepting flare charges per raid
+    rocketSalvos: 3, // Tier 2 rocket salvo count per raid
+    autocannonAmmo: 30, // Tier 2 chin-gun rounds carried per raid
     autocannonRangeCells: 14, // Maximum engagement range for chin-gun bursts (grid cells)
-    autocannonDamage: 7, // Damage per enemy chin-gun round
-    autocannonPenetration: 25, // Armor penetration per enemy chin-gun round
-    autocannonSpeed: 40, // Enemy chin-gun projectile speed (world units/sec)
     autocannonLeadFactor: 0.75, // Velocity lead factor for enemy chin-gun aiming
-    autocannonSpreadWorld: 0.65, // Random aim jitter for enemy chin-gun rounds (world units)
     rewardCredits: 450, // Credits awarded for shooting down the enemy gunship
     rewardScore: 1200, // Score points awarded for shooting down the enemy gunship
-    crashBlastCells: 2.2, // Crash ground-impact explosion radius (grid cells)
-    crashBlastDamage: 25, // Crash ground-impact explosion damage
   }),
   ALLIED_HELICOPTER: Object.freeze({
     ...HELICOPTER_BASE,

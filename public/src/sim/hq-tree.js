@@ -50,9 +50,9 @@ export const HQ_TREE_NODES = Object.freeze([
     summary: N_('Extends gunship patrol duration, patrol radius, rocket salvo size, and APS flares.'),
     costs: Object.freeze([0, 2000, 4200]),
     levels: Object.freeze([
-      Object.freeze({ durationSec: 15, radiusCells: 6.5, rocketSalvoCount: 3, apsCharges: 0, label: N_('15s patrol · 3 rockets · 0 APS') }),
-      Object.freeze({ durationSec: 18, radiusCells: 8.0, rocketSalvoCount: 4, apsCharges: 1, label: N_('18s patrol · 4 rockets · 1 APS') }),
-      Object.freeze({ durationSec: 22, radiusCells: 9.5, rocketSalvoCount: 5, apsCharges: 1, label: N_('22s patrol · 5 rockets · 1 APS') }),
+      Object.freeze({ durationSec: 15, radiusCells: 6.5, rocketSalvoCount: 4, rocketSalvos: 2, autocannonAmmo: 20, apsCharges: 0, label: N_('15s · 2 salvos · 20 cannon · 0 APS') }),
+      Object.freeze({ durationSec: 18, radiusCells: 8.0, rocketSalvoCount: 4, rocketSalvos: 3, autocannonAmmo: 30, apsCharges: 1, label: N_('18s · 3 salvos · 30 cannon · 1 APS') }),
+      Object.freeze({ durationSec: 22, radiusCells: 9.5, rocketSalvoCount: 4, rocketSalvos: 4, autocannonAmmo: 40, apsCharges: 2, label: N_('22s · 4 salvos · 40 cannon · 2 APS') }),
     ]),
   }),
   Object.freeze({
@@ -251,6 +251,8 @@ export function getHqBonuses(hqTree) {
     heliDurationSec: heli.durationSec,
     heliRadiusCells: heli.radiusCells,
     heliRocketSalvoCount: heli.rocketSalvoCount,
+    heliRocketSalvos: heli.rocketSalvos,
+    heliAutocannonAmmo: heli.autocannonAmmo,
     heliApsCharges: heli.apsCharges,
     thermoRadiusCells: thermo.radiusCells,
     thermoDamage: thermo.damage,

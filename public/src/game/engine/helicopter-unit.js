@@ -13,9 +13,46 @@ export class HelicopterUnit {
   /**
    * @param {object} baseConfig Entry from `AIRCRAFT_CONFIGS` (e.g. `ATTACK_HELICOPTER` or `ALLIED_HELICOPTER`).
    * @param {object} [overrides={}] Explicit stat overrides applied on initialization.
+   * @param {object|null} [behavior=null] Pluggable behavior (`AlliedHelicopterBehavior` / `EnemyHelicopterBehavior`).
    */
-  constructor(baseConfig, overrides = {}) {
+  constructor(baseConfig, overrides = {}, behavior = null) {
     this.cfg = Object.freeze({ ...baseConfig, ...overrides });
+    this.behavior = behavior;
+  }
+
+  /** Initializes remaining ammo counters on a helicopter state object from `this.cfg`. */
+  initAmmoState(state) {
+    state.autocannonAmmoRemaining = this.cfg.autocannonAmmo ?? 20;
+    state.rocketSalvosRemaining = this.cfg.rocketSalvos ?? 2;
+  }
+
+  hasAutocannonAmmo(state) {
+    return (state.autocannonAmmoRemaining ?? 0) > 0;
+  }
+
+  hasRocketAmmo(state) {
+    return (state.rocketSalvosRemaining ?? 0) > 0;
+  }
+
+  isAmmoExhausted(state) {
+    return !this.hasAutocannonAmmo(state) && !this.hasRocketAmmo(state);
+  }
+
+  consumeAutocannonRound(state) {
+    if (!this.hasAutocannonAmmo(state)) return false;
+    state.autocannonAmmoRemaining -= 1;
+    return true;
+  }
+
+  consumeRocketSalvo(state) {
+    if (!this.hasRocketAmmo(state)) return false;
+    state.rocketSalvosRemaining -= 1;
+    return true;
+  }
+
+  /** Runs one tick of the attached pluggable behavior. */
+  update(ctx, state, dt, elapsed) {
+    return this.behavior?.update?.(this, ctx, state, dt, elapsed) ?? false;
   }
 
   /** Finds main and tail rotor nodes on a gunship mesh (or its planar shadow) for `spinRotors`. */
