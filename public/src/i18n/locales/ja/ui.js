@@ -359,7 +359,7 @@ export default {
   "THERMOBARIC MISSILE LAUNCHED — STAND CLEAR": "サーモバリックミサイル発射 — 退避せよ",
   "AIR MINES DEPLOYED — CARPET MINEFIELD INBOUND": "空中地雷投下 — 絨毯地雷原展開中",
   "Tactical Recon Drone": "戦術偵察ドローン",
-  "Standalone quadrotor UAV launched to your cursor to reveal hidden and camouflaged enemies within 6 cells for 12s.": "カーソル位置へ飛ばし、半径6マス以内の潜伏・迷彩敵を12秒間可視化する独立型クアッドローター UAV。",
+  "Standalone quadrotor UAV launched to your cursor to reveal hidden and camouflaged enemies within 6 cells for 16s.": "カーソル位置へ飛ばし、半径6マス以内の潜伏・迷彩敵を16秒間可視化する独立型クアッドローター UAV。",
   "RECON DRONE NOT INSTALLED — BUY IN GARAGE": "偵察ドローン未搭載 — ガレージで購入してください",
   "RECON DRONE DISPATCHED — SCANNING TARGET ZONE": "偵察ドローン展開 — 目標区域をスキャン中",
   "Open the garage to purchase the Recon Drone.": "ガレージを開いて偵察ドローンを購入してください。",

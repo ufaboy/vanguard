@@ -9,6 +9,7 @@ player's current upgrades (see models.js `applyPlayerGlb`):
   A1..A5_Hull, A1..A5_Turret   armour tiers
   C1..C4, C5_Housing + C5_Barrel_L/R   cannon tiers (C5 barrels recoil independently)
   APS_Pod_0..3, Missile_Pod, Missile_Warhead_0/1   standalone modules
+  Recon_Bay, Recon_Drone_Docked   RECON_DRONE launch cradle (right turret roof) and parked drone
 Agreed with the user: Standard size, satin gold + dark bronze/graphite camo, gold command
 livery, commander optics mast, allied blue IFF beacons.
 
@@ -734,6 +735,68 @@ for i, y in enumerate(CAN_Y):
     mk.lathe(g, 'msl_glass', M, [(0, 0.0), (0.054, 0.0), (0.05, 0.012), (0.042, 0.022), (0.028, 0.03),
                                   (0.012, 0.034), (0, 0.035)])
     done(g, TURRET_P, 'MOD', bevel=0)
+
+# RECON_DRONE bay: low armoured launch cradle on the right turret roof, mirroring the ATGM pod.
+# Recon_Bay is the cradle; Recon_Drone_Docked is the quadrotor parked on its landing pad, which the
+# game hides while the drone is out on a mission.
+BAY_X, BAY_Y = (-1.05, -0.05), (-0.63, -1.15)
+BAY_Z0, BAY_Z1 = TZ1 + 0.03, TZ1 + 0.2
+bx = sum(BAY_X) / 2
+by = sum(BAY_Y) / 2
+bw = abs(BAY_Y[1] - BAY_Y[0])
+bl = BAY_X[1] - BAY_X[0]
+g = Group('Recon_Bay')
+g.box('gun', (bl - 0.1, bw - 0.08, 0.05), T((bx, by, TZ1 + 0.02)))                      # roof plinth
+profile = [(BAY_X[0], BAY_Z0), (BAY_X[1] - 0.12, BAY_Z0), (BAY_X[1], BAY_Z0 + 0.08),
+           (BAY_X[1] - 0.06, BAY_Z1), (BAY_X[0] + 0.04, BAY_Z1), (BAY_X[0], BAY_Z1 - 0.04)]
+g.prism_xz('paint', profile, *BAY_Y)
+# recessed landing pad with gold rim and cyan corner beacons
+g.box('dark', (bl - 0.22, bw - 0.14, 0.014), T((bx - 0.02, by, BAY_Z1 + 0.004)))
+for y in BAY_Y:
+    g.box('trim', (bl - 0.14, 0.02, 0.02), T((bx - 0.02, y, BAY_Z1 - 0.005)))
+for x in (BAY_X[0] + 0.12, BAY_X[1] - 0.16):
+    g.box('trim', (0.02, bw - 0.14, 0.012), T((x, by, BAY_Z1 + 0.012)))
+    for y in (BAY_Y[0] - 0.06, BAY_Y[1] + 0.06):
+        g.cyl('glow_cyan', 0.018, 0.016, T((x, y, BAY_Z1 + 0.014)), 12)
+# low guard rails along both long edges
+for y in (BAY_Y[0] - 0.02, BAY_Y[1] + 0.02):
+    for x in (BAY_X[0] + 0.1, bx, BAY_X[1] - 0.2):
+        g.cyl('gun', 0.01, 0.07, T((x, y, BAY_Z1 + 0.035)), 8)
+    g.rod('gun', (BAY_X[0] + 0.1, y, BAY_Z1 + 0.07), (BAY_X[1] - 0.2, y, BAY_Z1 + 0.07), 0.01, 8)
+# sides: panel seams and bolt rows; front chamfer: cooling louvres
+for y, s in ((BAY_Y[0], 1), (BAY_Y[1], -1)):
+    for x in (bx - 0.25, bx + 0.25):
+        g.box('dark', (0.012, 0.01, BAY_Z1 - BAY_Z0 - 0.05), T((x, y + s * 0.003, (BAY_Z0 + BAY_Z1) / 2)))
+    for k in range(8):
+        g.cyl('gun', 0.011, 0.012, T((BAY_X[0] + 0.08 + k * 0.12, y + s * 0.004, BAY_Z0 + 0.035), Y_AX), 8)
+for k in range(4):
+    g.box('dark', (0.012, bw - 0.12, 0.02), T((BAY_X[1] - 0.03 - k * 0.012, by, BAY_Z0 + 0.05 + k * 0.025)))
+# datalink: small radome and whip antenna on the rear-outboard corner, cable conduit into the turret
+g.cyl('gun', 0.05, 0.03, T((BAY_X[0] + 0.07, BAY_Y[1] + 0.08, BAY_Z1 + 0.015)), 14)
+g.cyl('glass', 0.04, 0.05, T((BAY_X[0] + 0.07, BAY_Y[1] + 0.08, BAY_Z1 + 0.055)), 14, r2=0.015)
+g.cyl('dark', 0.006, 0.5, T((BAY_X[0] + 0.02, BAY_Y[0] - 0.03, BAY_Z1 + 0.25)), 8, r2=0.003)
+g.tube('dark', [(BAY_X[0] - 0.01, by, BAY_Z0 + 0.06), (BAY_X[0] - 0.08, by + 0.06, BAY_Z0 + 0.02),
+                (BAY_X[0] - 0.1, by + 0.2, TZ1 + 0.01)], 0.016)
+done(g, TURRET_P, 'MOD', bevel=0.004)
+
+g = Group('Recon_Drone_Docked')
+dz = BAY_Z1 + 0.012
+dx = bx - 0.02
+g.box('gun', (0.22, 0.12, 0.06), T((dx, by, dz + 0.07)))                                  # fuselage
+g.box('paint', (0.18, 0.1, 0.02), T((dx, by, dz + 0.11)))                                 # battery lid
+g.cyl('glass', 0.03, 0.03, T((dx + 0.11, by, dz + 0.06), X_AX), 14)                       # sensor ball
+g.cyl('glow_cyan', 0.012, 0.01, T((dx - 0.1, by, dz + 0.1)), 10)
+for sx in (1, -1):
+    for sy in (1, -1):
+        tip = Vector((dx + sx * 0.16, by + sy * 0.16, dz + 0.09))
+        g.rod('dark', (dx + sx * 0.05, by + sy * 0.04, dz + 0.08), tip, 0.011, 8)
+        g.cyl('gun', 0.024, 0.04, T(tip + Vector((0, 0, 0.01))), 12)                       # motor
+        g.cyl('dark', 0.085, 0.006, T(tip + Vector((0, 0, 0.035))), 20)                   # rotor disc
+        g.box('trim', (0.15, 0.014, 0.004), T(tip + Vector((0, 0, 0.04)), (0, 0, sx * sy * 0.6)))
+    g.rod('dark', (dx - 0.08, by + sx * 0.06, dz + 0.045), (dx - 0.08, by + sx * 0.08, dz), 0.007, 6)
+    g.rod('dark', (dx + 0.08, by + sx * 0.06, dz + 0.045), (dx + 0.08, by + sx * 0.08, dz), 0.007, 6)
+    g.rod('dark', (dx - 0.1, by + sx * 0.08, dz), (dx + 0.1, by + sx * 0.08, dz), 0.008, 6)  # skid
+done(g, TURRET_P, 'MOD', bevel=0)
 
 # ===========================================================================
 # Stage, tier-configuration renders, save

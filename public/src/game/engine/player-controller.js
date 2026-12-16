@@ -103,7 +103,12 @@ export class PlayerController {
       engine.missileAmmo,
       engine.apsAmmo,
       wheelDelta,
-      elapsed
+      elapsed,
+      {
+        atgm: Boolean(engine.atgmOwned),
+        recon: Boolean(engine.reconDroneOwned),
+        reconDocked: !engine.reconDroneMission,
+      }
     );
   }
 
@@ -532,8 +537,6 @@ export class PlayerController {
       engine.missileCooldown = Math.max(0, engine.missileCooldown - dt);
     if (engine.reconDroneCooldown > 0)
       engine.reconDroneCooldown = Math.max(0, engine.reconDroneCooldown - dt);
-    if (engine.reconDroneActiveTimer > 0)
-      engine.reconDroneActiveTimer = Math.max(0, engine.reconDroneActiveTimer - dt);
     if (engine.apsRearmTimer > 0)
       engine.apsRearmTimer = Math.max(0, engine.apsRearmTimer - dt);
     if (engine.empTimer > 0) engine.empTimer = Math.max(0, engine.empTimer - dt);
@@ -959,12 +962,45 @@ export class PlayerController {
     this.tapShotTimer = TOUCH_FIRE.TAP_TIMEOUT_SEC;
   }
 
+  needsBaseMaintenance() {
+    const engine = this.engine;
+    if (engine.playerHp < engine.playerMaxHp) return true;
+    for (const sub of Object.values(engine.subsystems || {})) {
+      if (sub && typeof sub.hp === 'number' && sub.hp < sub.maxHp) return true;
+    }
+    for (const panel of Object.values(engine.playerArmorPanels || {})) {
+      if (panel && typeof panel.integrity === 'number' && panel.integrity < (panel.maxIntegrity || 100)) {
+        return true;
+      }
+    }
+    const isSurvival = engine.modeRules?.fieldRearm === 'survival';
+    const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
+    const baseRearmCap = isSurvival ? maxCannon : Math.min(maxCannon, CANNON_AMMO.BASE_REARM_CAP);
+    if (engine.cannonAmmo < baseRearmCap) return true;
+
+    const maxMissiles = engine.getPlayerMaxMissileAmmo
+      ? engine.getPlayerMaxMissileAmmo()
+      : getMaxMissileAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
+    const missileRearmCap = isSurvival ? maxMissiles : Math.min(maxMissiles, MISSILE.BASE_REARM_CAP);
+    if (engine.atgmOwned && engine.missileAmmo < missileRearmCap) return true;
+
+    const maxAps = engine.getPlayerMaxApsAmmo
+      ? engine.getPlayerMaxApsAmmo()
+      : getMaxApsAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
+    const apsRearmCap = isSurvival ? Math.min(maxAps, APS.SURVIVAL_BASE_REARM_CAP) : 0;
+    const curAps = (engine.apsAmmo || []).reduce((sum, r) => sum + r, 0);
+    if (isSurvival && engine.apsOwned && curAps < apsRearmCap) return true;
+
+    return false;
+  }
+
   updateBaseMaintenance(dt) {
     const engine = this.engine;
     if (!engine.baseAlive) {
       engine.inBaseRepairZone = false;
       engine.hqAutoRepairSparkTimer = 0;
-      return;
+      this._baseRepairBannerShown = false;
+      return false;
     }
 
     const baseWorld = engine.sectorLoader.getCommandBaseCenter();
@@ -973,12 +1009,24 @@ export class PlayerController {
       Math.hypot(engine.playerX - baseWorld.x, engine.playerZ - baseWorld.z) /
       TILE_SIZE;
 
-    const wasInZone = engine.inBaseRepairZone;
     const sector = SECTORS[engine.currentSectorIndex];
     const fpBonus = Math.max(0, ((sector?.baseFootprint?.cols || 2) - 2) * 0.5);
     engine.inBaseRepairZone = distCells <= BASE_REPAIR.RADIUS_CELLS + 1.0 + fpBonus;
 
     if (engine.inBaseRepairZone) {
+      const needsService = this.needsBaseMaintenance();
+      if (!engine.isGaragePaused && engine.airSupportController?.syncHqRepairDrone) {
+        const droneOnStation = engine.airSupportController.syncHqRepairDrone(needsService);
+        if (!needsService) {
+          this._baseRepairBannerShown = false;
+          return false;
+        }
+        if (!droneOnStation) return false;
+      } else if (!needsService) {
+        this._baseRepairBannerShown = false;
+        return false;
+      }
+
       let repairedAny = false;
 
       if (engine.playerHp < engine.playerMaxHp) {
@@ -1093,7 +1141,8 @@ export class PlayerController {
       }
 
       if (repairedAny) {
-        if (!wasInZone && !engine.statusMessage) {
+        if (!this._baseRepairBannerShown && !engine.statusMessage) {
+          this._baseRepairBannerShown = true;
           engine.setStatusBanner?.(
             t('ALLIED BASE REPAIR & REARM BAY ACTIVE'),
             2.2
@@ -1107,6 +1156,7 @@ export class PlayerController {
       }
       return repairedAny;
     }
+    this._baseRepairBannerShown = false;
     return false;
   }
 

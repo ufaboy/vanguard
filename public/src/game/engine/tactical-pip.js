@@ -96,21 +96,6 @@ function getBomberPriorityMission(engine) {
   return null;
 }
 
-function findNearestVisibleEnemyInRadius(engine, cx, cz, radius) {
-  let nearest = null;
-  let minDist = Infinity;
-  for (const e of engine.enemies || []) {
-    if (!e || e.hp <= 0) continue;
-    if (engine.isEnemyVisibleToPlayer && !engine.isEnemyVisibleToPlayer(e)) continue;
-    const d = Math.hypot(e.x - cx, e.z - cz);
-    if (d <= radius && d < minDist) {
-      minDist = d;
-      nearest = e;
-    }
-  }
-  return nearest;
-}
-
 /**
  * Coordinates the desktop-only Tactical PiP Monitor across ATGM, Thermobaric Missile,
  * Bomber/Air Drop, AC-130 Gunship, and Recon Drone feeds with priority conflict resolution.
@@ -123,6 +108,7 @@ export class TacticalPipController {
     this._targetsEl = null;
     this._titleEl = null;
     this._badgeEl = null;
+    this._batteryFillEl = null;
     this._targetMarkerPool = [];
     this._projVec = new THREE.Vector3();
     this._lastKey = null;
@@ -278,12 +264,8 @@ export class TacticalPipController {
     return el;
   }
 
-  collectAc130Targets(mission) {
+  collectZoneTargets(zoneX, zoneZ, radius, locked = null) {
     const { engine } = this;
-    const zoneX = mission.x;
-    const zoneZ = mission.z;
-    const radius = mission.radius;
-    const locked = mission.lockedTarget || null;
     const targets = [];
     let matchedLocked = false;
 
@@ -367,16 +349,26 @@ export class TacticalPipController {
     return targets;
   }
 
-  updateAc130TargetMarkers(activeFeed, rect) {
+  updateTargetMarkers(activeFeed, rect) {
     if (!this._targetsEl?.isConnected && this._hudEl) {
       this._targetsEl = this._hudEl.querySelector('.atgm-pip-targets') || null;
     }
-    if (!this._targetsEl || activeFeed?.channel !== 'ac130' || activeFeed?.isHold || !activeFeed?.entity) {
+    const ch = activeFeed?.channel;
+    if (!this._targetsEl || (ch !== 'ac130' && ch !== 'recon') || activeFeed?.isHold || !activeFeed?.entity) {
       this.clearTargetMarkers();
       return;
     }
 
-    const targets = this.collectAc130Targets(activeFeed.entity);
+    const e = activeFeed.entity;
+    const targets =
+      ch === 'ac130'
+        ? this.collectZoneTargets(e.x, e.z, e.radius, e.lockedTarget || null)
+        : this.collectZoneTargets(
+            e.x,
+            e.z,
+            e.revealRadius ?? (DRONE_CONFIGS.RECON_DRONE.revealRadiusCells ?? 6) * 2,
+            null
+          );
     const cam = this.engine.pipCamera;
     let used = 0;
 
@@ -403,6 +395,7 @@ export class TacticalPipController {
       this._targetsEl = this._hudEl?.querySelector('.atgm-pip-targets') || null;
       this._titleEl = this._hudEl?.querySelector('.atgm-pip-title-text') || null;
       this._badgeEl = this._hudEl?.querySelector('.atgm-pip-badge') || null;
+      this._batteryFillEl = this._hudEl?.querySelector('[data-pip-battery-fill]') || null;
     }
     if (this._hudEl) {
       this._hudEl.classList.add('hidden');
@@ -726,20 +719,14 @@ export class TacticalPipController {
       };
     }
 
-    // Recon drone gimbal camera
-    const cfg = DRONE_CONFIGS.RECON_DRONE;
-    const radius = e.revealRadius ?? (cfg.revealRadiusCells ?? 7) * 2;
-    const targetEnemy =
-      e.phase === 'orbit' ? findNearestVisibleEnemyInRadius(engine, e.targetX, e.targetZ, radius) : null;
-    const lookX = targetEnemy ? targetEnemy.x : e.targetX;
-    const lookZ = targetEnemy ? targetEnemy.z : e.targetZ;
+    // Recon drone gimbal camera — steady look at target zone center
     return {
       camX: e.x,
-      camY: Math.max(1.2, (e.y || 7) - 0.65),
+      camY: Math.max(1.2, (e.y || 11) - 0.65),
       camZ: e.z,
-      lookX,
+      lookX: e.targetX,
       lookY: 0.6,
-      lookZ,
+      lookZ: e.targetZ,
       instantPos: true,
     };
   }
@@ -898,6 +885,7 @@ export class TacticalPipController {
       this._viewportEl = this._hudEl.querySelector('.atgm-pip-viewport');
       this._titleEl = this._hudEl.querySelector('.atgm-pip-title-text');
       this._badgeEl = this._hudEl.querySelector('.atgm-pip-badge');
+      this._batteryFillEl = this._hudEl.querySelector('[data-pip-battery-fill]');
     }
 
     const pipEl = this._hudEl;
@@ -915,6 +903,15 @@ export class TacticalPipController {
     }
     if (this._badgeEl && this._badgeEl.textContent !== activeFeed.badge) {
       this._badgeEl.textContent = activeFeed.badge;
+    }
+    if (activeFeed.channel === 'recon' && activeFeed.entity && this._batteryFillEl) {
+      const dur = activeFeed.entity.duration || 0;
+      const pct = dur > 0 ? Math.max(0, Math.min(100, ((dur - (activeFeed.entity.timer || 0)) / dur) * 100)) : 0;
+      this._batteryFillEl.style.width = `${pct.toFixed(1)}%`;
+      this._batteryFillEl.classList.toggle('is-low', pct <= 25);
+      this._batteryFillEl.classList.toggle('is-mid', pct > 25 && pct <= 55);
+      const barEl = this._batteryFillEl.closest('.atgm-pip-battery');
+      if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round(pct)));
     }
 
     const rect = viewportEl.getBoundingClientRect();
@@ -938,7 +935,7 @@ export class TacticalPipController {
       engine.renderer.render(engine.scene, engine.pipCamera);
       engine.renderer.setScissorTest(false);
       engine.renderer.setViewport(0, 0, size.x, size.y);
-      this.updateAc130TargetMarkers(activeFeed, rect);
+      this.updateTargetMarkers(activeFeed, rect);
     } finally {
       if (hideMesh) hideMesh.visible = prevVis;
     }

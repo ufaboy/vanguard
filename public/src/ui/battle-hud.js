@@ -276,6 +276,12 @@ export function renderBattlefieldHud({
             <span class="atgm-pip-title"><i class="atgm-pip-dot" aria-hidden="true"></i><span class="atgm-pip-title-text">${t('ATGM SEEKER')}</span></span>
             <span class="atgm-pip-badge">${t('LIVE')}</span>
           </div>
+          <div class="atgm-pip-battery" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span class="atgm-pip-battery-body">
+              <span class="atgm-pip-battery-fill" data-pip-battery-fill style="width:100%"></span>
+            </span>
+            <span class="atgm-pip-battery-cap"></span>
+          </div>
         </div>
       </div>
     `);

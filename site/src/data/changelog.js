@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.7.0",
+    "version": "6.7.0",
+    "label": "v6.7.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-15",
+    "tag": "DRONES & HQ SUPPORT",
+    "title": "Recon Drone Overhaul, Turret Drone Bay & Automatic HQ Repair Drone",
+    "paragraphs": [
+      "Rebalanced the <strong>Tactical Recon Drone</strong> to 3x smaller scale, slower flight speeds, doubled altitude, and a 16s battery timer starting at launch with full-flight enemy reveal across approach, orbit, and return. The FPV monitor now holds a steady view of the target zone center, highlights detected targets with sky-blue corner brackets, and displays a live battery bar.",
+      "Added a turret-mounted recon drone bay and docked drone mesh to the player tank (automatically hidden while the drone is deployed), alongside conditional ATGM pod visibility in both combat and the Garage.",
+      "Added an automatic <strong>HQ Repair Drone</strong> that launches from the living allied HQ when you enter the base repair zone to restore hull HP, subsystems, armor panels, and base ammo at standard base rates while keeping serious component breakdowns for the Garage or <code>[1]</code>. Pressing <code>[1]</code> near HQ promotes the hovering base drone in-place instead of spawning a second drone."
+    ]
+  },
+  {
     "id": "v6.6.0",
     "version": "6.6.0",
     "label": "v6.6.0",

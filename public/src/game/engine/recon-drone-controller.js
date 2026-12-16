@@ -128,7 +128,7 @@ export class ReconDroneController {
       engine.fxGroup.add(droneRig);
     }
 
-    engine.reconDroneActiveTimer = 0;
+    engine.reconDroneActiveTimer = droneCfg.durationSec;
     engine.reconDroneMission = {
       x: startX,
       y: startY,
@@ -155,14 +155,23 @@ export class ReconDroneController {
     const orbitRadius = (droneCfg.orbitRadiusCells ?? 4) * TILE_SIZE;
     this.spinRotors(m.mesh, dt);
 
+    if (m.phase === 'approach' || m.phase === 'orbit') {
+      m.timer += dt;
+      engine.reconDroneActiveTimer = Math.max(0, m.duration - m.timer);
+      if (m.timer >= m.duration) {
+        m.phase = 'return';
+        m.timer = 0;
+        engine.reconDroneActiveTimer = 0;
+        return;
+      }
+    }
+
     if (m.phase === 'approach') {
       const dx = m.targetX - m.x;
       const dz = m.targetZ - m.z;
       const dist = Math.hypot(dx, dz);
       if (dist <= orbitRadius + 0.5) {
         m.phase = 'orbit';
-        m.timer = 0;
-        engine.reconDroneActiveTimer = m.duration;
         m.orbitAngle = dist > 0.01 ? Math.atan2(m.z - m.targetZ, m.x - m.targetX) : 0;
         m.currentOrbitRadius = dist;
       } else {
@@ -179,7 +188,6 @@ export class ReconDroneController {
     }
 
     if (m.phase === 'orbit') {
-      m.timer += dt;
       m.orbitAngle = (m.orbitAngle || 0) + dt * (droneCfg.orbitAngularSpeed ?? 1.6);
       m.currentOrbitRadius = THREE.MathUtils.lerp(
         m.currentOrbitRadius ?? orbitRadius,
@@ -198,11 +206,6 @@ export class ReconDroneController {
         if (Math.hypot(vx, vz) > 1e-4) {
           m.mesh.rotation.y = Math.atan2(vx, vz);
         }
-      }
-      if (m.timer >= m.duration) {
-        m.phase = 'return';
-        m.timer = 0;
-        engine.reconDroneActiveTimer = 0;
       }
       return;
     }
@@ -234,8 +237,8 @@ export class ReconDroneController {
 
   isPointRevealed(x, z) {
     const m = this.engine.reconDroneMission;
-    if (!m || m.phase !== 'orbit') return false;
-    return Math.hypot(x - m.targetX, z - m.targetZ) <= m.revealRadius;
+    if (!m) return false;
+    return Math.hypot(x - m.x, z - m.z) <= m.revealRadius;
   }
 
   clear() {
@@ -247,6 +250,7 @@ export class ReconDroneController {
       m.mesh = null;
     }
     engine.reconDroneMission = null;
+    engine.reconDroneActiveTimer = 0;
   }
 
   dispose() {
