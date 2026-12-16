@@ -586,38 +586,35 @@ export class HelicopterController {
   /** Predicts the player's position using current velocity and estimated projectile flight time. */
   predictPlayerPoint(heli, projectileSpeed, leadFactor = 0.65) {
     const { engine } = this;
-    const px = engine.playerX ?? 0;
-    const pz = engine.playerZ ?? 0;
-    const pvx = engine.playerVx ?? 0;
-    const pvz = engine.playerVz ?? 0;
-    const dist = Math.hypot(px - heli.x, pz - heli.z);
-    const flightTime = Math.min(1.0, dist / Math.max(1, projectileSpeed));
     const halfArena = (GRID_SIZE * TILE_SIZE) / 2 - 1.5;
-    return {
-      x: THREE.MathUtils.clamp(px + pvx * flightTime * leadFactor, -halfArena, halfArena),
-      z: THREE.MathUtils.clamp(pz + pvz * flightTime * leadFactor, -halfArena, halfArena),
-    };
+    return HelicopterUnit.predictTargetPoint(
+      heli.x,
+      heli.z,
+      engine.playerX ?? 0,
+      engine.playerZ ?? 0,
+      engine.playerVx ?? 0,
+      engine.playerVz ?? 0,
+      projectileSpeed,
+      leadFactor,
+      halfArena
+    );
   }
 
-  fireRocketSalvo(heli) {
+  fireRocketSalvo(heli, salvoPattern = 'center_ring') {
     const { engine } = this;
     const cfg = heli.unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const spreadWorld = cfg.rocketSpreadCells * TILE_SIZE;
     sound.playRocketSalvo?.({ x: heli.x, z: heli.z });
 
-    const ringCount = Math.max(1, cfg.rocketSalvoCount - 1);
     for (let i = 0; i < cfg.rocketSalvoCount; i++) {
-      let angle;
-      let rad;
-      if (i === 0) {
-        angle = Math.random() * Math.PI * 2;
-        rad = Math.random() * spreadWorld * 0.25;
-      } else {
-        angle = ((i - 1) / ringCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-        rad = spreadWorld * (0.35 + Math.random() * 0.55);
-      }
-      const tx = heli.telegraphX + Math.cos(angle) * rad;
-      const tz = heli.telegraphZ + Math.sin(angle) * rad;
+      const { dx: offX, dz: offZ } = HelicopterUnit.computeSalvoImpactOffset(
+        i,
+        cfg.rocketSalvoCount,
+        spreadWorld,
+        salvoPattern
+      );
+      const tx = heli.telegraphX + offX;
+      const tz = heli.telegraphZ + offZ;
       const dx = tx - heli.x;
       const dz = tz - heli.z;
       const dist = Math.hypot(dx, dz) || 1;

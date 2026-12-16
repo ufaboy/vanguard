@@ -55,6 +55,38 @@ export class HelicopterUnit {
     return this.behavior?.update?.(this, ctx, state, dt, elapsed) ?? false;
   }
 
+  /** Computes the (dx, dz) impact offset for rocket `index` in a salvo of `count`. */
+  static computeSalvoImpactOffset(index, count, spreadWorld, pattern = 'center_ring') {
+    if (pattern === 'random') {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = Math.random() * spreadWorld;
+      return { dx: Math.cos(ang) * rad, dz: Math.sin(ang) * rad };
+    }
+    const ringCount = Math.max(1, count - 1);
+    let angle;
+    let rad;
+    if (index === 0) {
+      angle = Math.random() * Math.PI * 2;
+      rad = Math.random() * spreadWorld * 0.25;
+    } else {
+      angle = ((index - 1) / ringCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      rad = spreadWorld * (0.35 + Math.random() * 0.55);
+    }
+    return { dx: Math.cos(angle) * rad, dz: Math.sin(angle) * rad };
+  }
+
+  /** Predicts a moving target's position using its velocity and estimated projectile flight time. */
+  static predictTargetPoint(shooterX, shooterZ, targetX, targetZ, vx, vz, projectileSpeed, leadFactor, halfArena) {
+    const dist = Math.hypot(targetX - shooterX, targetZ - shooterZ);
+    const flightTime = Math.min(1.0, dist / Math.max(1, projectileSpeed));
+    const px = targetX + (vx || 0) * flightTime * leadFactor;
+    const pz = targetZ + (vz || 0) * flightTime * leadFactor;
+    return {
+      x: THREE.MathUtils.clamp(px, -halfArena, halfArena),
+      z: THREE.MathUtils.clamp(pz, -halfArena, halfArena),
+    };
+  }
+
   /** Finds main and tail rotor nodes on a gunship mesh (or its planar shadow) for `spinRotors`. */
   static collectRotors(root) {
     const mainRotors = [];

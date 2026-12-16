@@ -261,6 +261,75 @@ export class AirSupportController {
     return null;
   }
 
+  /**
+   * Selects the highest-value ground/surface target for an allied rocket salvo.
+   * Prioritizes [T] priority targets, enemy clusters (AoE), and heavy/armored units;
+   * holds rockets if only a lone weak target is present and autocannon ammo remains.
+   */
+  pickAlliedHeliRocketTarget(zoneX, zoneZ, radius, policy = {}, hasAutocannonAmmo = true) {
+    const { engine } = this;
+    const isVisible = (e) => !engine.isEnemyVisibleToPlayer || engine.isEnemyVisibleToPlayer(e);
+    const clusterR = (policy.clusterRadiusCells ?? 2.5) * TILE_SIZE;
+    const minTargetHp = policy.minTargetHp ?? 20;
+    const priorityBonus = policy.priorityBonus ?? 100;
+    const clusterBonus = policy.clusterBonus ?? 45;
+    const armoredBonus = policy.armoredBonus ?? 25;
+
+    const candidates = [];
+    for (const e of engine.enemies || []) {
+      if (!e || e.hp <= 0 || !isVisible(e)) continue;
+      if (Math.hypot(e.x - zoneX, e.z - zoneZ) <= radius) {
+        candidates.push({ x: e.x, y: 0.6, z: e.z, entity: e, hp: e.hp, maxHP: e.maxHP ?? e.hp, armor: e.armor ?? 0, isPriority: e.id === engine.priorityTargetId });
+      }
+    }
+    for (const turret of engine.defenseTurrets || []) {
+      if (!turret?.alive) continue;
+      if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) <= radius) {
+        candidates.push({ x: turret.x, y: 0.7, z: turret.z, entity: turret, hp: turret.hp ?? 40, maxHP: turret.maxHp ?? 40, armor: 25, isPriority: false });
+      }
+    }
+    for (const train of engine.trainController?.trains || []) {
+      if (!train || train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ENEMY) continue;
+      for (const u of train.units || []) {
+        if (!u?.alive) continue;
+        if (Math.hypot(u.x - zoneX, u.z - zoneZ) <= radius + (u.cfg?.hitRadius ?? 0)) {
+          candidates.push({ x: u.x, y: 0.8, z: u.z, entity: u, hp: u.hp ?? 60, maxHP: u.maxHp ?? 60, armor: 30, isPriority: false });
+        }
+      }
+    }
+    for (const ship of engine.ships || []) {
+      if (!ship || !ship.inside || ship.hp <= 0 || ship.faction !== 'ENEMY') continue;
+      if (gap(ship, zoneX, zoneZ) <= radius) {
+        candidates.push({ x: ship.x, y: 0.9, z: ship.z, entity: ship, hp: ship.hp, maxHP: ship.maxHp ?? ship.hp, armor: 30, isPriority: false });
+      }
+    }
+    if (candidates.length === 0) return null;
+
+    let best = null;
+    let bestScore = -Infinity;
+    for (const c of candidates) {
+      let neighbors = 0;
+      for (const other of candidates) {
+        if (other !== c && Math.hypot(other.x - c.x, other.z - c.z) <= clusterR) {
+          neighbors += 1;
+        }
+      }
+      // Don't waste a rocket salvo on a lone weak target while the autocannon still has ammo.
+      if (hasAutocannonAmmo && !c.isPriority && neighbors === 0 && c.hp <= minTargetHp) {
+        continue;
+      }
+      let score = Math.min(c.hp, 120) * 0.35;
+      if (c.isPriority) score += priorityBonus;
+      score += neighbors * clusterBonus;
+      if (c.maxHP >= 60 || c.armor >= 20) score += armoredBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    return best ? { x: best.x, y: best.y, z: best.z, entity: best.entity, isEnemyHeli: false } : null;
+  }
+
   getTargetingRadiusWorld(type, strikeVariant) {
     const hq = this.engine.getHqBonuses?.();
     if (type === 'STRIKE') {
@@ -1918,6 +1987,75 @@ export class AirSupportController {
     return null;
   }
 
+  /**
+   * Selects the highest-value ground/surface target for an allied rocket salvo.
+   * Prioritizes [T] priority targets, enemy clusters (AoE), and heavy/armored units;
+   * holds rockets if only a lone weak target is present and autocannon ammo remains.
+   */
+  pickAlliedHeliRocketTarget(zoneX, zoneZ, radius, policy = {}, hasAutocannonAmmo = true) {
+    const { engine } = this;
+    const isVisible = (e) => !engine.isEnemyVisibleToPlayer || engine.isEnemyVisibleToPlayer(e);
+    const clusterR = (policy.clusterRadiusCells ?? 2.5) * TILE_SIZE;
+    const minTargetHp = policy.minTargetHp ?? 20;
+    const priorityBonus = policy.priorityBonus ?? 100;
+    const clusterBonus = policy.clusterBonus ?? 45;
+    const armoredBonus = policy.armoredBonus ?? 25;
+
+    const candidates = [];
+    for (const e of engine.enemies || []) {
+      if (!e || e.hp <= 0 || !isVisible(e)) continue;
+      if (Math.hypot(e.x - zoneX, e.z - zoneZ) <= radius) {
+        candidates.push({ x: e.x, y: 0.6, z: e.z, entity: e, hp: e.hp, maxHP: e.maxHP ?? e.hp, armor: e.armor ?? 0, isPriority: e.id === engine.priorityTargetId });
+      }
+    }
+    for (const turret of engine.defenseTurrets || []) {
+      if (!turret?.alive) continue;
+      if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) <= radius) {
+        candidates.push({ x: turret.x, y: 0.7, z: turret.z, entity: turret, hp: turret.hp ?? 40, maxHP: turret.maxHp ?? 40, armor: 25, isPriority: false });
+      }
+    }
+    for (const train of engine.trainController?.trains || []) {
+      if (!train || train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ENEMY) continue;
+      for (const u of train.units || []) {
+        if (!u?.alive) continue;
+        if (Math.hypot(u.x - zoneX, u.z - zoneZ) <= radius + (u.cfg?.hitRadius ?? 0)) {
+          candidates.push({ x: u.x, y: 0.8, z: u.z, entity: u, hp: u.hp ?? 60, maxHP: u.maxHp ?? 60, armor: 30, isPriority: false });
+        }
+      }
+    }
+    for (const ship of engine.ships || []) {
+      if (!ship || !ship.inside || ship.hp <= 0 || ship.faction !== 'ENEMY') continue;
+      if (gap(ship, zoneX, zoneZ) <= radius) {
+        candidates.push({ x: ship.x, y: 0.9, z: ship.z, entity: ship, hp: ship.hp, maxHP: ship.maxHp ?? ship.hp, armor: 30, isPriority: false });
+      }
+    }
+    if (candidates.length === 0) return null;
+
+    let best = null;
+    let bestScore = -Infinity;
+    for (const c of candidates) {
+      let neighbors = 0;
+      for (const other of candidates) {
+        if (other !== c && Math.hypot(other.x - c.x, other.z - c.z) <= clusterR) {
+          neighbors += 1;
+        }
+      }
+      // Don't waste a rocket salvo on a lone weak target while the autocannon still has ammo.
+      if (hasAutocannonAmmo && !c.isPriority && neighbors === 0 && c.hp <= minTargetHp) {
+        continue;
+      }
+      let score = Math.min(c.hp, 120) * 0.35;
+      if (c.isPriority) score += priorityBonus;
+      score += neighbors * clusterBonus;
+      if (c.maxHP >= 60 || c.armor >= 20) score += armoredBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    return best ? { x: best.x, y: best.y, z: best.z, entity: best.entity, isEnemyHeli: false } : null;
+  }
+
   fireAlliedHeliAutocannon(m, target) {
     const { engine } = this;
     const cfg = AIRCRAFT_CONFIGS.ALLIED_HELICOPTER;
@@ -1951,14 +2089,18 @@ export class AirSupportController {
     );
   }
 
-  fireAlliedHeliRocket(m, target) {
+  fireAlliedHeliRocket(m, target, { salvoIndex = 0, salvoCount = 1, salvoPattern = 'center_ring' } = {}) {
     const { engine } = this;
-    const cfg = AIRCRAFT_CONFIGS.ALLIED_HELICOPTER;
+    const cfg = m.unit?.cfg ?? AIRCRAFT_CONFIGS.ALLIED_HELICOPTER;
     const spread = cfg.rocketSpreadCells * TILE_SIZE * (m.ecmJammed ? 2.1 : 1.0);
-    const ang = Math.random() * Math.PI * 2;
-    const rad = Math.random() * spread;
-    const tx = target.x + Math.cos(ang) * rad;
-    const tz = target.z + Math.sin(ang) * rad;
+    const { dx: offX, dz: offZ } = HelicopterUnit.computeSalvoImpactOffset(
+      salvoIndex,
+      salvoCount,
+      spread,
+      salvoPattern
+    );
+    const tx = target.x + offX;
+    const tz = target.z + offZ;
     const dx = tx - m.x;
     const dz = tz - m.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -2060,6 +2202,75 @@ export class AirSupportController {
       return locked;
     }
     return null;
+  }
+
+  /**
+   * Selects the highest-value ground/surface target for an allied rocket salvo.
+   * Prioritizes [T] priority targets, enemy clusters (AoE), and heavy/armored units;
+   * holds rockets if only a lone weak target is present and autocannon ammo remains.
+   */
+  pickAlliedHeliRocketTarget(zoneX, zoneZ, radius, policy = {}, hasAutocannonAmmo = true) {
+    const { engine } = this;
+    const isVisible = (e) => !engine.isEnemyVisibleToPlayer || engine.isEnemyVisibleToPlayer(e);
+    const clusterR = (policy.clusterRadiusCells ?? 2.5) * TILE_SIZE;
+    const minTargetHp = policy.minTargetHp ?? 20;
+    const priorityBonus = policy.priorityBonus ?? 100;
+    const clusterBonus = policy.clusterBonus ?? 45;
+    const armoredBonus = policy.armoredBonus ?? 25;
+
+    const candidates = [];
+    for (const e of engine.enemies || []) {
+      if (!e || e.hp <= 0 || !isVisible(e)) continue;
+      if (Math.hypot(e.x - zoneX, e.z - zoneZ) <= radius) {
+        candidates.push({ x: e.x, y: 0.6, z: e.z, entity: e, hp: e.hp, maxHP: e.maxHP ?? e.hp, armor: e.armor ?? 0, isPriority: e.id === engine.priorityTargetId });
+      }
+    }
+    for (const turret of engine.defenseTurrets || []) {
+      if (!turret?.alive) continue;
+      if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) <= radius) {
+        candidates.push({ x: turret.x, y: 0.7, z: turret.z, entity: turret, hp: turret.hp ?? 40, maxHP: turret.maxHp ?? 40, armor: 25, isPriority: false });
+      }
+    }
+    for (const train of engine.trainController?.trains || []) {
+      if (!train || train.offscreen || train.inTunnel || train.destroyed || train.faction !== TRAIN_FACTIONS.ENEMY) continue;
+      for (const u of train.units || []) {
+        if (!u?.alive) continue;
+        if (Math.hypot(u.x - zoneX, u.z - zoneZ) <= radius + (u.cfg?.hitRadius ?? 0)) {
+          candidates.push({ x: u.x, y: 0.8, z: u.z, entity: u, hp: u.hp ?? 60, maxHP: u.maxHp ?? 60, armor: 30, isPriority: false });
+        }
+      }
+    }
+    for (const ship of engine.ships || []) {
+      if (!ship || !ship.inside || ship.hp <= 0 || ship.faction !== 'ENEMY') continue;
+      if (gap(ship, zoneX, zoneZ) <= radius) {
+        candidates.push({ x: ship.x, y: 0.9, z: ship.z, entity: ship, hp: ship.hp, maxHP: ship.maxHp ?? ship.hp, armor: 30, isPriority: false });
+      }
+    }
+    if (candidates.length === 0) return null;
+
+    let best = null;
+    let bestScore = -Infinity;
+    for (const c of candidates) {
+      let neighbors = 0;
+      for (const other of candidates) {
+        if (other !== c && Math.hypot(other.x - c.x, other.z - c.z) <= clusterR) {
+          neighbors += 1;
+        }
+      }
+      // Don't waste a rocket salvo on a lone weak target while the autocannon still has ammo.
+      if (hasAutocannonAmmo && !c.isPriority && neighbors === 0 && c.hp <= minTargetHp) {
+        continue;
+      }
+      let score = Math.min(c.hp, 120) * 0.35;
+      if (c.isPriority) score += priorityBonus;
+      score += neighbors * clusterBonus;
+      if (c.maxHP >= 60 || c.armor >= 20) score += armoredBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    return best ? { x: best.x, y: best.y, z: best.z, entity: best.entity, isEnemyHeli: false } : null;
   }
 
   resolveAc130Target(m) {

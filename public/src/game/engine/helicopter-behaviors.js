@@ -20,6 +20,16 @@ function wrapAngle(a) {
  * consumes autocannon & rocket salvo ammo, and departs when all ammo is spent or duration expires.
  */
 export const AlliedHelicopterBehavior = {
+  /** Tunable rocket salvo policy for allied gunships. */
+  rocketPolicy: {
+    leadFactor: 0.7, // Velocity lead factor when aiming rocket salvos at moving enemies
+    salvoPattern: 'center_ring', // 'center_ring' (1st rocket near center + ring) or 'random'
+    clusterRadiusCells: 2.5, // Radius to count nearby enemies for AoE cluster scoring
+    minTargetHp: 20, // Hold rockets on lone targets at or below this HP while autocannon has ammo
+    priorityBonus: 100, // Score bonus for the player's [T] priority target
+    clusterBonus: 45, // Score bonus per additional enemy inside clusterRadiusCells
+    armoredBonus: 25, // Score bonus for heavy/armored targets (maxHP >= 60 or armor >= 20)
+  },
   /**
    * @param {HelicopterUnit} unit
    * @param {{ engine: object, controller: object }} ctx
@@ -222,18 +232,48 @@ export const AlliedHelicopterBehavior = {
           m.rocketStaggerTimer -= dt;
           if (m.rocketStaggerTimer <= 0) {
             m.rocketStaggerTimer = 0.1;
+            const totalCount = m.rocketSalvoTotal ?? (cfg.rocketSalvoCount ?? 4);
+            const salvoIndex = totalCount - m.rocketPending;
             m.rocketPending -= 1;
             const rTarget = m.rocketTarget || target;
-            controller.fireAlliedHeliRocket(m, rTarget);
+            controller.fireAlliedHeliRocket(m, rTarget, {
+              salvoIndex,
+              salvoCount: totalCount,
+              salvoPattern: this.rocketPolicy.salvoPattern,
+            });
           }
         } else if (unit.hasRocketAmmo(m)) {
           m.rocketCooldown -= dt;
-          if (m.rocketCooldown <= 0 && unit.consumeRocketSalvo(m)) {
-            m.rocketCooldown = cfg.rocketSalvoCooldownSec;
-            m.rocketPending = cfg.rocketSalvoCount ?? 4;
-            m.rocketStaggerTimer = 0;
-            m.rocketTarget = { x: target.x, z: target.z };
-            sound.playRocketSalvo?.({ x: m.x, z: m.z });
+          if (m.rocketCooldown <= 0) {
+            const rocketTarget = controller.pickAlliedHeliRocketTarget(
+              m.targetX,
+              m.targetZ,
+              m.radius,
+              this.rocketPolicy,
+              unit.hasAutocannonAmmo(m)
+            );
+            if (rocketTarget && unit.consumeRocketSalvo(m)) {
+              const halfArena = (GRID_SIZE * TILE_SIZE) / 2 - 1.5;
+              const entity = rocketTarget.entity;
+              const predicted = HelicopterUnit.predictTargetPoint(
+                m.x,
+                m.z,
+                rocketTarget.x,
+                rocketTarget.z,
+                entity?.vx ?? 0,
+                entity?.vz ?? 0,
+                cfg.rocketSpeed,
+                this.rocketPolicy.leadFactor,
+                halfArena
+              );
+              const salvoCount = cfg.rocketSalvoCount ?? 4;
+              m.rocketCooldown = cfg.rocketSalvoCooldownSec;
+              m.rocketSalvoTotal = salvoCount;
+              m.rocketPending = salvoCount;
+              m.rocketStaggerTimer = 0;
+              m.rocketTarget = predicted;
+              sound.playRocketSalvo?.({ x: m.x, z: m.z });
+            }
           }
         }
       }
@@ -249,6 +289,11 @@ export const AlliedHelicopterBehavior = {
  * fires chin-gun bursts while in range, consumes Tier 2 ammo, and departs when empty or timed out.
  */
 export const EnemyHelicopterBehavior = {
+  /** Tunable rocket salvo policy for enemy attack helicopters (adjust to make raids more/less lethal). */
+  rocketPolicy: {
+    leadFactor: null, // Overrides cfg.rocketLeadFactor when set (e.g. 0 for no lead, 0.85 for aggressive)
+    salvoPattern: 'center_ring', // 'center_ring' (1st rocket near center + ring) or 'random'
+  },
   /**
    * @param {HelicopterUnit} unit
    * @param {{ engine: object, controller: object }} ctx
@@ -319,7 +364,8 @@ export const EnemyHelicopterBehavior = {
 
       const lockThreshold = Math.max(0, cfg.telegraphSec - (cfg.telegraphTrackSec ?? 0));
       if (heli.phaseTimer > lockThreshold) {
-        const aim = controller.predictPlayerPoint(heli, cfg.rocketSpeed, cfg.rocketLeadFactor ?? 0.65);
+        const leadFactor = this.rocketPolicy.leadFactor ?? cfg.rocketLeadFactor ?? 0.65;
+        const aim = controller.predictPlayerPoint(heli, cfg.rocketSpeed, leadFactor);
         const k = Math.min(1, dt * 8);
         heli.telegraphX += (aim.x - heli.telegraphX) * k;
         heli.telegraphZ += (aim.z - heli.telegraphZ) * k;
@@ -342,7 +388,7 @@ export const EnemyHelicopterBehavior = {
       if (heli.phaseTimer <= 0) {
         controller.clearTelegraph(heli);
         if (unit.consumeRocketSalvo(heli)) {
-          controller.fireRocketSalvo(heli);
+          controller.fireRocketSalvo(heli, this.rocketPolicy.salvoPattern);
         }
         heli.phase = 'firing';
         heli.phaseTimer = cfg.postSalvoSec;
