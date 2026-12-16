@@ -106,6 +106,7 @@ export class PlayerController {
       elapsed,
       {
         atgm: Boolean(engine.atgmOwned),
+        smoke: Boolean(engine.smokeOwned),
         recon: Boolean(engine.reconDroneOwned),
         reconDocked: !engine.reconDroneMission,
       }
@@ -255,42 +256,18 @@ export class PlayerController {
 
   deploySmokeCloud(x, z, radius = 9.5, duration = 8.0) {
     const engine = this.engine;
-    let group = null;
-    let puffMat = null;
-    if (engine.fxGroup && typeof engine.fxGroup.add === 'function') {
-      group = new THREE.Group();
-      group.position.set(x, 0.2, z);
-      const puffGeo = new THREE.SphereGeometry(radius * 0.44, 12, 10);
-      puffMat = new THREE.MeshStandardMaterial({
-        color: 0x94a3b8,
-        roughness: 0.95,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-      });
-      const centerPuff = new THREE.Mesh(puffGeo, puffMat);
-      centerPuff.position.set(0, 1.35, 0);
-      centerPuff.scale.set(1.15, 0.85, 1.15);
-      group.add(centerPuff);
-      for (let i = 0; i < 6; i++) {
-        const puff = new THREE.Mesh(puffGeo, puffMat);
-        const ang = (i / 6) * Math.PI * 2;
-        puff.position.set(Math.cos(ang) * (radius * 0.34), 0.95 + (i % 2) * 0.35, Math.sin(ang) * (radius * 0.34));
-        puff.scale.set(1.0, 0.8 + (i % 2) * 0.15, 1.0);
-        group.add(puff);
-      }
-      markOwned(group);
-      engine.fxGroup.add(group);
-    }
+    engine.fx?.smokeScreen?.(x, z, {
+      radius,
+      duration,
+      dirX: Math.sin(engine.playerTurretAngle || 0),
+      dirZ: Math.cos(engine.playerTurretAngle || 0),
+    });
     engine.smokeClouds.push({
       x,
       z,
       radius,
       remaining: duration,
       maxDuration: duration,
-      mesh: group,
-      material: puffMat,
     });
     engine.playerController.breakEnemyLockInSmoke();
   }
@@ -482,16 +459,7 @@ export class PlayerController {
     for (let i = engine.smokeClouds.length - 1; i >= 0; i--) {
       const s = engine.smokeClouds[i];
       s.remaining -= dt;
-      if (s.remaining <= 0) {
-        if (s.mesh) engine.fxGroup?.remove(s.mesh);
-        engine.smokeClouds.splice(i, 1);
-      } else {
-        if (s.mesh) s.mesh.rotation.y += dt * 0.18;
-        if (s.material) {
-          const fadeWindow = Math.min(2.0, s.maxDuration || 2.0);
-          s.material.opacity = s.remaining < fadeWindow ? (s.remaining / fadeWindow) * 0.78 : 0.78;
-        }
-      }
+      if (s.remaining <= 0) engine.smokeClouds.splice(i, 1);
     }
     engine.inSmoke = engine.isPointInSmoke(engine.playerX, engine.playerZ);
 

@@ -133,6 +133,9 @@ export function canPlaceOnSurface(objectType, surfaceType) {
   if (objectType === TileType.RAIL_CAR || objectType === TileType.LOCOMOTIVE) {
     return surfaceType === TileType.RAIL || surfaceType === TileType.RAIL_BRIDGE;
   }
+  if (objectType === TileType.ENEMY_BASE) {
+    return surfaceType === TileType.ROAD || FACILITY_SURFACES.has(surfaceType);
+  }
   if (isFacilityType(objectType)) return FACILITY_SURFACES.has(surfaceType);
   if (objectType === TileType.FOREST) return FOREST_SURFACES.has(surfaceType);
   if (objectType === TileType.BARREL || objectType === TileType.OIL_SLICK) return BARREL_SURFACES.has(surfaceType);

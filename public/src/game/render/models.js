@@ -887,7 +887,15 @@ export class ModelFactory extends TextureGenerator {
     rig.turret.children.filter((c) => !turretKeep.has(c)).forEach((c) => drop(rig.turret, c));
     rig.turret.position.set(0, turretY, 0);
     const turretWrap = wrap(
-      ['Turret_Base', 'Missile_Pod', 'Missile_Warhead_0', 'Missile_Warhead_1', 'Recon_Bay', 'Recon_Drone_Docked'],
+      [
+        'Turret_Base',
+        'Missile_Pod',
+        'Missile_Warhead_0',
+        'Missile_Warhead_1',
+        'Recon_Bay',
+        'Recon_Drone_Docked',
+        'Smoke_Launcher',
+      ],
       -turretY
     );
     rig.turret.add(turretWrap);
@@ -895,6 +903,7 @@ export class ModelFactory extends TextureGenerator {
     rig.missilePod = turretPart('Missile_Pod');
     rig.reconBay = turretPart('Recon_Bay');
     rig.reconDroneDocked = turretPart('Recon_Drone_Docked');
+    rig.smokeLauncher = turretPart('Smoke_Launcher');
     rig.missileWarheads = turretWrap.children.filter((m) => m.name.startsWith('Missile_Warhead'));
     rig.turretArmorGroups.forEach((g, i) => refill(g, wrap([`A${i + 1}_Turret`], -turretY)));
 
@@ -1571,6 +1580,7 @@ export class ModelFactory extends TextureGenerator {
       missilePod: null,
       reconBay: null,
       reconDroneDocked: null,
+      smokeLauncher: null,
       missileWarheads: [],
       apsPods: [],
     };
@@ -1611,8 +1621,9 @@ export class ModelFactory extends TextureGenerator {
 
   /**
    * Synchronizes the player tank's 3D meshes with current upgrade levels (1..5) and installed
-   * modules: `modules.atgm` shows the ATGM pod, `modules.recon` the recon drone bay, and
-   * `modules.reconDocked` the drone parked on it (false while the drone is out on a mission).
+   * modules: `modules.atgm` shows the ATGM pod, `modules.smoke` the Tucha-S smoke dischargers,
+   * `modules.recon` the recon drone bay, and `modules.reconDocked` the drone parked on it (false
+   * while the drone is out on a mission).
    */
   updatePlayerTankVisuals(
     rig,
@@ -1695,6 +1706,7 @@ export class ModelFactory extends TextureGenerator {
         wh.visible = atgmInstalled && idx < missileAmmo;
       });
     }
+    if (rig.smokeLauncher) rig.smokeLauncher.visible = Boolean(modules.smoke);
     const reconInstalled = Boolean(modules.recon);
     if (rig.reconBay) rig.reconBay.visible = reconInstalled;
     if (rig.reconDroneDocked) rig.reconDroneDocked.visible = reconInstalled && modules.reconDocked !== false;
