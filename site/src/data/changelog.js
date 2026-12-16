@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.9.2",
+    "version": "6.9.2",
+    "label": "v6.9.2",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-16",
+    "tag": "COMBAT",
+    "title": "Expanded ATGM Targeting & Always-Visible Ships",
+    "paragraphs": [
+      "Expanded player ATGM acquisition and in-flight guidance to target all hostile combat entities in strict tier priority: enemy helicopters, tanks, armored trains &amp; warships, defense turrets, Iron Factories, and the enemy HQ (with Hard Mode LoS/radar visibility checks for trains, turrets, and factories).",
+      "Fixed player ATGMs failing to damage Iron Factories on high-altitude top-attack impacts, updated landmark avoidance to ignore the locked factory, and applied full ATGM armor penetration (<code>80%</code>) and missile detonation FX/splash on defense turret hits.",
+      "Made barges and corvettes always visible while inside the arena (in 3D, on the minimap, and for ATGM lock-on) so large naval vessels no longer flicker with visibility changes."
+    ]
+  },
+  {
     "id": "v6.9.1",
     "version": "6.9.1",
     "label": "v6.9.1",

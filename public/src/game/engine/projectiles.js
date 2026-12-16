@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { resolveArmorHit } from '../../sim/ballistics.js';
-import { resolveHardModeMissileGuidance } from '../../sim/atgm.js';
+import {
+  resolveHardModeMissileGuidance,
+  resolveNormalModeMissileGuidance,
+} from '../../sim/atgm.js';
 import { HULL_CATALOG, TURRET_CATALOG } from '../../sim/catalog.js';
 import {
   applyEnemyDirectionalSubsystemDamage,
@@ -52,38 +55,40 @@ const ENEMY_MISSILE_BLOCKERS = new Set([
 ]);
 
 /** Returns true if any cell near (wx, wz) belongs to `tileSet`. */
-function isNearTileSet(engine, wx, wz, tileSet, clearance) {
+function isNearTileSet(engine, wx, wz, tileSet, clearance, ignoreStructure = null) {
   if (!engine.grid || !engine.worldToGrid) return false;
   for (const [ox, oz] of [[0, 0], [clearance, 0], [-clearance, 0], [0, clearance], [0, -clearance]]) {
     const { row, col } = engine.worldToGrid(wx + ox, wz + oz);
-    if (tileSet.has(engine.grid[row]?.[col]?.type)) return true;
+    const cell = engine.grid[row]?.[col];
+    if (ignoreStructure && cell?.worldStructure === ignoreStructure) continue;
+    if (tileSet.has(cell?.type)) return true;
   }
   return false;
 }
 
 /** True when a ray along `angle` hits a tile in `tileSet` within `maxDist` world units. */
-function rayHitsTileSet(engine, x, z, angle, maxDist, tileSet, clearance) {
+function rayHitsTileSet(engine, x, z, angle, maxDist, tileSet, clearance, ignoreStructure = null) {
   const dx = Math.sin(angle);
   const dz = Math.cos(angle);
   for (let d = 1.0; d <= maxDist; d += 1.0) {
-    if (isNearTileSet(engine, x + dx * d, z + dz * d, tileSet, clearance)) return true;
+    if (isNearTileSet(engine, x + dx * d, z + dz * d, tileSet, clearance, ignoreStructure)) return true;
   }
   return false;
 }
 
 /** Steers `desiredAngle` left or right around blocking tiles while staying as close as possible to the target bearing. */
-function avoidTileHeading(engine, x, z, curAngle, desiredAngle, tileSet, lookahead, clearance) {
+function avoidTileHeading(engine, x, z, curAngle, desiredAngle, tileSet, lookahead, clearance, ignoreStructure = null) {
   if (!engine.grid || !engine.worldToGrid) return desiredAngle;
-  if (!rayHitsTileSet(engine, x, z, desiredAngle, lookahead, tileSet, clearance) &&
-      !rayHitsTileSet(engine, x, z, curAngle, lookahead * 0.6, tileSet, clearance)) {
+  if (!rayHitsTileSet(engine, x, z, desiredAngle, lookahead, tileSet, clearance, ignoreStructure) &&
+      !rayHitsTileSet(engine, x, z, curAngle, lookahead * 0.6, tileSet, clearance, ignoreStructure)) {
     return desiredAngle;
   }
   const offsets = [0.3, 0.55, 0.85, 1.15, 1.45, 1.8];
   for (const off of offsets) {
     const left = desiredAngle + off;
     const right = desiredAngle - off;
-    const leftOk = !rayHitsTileSet(engine, x, z, left, lookahead, tileSet, clearance);
-    const rightOk = !rayHitsTileSet(engine, x, z, right, lookahead, tileSet, clearance);
+    const leftOk = !rayHitsTileSet(engine, x, z, left, lookahead, tileSet, clearance, ignoreStructure);
+    const rightOk = !rayHitsTileSet(engine, x, z, right, lookahead, tileSet, clearance, ignoreStructure);
     if (leftOk && rightOk) {
       const diffL = Math.abs(Math.atan2(Math.sin(left - curAngle), Math.cos(left - curAngle)));
       const diffR = Math.abs(Math.atan2(Math.sin(right - curAngle), Math.cos(right - curAngle)));
@@ -96,8 +101,8 @@ function avoidTileHeading(engine, x, z, curAngle, desiredAngle, tileSet, lookahe
 }
 
 /** Steers `desiredAngle` left or right around tall landmarks while staying as close as possible to the target bearing. */
-function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle) {
-  return avoidTileHeading(engine, x, z, curAngle, desiredAngle, LANDMARK_TILES, LANDMARK_LOOKAHEAD, LANDMARK_CLEARANCE);
+function avoidLandmarkHeading(engine, x, z, curAngle, desiredAngle, ignoreStructure = null) {
+  return avoidTileHeading(engine, x, z, curAngle, desiredAngle, LANDMARK_TILES, LANDMARK_LOOKAHEAD, LANDMARK_CLEARANCE, ignoreStructure);
 }
 
 /** Steps 3D position, speed profile, and pitch for player ATGM: vertical cold launch, cruise at 5.0, and ~70° terminal dive. */
@@ -729,10 +734,21 @@ export class ProjectilesController {
             const guidance = resolveHardModeMissileGuidance(p, {
               enemies: engine.enemies,
               helicopters: engine.enemyHelicopters,
+              trains: engine.trainController?.trains || [],
+              ships: engine.ships || [],
+              turrets: engine.defenseTurrets || [],
+              factories: engine.worldStructures || [],
               enemyBaseAlive: engine.enemyBaseAlive,
               enemyBaseCenter: engine.getEnemyBaseCenter?.() || null,
               isEnemyVisible: (e) => engine.isEnemyVisibleToPlayer?.(e) ?? true,
               isHelicopterVisible: (h) => engine.helicopterController?.isVisibleToPlayer?.(h) ?? false,
+              isTrainUnitVisible: (train, unit) =>
+                engine.enemyAi?.isPointVisibleToPlayer?.(unit.x, unit.z, { ignoreTrain: train }) ?? true,
+              isShipTargetVisible: () => true,
+              isTurretVisible: (turret) =>
+                engine.enemyAi?.isPointVisibleToPlayer?.(turret.x, turret.z) ?? true,
+              isFactoryVisible: (factory) =>
+                engine.enemyAi?.isFactoryVisibleToPlayer?.(factory) ?? true,
               seekRadiusWorld: MISSILE.SEEK_RADIUS_CELLS * TILE_SIZE,
             });
             missileTargetX = guidance.x;
@@ -741,56 +757,21 @@ export class ProjectilesController {
             hasMissileTarget = guidance.hasTarget;
             detonateAtFallback = guidance.detonateAtPoint;
           } else {
-            let lockedHeli =
-              p.targetHelicopter &&
-              p.targetHelicopter.hullHitsRemaining > 0 &&
-              p.targetHelicopter.phase !== 'crashing' &&
-              p.targetHelicopter.phase !== 'depart' &&
-              (engine.helicopterController?.isVisibleToPlayer?.(p.targetHelicopter) ?? false)
-                ? p.targetHelicopter
-                : null;
-            if (!lockedHeli) {
-              let minHeliDist = Infinity;
-              for (const h of engine.enemyHelicopters || []) {
-                if (!h || h.hullHitsRemaining <= 0 || h.phase === 'crashing' || h.phase === 'depart') continue;
-                if (!(engine.helicopterController?.isVisibleToPlayer?.(h) ?? false)) continue;
-                const d = Math.hypot(h.x - p.x, h.z - p.z);
-                if (d < minHeliDist) {
-                  minHeliDist = d;
-                  lockedHeli = h;
-                }
-              }
-              p.targetHelicopter = lockedHeli;
-            }
-            if (lockedHeli) {
-              missileTargetX = lockedHeli.x;
-              missileTargetZ = lockedHeli.z;
-              missileTargetY = lockedHeli.y;
-              hasMissileTarget = true;
-            } else {
-              let nearest = null;
-              let minDist = Infinity;
-              for (const e of engine.enemies) {
-                if (e.hp <= 0) continue;
-                const d = Math.hypot(e.x - p.x, e.z - p.z);
-                if (d < minDist) {
-                  minDist = d;
-                  nearest = e;
-                }
-              }
-              if (nearest) {
-                missileTargetX = nearest.x;
-                missileTargetZ = nearest.z;
-                hasMissileTarget = true;
-              } else if (engine.enemyBaseAlive) {
-                const basePos = engine.getEnemyBaseCenter();
-                if (basePos) {
-                  missileTargetX = basePos.x;
-                  missileTargetZ = basePos.z;
-                  hasMissileTarget = true;
-                }
-              }
-            }
+            const guidance = resolveNormalModeMissileGuidance(p, {
+              enemies: engine.enemies,
+              helicopters: engine.enemyHelicopters,
+              trains: engine.trainController?.trains || [],
+              ships: engine.ships || [],
+              turrets: engine.defenseTurrets || [],
+              factories: engine.worldStructures || [],
+              enemyBaseAlive: engine.enemyBaseAlive,
+              enemyBaseCenter: engine.getEnemyBaseCenter?.() || null,
+              isHelicopterVisible: (h) => engine.helicopterController?.isVisibleToPlayer?.(h) ?? false,
+            });
+            missileTargetX = guidance.x;
+            missileTargetZ = guidance.z;
+            if (guidance.targetHelicopter) missileTargetY = guidance.y;
+            hasMissileTarget = guidance.hasTarget;
           }
           p._detonateAtFallbackPoint = detonateAtFallback;
           p._fallbackTargetX = missileTargetX;
@@ -813,11 +794,15 @@ export class ProjectilesController {
               p.guidanceLost = true;
               p.targetHelicopter = null;
               p.targetEnemy = null;
+              p.targetTrainUnit = null;
+              p.targetShip = null;
+              p.targetTurret = null;
+              p.targetFactory = null;
               p.targetBase = false;
               p._detonateAtFallbackPoint = false;
               hasMissileTarget = false;
             } else {
-              const targetAngle = avoidLandmarkHeading(engine, p.x, p.z, curAngle, rawAngle);
+              const targetAngle = avoidLandmarkHeading(engine, p.x, p.z, curAngle, rawAngle, p.targetFactory || null);
               const turnRate = targetAngle !== rawAngle ? MISSILE.TURN_RATE * 1.35 : MISSILE.TURN_RATE;
               const nextAngle = engine.lerpAngle(
                 curAngle,
@@ -1015,7 +1000,19 @@ export class ProjectilesController {
             );
           } else {
             if (p.fromPlayer && engine.enemyBaseAlive && obsCell?.type === TileType.ENEMY_BASE) {
+              if (!p.trainFaction) engine.shotsHit++;
               engine.damageEnemyBase(obsCell, 16, p.x, p.z);
+            } else if (obsCell?.worldStructure?.state === 'intact') {
+              if (p.fromPlayer && !p.trainFaction) engine.shotsHit++;
+              engine.terrainDestruction?.damageWorldStructure?.(
+                obsCell.worldStructure,
+                25,
+                p.x,
+                p.z,
+                p.vx || 0,
+                p.vz || 0,
+                Boolean(p.fromPlayer)
+              );
             } else if (!p.fromPlayer && obsCell?.type === TileType.BASE) {
               engine.terrainDestruction.damageCommandBase(p.damage || 12, p.x, p.z);
             }
@@ -1210,7 +1207,17 @@ export class ProjectilesController {
         (flightY > 2.2 ||
           (!p.guidanceLost &&
             ((p.age || 0) < MISSILE_LAUNCH_TOTAL_SEC ||
-              (!p.jammedTarget && !p._inTerminalDive && Boolean(p.targetHelicopter || p.targetEnemy || p.targetBase)))));
+              (!p.jammedTarget &&
+                !p._inTerminalDive &&
+                Boolean(
+                  p.targetHelicopter ||
+                    p.targetEnemy ||
+                    p.targetTrainUnit ||
+                    p.targetShip ||
+                    p.targetTurret ||
+                    p.targetFactory ||
+                    p.targetBase
+                )))));
       if (cell?.type === TileType.BOXES && !playerMissileAloft) {
         if (p.isMissile) engine.detonateMissile(p);
         engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer);
@@ -1289,6 +1296,7 @@ export class ProjectilesController {
         } else if (cell.type === TileType.LANDMARK) {
           if (p.isMissile) engine.detonateMissile(p);
           if (cell.worldStructure && cell.worldStructure.state === 'intact') {
+            if (p.fromPlayer && !p.trainFaction) engine.shotsHit++;
             const stDmg = p.isFlame
               ? 0.5
               : p.isMissile
@@ -1425,6 +1433,7 @@ export class ProjectilesController {
               hitTurret = true;
               if (!p.trainFaction) engine.shotsHit++;
               engine.defenseTurretsCtrl.damage(turret, p);
+              if (p.isMissile) engine.detonateMissile(p);
               break;
             }
           }

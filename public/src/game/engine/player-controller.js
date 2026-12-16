@@ -380,6 +380,10 @@ export class PlayerController {
       playerZ: engine.playerZ,
       enemies: engine.enemies,
       helicopters: engine.enemyHelicopters,
+      trains: engine.trainController?.trains || [],
+      ships: engine.ships || [],
+      turrets: engine.defenseTurrets || [],
+      factories: engine.worldStructures || [],
       enemyBaseAlive: engine.enemyBaseAlive,
       enemyBaseCenter: engine.getEnemyBaseCenter?.() || null,
       hasLineOfSight: (x0, z0, x1, z1) =>
@@ -388,6 +392,13 @@ export class PlayerController {
         true,
       isEnemyVisible: (e) => engine.isEnemyVisibleToPlayer?.(e) ?? true,
       isHelicopterVisible: (h) => engine.helicopterController?.isVisibleToPlayer?.(h) ?? false,
+      isTrainUnitVisible: (train, unit) =>
+        engine.enemyAi?.isPointVisibleToPlayer?.(unit.x, unit.z, { ignoreTrain: train }) ?? true,
+      isShipTargetVisible: () => true,
+      isTurretVisible: (turret) =>
+        engine.enemyAi?.isPointVisibleToPlayer?.(turret.x, turret.z) ?? true,
+      isFactoryVisible: (factory) =>
+        engine.enemyAi?.isFactoryVisibleToPlayer?.(factory) ?? true,
       isBaseRevealed: (x, z) =>
         Boolean(
           engine.isPointRevealedByPlayerBase?.(x, z) ||
@@ -445,6 +456,10 @@ export class PlayerController {
       isMissile: true,
       targetHelicopter: initialSelection.targetHelicopter || null,
       targetEnemy: initialSelection.targetEnemy || null,
+      targetTrainUnit: initialSelection.targetTrainUnit || null,
+      targetShip: initialSelection.targetShip || null,
+      targetTurret: initialSelection.targetTurret || null,
+      targetFactory: initialSelection.targetFactory || null,
       targetBase: Boolean(initialSelection.targetBase),
       lastKnownTarget: initialSelection.lastKnownTarget || null,
       soundHandle,

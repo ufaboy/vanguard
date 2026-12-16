@@ -175,6 +175,31 @@ export class EnemyAiController {
     return this.isPointRevealedByRadar(Math.hypot(x - engine.playerX, z - engine.playerZ));
   }
 
+  isPointVisibleToPlayer(x, z, { ignoreTileType = null, ignoreTrain = null } = {}) {
+    const engine = this.engine;
+    if (!engine.hardMode) return true;
+    if (engine.isPointRevealedByReconDrone?.(x, z)) return true;
+    if (this.isPointRevealedByPlayerBase(x, z)) return true;
+    if (this.isWorldPointRevealedByRadar(x, z)) return true;
+    return this.hasLineOfSight(engine.playerX, engine.playerZ, x, z, ignoreTileType, ignoreTrain);
+  }
+
+  isFactoryVisibleToPlayer(factory) {
+    const engine = this.engine;
+    if (!factory) return false;
+    if (!engine.hardMode) return true;
+    if (factory.blockedCells?.length) {
+      for (const { row, col } of factory.blockedCells) {
+        const pos = engine.gridToWorld(row, col);
+        if (this.isPointVisibleToPlayer(pos.x, pos.z, { ignoreTileType: TileType.LANDMARK })) {
+          return true;
+        }
+      }
+      return false;
+    }
+    return this.isPointVisibleToPlayer(factory.x, factory.z, { ignoreTileType: TileType.LANDMARK });
+  }
+
   getEnemyVisibilityState(enemy, distToPlayer = null) {
     const engine = this.engine;
     const dist = distToPlayer ?? Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);

@@ -199,8 +199,7 @@ export class ShipController {
     const depth = ship.sinkTime ? ship.sinkTime/ship.spec.sinkTime : 0;
     ship.mesh.position.set(ship.x,.055 - depth*12,ship.z);
     ship.mesh.rotation.set(0, ship.yaw, depth*.45, 'YXZ');
-    ship.mesh.visible = ship.inside && (ship.forceVisible || !engine.hardMode || eachCell(ship, (r,c,p) =>
-      !!engine.grid[r]?.[c] && (engine.enemyAi.hasPlayerLineOfSight(p) || engine.enemyAi.isWorldPointRevealedByRadar(p.x,p.z))));
+    ship.mesh.visible = Boolean(ship.inside);
     for (const part of Object.values(ship.turrets)) {
       Object.assign(part,localPoint(ship,0,part.offset));
       const node = ship.mesh.getObjectByName(part.spec.node);

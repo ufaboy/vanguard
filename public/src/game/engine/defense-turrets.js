@@ -249,7 +249,7 @@ export class DefenseTurretsController {
     if (!turret.alive) return;
     const pen = p.isExplosion
       ? (p.penetration ?? 0)
-      : (p.isMissile ? 60 : (engine.playerStats?.armorPenetration ?? 20));
+      : (p.isMissile ? (p.penetration ?? 60) : (engine.playerStats?.armorPenetration ?? 20));
     const effectiveArmor = turret.armor * (1 - pen / 100);
     const finalDmg = Math.max(1, (p.damage || 0) * (1 - effectiveArmor / 100));
     turret.hp = Math.max(0, turret.hp - finalDmg);
