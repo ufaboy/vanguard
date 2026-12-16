@@ -252,8 +252,9 @@ export const AIR_ORDNANCE = Object.freeze({
     radiusCells: 3.5,
     damage: 25,
     penetration: 25,
-    flightSec: 1.3,
-    launchAltitude: 11,
+    flightSec: 1.6,
+    launchAltitude: 18,
+    diveStart: 0.45,
   }),
   AIR_MINE: Object.freeze({
     id: 'AIR_MINE',

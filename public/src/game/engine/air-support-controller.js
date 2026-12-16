@@ -1591,26 +1591,48 @@ export class AirSupportController {
     m.timer -= dt;
     const progress = Math.min(1, Math.max(0, 1 - m.timer / m.maxTimer));
     const isBomb = m.ordnanceType === 'BOMB';
+    const isThermo = m.ordnanceType === 'THERMO';
     // Bombs decelerate slightly horizontally and accelerate downward under gravity (y = y0 - g*t^2/2)
     const curX = THREE.MathUtils.lerp(m.startX, m.targetX, isBomb ? Math.pow(progress, 0.85) : progress);
     const curZ = THREE.MathUtils.lerp(m.startZ, m.targetZ, isBomb ? Math.pow(progress, 0.85) : progress);
-    const curY = THREE.MathUtils.lerp(m.startY, 0.35, progress * progress);
+    const diveStart = isThermo ? (AIR_ORDNANCE.THERMOBARIC_MISSILE.diveStart ?? 0.45) : 0;
+    let curY;
+    let dyRate;
+    if (isThermo) {
+      if (progress < diveStart) {
+        curY = m.startY;
+        dyRate = 0;
+        m.diveProgress = 0;
+      } else {
+        const diveSpan = Math.max(1e-3, 1 - diveStart);
+        const diveT = (progress - diveStart) / diveSpan;
+        const diveExp = 2.5;
+        curY = THREE.MathUtils.lerp(m.startY, 0.35, Math.pow(diveT, diveExp));
+        dyRate = (-diveExp * (m.startY - 0.35) * Math.pow(diveT, diveExp - 1)) / diveSpan;
+        m.diveProgress = diveT;
+      }
+    } else {
+      curY = THREE.MathUtils.lerp(m.startY, 0.35, progress * progress);
+      dyRate = -2 * (m.startY - 0.35) * progress;
+    }
     m.curX = curX;
     m.curY = curY;
     m.curZ = curZ;
+
+    const horizDist = Math.hypot(m.targetX - m.startX, m.targetZ - m.startZ) || 1;
+    const targetPitch = isBomb
+      ? THREE.MathUtils.lerp(0.15, Math.PI * 0.44, progress)
+      : Math.atan2(-dyRate, horizDist);
+    const pitch = isThermo
+      ? THREE.MathUtils.lerp(m.pitch ?? 0, targetPitch, Math.min(1, dt * 8))
+      : targetPitch;
+    m.pitch = pitch;
 
     if (m.mesh) {
       m.mesh.position.set(curX, curY, curZ);
       m.mesh.rotation.order = 'YXZ';
       m.mesh.rotation.y = Math.atan2(m.targetX - m.startX, m.targetZ - m.startZ);
-      if (isBomb) {
-        // Pitch gradually from horizontal at release toward near-vertical at impact
-        m.mesh.rotation.x = THREE.MathUtils.lerp(0.15, Math.PI * 0.44, progress);
-      } else {
-        const horizDist = Math.hypot(m.targetX - m.startX, m.targetZ - m.startZ) || 1;
-        const dy = -2 * (m.startY - 0.35) * progress;
-        m.mesh.rotation.x = Math.atan2(-dy, horizDist);
-      }
+      m.mesh.rotation.x = pitch;
     }
     if (m.ringMesh) {
       m.ringMesh.visible = Math.floor(elapsed * ARTILLERY.MARKER_BLINK_RATE * 2) % 2 === 0;
