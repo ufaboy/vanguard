@@ -326,8 +326,6 @@ export class ProjectilesController {
       const victoryTarget = this.predictVictoryShotTarget(proj);
       if (victoryTarget) {
         proj.isVictoryFpvShot = true;
-        proj.victoryTargetEnemy = victoryTarget.enemy || null;
-        proj.victoryTargetBase = Boolean(victoryTarget.base);
       }
     }
     engine.projectiles.push(proj);
@@ -489,8 +487,8 @@ export class ProjectilesController {
           const vel = estimateEnemyVelocity(enemy);
           const predX = enemy.x + vel.vx * tFlight;
           const predZ = enemy.z + vel.vz * tFlight;
-          const hitStatic = Math.hypot(enemy.x - sx, enemy.z - sz) <= hitR * 1.15;
-          const hitMoving = Math.hypot(predX - sx, predZ - sz) <= hitR * 1.25;
+          const hitStatic = Math.hypot(enemy.x - sx, enemy.z - sz) <= hitR;
+          const hitMoving = Math.hypot(predX - sx, predZ - sz) <= hitR;
           if (hitStatic || hitMoving) {
             if (!canWinByEnemyKill) return null;
             if (enemy.isBoss && (enemy.phaseShieldTimer || 0) > 0) return null;
@@ -898,24 +896,6 @@ export class ProjectilesController {
         let turn = Math.atan2(p.vx, p.vz) - headingBefore;
         turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         animateMissileVisual(p.mesh, dt, dt > 0 ? turn / dt : 0);
-      } else if (
-        p.isVictoryFpvShot &&
-        p.victoryTargetEnemy &&
-        p.victoryTargetEnemy.hp > DURABILITY.ZERO_HP &&
-        engine.enemies?.includes(p.victoryTargetEnemy)
-      ) {
-        const tgt = p.victoryTargetEnemy;
-        const curAngle = Math.atan2(p.vx, p.vz);
-        const targetAngle = Math.atan2(tgt.x - p.x, tgt.z - p.z);
-        const diff = Math.abs(Math.atan2(Math.sin(targetAngle - curAngle), Math.cos(targetAngle - curAngle)));
-        if (diff < 0.45) {
-          const nextAngle = engine.lerpAngle
-            ? engine.lerpAngle(curAngle, targetAngle, 5.5 * dt)
-            : targetAngle;
-          p.vx = Math.sin(nextAngle) * p.speed;
-          p.vz = Math.cos(nextAngle) * p.speed;
-          if (p.mesh) p.mesh.rotation.y = nextAngle;
-        }
       }
 
       const prevX = p.x;

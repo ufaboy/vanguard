@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.9.1",
+    "version": "6.9.1",
+    "label": "v6.9.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-16",
+    "tag": "COMBAT",
+    "title": "Straight-Line Victory FPV Cannon Shells",
+    "paragraphs": [
+      "Removed in-flight homing/steering from victory FPV cannon shells so all player cannon shells fly strictly straight — if a shot misses, it misses.",
+      "Tightened victory-shot trajectory prediction to use the actual enemy hit radius (<code>hitR</code>) instead of the previous inflated <code>1.15x</code> / <code>1.25x</code> radii."
+    ]
+  },
+  {
     "id": "v6.9.0",
     "version": "6.9.0",
     "label": "v6.9.0",
