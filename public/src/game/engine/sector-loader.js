@@ -531,7 +531,7 @@ export class SectorLoaderController {
           engine.mapGroup.add(mesh);
           hp = 2;
         } else if (type === TileType.CONTAINER && engine.modelFactory.createContainerBlock) {
-          hp = 8;
+          hp = 2;
           if (!fixedObjectTailSet.has(`${r},${c}`)) {
             const fixed = fixedObjectByAnchor.get(`${r},${c}`);
             const orientation = fixed?.orientation || 'ns';

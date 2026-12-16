@@ -11,6 +11,11 @@ const WRECK_CRUSH_MIN_MASS = 90;
 export function canTankCrushWreck({ mass = 0, hasDozer = false, isBoss = false } = {}) {
   return Boolean(isBoss || hasDozer || mass >= WRECK_CRUSH_MIN_MASS);
 }
+
+/** Returns true if a tank with the given attributes can crush shipping containers on contact. */
+export function canTankCrushContainer({ mass = 0, hasDozer = false, isBoss = false, canHover = false } = {}) {
+  return Boolean(isBoss || (!canHover && (hasDozer || mass >= WRECK_CRUSH_MIN_MASS)));
+}
 const WRECK_BURN_SEC = 8.0;
 const WRECK_BOSS_BURN_SEC = 10.0;
 export const WRECK_SLOW_DURATION = 0.45;
