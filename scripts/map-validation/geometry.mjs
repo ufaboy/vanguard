@@ -29,7 +29,7 @@ const HAZARD_OBJECTS = new Set([
 ]);
 const ROAD_ALLOWED_OBJECTS = new Set([
   TileType.BRICK, TileType.CONCRETE, TileType.HEDGEHOG,
-  TileType.BOXES, TileType.BARREL, TileType.OIL_SLICK, TileType.RUBBLE,
+  TileType.BOXES, TileType.BARREL, TileType.OIL_SLICK, TileType.RUBBLE, TileType.ENEMY_BASE,
 ]);
 const ROADBLOCK_OBJECTS = new Set([
   TileType.BRICK, TileType.CONCRETE, TileType.HEDGEHOG,
@@ -98,7 +98,7 @@ export function validateGeometry(rawMap) {
   const solidAt = (r, c) => inBounds(r, c) && !info[r][c].passable;
   const roadAt = (r, c) => inBounds(r, c) && info[r][c].surface === TileType.ROAD;
 
-  // 1. Road cleanliness: allow destructible roadblocks/crates/barricades/cars/mines; flag houses, landmarks, forests, bases, lamps, fences, shrubs, fixedObjects, turrets
+  // 1. Road cleanliness: allow destructible roadblocks/crates/barricades/cars/mines/mobile enemy HQ; flag houses, landmarks, forests, allied bases, lamps, fences, shrubs, fixedObjects, turrets
   const wideRoadCenters = [];
   const roadCells = [];
   for (let r = 0; r < size; r++) {
