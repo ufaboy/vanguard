@@ -601,6 +601,10 @@ export class HelicopterController {
   }
 
   fireRocketSalvo(heli, salvoPattern = 'center_ring') {
+    this.fireRocketSalvoAt(heli, heli.telegraphX, heli.telegraphZ, salvoPattern);
+  }
+
+  fireRocketSalvoAt(heli, targetX, targetZ, salvoPattern = 'center_ring') {
     const { engine } = this;
     const cfg = heli.unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const spreadWorld = cfg.rocketSpreadCells * TILE_SIZE;
@@ -613,8 +617,8 @@ export class HelicopterController {
         spreadWorld,
         salvoPattern
       );
-      const tx = heli.telegraphX + offX;
-      const tz = heli.telegraphZ + offZ;
+      const tx = targetX + offX;
+      const tz = targetZ + offZ;
       const dx = tx - heli.x;
       const dz = tz - heli.z;
       const dist = Math.hypot(dx, dz) || 1;
@@ -642,12 +646,17 @@ export class HelicopterController {
   }
 
   fireAutocannonRound(heli) {
-    const { engine } = this;
     const cfg = heli.unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const aim = this.predictPlayerPoint(heli, cfg.autocannonSpeed, cfg.autocannonLeadFactor ?? 0.75);
+    this.fireAutocannonRoundAt(heli, aim.x, aim.z);
+  }
+
+  fireAutocannonRoundAt(heli, targetX, targetZ) {
+    const { engine } = this;
+    const cfg = heli.unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
     const spread = cfg.autocannonSpreadWorld ?? 0.65;
-    const tx = aim.x + (Math.random() - 0.5) * spread;
-    const tz = aim.z + (Math.random() - 0.5) * spread;
+    const tx = targetX + (Math.random() - 0.5) * spread;
+    const tz = targetZ + (Math.random() - 0.5) * spread;
     const dx = tx - heli.x;
     const dz = tz - heli.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -714,38 +723,6 @@ export class HelicopterController {
       fx.damageSmoke?.(bx, deckY, bz);
       fx.flameJet?.(bx, deckY - 0.05, bz, 0, 0, crashing ? 0.9 : 0.55);
     }
-  }
-
-  /**
-   * Chin gun, independent of the rocket cycle: bursts at the player's current position whenever
-   * the player is in range, in any combat phase (moving or hovering), with no aiming delay.
-   */
-  updateAutocannon(heli, dt) {
-    const { engine } = this;
-    const unit = heli.unit;
-    const cfg = unit?.cfg ?? AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    if (heli.phase === 'crashing' || heli.phase === 'depart' || (unit && !unit.hasAutocannonAmmo(heli))) {
-      heli.burstRemaining = 0;
-      return;
-    }
-    if (heli.burstRemaining > 0) {
-      heli.burstTimer -= dt;
-      if (heli.burstTimer <= 0) {
-        if (!unit || unit.consumeAutocannonRound(heli)) {
-          this.fireAutocannonRound(heli);
-        }
-        heli.burstRemaining -= 1;
-        heli.burstTimer = cfg.autocannonIntervalSec;
-      }
-      return;
-    }
-    heli.gunCooldown = Math.max(0, (heli.gunCooldown ?? 0) - dt);
-    if (heli.gunCooldown > 0) return;
-    const dist = Math.hypot((engine.playerX ?? 0) - heli.x, (engine.playerZ ?? 0) - heli.z);
-    if (dist > cfg.autocannonRangeCells * TILE_SIZE) return;
-    heli.burstRemaining = Math.min(cfg.autocannonBursts, heli.autocannonAmmoRemaining ?? cfg.autocannonBursts);
-    heli.burstTimer = 0;
-    heli.gunCooldown = cfg.autocannonBurstCooldownSec;
   }
 
   /** Starts the hover-and-telegraph attack, initially tracking the predicted player position. */

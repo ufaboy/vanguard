@@ -1,4 +1,15 @@
 import * as THREE from 'three';
+import { GRID_SIZE, TILE_SIZE } from '../levels.js';
+import { TileType } from '../types.js';
+
+const DESTRUCTIBLE_BUILDING_TILES = new Set([
+  TileType.BOXES,
+  TileType.BARREL,
+  TileType.BRICK,
+  TileType.CONCRETE,
+  TileType.HOUSE_1,
+  TileType.HOUSE_2,
+]);
 
 function wrapAngle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -85,6 +96,59 @@ export class HelicopterUnit {
       x: THREE.MathUtils.clamp(px, -halfArena, halfArena),
       z: THREE.MathUtils.clamp(pz, -halfArena, halfArena),
     };
+  }
+
+  /**
+   * Picks a random destructible building/cover tile (and optionally enemy turrets/factories)
+   * inside `(zoneX, zoneZ, radius)` for a final ammo dump before departure.
+   */
+  static pickRandomBuildingTarget(
+    engine,
+    zoneX,
+    zoneZ,
+    radius,
+    { minPlayerDist = 0, includeEnemyStructures = false } = {}
+  ) {
+    const candidates = [];
+    const px = engine.playerX ?? 0;
+    const pz = engine.playerZ ?? 0;
+
+    if (engine.grid && engine.worldToGrid && engine.gridToWorld) {
+      const minG = engine.worldToGrid(zoneX - radius, zoneZ - radius);
+      const maxG = engine.worldToGrid(zoneX + radius, zoneZ + radius);
+      const minRow = Math.max(0, minG.row - 1);
+      const maxRow = Math.min(GRID_SIZE - 1, maxG.row + 1);
+      const minCol = Math.max(0, minG.col - 1);
+      const maxCol = Math.min(GRID_SIZE - 1, maxG.col + 1);
+      for (let r = minRow; r <= maxRow; r++) {
+        for (let c = minCol; c <= maxCol; c++) {
+          const cell = engine.grid[r]?.[c];
+          if (!cell || !DESTRUCTIBLE_BUILDING_TILES.has(cell.type)) continue;
+          const pos = engine.gridToWorld(r, c);
+          if (Math.hypot(pos.x - zoneX, pos.z - zoneZ) > radius) continue;
+          if (minPlayerDist > 0 && Math.hypot(pos.x - px, pos.z - pz) < minPlayerDist) continue;
+          candidates.push({ x: pos.x, y: 0.6, z: pos.z, isEnemyHeli: false });
+        }
+      }
+    }
+
+    if (includeEnemyStructures) {
+      for (const turret of engine.defenseTurrets || []) {
+        if (!turret?.alive) continue;
+        if (Math.hypot(turret.x - zoneX, turret.z - zoneZ) <= radius) {
+          candidates.push({ x: turret.x, y: 0.7, z: turret.z, isEnemyHeli: false });
+        }
+      }
+      for (const st of engine.worldStructures || []) {
+        if (!st?.production || st.state !== 'intact' || st.hp <= 0) continue;
+        if (Math.hypot(st.x - zoneX, st.z - zoneZ) <= radius + TILE_SIZE * 2.0) {
+          candidates.push({ x: st.x, y: 0.8, z: st.z, isEnemyHeli: false });
+        }
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   /** Finds main and tail rotor nodes on a gunship mesh (or its planar shadow) for `spinRotors`. */

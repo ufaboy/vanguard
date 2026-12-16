@@ -15,9 +15,94 @@ function wrapAngle(a) {
 }
 
 /**
+ * Shared chin-gun burst executor used for both normal combat and final RTB shots.
+ * Returns `true` when an active burst just finished its final round.
+ */
+function stepAutocannon(unit, state, target, dt, fireRoundFn) {
+  const cfg = unit.cfg;
+  if (!target || (!unit.hasAutocannonAmmo(state) && (state.autocannonBurstRemaining || 0) <= 0)) {
+    state.autocannonBurstRemaining = 0;
+    return state.rtbEngaged ? true : false;
+  }
+  if ((state.autocannonBurstRemaining || 0) > 0) {
+    state.autocannonBurstTimer -= dt;
+    if (state.autocannonBurstTimer <= 0) {
+      state.autocannonBurstTimer = cfg.autocannonIntervalSec;
+      state.autocannonBurstRemaining -= 1;
+      if (unit.consumeAutocannonRound(state)) {
+        fireRoundFn(target);
+      }
+      if (state.autocannonBurstRemaining <= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+  state.autocannonCooldown = Math.max(0, (state.autocannonCooldown ?? 0) - dt);
+  if (state.autocannonCooldown <= 0 && unit.hasAutocannonAmmo(state)) {
+    state.autocannonCooldown = cfg.autocannonBurstCooldownSec;
+    state.autocannonBurstRemaining = Math.min(cfg.autocannonBursts, state.autocannonAmmoRemaining);
+    state.autocannonBurstTimer = 0;
+  }
+  return false;
+}
+
+/**
+ * Shared staggered rocket salvo executor used for both normal combat and final RTB shots.
+ * Returns `true` when an active salvo just finished its final rocket.
+ */
+function stepRocketSalvo(unit, state, dt, { pickSalvoTarget, fireRocketFn, salvoPattern }) {
+  const cfg = unit.cfg;
+  if ((state.rocketPending || 0) > 0) {
+    state.rocketStaggerTimer -= dt;
+    if (state.rocketStaggerTimer <= 0) {
+      state.rocketStaggerTimer = 0.1;
+      const totalCount = state.rocketSalvoTotal ?? (cfg.rocketSalvoCount ?? 4);
+      const salvoIndex = totalCount - state.rocketPending;
+      state.rocketPending -= 1;
+      fireRocketFn(state.rocketTarget, salvoIndex, totalCount, salvoPattern);
+      if (state.rocketPending <= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+  if (!unit.hasRocketAmmo(state)) {
+    return state.rtbEngaged ? true : false;
+  }
+  state.rocketCooldown = Math.max(0, (state.rocketCooldown ?? 0) - dt);
+  if (state.rocketCooldown <= 0) {
+    const aimPoint = pickSalvoTarget();
+    if (aimPoint && unit.consumeRocketSalvo(state)) {
+      const salvoCount = cfg.rocketSalvoCount ?? 4;
+      state.rocketCooldown = cfg.rocketSalvoCooldownSec;
+      state.rocketSalvoTotal = salvoCount;
+      state.rocketPending = salvoCount;
+      state.rocketStaggerTimer = 0;
+      state.rocketTarget = aimPoint;
+      sound.playRocketSalvo?.({ x: state.x, z: state.z });
+    }
+  }
+  return false;
+}
+
+/** Arms a single immediate RTB shot (1 salvo + 1 burst) at `rtbTarget` before departing. */
+function armRtbTarget(unit, state, rtbTarget) {
+  state.rtbEngaged = true;
+  state.rtbTarget = rtbTarget;
+  state.rtbRocketDone = !unit.hasRocketAmmo(state);
+  state.rtbCannonDone = !unit.hasAutocannonAmmo(state);
+  state.autocannonCooldown = 0;
+  state.autocannonBurstRemaining = 0;
+  state.rocketCooldown = 0;
+  state.rocketPending = 0;
+}
+
+/**
  * Pluggable behavior for the player's Allied Attack Helicopter (`STRIKE_HELI`).
  * Escorts the player tank, engages visible enemies only while in `patrol`,
- * consumes autocannon & rocket salvo ammo, and departs when all ammo is spent or duration expires.
+ * consumes autocannon & rocket salvo ammo, and fires one final RTB shot at a
+ * random building if the timer expires with ammo remaining.
  */
 export const AlliedHelicopterBehavior = {
   /** Tunable rocket salvo policy for allied gunships. */
@@ -29,7 +114,16 @@ export const AlliedHelicopterBehavior = {
     priorityBonus: 100, // Score bonus for the player's [T] priority target
     clusterBonus: 45, // Score bonus per additional enemy inside clusterRadiusCells
     armoredBonus: 25, // Score bonus for heavy/armored targets (maxHP >= 60 or armor >= 20)
+    dumpAmmoOnTimeout: true, // Fire 1 final salvo + 1 burst at a random building if timer expires with ammo left
   },
+
+  /** Determines the current combat target (or locked RTB building target). */
+  selectTarget(unit, ctx, m) {
+    if (m.phase === 'depart') return null;
+    if (m.rtbEngaged) return m.rtbTarget;
+    return ctx.controller.pickAlliedHeliTarget(m.targetX, m.targetZ, m.radius);
+  },
+
   /**
    * @param {HelicopterUnit} unit
    * @param {{ engine: object, controller: object }} ctx
@@ -43,51 +137,10 @@ export const AlliedHelicopterBehavior = {
     if ((m.apsRearmTimer || 0) > 0) m.apsRearmTimer = Math.max(0, m.apsRearmTimer - dt);
 
     if (m.phase === 'crashing') {
-      m.crashTimer = (m.crashTimer || 0) + dt;
-      m.y = Math.max(0, m.y - HELI_CRASH_DESCENT_SPEED * dt);
-      m.x += m.vx * 0.5 * dt;
-      m.z += m.vz * 0.5 * dt;
-      m.yaw = wrapAngle(m.yaw + dt * 5.2);
-      m.crashPitch = Math.min(0.45, (m.crashPitch || 0) + dt * 0.5);
-      m.smokeTimer = (m.smokeTimer || 0) - dt;
-      if (m.smokeTimer <= 0) {
-        m.smokeTimer = 0.06;
-        engine.fx?.damageSmoke?.(m.x, m.y, m.z);
-        engine.fx?.flameJet?.(m.x, m.y, m.z, 0, 0, 0.7);
-      }
-      if (m.mesh) {
-        m.mesh.position.set(m.x, m.y, m.z);
-        m.mesh.rotation.order = 'YXZ';
-        m.mesh.rotation.y = m.yaw;
-        m.mesh.rotation.x = m.crashPitch;
-        m.mesh.rotation.z = 0.35;
-        HelicopterUnit.spinRotors(m.mesh, dt * 0.4);
-      }
-      const crashLmH = engine.getLandmarkHeightAt?.(m.x, m.z, 0.3) || 0;
-      if (m.y <= 0.35 || m.crashTimer >= 3.0 || (crashLmH > 0 && m.y <= crashLmH)) {
-        const blastR = (cfg.crashBlastCells ?? 2.0) * TILE_SIZE;
-        engine.fx?.explosion?.(m.x, Math.max(0.4, m.y), m.z, { scale: 1.6 });
-        engine.fx?.shockwave?.(m.x, 0.1, m.z, 0.4, blastR, 0xf97316, 0.48);
-        sound.playExplosion?.(1.3, { x: m.x, z: m.z });
-        engine.detonateExplosionAt?.(
-          m.x,
-          m.z,
-          blastR,
-          cfg.crashBlastDamage ?? 20,
-          true,
-          null,
-          false,
-          30,
-          'ALLIED_HELI_CRASH',
-          m.airStrikeId || null
-        );
-        if (m.y <= 1.2) engine.helicopterController?.spawnWreck?.(m.x, m.z, m.yaw);
-        return true;
-      }
-      return false;
+      return this.stepCrash(engine, m, cfg, dt);
     }
 
-    if (m.phase === 'approach' || m.phase === 'patrol') {
+    if ((m.phase === 'approach' || m.phase === 'patrol') && !m.rtbEngaged) {
       if (Number.isFinite(engine.playerX) && Number.isFinite(engine.playerZ)) {
         m.targetX = engine.playerX;
         m.targetZ = engine.playerZ;
@@ -99,7 +152,7 @@ export const AlliedHelicopterBehavior = {
     m.ecmJammed = isPointWithinJammerRadius(m.x, m.z, engine.enemies, ecmRadius)
       || isPointWithinJammerRadius(m.targetX, m.targetZ, engine.enemies, ecmRadius);
 
-    const target = m.phase === 'depart' ? null : controller.pickAlliedHeliTarget(m.targetX, m.targetZ, m.radius);
+    const target = this.selectTarget(unit, ctx, m);
     m.currentTarget = target;
 
     let goalX = m.targetX;
@@ -117,36 +170,45 @@ export const AlliedHelicopterBehavior = {
       }
     } else if (m.phase === 'patrol') {
       m.elapsed += dt;
-      if (m.elapsed >= m.duration || unit.isAmmoExhausted(m)) {
-        m.phase = 'depart';
-        m.departElapsed = 0;
-        const launch = controller.getAlliedSideLaunchPos(m.x);
-        m.departTargetX = launch.x;
-        m.departTargetZ = launch.z + (launch.z >= 0 ? 18 : -18);
-        if (m.zoneMesh) {
-          engine.fxGroup?.remove?.(m.zoneMesh);
-          disposeOwned(m.zoneMesh);
-          m.zoneMesh = null;
+      if (unit.isAmmoExhausted(m)) {
+        this.beginDepart(engine, controller, m);
+      } else if (!m.rtbEngaged && m.elapsed >= m.duration) {
+        const rtbTarget = this.rocketPolicy.dumpAmmoOnTimeout
+          ? HelicopterUnit.pickRandomBuildingTarget(engine, m.targetX, m.targetZ, m.radius, {
+              minPlayerDist: 1.5 * TILE_SIZE,
+              includeEnemyStructures: true,
+            })
+          : null;
+        if (rtbTarget) {
+          armRtbTarget(unit, m, rtbTarget);
+        } else {
+          this.beginDepart(engine, controller, m);
         }
-      } else if (target) {
-        const dx = m.x - target.x;
-        const dz = m.z - target.z;
-        const dist = Math.hypot(dx, dz) || 1;
-        const standoff = Math.min(m.radius * 0.72, 6.5);
-        const nx = dx / dist;
-        const nz = dz / dist;
-        goalX = THREE.MathUtils.lerp(m.targetX, target.x + nx * standoff, 0.65);
-        goalZ = THREE.MathUtils.lerp(m.targetZ, target.z + nz * standoff, 0.65);
-        desiredYaw = Math.atan2(target.x - m.x, target.z - m.z);
-      } else {
-        const orbitR = Math.max(2.5, m.radius * 0.62);
-        m.patrolAngle = (m.patrolAngle || 0) + dt * 0.65;
-        goalX = m.targetX + Math.cos(m.patrolAngle) * orbitR;
-        goalZ = m.targetZ + Math.sin(m.patrolAngle) * orbitR;
-        const moveDx = goalX - m.x;
-        const moveDz = goalZ - m.z;
-        if (Math.hypot(moveDx, moveDz) > 0.3) {
-          desiredYaw = Math.atan2(moveDx, moveDz);
+      }
+
+      if (m.phase === 'patrol') {
+        if (m.rtbEngaged && target) {
+          goalX = m.x;
+          goalZ = m.z;
+          desiredYaw = Math.atan2(target.x - m.x, target.z - m.z);
+        } else if (target) {
+          const dx = m.x - target.x;
+          const dz = m.z - target.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          const standoff = Math.min(m.radius * 0.72, 6.5);
+          goalX = THREE.MathUtils.lerp(m.targetX, target.x + (dx / dist) * standoff, 0.65);
+          goalZ = THREE.MathUtils.lerp(m.targetZ, target.z + (dz / dist) * standoff, 0.65);
+          desiredYaw = Math.atan2(target.x - m.x, target.z - m.z);
+        } else {
+          const orbitR = Math.max(2.5, m.radius * 0.62);
+          m.patrolAngle = (m.patrolAngle || 0) + dt * 0.65;
+          goalX = m.targetX + Math.cos(m.patrolAngle) * orbitR;
+          goalZ = m.targetZ + Math.sin(m.patrolAngle) * orbitR;
+          const moveDx = goalX - m.x;
+          const moveDz = goalZ - m.z;
+          if (Math.hypot(moveDx, moveDz) > 0.3) {
+            desiredYaw = Math.atan2(moveDx, moveDz);
+          }
         }
       }
     } else {
@@ -205,46 +267,16 @@ export const AlliedHelicopterBehavior = {
       return Math.abs(m.x) > exitLimit || Math.abs(m.z) > exitLimit || m.departElapsed > 10;
     }
 
-    // Weapons (engage only once on station in patrol phase, consuming limited ammo)
+    // Unified weapon action: runs identically during patrol combat and final RTB shot.
     if (target && m.phase === 'patrol') {
-      if (m.autocannonBurstRemaining > 0 && unit.hasAutocannonAmmo(m)) {
-        m.autocannonBurstTimer -= dt;
-        if (m.autocannonBurstTimer <= 0) {
-          m.autocannonBurstTimer = cfg.autocannonIntervalSec;
-          m.autocannonBurstRemaining -= 1;
-          if (unit.consumeAutocannonRound(m)) {
-            controller.fireAlliedHeliAutocannon(m, target);
-          }
-        }
-      } else if (unit.hasAutocannonAmmo(m)) {
-        m.autocannonCooldown -= dt;
-        if (m.autocannonCooldown <= 0) {
-          m.autocannonCooldown = cfg.autocannonBurstCooldownSec;
-          m.autocannonBurstRemaining = Math.min(cfg.autocannonBursts, m.autocannonAmmoRemaining);
-          m.autocannonBurstTimer = 0;
-        }
-      } else {
-        m.autocannonBurstRemaining = 0;
-      }
+      const cannonDone = stepAutocannon(unit, m, target, dt, (t) => controller.fireAlliedHeliAutocannon(m, t));
+      if (m.rtbEngaged && cannonDone) m.rtbCannonDone = true;
 
       if (!target.isEnemyHeli) {
-        if (m.rocketPending > 0) {
-          m.rocketStaggerTimer -= dt;
-          if (m.rocketStaggerTimer <= 0) {
-            m.rocketStaggerTimer = 0.1;
-            const totalCount = m.rocketSalvoTotal ?? (cfg.rocketSalvoCount ?? 4);
-            const salvoIndex = totalCount - m.rocketPending;
-            m.rocketPending -= 1;
-            const rTarget = m.rocketTarget || target;
-            controller.fireAlliedHeliRocket(m, rTarget, {
-              salvoIndex,
-              salvoCount: totalCount,
-              salvoPattern: this.rocketPolicy.salvoPattern,
-            });
-          }
-        } else if (unit.hasRocketAmmo(m)) {
-          m.rocketCooldown -= dt;
-          if (m.rocketCooldown <= 0) {
+        const rocketDone = stepRocketSalvo(unit, m, dt, {
+          salvoPattern: this.rocketPolicy.salvoPattern,
+          pickSalvoTarget: () => {
+            if (m.rtbEngaged) return m.rtbTarget;
             const rocketTarget = controller.pickAlliedHeliRocketTarget(
               m.targetX,
               m.targetZ,
@@ -252,48 +284,117 @@ export const AlliedHelicopterBehavior = {
               this.rocketPolicy,
               unit.hasAutocannonAmmo(m)
             );
-            if (rocketTarget && unit.consumeRocketSalvo(m)) {
-              const halfArena = (GRID_SIZE * TILE_SIZE) / 2 - 1.5;
-              const entity = rocketTarget.entity;
-              const predicted = HelicopterUnit.predictTargetPoint(
-                m.x,
-                m.z,
-                rocketTarget.x,
-                rocketTarget.z,
-                entity?.vx ?? 0,
-                entity?.vz ?? 0,
-                cfg.rocketSpeed,
-                this.rocketPolicy.leadFactor,
-                halfArena
-              );
-              const salvoCount = cfg.rocketSalvoCount ?? 4;
-              m.rocketCooldown = cfg.rocketSalvoCooldownSec;
-              m.rocketSalvoTotal = salvoCount;
-              m.rocketPending = salvoCount;
-              m.rocketStaggerTimer = 0;
-              m.rocketTarget = predicted;
-              sound.playRocketSalvo?.({ x: m.x, z: m.z });
-            }
-          }
-        }
+            if (!rocketTarget) return null;
+            const halfArena = (GRID_SIZE * TILE_SIZE) / 2 - 1.5;
+            const entity = rocketTarget.entity;
+            return HelicopterUnit.predictTargetPoint(
+              m.x,
+              m.z,
+              rocketTarget.x,
+              rocketTarget.z,
+              entity?.vx ?? 0,
+              entity?.vz ?? 0,
+              cfg.rocketSpeed,
+              this.rocketPolicy.leadFactor,
+              halfArena
+            );
+          },
+          fireRocketFn: (rTarget, salvoIndex, salvoCount, salvoPattern) => {
+            controller.fireAlliedHeliRocket(m, rTarget, { salvoIndex, salvoCount, salvoPattern });
+          },
+        });
+        if (m.rtbEngaged && rocketDone) m.rtbRocketDone = true;
+      } else if (m.rtbEngaged) {
+        m.rtbRocketDone = true;
+      }
+
+      if (m.rtbEngaged && m.rtbCannonDone && m.rtbRocketDone) {
+        this.beginDepart(engine, controller, m);
       }
     }
 
     return false;
+  },
+
+  stepCrash(engine, m, cfg, dt) {
+    m.crashTimer = (m.crashTimer || 0) + dt;
+    m.y = Math.max(0, m.y - HELI_CRASH_DESCENT_SPEED * dt);
+    m.x += m.vx * 0.5 * dt;
+    m.z += m.vz * 0.5 * dt;
+    m.yaw = wrapAngle(m.yaw + dt * 5.2);
+    m.crashPitch = Math.min(0.45, (m.crashPitch || 0) + dt * 0.5);
+    m.smokeTimer = (m.smokeTimer || 0) - dt;
+    if (m.smokeTimer <= 0) {
+      m.smokeTimer = 0.06;
+      engine.fx?.damageSmoke?.(m.x, m.y, m.z);
+      engine.fx?.flameJet?.(m.x, m.y, m.z, 0, 0, 0.7);
+    }
+    if (m.mesh) {
+      m.mesh.position.set(m.x, m.y, m.z);
+      m.mesh.rotation.order = 'YXZ';
+      m.mesh.rotation.y = m.yaw;
+      m.mesh.rotation.x = m.crashPitch;
+      m.mesh.rotation.z = 0.35;
+      HelicopterUnit.spinRotors(m.mesh, dt * 0.4);
+    }
+    const crashLmH = engine.getLandmarkHeightAt?.(m.x, m.z, 0.3) || 0;
+    if (m.y <= 0.35 || m.crashTimer >= 3.0 || (crashLmH > 0 && m.y <= crashLmH)) {
+      const blastR = (cfg.crashBlastCells ?? 2.0) * TILE_SIZE;
+      engine.fx?.explosion?.(m.x, Math.max(0.4, m.y), m.z, { scale: 1.6 });
+      engine.fx?.shockwave?.(m.x, 0.1, m.z, 0.4, blastR, 0xf97316, 0.48);
+      sound.playExplosion?.(1.3, { x: m.x, z: m.z });
+      engine.detonateExplosionAt?.(
+        m.x,
+        m.z,
+        blastR,
+        cfg.crashBlastDamage ?? 20,
+        true,
+        null,
+        false,
+        30,
+        'ALLIED_HELI_CRASH',
+        m.airStrikeId || null
+      );
+      if (m.y <= 1.2) engine.helicopterController?.spawnWreck?.(m.x, m.z, m.yaw);
+      return true;
+    }
+    return false;
+  },
+
+  beginDepart(engine, controller, m) {
+    m.phase = 'depart';
+    m.departElapsed = 0;
+    const launch = controller.getAlliedSideLaunchPos(m.x);
+    m.departTargetX = launch.x;
+    m.departTargetZ = launch.z + (launch.z >= 0 ? 18 : -18);
+    if (m.zoneMesh) {
+      engine.fxGroup?.remove?.(m.zoneMesh);
+      disposeOwned(m.zoneMesh);
+      m.zoneMesh = null;
+    }
   },
 };
 
 /**
  * Pluggable behavior for Enemy Attack Helicopter raids (`ATTACK_HELICOPTER`).
  * Flies standoff raids from the arena perimeter, telegraphs rocket salvos,
- * fires chin-gun bursts while in range, consumes Tier 2 ammo, and departs when empty or timed out.
+ * fires chin-gun bursts while in range, consumes Tier 2 ammo, and fires one final RTB shot
+ * at a random building if the raid timer expires with ammo remaining.
  */
 export const EnemyHelicopterBehavior = {
   /** Tunable rocket salvo policy for enemy attack helicopters (adjust to make raids more/less lethal). */
   rocketPolicy: {
     leadFactor: null, // Overrides cfg.rocketLeadFactor when set (e.g. 0 for no lead, 0.85 for aggressive)
     salvoPattern: 'center_ring', // 'center_ring' (1st rocket near center + ring) or 'random'
+    dumpAmmoOnTimeout: true, // Fire 1 final salvo + 1 burst at a random building if raid timer expires with ammo left
   },
+
+  /** Selects the player position for normal raids, or the locked RTB building target on timeout. */
+  selectTarget(engine, heli) {
+    if (heli.rtbEngaged) return heli.rtbTarget;
+    return { x: engine.playerX ?? 0, z: engine.playerZ ?? 0 };
+  },
+
   /**
    * @param {HelicopterUnit} unit
    * @param {{ engine: object, controller: object }} ctx
@@ -320,7 +421,22 @@ export const EnemyHelicopterBehavior = {
       controller.emitDamageFx(heli, dt);
     }
 
-    controller.updateAutocannon(heli, dt);
+    // Unified chin-gun action: fires at player in range during raids, or at rtbTarget during final RTB shot.
+    if (heli.phase !== 'crashing' && heli.phase !== 'depart') {
+      const gunTarget = this.selectTarget(engine, heli);
+      const distToGunTarget = Math.hypot(gunTarget.x - heli.x, gunTarget.z - heli.z);
+      const inGunRange = heli.rtbEngaged || distToGunTarget <= cfg.autocannonRangeCells * TILE_SIZE;
+      if (inGunRange) {
+        const gunDone = stepAutocannon(unit, heli, gunTarget, dt, (tgt) => {
+          if (heli.rtbEngaged) {
+            controller.fireAutocannonRoundAt(heli, tgt.x, tgt.z);
+          } else {
+            controller.fireAutocannonRound(heli);
+          }
+        });
+        if (heli.rtbEngaged && gunDone) heli.rtbCannonDone = true;
+      }
+    }
 
     const bob = (freq, amp) => cfg.hoverAltitude + Math.sin(elapsed * freq) * amp;
 
@@ -343,8 +459,10 @@ export const EnemyHelicopterBehavior = {
       unit.easeAltitude(engine, heli, bob(3.2, 0.16), 1.5, dt);
       unit.turnTo(heli, controller.courseOrAimYaw(heli), dt);
       const settled = dist <= 1.0 && Math.hypot(heli.vx, heli.vz) < 1.2;
-      if (unit.isAmmoExhausted(heli) || heli.raidElapsed >= cfg.maxRaidSec) {
+      if (unit.isAmmoExhausted(heli)) {
         this.beginDepart(engine, heli, halfArena);
+      } else if (!heli.rtbEngaged && heli.raidElapsed >= cfg.maxRaidSec) {
+        this.armRtbOrDepart(unit, engine, heli, halfArena);
       } else if (settled || heli.phaseTimer >= cfg.repositionSec + 1.5) {
         if (unit.hasRocketAmmo(heli)) {
           controller.beginTelegraph(heli);
@@ -396,18 +514,33 @@ export const EnemyHelicopterBehavior = {
     } else if (heli.phase === 'firing') {
       unit.hold(heli, dt);
       unit.easeAltitude(engine, heli, bob(4.0, 0.14), 2.0, dt);
-      const aimAngle = Math.atan2((engine.playerX ?? 0) - heli.x, (engine.playerZ ?? 0) - heli.z);
+      const tgt = this.selectTarget(engine, heli);
+      const aimAngle = Math.atan2(tgt.x - heli.x, tgt.z - heli.z);
       unit.turnTo(heli, aimAngle, dt);
-      heli.phaseTimer -= dt;
-      if (heli.phaseTimer <= 0) {
-        if (unit.isAmmoExhausted(heli) || heli.raidElapsed >= cfg.maxRaidSec) {
+      if (heli.rtbEngaged) {
+        if (!heli.rtbRocketDone) {
+          heli.rtbRocketDone = true;
+          if (unit.consumeRocketSalvo(heli)) {
+            controller.fireRocketSalvoAt(heli, tgt.x, tgt.z, this.rocketPolicy.salvoPattern);
+          }
+        }
+        if (heli.rtbRocketDone && heli.rtbCannonDone) {
           this.beginDepart(engine, heli, halfArena);
-        } else {
-          heli.phase = 'reposition';
-          heli.phaseTimer = 0;
-          const nextPos = controller.pickStandoffPoint();
-          heli.targetX = nextPos.x;
-          heli.targetZ = nextPos.z;
+        }
+      } else {
+        heli.phaseTimer -= dt;
+        if (heli.phaseTimer <= 0) {
+          if (unit.isAmmoExhausted(heli)) {
+            this.beginDepart(engine, heli, halfArena);
+          } else if (heli.raidElapsed >= cfg.maxRaidSec) {
+            this.armRtbOrDepart(unit, engine, heli, halfArena);
+          } else {
+            heli.phase = 'reposition';
+            heli.phaseTimer = 0;
+            const nextPos = controller.pickStandoffPoint();
+            heli.targetX = nextPos.x;
+            heli.targetZ = nextPos.z;
+          }
         }
       }
     } else if (heli.phase === 'crashing') {
@@ -472,6 +605,24 @@ export const EnemyHelicopterBehavior = {
       heli.shadowMesh.position.set(heli.x, HELI_SHADOW_Y, heli.z);
     }
     return false;
+  },
+
+  armRtbOrDepart(unit, engine, heli, halfArena) {
+    const cfg = unit.cfg;
+    const rtbTarget = this.rocketPolicy.dumpAmmoOnTimeout
+      ? HelicopterUnit.pickRandomBuildingTarget(
+          engine,
+          engine.playerX ?? 0,
+          engine.playerZ ?? 0,
+          (cfg.preferredMaxCells ?? 10.5) * TILE_SIZE
+        )
+      : null;
+    if (rtbTarget) {
+      armRtbTarget(unit, heli, rtbTarget);
+      heli.phase = 'firing';
+    } else {
+      this.beginDepart(engine, heli, halfArena);
+    }
   },
 
   beginDepart(engine, heli, halfArena) {
