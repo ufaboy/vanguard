@@ -886,9 +886,15 @@ export class ModelFactory extends TextureGenerator {
     const turretKeep = new Set([...rig.turretArmorGroups, ...(rig.radarGroups || []), rig.barrelPivot]);
     rig.turret.children.filter((c) => !turretKeep.has(c)).forEach((c) => drop(rig.turret, c));
     rig.turret.position.set(0, turretY, 0);
-    const turretWrap = wrap(['Turret_Base', 'Missile_Pod', 'Missile_Warhead_0', 'Missile_Warhead_1'], -turretY);
+    const turretWrap = wrap(
+      ['Turret_Base', 'Missile_Pod', 'Missile_Warhead_0', 'Missile_Warhead_1', 'Recon_Bay', 'Recon_Drone_Docked'],
+      -turretY
+    );
     rig.turret.add(turretWrap);
-    rig.missilePodGroup = turretWrap;
+    const turretPart = (name) => turretWrap.children.find((m) => m.name === name) || null;
+    rig.missilePod = turretPart('Missile_Pod');
+    rig.reconBay = turretPart('Recon_Bay');
+    rig.reconDroneDocked = turretPart('Recon_Drone_Docked');
     rig.missileWarheads = turretWrap.children.filter((m) => m.name.startsWith('Missile_Warhead'));
     rig.turretArmorGroups.forEach((g, i) => refill(g, wrap([`A${i + 1}_Turret`], -turretY)));
 
@@ -1562,7 +1568,9 @@ export class ModelFactory extends TextureGenerator {
       cannonGroups,
       c5Barrels: null,
       engineFan: null,
-      missilePodGroup: null,
+      missilePod: null,
+      reconBay: null,
+      reconDroneDocked: null,
       missileWarheads: [],
       apsPods: [],
     };
@@ -1601,7 +1609,11 @@ export class ModelFactory extends TextureGenerator {
     return rig;
   }
 
-  /** Synchronizes the player tank's 3D meshes with current upgrade levels (1..5). */
+  /**
+   * Synchronizes the player tank's 3D meshes with current upgrade levels (1..5) and installed
+   * modules: `modules.atgm` shows the ATGM pod, `modules.recon` the recon drone bay, and
+   * `modules.reconDocked` the drone parked on it (false while the drone is out on a mission).
+   */
   updatePlayerTankVisuals(
     rig,
     upgrades,
@@ -1609,7 +1621,8 @@ export class ModelFactory extends TextureGenerator {
     missileAmmo = 0,
     apsAmmo = [0, 0, 0, 0],
     wheelDelta = 0,
-    elapsed = 0
+    elapsed = 0,
+    modules = {}
   ) {
     if (!rig) return;
     void hoverActive;
@@ -1675,11 +1688,16 @@ export class ModelFactory extends TextureGenerator {
       });
     }
 
+    const atgmInstalled = Boolean(modules.atgm);
+    if (rig.missilePod) rig.missilePod.visible = atgmInstalled;
     if (rig.missileWarheads) {
       rig.missileWarheads.forEach((wh, idx) => {
-        wh.visible = idx < missileAmmo;
+        wh.visible = atgmInstalled && idx < missileAmmo;
       });
     }
+    const reconInstalled = Boolean(modules.recon);
+    if (rig.reconBay) rig.reconBay.visible = reconInstalled;
+    if (rig.reconDroneDocked) rig.reconDroneDocked.visible = reconInstalled && modules.reconDocked !== false;
 
     if (rig.engineFan && engineIdx === 3) {
       rig.engineFan.rotation.y = -elapsed * 15.0;

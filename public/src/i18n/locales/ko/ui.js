@@ -359,7 +359,7 @@ export default {
   "THERMOBARIC MISSILE LAUNCHED — STAND CLEAR": "열압력 미사일 발사됨 — 안전 거리를 확보하십시오",
   "AIR MINES DEPLOYED — CARPET MINEFIELD INBOUND": "공중 지뢰 투하 — 융단 지뢰밭 형성 중",
   "Tactical Recon Drone": "전술 정찰 드론",
-  "Standalone quadrotor UAV launched to your cursor to reveal hidden and camouflaged enemies within 6 cells for 12s.": "커서 위치로 발진하여 12초 동안 반경 6칸 내 은신 및 위장한 적군을 탐지하는 독립형 쿼드로터 무인기입니다.",
+  "Standalone quadrotor UAV launched to your cursor to reveal hidden and camouflaged enemies within 6 cells for 16s.": "커서 위치로 발진하여 16초 동안 반경 6칸 내 은신 및 위장한 적군을 탐지하는 독립형 쿼드로터 무인기입니다.",
   "RECON DRONE NOT INSTALLED — BUY IN GARAGE": "정찰 드론 미장착 — 차고에서 구매하십시오",
   "RECON DRONE DISPATCHED — SCANNING TARGET ZONE": "정찰 드론 발진 — 목표 구역 스캔 중",
   "Open the garage to purchase the Recon Drone.": "정찰 드론을 구매하려면 차고를 여십시오.",

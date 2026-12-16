@@ -137,9 +137,9 @@ export class GarageStage {
     };
   }
 
-  update(dt, upgrades, missileAmmo, apsAmmo, elapsed) {
+  update(dt, upgrades, missileAmmo, apsAmmo, elapsed, modules = {}) {
     this.angle = THREE.MathUtils.damp(this.angle, this.targetAngle, 5, dt);
-    this.factory.updatePlayerTankVisuals(this.rig, upgrades, false, missileAmmo, apsAmmo, 0, elapsed);
+    this.factory.updatePlayerTankVisuals(this.rig, upgrades, false, missileAmmo, apsAmmo, 0, elapsed, modules);
     this.rig.hull.rotation.y = 0;
     this.rig.turret.rotation.y = 0;
   }

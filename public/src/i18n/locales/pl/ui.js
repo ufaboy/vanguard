@@ -416,7 +416,7 @@ export default {
   "AIR DROP TARGETING — CLICK MAP TO DROP [RMB / ESC TO CANCEL]": "NAMIERZANIE ZRZUTU — KLIKNIJ MAPĘ [PPM / ESC ABY ANULOWAĆ]",
   "CANCEL": "ANULUJ",
   "Tactical Recon Drone": "Taktyczny dron zwiadowczy",
-  "Standalone quadrotor UAV launched to your cursor to reveal hidden and camouflaged enemies within 6 cells for 12s.": "Autonomiczny czterowirnikowiec wysyłany pod kursor, który ujawnia ukrytych i zakamuflowanych wrogów w promieniu 6 pól przez 12s.",
+  "Standalone quadrotor UAV launched to your cursor to reveal hidden and camouflaged enemies within 6 cells for 16s.": "Autonomiczny czterowirnikowiec wysyłany pod kursor, który ujawnia ukrytych i zakamuflowanych wrogów w promieniu 6 pól przez 16s.",
   "RECON DRONE NOT INSTALLED — BUY IN GARAGE": "DRON ZWIADOWCZY NIEZAINSTALOWANY — KUP W GARAŻU",
   "RECON DRONE DISPATCHED — SCANNING TARGET ZONE": "DRON ZWIADOWCZY WYSŁANY — SKANOWANIE STREFY",
   "Open the garage to purchase the Recon Drone.": "Otwórz garaż, aby kupić drona zwiadowczego.",

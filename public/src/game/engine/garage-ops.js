@@ -92,7 +92,11 @@ export class GarageOps {
   stepOpenFrame(dt, elapsed) {
     const e = this.engine;
     if (!e.isGarageOpen) return false;
-    e.garageStage?.update?.(dt, e.effectiveUpgrades, e.missileAmmo, e.apsAmmo, elapsed);
+    e.garageStage?.update?.(dt, e.effectiveUpgrades, e.missileAmmo, e.apsAmmo, elapsed, {
+      atgm: Boolean(e.atgmOwned),
+      recon: Boolean(e.reconDroneOwned),
+      reconDocked: !e.reconDroneMission,
+    });
     this.updateCalloutLeaderLine();
     this.tickBaseMaintenance(dt);
     return true;

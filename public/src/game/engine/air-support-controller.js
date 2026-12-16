@@ -631,6 +631,26 @@ export class AirSupportController {
       this.spendCredits(cfg.cost);
     }
 
+    const hqDrone = (engine.airSupportMissions || []).find((m) => m?.kind === 'HQ_REPAIR_DRONE');
+    if (hqDrone) {
+      const alreadyOnStation = hqDrone.phase === 'servicing';
+      hqDrone.kind = 'REPAIR_DRONE';
+      hqDrone.phase = alreadyOnStation ? 'repairing' : 'approach';
+      hqDrone.timer = 0;
+      hqDrone.duration = durationSec;
+      hqDrone.totalHeal = healAmount;
+      hqDrone.healRemaining = healAmount;
+      hqDrone.subsystemsRepaired = false;
+      hqDrone.sparkAcc = 0;
+      if (alreadyOnStation && engine.playerHp > DURABILITY.ZERO_HP) {
+        this.repairPlayerSubsystems();
+        hqDrone.subsystemsRepaired = true;
+      }
+      engine.setStatusBanner(t('REPAIR DRONE DISPATCHED — INBOUND TO YOUR POSITION'), 2.8);
+      engine.emitHudUpdate?.();
+      return true;
+    }
+
     const takeoffY = droneCfg.takeoffAltitude ?? 2.2;
     const droneRig = this.createRepairDroneMesh();
     if (droneRig && engine.fxGroup) {
@@ -1059,6 +1079,11 @@ export class AirSupportController {
           this.disposeMissionVisuals(m);
           missions.splice(i, 1);
         }
+      } else if (m.kind === 'HQ_REPAIR_DRONE') {
+        if (this.updateHqRepairDrone(m, dt, elapsed)) {
+          this.disposeMissionVisuals(m);
+          missions.splice(i, 1);
+        }
       } else if (m.kind === 'AIR_ORDNANCE') {
         if (this.updateAirOrdnance(m, dt, elapsed)) {
           this.disposeMissionVisuals(m);
@@ -1141,6 +1166,186 @@ export class AirSupportController {
     }
   }
 
+  setDroneDepartTarget(m) {
+    m.phase = 'depart';
+    m.timer = 0;
+    if (m.fromHq) {
+      const liveHq = this.getLivePlayerHqPos();
+      if (liveHq) {
+        m.exitX = liveHq.x;
+        m.exitZ = liveHq.z;
+      } else {
+        m.fromHq = false;
+        const fallback = this.getAlliedSideLaunchPos(m.x);
+        m.exitX = fallback.x;
+        m.exitZ = fallback.z;
+      }
+    }
+  }
+
+  stepRepairDroneDepart(m, dt, droneCfg) {
+    m.timer += dt;
+    const dx = m.exitX - m.x;
+    const dz = m.exitZ - m.z;
+    const dist = Math.hypot(dx, dz);
+    if (m.fromHq) {
+      const takeoffY = droneCfg.takeoffAltitude ?? 2.2;
+      if (dist > 0.6) {
+        const step = Math.min(dist, droneCfg.departSpeed * dt);
+        m.x += (dx / dist) * step;
+        m.z += (dz / dist) * step;
+        const targetY = dist > 5 ? Math.max(droneCfg.hoverAltitude, 3.5) : takeoffY;
+        m.y = THREE.MathUtils.lerp(m.y, targetY, Math.min(1, dt * 5));
+        if (m.mesh) {
+          m.mesh.position.set(m.x, m.y, m.z);
+          m.mesh.rotation.y = Math.atan2(dx, dz);
+        }
+        return m.timer >= 12;
+      }
+      m.y = Math.max(takeoffY - 0.3, m.y - droneCfg.departClimbSpeed * dt);
+      if (m.mesh) {
+        m.mesh.position.set(m.x, m.y, m.z);
+      }
+      return m.y <= takeoffY || m.timer >= 12;
+    }
+    const safeDist = dist || 1;
+    m.x += (dx / safeDist) * droneCfg.departSpeed * dt;
+    m.z += (dz / safeDist) * droneCfg.departSpeed * dt;
+    m.y += droneCfg.departClimbSpeed * dt;
+    if (m.mesh) {
+      m.mesh.position.set(m.x, m.y, m.z);
+      m.mesh.rotation.y = Math.atan2(dx, dz);
+    }
+    return m.timer >= 1.8 || dist < 1.5;
+  }
+
+  syncHqRepairDrone(needsService) {
+    const { engine } = this;
+    const missions = (engine.airSupportMissions ||= []);
+    const existing = missions.find((m) => m?.kind === 'HQ_REPAIR_DRONE') || null;
+    const shouldServe = Boolean(
+      needsService &&
+        engine.inBaseRepairZone &&
+        engine.baseAlive &&
+        engine.playerHp > DURABILITY.ZERO_HP &&
+        !this.hasActiveRepairDrone()
+    );
+
+    if (shouldServe) {
+      if (!existing) {
+        const hqPos = this.getLivePlayerHqPos();
+        if (!hqPos) return true;
+        const droneCfg = DRONE_CONFIGS.REPAIR_DRONE;
+        const hqDrone = (engine.airSupportMissions || []).find((m) => m?.kind === 'HQ_REPAIR_DRONE');
+    if (hqDrone) {
+      const alreadyOnStation = hqDrone.phase === 'servicing';
+      hqDrone.kind = 'REPAIR_DRONE';
+      hqDrone.phase = alreadyOnStation ? 'repairing' : 'approach';
+      hqDrone.timer = 0;
+      hqDrone.duration = durationSec;
+      hqDrone.totalHeal = healAmount;
+      hqDrone.healRemaining = healAmount;
+      hqDrone.subsystemsRepaired = false;
+      hqDrone.sparkAcc = 0;
+      if (alreadyOnStation && engine.playerHp > DURABILITY.ZERO_HP) {
+        this.repairPlayerSubsystems();
+        hqDrone.subsystemsRepaired = true;
+      }
+      engine.setStatusBanner(t('REPAIR DRONE DISPATCHED — INBOUND TO YOUR POSITION'), 2.8);
+      engine.emitHudUpdate?.();
+      return true;
+    }
+
+    const takeoffY = droneCfg.takeoffAltitude ?? 2.2;
+        const droneRig = this.createRepairDroneMesh();
+        if (droneRig && engine.fxGroup) {
+          droneRig.position.set(hqPos.x, takeoffY, hqPos.z);
+          engine.fxGroup.add(droneRig);
+        }
+        missions.push({
+          kind: 'HQ_REPAIR_DRONE',
+          x: hqPos.x,
+          y: takeoffY,
+          z: hqPos.z,
+          exitX: hqPos.x,
+          exitZ: hqPos.z,
+          fromHq: true,
+          phase: 'approach',
+          timer: 0,
+          sparkAcc: 0,
+          mesh: droneRig,
+        });
+        return false;
+      }
+      if (existing.phase === 'depart') {
+        existing.phase = 'approach';
+        existing.timer = 0;
+        return false;
+      }
+      return existing.phase === 'servicing';
+    }
+
+    if (existing && existing.phase !== 'depart') {
+      this.setDroneDepartTarget(existing);
+    }
+    return false;
+  }
+
+  updateHqRepairDrone(m, dt, elapsed) {
+    const { engine } = this;
+    const droneCfg = DRONE_CONFIGS.REPAIR_DRONE;
+    this.spinDroneRotors(m.mesh, dt);
+
+    if (
+      m.phase !== 'depart' &&
+      (!engine.inBaseRepairZone ||
+        !engine.baseAlive ||
+        engine.playerHp <= DURABILITY.ZERO_HP ||
+        this.hasActiveRepairDrone())
+    ) {
+      this.setDroneDepartTarget(m);
+    }
+
+    if (m.phase === 'approach') {
+      const dx = engine.playerX - m.x;
+      const dz = engine.playerZ - m.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= 1.2) {
+        m.phase = 'servicing';
+        m.timer = 0;
+      } else {
+        const step = Math.min(dist, droneCfg.approachSpeed * dt);
+        m.x += (dx / dist) * step;
+        m.z += (dz / dist) * step;
+        const targetY = m.fromHq && dist > 6 ? Math.max(droneCfg.hoverAltitude, 3.5) : droneCfg.hoverAltitude;
+        m.y = THREE.MathUtils.lerp(m.y, targetY, Math.min(1, dt * 4));
+        if (m.mesh) {
+          m.mesh.position.set(m.x, m.y, m.z);
+          m.mesh.rotation.y = Math.atan2(dx, dz);
+        }
+      }
+      return false;
+    }
+
+    if (m.phase === 'servicing') {
+      m.x = engine.playerX;
+      m.z = engine.playerZ;
+      m.y = droneCfg.hoverAltitude + Math.sin(elapsed * 5) * 0.15;
+      if (m.mesh) {
+        m.mesh.position.set(m.x, m.y, m.z);
+        m.mesh.rotation.y = elapsed * 2.5;
+      }
+      m.sparkAcc += dt;
+      if (m.sparkAcc >= 0.25) {
+        m.sparkAcc = 0;
+        engine.fx?.repair?.(engine.playerX, 0.9, engine.playerZ, 2);
+      }
+      return false;
+    }
+
+    return this.stepRepairDroneDepart(m, dt, droneCfg);
+  }
+
   updateRepairDrone(m, dt, elapsed) {
     const { engine } = this;
     const droneCfg = DRONE_CONFIGS.REPAIR_DRONE;
@@ -1200,19 +1405,18 @@ export class AirSupportController {
           engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + m.healRemaining);
           m.healRemaining = 0;
         }
-        m.phase = 'depart';
-        m.timer = 0;
-        if (m.fromHq) {
-          const liveHq = this.getLivePlayerHqPos();
-          if (liveHq) {
-            m.exitX = liveHq.x;
-            m.exitZ = liveHq.z;
-          } else {
-            m.fromHq = false;
-            const fallback = this.getAlliedSideLaunchPos(m.x);
-            m.exitX = fallback.x;
-            m.exitZ = fallback.z;
-          }
+        if (
+          engine.inBaseRepairZone &&
+          engine.baseAlive &&
+          engine.playerHp > DURABILITY.ZERO_HP &&
+          engine.playerController?.needsBaseMaintenance?.()
+        ) {
+          m.kind = 'HQ_REPAIR_DRONE';
+          m.phase = 'servicing';
+          m.timer = 0;
+          m.sparkAcc = 0;
+        } else {
+          this.setDroneDepartTarget(m);
         }
         engine.airRepairCooldown = isLocalDevHost() ? 0 : AIR_SUPPORT.REPAIR.cooldownSec;
         engine.emitHudUpdate?.();
@@ -1221,39 +1425,7 @@ export class AirSupportController {
     }
 
     // Depart phase
-    m.timer += dt;
-    const dx = m.exitX - m.x;
-    const dz = m.exitZ - m.z;
-    const dist = Math.hypot(dx, dz);
-    if (m.fromHq) {
-      const takeoffY = droneCfg.takeoffAltitude ?? 2.2;
-      if (dist > 0.6) {
-        const step = Math.min(dist, droneCfg.departSpeed * dt);
-        m.x += (dx / dist) * step;
-        m.z += (dz / dist) * step;
-        const targetY = dist > 5 ? Math.max(droneCfg.hoverAltitude, 3.5) : takeoffY;
-        m.y = THREE.MathUtils.lerp(m.y, targetY, Math.min(1, dt * 5));
-        if (m.mesh) {
-          m.mesh.position.set(m.x, m.y, m.z);
-          m.mesh.rotation.y = Math.atan2(dx, dz);
-        }
-        return m.timer >= 12;
-      }
-      m.y = Math.max(takeoffY - 0.3, m.y - droneCfg.departClimbSpeed * dt);
-      if (m.mesh) {
-        m.mesh.position.set(m.x, m.y, m.z);
-      }
-      return m.y <= takeoffY || m.timer >= 12;
-    }
-    const safeDist = dist || 1;
-    m.x += (dx / safeDist) * droneCfg.departSpeed * dt;
-    m.z += (dz / safeDist) * droneCfg.departSpeed * dt;
-    m.y += droneCfg.departClimbSpeed * dt;
-    if (m.mesh) {
-      m.mesh.position.set(m.x, m.y, m.z);
-      m.mesh.rotation.y = Math.atan2(dx, dz);
-    }
-    return m.timer >= 1.8 || dist < 1.5;
+    return this.stepRepairDroneDepart(m, dt, droneCfg);
   }
 
   repairPlayerSubsystems() {
