@@ -8,12 +8,13 @@ import {
   UPGRADE,
 } from '../constants.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
-import { disposeOwned, markOwned } from '../render/dispose.js';
+import { disposeOwned, markMaterialOwned, markOwned } from '../render/dispose.js';
 import { getSharedGltfLoader } from '../render/gltf-loader.js';
 import { sound } from '../sound.js';
 import { GameStatus } from '../types.js';
 import { AIRCRAFT_CONFIGS } from '../vehicles/aircraft.js';
 import { warmupObject } from './gpu-warmup.js';
+import { HelicopterUnit } from './helicopter-unit.js';
 
 const HELI_SHADOW_Y = 0.06;
 const HELI_TELEGRAPH_Y = 0.08;
@@ -21,26 +22,6 @@ const HELI_CRASH_DESCENT_SPEED = 6.5;
 // Lifts the wreck's flat ash / melted-alloy patches just off the ground (below TANK_RIDE_HEIGHT)
 const HELI_WRECK_Y = 0.012;
 const PROJECT = new THREE.Matrix4();
-
-/** Finds the rotor nodes of a gunship clone (or its shadow) for spinRotors. */
-function collectRotors(root) {
-  const mainRotors = [];
-  const tailRotors = [];
-  root.traverse((node) => {
-    const name = node.name || '';
-    if (name === 'MainRotor' || name.startsWith('MainRotor_') || name.startsWith('Rotor_')) {
-      mainRotors.push(node);
-    } else if (name === 'TailRotor' || name.startsWith('TailRotor_')) {
-      tailRotors.push(node);
-    }
-  });
-  root.userData.mainRotors = mainRotors;
-  root.userData.tailRotors = tailRotors;
-}
-
-function wrapAngle(a) {
-  return Math.atan2(Math.sin(a), Math.cos(a));
-}
 
 /**
  * Manages Enemy Attack Helicopter miniboss raids:
@@ -154,21 +135,45 @@ export class HelicopterController {
     }
   }
 
-  createHelicopterMesh() {
+  /** Clones the preloaded helicopter GLB (or returns null when unavailable). */
+  createHelicopterMesh({
+    tintHex = null,
+    emissiveHex = null,
+    castShadow = false,
+    scale = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER.scale ?? 1,
+  } = {}) {
     if (!this.engine?.fxGroup || !this.glbTemplate) {
       if (!this.glbTemplate) this.preloadGlbModel();
       return null;
     }
-    // Clones share geometry and materials with the cached template: nothing here is owned
     const clone = this.glbTemplate.clone(true);
+    const tintColor = tintHex != null ? new THREE.Color(tintHex) : null;
+    const matCache = tintColor ? new Map() : null;
     clone.traverse((node) => {
       if (!node.isMesh) return;
-      // The planar silhouette shadow (createPlanarShadow) replaces shadow-map casting
-      node.castShadow = false;
+      // The planar silhouette shadow (createPlanarShadow) replaces shadow-map casting for enemies
+      node.castShadow = castShadow;
       node.receiveShadow = true;
+      if (tintColor) {
+        const cloneMat = (mat) => {
+          if (!mat) return mat;
+          if (matCache.has(mat)) return matCache.get(mat);
+          const m = mat.clone();
+          if (m.color) m.color.lerp(tintColor, 0.42);
+          if (emissiveHex != null && m.emissive && m.emissive.r === 0 && m.emissive.g === 0 && m.emissive.b === 0) {
+            m.emissive.setHex(emissiveHex);
+            m.emissiveIntensity = 0.25;
+          }
+          markMaterialOwned(m);
+          matCache.set(mat, m);
+          return m;
+        };
+        node.material = Array.isArray(node.material)
+          ? node.material.map(cloneMat)
+          : cloneMat(node.material);
+      }
     });
-    collectRotors(clone);
-    const scale = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER.scale ?? 1;
+    HelicopterUnit.collectRotors(clone);
     if (scale !== 1) clone.scale.setScalar(scale);
     return clone;
   }
@@ -196,7 +201,7 @@ export class HelicopterController {
       node.castShadow = false;
       node.receiveShadow = false;
     });
-    collectRotors(shadow);
+    HelicopterUnit.collectRotors(shadow);
     shadow.matrixAutoUpdate = false;
     shadow.userData.planar = true;
     return shadow;
@@ -220,15 +225,7 @@ export class HelicopterController {
   }
 
   spinRotors(mesh, dt) {
-    if (!mesh?.userData) return;
-    const main = mesh.userData.mainRotors || [];
-    const tail = mesh.userData.tailRotors || [];
-    for (let i = 0; i < main.length; i++) {
-      main[i].rotation.y += dt * 34;
-    }
-    for (let i = 0; i < tail.length; i++) {
-      tail[i].rotation.x += dt * 42;
-    }
+    HelicopterUnit.spinRotors(mesh, dt);
   }
 
   createShadowDisc() {
@@ -342,11 +339,12 @@ export class HelicopterController {
     };
   }
 
-  spawnRaid() {
+  spawnRaid(overrides = {}) {
     const { engine } = this;
     if (!engine || engine.status !== GameStatus.PLAYING) return null;
     if (!engine.enemyHelicopters) engine.enemyHelicopters = [];
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
+    const unit = new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER, overrides);
+    const cfg = unit.cfg;
     const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
     const edgeMargin = 8;
 
@@ -382,6 +380,7 @@ export class HelicopterController {
     const entryYaw = Math.atan2(target.x - startX, target.z - startZ);
     const heli = {
       id: `heli_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      unit,
       x: startX,
       y: cfg.approachAltitude,
       z: startZ,
@@ -681,39 +680,19 @@ export class HelicopterController {
    * with `decel` so it comes to a hover on the point. Returns the remaining distance.
    */
   steer(heli, tx, tz, maxSpeed, dt, arrive = true) {
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    const dx = tx - heli.x;
-    const dz = tz - heli.z;
-    const dist = Math.hypot(dx, dz);
-    let speed = maxSpeed;
-    if (arrive) speed = Math.min(maxSpeed, Math.sqrt(2 * cfg.decel * Math.max(0, dist - 0.2)));
-    const dvx = dist > 1e-3 ? (dx / dist) * speed - heli.vx : -heli.vx;
-    const dvz = dist > 1e-3 ? (dz / dist) * speed - heli.vz : -heli.vz;
-    const dv = Math.hypot(dvx, dvz);
-    const maxDv = (dv > 0 && dvx * heli.vx + dvz * heli.vz < 0 ? cfg.decel : cfg.accel) * dt;
-    const k = dv > maxDv ? maxDv / dv : 1;
-    heli.ax = (dvx * k) / Math.max(dt, 1e-4);
-    heli.az = (dvz * k) / Math.max(dt, 1e-4);
-    heli.vx += dvx * k;
-    heli.vz += dvz * k;
-    heli.x += heli.vx * dt;
-    heli.z += heli.vz * dt;
-    return dist;
+    const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER);
+    return unit.steer(heli, tx, tz, maxSpeed, dt, arrive);
   }
 
   /** Bleeds off speed and holds position (hovering over the current spot). */
   hold(heli, dt) {
-    this.steer(heli, heli.x, heli.z, 0, dt);
+    return this.steer(heli, heli.x, heli.z, 0, dt);
   }
 
   /** Turns the nose toward `targetYaw` with a capped, gradually building yaw rate. */
   turnTo(heli, targetYaw, dt) {
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    const diff = wrapAngle(targetYaw - heli.yaw);
-    const wanted = THREE.MathUtils.clamp(diff * cfg.turnGain, -cfg.turnRate, cfg.turnRate);
-    const step = cfg.turnAccel * dt;
-    heli.yawRate += THREE.MathUtils.clamp(wanted - heli.yawRate, -step, step);
-    heli.yaw = wrapAngle(heli.yaw + heli.yawRate * dt);
+    const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER);
+    unit.turnTo(heli, targetYaw, dt);
   }
 
   /** Heading while flying: along the course when moving, otherwise toward the player. */
@@ -725,27 +704,8 @@ export class HelicopterController {
 
   /** Nose-down pitch with forward speed (flare when braking), bank into turns and side-slips. */
   updateAttitude(heli, dt) {
-    const cfg = AIRCRAFT_CONFIGS.ATTACK_HELICOPTER;
-    const fx = Math.sin(heli.yaw);
-    const fz = Math.cos(heli.yaw);
-    // Local +X (port) in world space for a yaw about +Y
-    const lx = fz;
-    const lz = -fx;
-    const fwdVel = heli.vx * fx + heli.vz * fz;
-    const fwdAcc = heli.ax * fx + heli.az * fz;
-    const latVel = heli.vx * lx + heli.vz * lz;
-    let pitchT = (fwdVel / cfg.cruiseSpeed) * cfg.maxPitchRad + fwdAcc * 0.025;
-    // Port side down (negative roll) when slipping or turning to port (positive yaw rate)
-    let rollT = -(latVel / cfg.cruiseSpeed) * cfg.maxBankRad - heli.yawRate * 0.18;
-    if (heli.phase === 'crashing') {
-      pitchT = 0.35;
-      rollT = 0.25;
-    }
-    pitchT = THREE.MathUtils.clamp(pitchT, -cfg.maxPitchRad * 0.7, cfg.maxPitchRad * 1.2);
-    rollT = THREE.MathUtils.clamp(rollT, -cfg.maxBankRad, cfg.maxBankRad);
-    const k = Math.min(1, cfg.attitudeResponse * dt);
-    heli.pitch += (pitchT - heli.pitch) * k;
-    heli.roll += (rollT - heli.roll) * k;
+    const unit = heli.unit ?? new HelicopterUnit(AIRCRAFT_CONFIGS.ATTACK_HELICOPTER);
+    unit.updateAttitude(heli, dt);
   }
 
   /**

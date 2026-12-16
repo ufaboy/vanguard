@@ -705,4 +705,7 @@ export default {
   "20s patrol · 4 rockets · 1 APS": "20초 초계 · 로켓 4발 · 1 APS",
   "25s patrol · 5 rockets · 2 APS": "25초 초계 · 로켓 5발 · 2 APS",
   "30s patrol · 6 rockets · 2 APS": "30초 초계 · 로켓 6발 · 2 APS",
+  "15s patrol · 3 rockets · 0 APS": "15초 초계 · 로켓 3발 · 0 APS",
+  "18s patrol · 4 rockets · 1 APS": "18초 초계 · 로켓 4발 · 1 APS",
+  "22s patrol · 5 rockets · 1 APS": "22초 초계 · 로켓 5발 · 1 APS",
 };

@@ -50,9 +50,9 @@ export const HQ_TREE_NODES = Object.freeze([
     summary: N_('Extends gunship patrol duration, patrol radius, rocket salvo size, and APS flares.'),
     costs: Object.freeze([0, 2000, 4200]),
     levels: Object.freeze([
-      Object.freeze({ durationSec: 20, radiusCells: 8.0, rocketSalvoCount: 4, apsCharges: 1, label: N_('20s patrol · 4 rockets · 1 APS') }),
-      Object.freeze({ durationSec: 25, radiusCells: 10.0, rocketSalvoCount: 5, apsCharges: 2, label: N_('25s patrol · 5 rockets · 2 APS') }),
-      Object.freeze({ durationSec: 30, radiusCells: 12.0, rocketSalvoCount: 6, apsCharges: 2, label: N_('30s patrol · 6 rockets · 2 APS') }),
+      Object.freeze({ durationSec: 15, radiusCells: 6.5, rocketSalvoCount: 3, apsCharges: 0, label: N_('15s patrol · 3 rockets · 0 APS') }),
+      Object.freeze({ durationSec: 18, radiusCells: 8.0, rocketSalvoCount: 4, apsCharges: 1, label: N_('18s patrol · 4 rockets · 1 APS') }),
+      Object.freeze({ durationSec: 22, radiusCells: 9.5, rocketSalvoCount: 5, apsCharges: 1, label: N_('22s patrol · 5 rockets · 1 APS') }),
     ]),
   }),
   Object.freeze({
@@ -76,9 +76,9 @@ export const HQ_TREE_NODES = Object.freeze([
     summary: N_('Extends gunship loiter time, patrol radius, and cannon fire rate.'),
     costs: Object.freeze([0, 2500, 5000]),
     levels: Object.freeze([
-      Object.freeze({ durationSec: 15, fireIntervalSec: 0.7, radiusCells: 10.0, label: N_('15s loiter · 0.7s RoF') }),
-      Object.freeze({ durationSec: 20, fireIntervalSec: 0.6, radiusCells: 12.0, label: N_('20s loiter · 0.6s RoF') }),
-      Object.freeze({ durationSec: 25, fireIntervalSec: 0.5, radiusCells: 14.0, label: N_('25s loiter · 0.5s RoF') }),
+      Object.freeze({ durationSec: 15, fireIntervalSec: 0.7, radiusCells: 8.0, label: N_('15s loiter · 0.7s RoF') }),
+      Object.freeze({ durationSec: 20, fireIntervalSec: 0.6, radiusCells: 9.5, label: N_('20s loiter · 0.6s RoF') }),
+      Object.freeze({ durationSec: 25, fireIntervalSec: 0.5, radiusCells: 11.0, label: N_('25s loiter · 0.5s RoF') }),
     ]),
   }),
 

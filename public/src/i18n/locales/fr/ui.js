@@ -780,4 +780,7 @@ export default {
   "20s patrol · 4 rockets · 1 APS": "Patrouille 20 s · 4 roquettes · 1 APS",
   "25s patrol · 5 rockets · 2 APS": "Patrouille 25 s · 5 roquettes · 2 APS",
   "30s patrol · 6 rockets · 2 APS": "Patrouille 30 s · 6 roquettes · 2 APS",
+  "15s patrol · 3 rockets · 0 APS": "Patrouille 15 s · 3 roquettes · 0 APS",
+  "18s patrol · 4 rockets · 1 APS": "Patrouille 18 s · 4 roquettes · 1 APS",
+  "22s patrol · 5 rockets · 1 APS": "Patrouille 22 s · 5 roquettes · 1 APS",
 };
