@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.12.1",
+    "version": "6.12.1",
+    "label": "v6.12.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-17",
+    "tag": "FIX",
+    "title": "HQ Stays Visible Next to the Repair Station",
+    "paragraphs": [
+      "The allied HQ no longer turns translucent while your tank is parked on a nearby repair station."
+    ]
+  },
+  {
     "id": "v6.12.0",
     "version": "6.12.0",
     "label": "v6.12.0",

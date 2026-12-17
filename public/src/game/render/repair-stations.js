@@ -1,6 +1,5 @@
 /** Two independent telescoping service arms over a drive-through deck. */
 import * as THREE from 'three';
-import { TILE_SIZE } from '../levels.js';
 import { BASE_REPAIR } from '../constants.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
 import { markMaterialOwned, disposeOwned } from './dispose.js';
@@ -253,47 +252,7 @@ function animate(engine, station, rig, dt) {
   }
 }
 
-// A tall HQ between the camera and the deck can hide both the tank and its tools.
-// Swap only this instance's materials so other structures can keep using the templates.
-const cutaways = new WeakMap();
-const view = new THREE.Vector3();
-function showHeadquarters(engine, obstructing) {
-  const previous = cutaways.get(engine);
-  if (previous?.building === obstructing) return;
-  if (previous) {
-    for (const [mesh, material] of previous.originals) mesh.material = material;
-    previous.ghost.dispose();
-    cutaways.delete(engine);
-  }
-  if (!obstructing) return;
-  const originals = new Map();
-  const ghost = new THREE.MeshBasicMaterial({
-    color: 0x9bb7bf, transparent: true, opacity: 0.13, depthWrite: false,
-  });
-  obstructing.traverse(mesh => {
-    if (!mesh.isMesh) return;
-    originals.set(mesh, mesh.material);
-    mesh.material = ghost;
-  });
-  cutaways.set(engine, { building: obstructing, originals, ghost });
-}
-
-function blockingHeadquarters(engine) {
-  const station = engine.serviceStation;
-  if (!station || !engine.baseAlive || !engine.camera) return;
-  const { x, z } = engine.sectorLoader.getCommandBaseCenter();
-  const dx = station.x - x, dz = station.z - z;
-  if (Math.hypot(dx, dz) > TILE_SIZE * 2) return;
-  engine.camera.getWorldDirection(view);
-  if (dx * view.x + dz * view.z < TILE_SIZE * 0.15) return;
-  for (const { row, col } of engine.getBaseLayout().cells) {
-    const building = engine.grid[row]?.[col]?.mesh;
-    if (building) return building;
-  }
-}
-
 export function clearRepairStations(engine) {
-  showHeadquarters(engine, undefined);
   const state = rigs.get(engine);
   if (!state) return;
   for (const rig of state.values()) {
@@ -305,7 +264,6 @@ export function clearRepairStations(engine) {
 
 export function updateRepairStations(engine, dt) {
   if (!engine.scene || !engine.repairStations?.length) return;
-  showHeadquarters(engine, blockingHeadquarters(engine));
   const state = rigs.get(engine);
   if (state) {
     for (const [station, rig] of state) animate(engine, station, rig, dt);
