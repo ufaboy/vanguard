@@ -945,7 +945,17 @@ export class PlayerController {
     const groundY = engine.getGroundHeightAt?.(engine.playerX, engine.playerZ, { ramp: 0.85 }) || 0;
     const hoverY = groundY + (canHover ? 0.05 + Math.sin(elapsed * 4.0) * 0.012 : TANK_RIDE_HEIGHT);
     engine.playerRig.root.position.set(engine.playerX, hoverY, engine.playerZ);
+    engine.playerRig.hull.rotation.order = 'YXZ';
     engine.playerRig.hull.rotation.y = engine.playerHullAngle;
+    if (engine.playerHp > 0) {
+      const rockDecay = Math.exp(-12 * dt);
+      engine.playerHitRockX = (engine.playerHitRockX || 0) * rockDecay;
+      engine.playerHitRockZ = (engine.playerHitRockZ || 0) * rockDecay;
+      if (Math.abs(engine.playerHitRockX) < 1e-4) engine.playerHitRockX = 0;
+      if (Math.abs(engine.playerHitRockZ) < 1e-4) engine.playerHitRockZ = 0;
+      engine.playerRig.hull.rotation.x = engine.playerHitRockX;
+      engine.playerRig.hull.rotation.z = engine.playerHitRockZ;
+    }
     engine.playerGearState = engine.playerGearState || {};
     engine.driveGear(engine.playerRig, engine.playerGearState, engine.playerX, engine.playerZ, engine.playerHullAngle);
     engine.playerRig.turret.rotation.y = engine.playerTurretAngle;

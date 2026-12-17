@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { resolveArmorHit } from '../../sim/ballistics.js';
+import { computeBallisticLaunch, determineHitAspect, resolveArmorHit } from '../../sim/ballistics.js';
 import {
   resolveHardModeMissileGuidance,
   resolveNormalModeMissileGuidance,
@@ -22,6 +22,7 @@ import {
   FLAME_STREAM,
   INFERNO,
   MISSILE,
+  PROJECTILE_BALLISTICS,
   TANK_HIT_RADIUS,
   computeEffectiveDamage,
 } from '../constants.js';
@@ -175,6 +176,23 @@ function wallEntryPoint(engine, cell, p) {
   return { x: centre.x + entry.dx, z: centre.z + entry.dz };
 }
 
+/** Applies a short hull-local pitch/roll rock impulse on a penetrating tank hit. */
+function applyHullRockImpulse(target, hullAngle, vx, vz, isHeavy, xKey, zKey) {
+  if (!target) return;
+  const speed = Math.hypot(vx || 0, vz || 0);
+  if (!(speed > 0)) return;
+  const dx = vx / speed;
+  const dz = vz / speed;
+  const cos = Math.cos(hullAngle || 0);
+  const sin = Math.sin(hullAngle || 0);
+  const localX = dx * cos - dz * sin;
+  const localZ = dx * sin + dz * cos;
+  const amp = isHeavy ? 0.085 : 0.05;
+  const clampRock = (v) => Math.max(-0.11, Math.min(0.11, v));
+  target[xKey] = clampRock((target[xKey] || 0) + localZ * amp);
+  target[zKey] = clampRock((target[zKey] || 0) - localX * amp);
+}
+
 const HOMING_SEEKER_HALF_ANGLE = Math.PI * 0.55;
 const PLAYER_ATGM_CLOSE_SEEKER_DIST = 5.5;
 const PLAYER_ATGM_MAX_POST_ACQUIRE_TURN = Math.PI * 1.15;
@@ -263,7 +281,33 @@ export class ProjectilesController {
     const isThermobaric = Boolean(opts.isThermobaric);
     const color = isThermobaric ? 0xff4500 : fromPlayer ? 0xffb030 : isHeavy ? 0xff4a2a : 0xff7a1e;
     const radius = isMissile ? 0.22 : isThermobaric ? 0.28 : isHeavy ? 0.19 : 0.14;
-    const startFlightY = opts.flightY ?? (isMissile ? 0.9 : 0.52);
+    const spawnGroundY = engine.getGroundHeightAt?.(x, z, { ramp: 0.85 }) ?? 0;
+    const startFlightY =
+      opts.flightY ?? (isMissile ? spawnGroundY + 0.9 : spawnGroundY + PROJECTILE_BALLISTICS.START_Y);
+    const isBallistic =
+      !isMissile &&
+      !opts.isFlame &&
+      !opts.targetAlliedAir &&
+      !opts.targetEnemyHeli &&
+      !(opts.flightDist > 0) &&
+      speed > 0;
+    const aimX = opts.targetX ?? (fromPlayer ? engine.aimWorld?.x : null);
+    const aimZ = opts.targetZ ?? (fromPlayer ? engine.aimWorld?.z : null);
+    const aimDist =
+      aimX != null && aimZ != null
+        ? Math.hypot(aimX - x, aimZ - z)
+        : PROJECTILE_BALLISTICS.DEFAULT_ZERO_DIST;
+    const ballisticLaunch = isBallistic
+      ? computeBallisticLaunch({
+          startY: Math.max(0.1, startFlightY - spawnGroundY),
+          targetDist: aimDist,
+          speed,
+          gravity: PROJECTILE_BALLISTICS.GRAVITY,
+          maxApexY: PROJECTILE_BALLISTICS.MAX_APEX_Y,
+          minZeroDist: PROJECTILE_BALLISTICS.MIN_ZERO_DIST,
+        })
+      : null;
+
     const mesh = isMissile
       ? createMissileVisual(fromPlayer ? 'player' : 'enemy', 0.9)
       : createProjectileVisual(color, {
@@ -272,7 +316,11 @@ export class ProjectilesController {
           glow: isThermobaric ? 1.55 : isHeavy ? 1.15 : 1,
         });
     mesh.position.set(x, startFlightY, z);
+    mesh.rotation.order = 'YXZ';
     mesh.rotation.y = Math.atan2(dirX, dirZ);
+    if (ballisticLaunch) {
+      mesh.rotation.x = -Math.atan2(ballisticLaunch.vy, speed);
+    }
     engine.fxGroup.add(mesh);
 
     let soundHandle = null;
@@ -296,8 +344,16 @@ export class ProjectilesController {
       bulletPower,
       speed,
       radius,
-      life: isMissile ? 3.4 : 2.4,
+      life: isMissile
+        ? 3.4
+        : ballisticLaunch
+        ? Math.max(2.4, ballisticLaunch.groundFlightSec + (spawnGroundY > 0 ? 1.0 : 0.5))
+        : 2.4,
       traveled: 0,
+      isBallistic,
+      vy: ballisticLaunch ? ballisticLaunch.vy : 0,
+      gravity: ballisticLaunch ? ballisticLaunch.gravity : 0,
+      maxGroundRange: ballisticLaunch ? ballisticLaunch.groundRange : 0,
       isHeavy,
       isMissile,
       isHoming: Boolean(opts.isHoming),
@@ -319,8 +375,8 @@ export class ProjectilesController {
       trainFaction: opts.trainFaction || null,
       sourceShip: opts.sourceShip,
       sourceCargo: opts.sourceCargo,
-      aimX: opts.targetX ?? (fromPlayer ? engine.aimWorld?.x : null),
-      aimZ: opts.targetZ ?? (fromPlayer ? engine.aimWorld?.z : null),
+      aimX,
+      aimZ,
       weaponId,
       mesh,
       trailColor: color,
@@ -401,7 +457,10 @@ export class ProjectilesController {
 
     const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
     const stepDist = 0.25;
-    const maxDist = p.speed * (p.life || 2.4);
+    const maxDist =
+      p.isBallistic && p.maxGroundRange > 0
+        ? Math.min(p.speed * (p.life || 2.4), p.maxGroundRange)
+        : p.speed * (p.life || 2.4);
     const dirX = p.vx / p.speed;
     const dirZ = p.vz / p.speed;
     const ebCenter = canWinByBaseDestroy ? engine.getEnemyBaseCenter?.() : null;
@@ -599,7 +658,7 @@ export class ProjectilesController {
   emitProjectileTrail(p, prevX, prevZ, y, prevY = y) {
     const { engine } = this;
     if (p.isThermobaric) {
-      engine.fx.shellTrail(prevX, y, prevZ, p.x, y, p.z, 0xff5a14, 0.34, 0.22);
+      engine.fx.shellTrail(prevX, prevY, prevZ, p.x, y, p.z, 0xff5a14, 0.34, 0.22);
       if (engine.fx.q >= 1 || Math.random() < 0.7) {
         engine.fx.flameJet(p.x, y, p.z, -p.vx * 0.25, -p.vz * 0.25, 0.25);
         engine.fx.shellSmokeTrail(p.x, y, p.z, true);
@@ -634,7 +693,7 @@ export class ProjectilesController {
       return;
     }
     if (p.trailColor != null) {
-      engine.fx.shellTrail(prevX, y, prevZ, p.x, y, p.z, p.trailColor, p.trailWidth, p.trailLife);
+      engine.fx.shellTrail(prevX, prevY, prevZ, p.x, y, p.z, p.trailColor, p.trailWidth, p.trailLife);
     }
   }
 
@@ -897,6 +956,18 @@ export class ProjectilesController {
         flightY = Math.max(0.4, (p.flightY ?? 0.9) + (p.vy || 0) * dt);
         p.flightY = flightY;
         p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, flightY - prevY, p.z - prevZ);
+      } else if (p.isBallistic) {
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+        p.traveled = (p.traveled || 0) + Math.hypot(p.x - prevX, p.z - prevZ);
+        flightY = prevY + p.vy * dt - 0.5 * p.gravity * dt * dt;
+        p.vy -= p.gravity * dt;
+        p.flightY = flightY;
+        if (p.mesh) {
+          p.mesh.rotation.order = 'YXZ';
+          p.mesh.rotation.y = Math.atan2(p.vx, p.vz);
+          p.mesh.rotation.x = -Math.atan2(p.vy, Math.hypot(p.vx, p.vz) || 1);
+        }
       } else {
         p.x += p.vx * dt;
         p.z += p.vz * dt;
@@ -920,8 +991,15 @@ export class ProjectilesController {
           : 0.52;
         p.flightY = flightY;
       }
-      p.mesh.position.set(p.x, flightY, p.z);
-      engine.emitProjectileTrail(p, prevX, prevZ, flightY, prevY);
+      p.mesh.position.set(p.x, Math.max(0, flightY), p.z);
+      engine.emitProjectileTrail(p, prevX, prevZ, Math.max(0, flightY), prevY);
+
+      const groundY = engine.getGroundHeightAt?.(p.x, p.z) ?? 0;
+      if (p.isBallistic && flightY <= groundY) {
+        this.handleBallisticGroundImpact(p, groundY);
+        engine.removeProjectile(i);
+        continue;
+      }
 
       if (isPlayerAtgm && p.guidanceLost && flightY <= MISSILE_IMPACT_Y + 0.02) {
         this.detonateLostMissile(p);
@@ -1218,9 +1296,20 @@ export class ProjectilesController {
                     p.targetFactory ||
                     p.targetBase
                 )))));
+      if (cell?.type === TileType.FOREST && !p.isFlame && !playerMissileAloft && p._lastForestCell !== cell) {
+        p._lastForestCell = cell;
+        engine.fx?.foliageRustle?.(p.x, Math.max(0.6, flightY), p.z, { dirX: p.vx, dirZ: p.vz });
+      }
+      const isAutocannon = p.weaponId === 'AUTOCANNON' || p.weaponId === 'HELI_AUTOCANNON';
+      const hitDir = {
+        vx: p.vx,
+        vz: p.vz,
+        heavy: p.bulletPower === BULLET_POWER.HEAVY,
+        light: isAutocannon,
+      };
       if (cell?.type === TileType.BOXES && !playerMissileAloft) {
         if (p.isMissile) engine.detonateMissile(p);
-        engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer);
+        engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer, hitDir);
         engine.removeProjectile(i);
         continue;
       }
@@ -1233,12 +1322,11 @@ export class ProjectilesController {
         } else if (cell.type === TileType.WATER_TOWER) {
           if (p.isMissile) engine.detonateMissile(p);
           const wtDmg = p.isMissile || p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
-          engine.damageTileCell(cell, wtDmg, p.x, p.z, p.fromPlayer);
+          engine.damageTileCell(cell, wtDmg, p.x, p.z, p.fromPlayer, hitDir);
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.CONTAINER || cell.type === TileType.RAIL_CAR || cell.type === TileType.LOCOMOTIVE) {
           if (p.isMissile) engine.detonateMissile(p);
-          const isAutocannon = p.weaponId === 'AUTOCANNON' || p.weaponId === 'HELI_AUTOCANNON';
           const cargoDmg = p.isMissile
             ? 4
             : p.bulletPower === BULLET_POWER.HEAVY
@@ -1246,7 +1334,7 @@ export class ProjectilesController {
             : cell.type === TileType.CONTAINER && isAutocannon
             ? 0.5
             : 1;
-          engine.damageTileCell(cell, cargoDmg, p.x, p.z, p.fromPlayer);
+          engine.damageTileCell(cell, cargoDmg, p.x, p.z, p.fromPlayer, hitDir);
           engine.removeProjectile(i);
           continue;
         } else if ((cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) && p.isFlame) {
@@ -1260,7 +1348,7 @@ export class ProjectilesController {
           } else {
             const brickDmg = p.isMissile ? 4 : p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
             const entry = wallEntryPoint(engine, cell, p);
-            engine.damageTileCell(cell, brickDmg, entry.x, entry.z);
+            engine.damageTileCell(cell, brickDmg, entry.x, entry.z, false, hitDir);
             engine.removeProjectile(i);
             continue;
           }
@@ -1275,7 +1363,7 @@ export class ProjectilesController {
           // A shell on an indestructible scenario zone only reports the hit; missiles report
           // zone hits from their blast (detonateMissile above).
           const zoneBlocked = !p.isMissile && engine.scenarioHost.onShellHitCell(cell, p);
-          if (!zoneBlocked) engine.damageTileCell(cell, concreteDmg, entry.x, entry.z);
+          if (!zoneBlocked) engine.damageTileCell(cell, concreteDmg, entry.x, entry.z, false, hitDir);
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
@@ -1290,7 +1378,7 @@ export class ProjectilesController {
             ? 12
             : 5;
           const entry = wallEntryPoint(engine, cell, p);
-          engine.damageTileCell(cell, buildingDmg, entry.x, entry.z);
+          engine.damageTileCell(cell, buildingDmg, entry.x, entry.z, false, hitDir);
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.LANDMARK) {
@@ -1318,7 +1406,13 @@ export class ProjectilesController {
             );
           } else {
             sound.playBrickHit({ x: p.x, z: p.z });
-            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false });
+            engine.fx.masonryHit(p.x, 0.85, p.z, {
+              concrete: true,
+              heavy: hitDir.heavy,
+              light: hitDir.light,
+              dirX: p.vx,
+              dirZ: p.vz,
+            });
           }
           engine.removeProjectile(i);
           continue;
@@ -1326,7 +1420,13 @@ export class ProjectilesController {
           if (p.isMissile) engine.detonateMissile(p);
           if (p.fromPlayer) {
             sound.playBrickHit({ x: p.x, z: p.z });
-            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false });
+            engine.fx.masonryHit(p.x, 0.85, p.z, {
+              concrete: true,
+              heavy: hitDir.heavy,
+              light: hitDir.light,
+              dirX: p.vx,
+              dirZ: p.vz,
+            });
           } else {
             const baseDmg = p.isFlame ? (p.damage || 1.2) * 0.5 : p.damage || 12;
             engine.terrainDestruction.damageCommandBase(baseDmg, p.x, p.z);
@@ -1373,7 +1473,7 @@ export class ProjectilesController {
         if (p.isThermobaric) {
           engine.detonateThermobaricAt(p.x, p.z, (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE, p.damage, p.fromPlayer);
         } else if (p.isMissile) engine.detonateMissile(p);
-        else engine.fx.armorHit(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316 });
+        else engine.fx.armorHit(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316, dirX: p.vx, dirZ: p.vz });
         engine.removeProjectile(i);
         continue;
       }
@@ -1383,7 +1483,7 @@ export class ProjectilesController {
         const { train, unit } = trainHit;
         if (!unit.alive) {
           if (p.isMissile) engine.detonateMissile(p);
-          engine.fx?.armorHit?.(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316 });
+          engine.fx?.armorHit?.(p.x, 0.85, p.z, { scale: 0.9, colorHex: 0xf97316, dirX: p.vx, dirZ: p.vz });
           sound.playObjectHit?.({ x: p.x, z: p.z });
           engine.removeProjectile(i);
           continue;
@@ -1454,7 +1554,7 @@ export class ProjectilesController {
             engine.playerStats?.armor ?? 0
           );
           engine.damagePlayer(eff, { zone: 'hull', aspect: 'front' }, p.weaponId);
-          engine.fx.armorHit(p.x, 0.85, p.z, { scale: 0.9 });
+          engine.fx.armorHit(p.x, 0.85, p.z, { scale: 0.9, dirX: p.vx, dirZ: p.vz });
           sound.playArmorHit({ x: p.x, z: p.z });
           engine.removeProjectile(i);
           continue;
@@ -1502,7 +1602,11 @@ export class ProjectilesController {
               (outcome === 'panel_stopped' || outcome === 'stopped_by_panel')
             ) {
               sound.playObjectHit({ x: p.x, z: p.z });
-              engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 10);
+              if (engine.fx?.ricochet) {
+                engine.fx.ricochet(p.x, 0.9, p.z, { dirX: p.vx, dirZ: p.vz });
+              } else {
+                engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 10);
+              }
               engine.setStatusBanner(
                 t('{name}: STOPPED BY DREADNOUGHT CITADEL PANEL ({aspectStr})', { name: t(enemy.name).toUpperCase(), aspectStr: t(aspectStr.toUpperCase()) }),
                 1.6
@@ -1514,7 +1618,11 @@ export class ProjectilesController {
               angleDeg >= 78
             ) {
               sound.playObjectHit({ x: p.x, z: p.z });
-              engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 10);
+              if (engine.fx?.ricochet) {
+                engine.fx.ricochet(p.x, 0.9, p.z, { dirX: p.vx, dirZ: p.vz });
+              } else {
+                engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 10);
+              }
               engine.setStatusBanner(
                 t('{name}: RICOCHET ({angleDeg}°)', { name: t(enemy.name).toUpperCase(), angleDeg: angleDeg.toFixed(0) }),
                 1.6
@@ -1550,9 +1658,10 @@ export class ProjectilesController {
               if (p.isMissile) {
                 engine.detonateMissile(p);
               } else {
-                engine.fx.armorHit(p.x, 0.85, p.z, { scale: p.isHeavy ? 1.15 : 0.9 });
+                engine.fx.armorHit(p.x, 0.85, p.z, { scale: p.isHeavy ? 1.15 : 0.9, dirX: p.vx, dirZ: p.vz });
                 sound.playArmorHit({ x: p.x, z: p.z });
               }
+              applyHullRockImpulse(enemy, enemy.hullAngle, p.vx, p.vz, p.isHeavy || p.isMissile, 'hitRockX', 'hitRockZ');
             }
             hitEnemy = true;
             break;
@@ -1623,7 +1732,11 @@ export class ProjectilesController {
             outcome === 'stopped_by_panel'
           ) {
             sound.playObjectHit({ x: p.x, z: p.z });
-            engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 9);
+            if (engine.fx?.ricochet) {
+              engine.fx.ricochet(p.x, 0.9, p.z, { dirX: p.vx, dirZ: p.vz });
+            } else {
+              engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 9);
+            }
             if (subTarget && modDmg > 0) {
               applySubsystemDamage(engine.subsystems, subTarget, modDmg * 0.45);
             }
@@ -1663,8 +1776,10 @@ export class ProjectilesController {
               engine.fx.flameJet(p.x, 0.8, p.z, p.vx * 0.3, p.vz * 0.3, 1);
             } else if (p.isMissile) {
               engine.detonateMissile(p);
+              applyHullRockImpulse(engine, engine.playerHullAngle, p.vx, p.vz, true, 'playerHitRockX', 'playerHitRockZ');
             } else {
-              engine.fx.armorHit(p.x, 0.85, p.z, { scale: p.isHeavy ? 1.1 : 0.85, colorHex: 0xff6a30 });
+              engine.fx.armorHit(p.x, 0.85, p.z, { scale: p.isHeavy ? 1.1 : 0.85, colorHex: 0xff6a30, dirX: p.vx, dirZ: p.vz });
+              applyHullRockImpulse(engine, engine.playerHullAngle, p.vx, p.vz, p.isHeavy, 'playerHitRockX', 'playerHitRockZ');
             }
           }
 
@@ -1673,6 +1788,97 @@ export class ProjectilesController {
           continue;
         }
       }
+    }
+  }
+
+  /** Handles surface VFX, audio, oil ignition, and heavy splash when a ballistic shell hits ground. */
+  handleBallisticGroundImpact(p, groundY = 0) {
+    const { engine } = this;
+    if (p.isThermobaric) {
+      engine.detonateThermobaricAt(
+        p.x,
+        p.z,
+        (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE,
+        p.damage,
+        p.fromPlayer
+      );
+      return;
+    }
+
+    const gp = engine.worldToGrid ? engine.worldToGrid(p.x, p.z) : null;
+    const cell = gp ? engine.grid?.[gp.row]?.[gp.col] : null;
+    const isBridge = cell?.type === TileType.BRIDGE || cell?.type === TileType.RAIL_BRIDGE;
+    const surface = isBridge ? TileType.ROAD : (cell?.surface ?? cell?.type ?? null);
+    const isWater =
+      !isBridge &&
+      (surface === TileType.WATER ||
+        surface === TileType.DEEP_WATER ||
+        cell?.type === TileType.WATER ||
+        cell?.type === TileType.DEEP_WATER);
+    const isHeavy = p.bulletPower === BULLET_POWER.HEAVY;
+
+    if (!isWater) {
+      engine.terrainDestruction?.igniteOilAt?.(p.x, p.z, 1.25);
+    }
+    engine.fx?.groundImpact?.(p.x, groundY, p.z, {
+      surface,
+      isWater,
+      isHeavy,
+      isLight: p.weaponId === 'AUTOCANNON' || p.weaponId === 'HELI_AUTOCANNON',
+      dirX: p.vx,
+      dirZ: p.vz,
+    });
+
+    if (isHeavy) {
+      sound.playExplosion?.(0.55, { x: p.x, z: p.z });
+      const distToPlayer = Math.hypot(engine.playerX - p.x, engine.playerZ - p.z);
+      if (distToPlayer < 14) {
+        engine.screenShake = Math.max(engine.screenShake || 0, 0.18 * (1 - distToPlayer / 14));
+      }
+      const splashRadius = PROJECTILE_BALLISTICS.HEAVY_GROUND_SPLASH_RADIUS;
+      const splashBaseDmg = (p.damage || 0) * PROJECTILE_BALLISTICS.HEAVY_GROUND_SPLASH_DAMAGE_MULT;
+      if (splashBaseDmg > 0) {
+        if (p.fromPlayer) {
+          for (const enemy of [...(engine.enemies || [])]) {
+            if (!enemy || enemy.hp <= DURABILITY.ZERO_HP) continue;
+            const hitR = enemy.hitRadius ?? (enemy.isBoss ? TANK_HIT_RADIUS.DEFAULT_BOSS : TANK_HIT_RADIUS.DEFAULT);
+            const dist = Math.hypot(enemy.x - p.x, enemy.z - p.z);
+            if (dist <= splashRadius + hitR) {
+              const falloff = 1 - 0.5 * Math.min(1, dist / (splashRadius + hitR));
+              const aspect = determineHitAspect(
+                { x: enemy.x, z: enemy.z, hullYaw: enemy.hullAngle },
+                { x: p.x, z: p.z },
+                'hull'
+              );
+              const isTitan = enemy.enemyClass === EnemyClass.BOSS_TITAN;
+              const armorVal = isTitan
+                ? engine.titanAspectArmor(enemy, aspect)
+                : enemy.stats?.armorByAspect?.[aspect] ?? enemy.stats?.armor ?? 0;
+              const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, armorVal);
+              if (eff > 0) {
+                engine.damageEnemy(enemy, eff, { aspect, salvoId: p.salvoId ?? null });
+              }
+            }
+          }
+        } else if (engine.playerHp > 0) {
+          const dist = Math.hypot(engine.playerX - p.x, engine.playerZ - p.z);
+          if (dist <= splashRadius + TANK_HIT_RADIUS.PLAYER) {
+            const falloff = 1 - 0.5 * Math.min(1, dist / (splashRadius + TANK_HIT_RADIUS.PLAYER));
+            const aspect = determineHitAspect(
+              { x: engine.playerX, z: engine.playerZ, hullYaw: engine.playerHullAngle },
+              { x: p.x, z: p.z },
+              'hull'
+            );
+            const armorVal = engine.playerStats?.armorByAspect?.[aspect] ?? engine.playerStats?.armor ?? 0;
+            const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, armorVal);
+            if (eff > 0) {
+              engine.damagePlayer(eff, { zone: 'hull', aspect }, p.weaponId || null);
+            }
+          }
+        }
+      }
+    } else {
+      sound.playObjectHit?.({ x: p.x, z: p.z });
     }
   }
 

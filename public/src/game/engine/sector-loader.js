@@ -968,6 +968,8 @@ export class SectorLoaderController {
     engine.playerForwardSpeed = 0;
     engine.playerHullAngle = Math.PI;
     engine.playerTurretAngle = Math.PI;
+    engine.playerHitRockX = 0;
+    engine.playerHitRockZ = 0;
 
     // The scenario's profile picks the save slot and garage; the showcase keeps the current one.
     // Survival and contract runs start from their own stock tank without bought modules.

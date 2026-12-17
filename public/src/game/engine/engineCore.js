@@ -55,8 +55,10 @@ import {
   CANNON_AMMO,
   MISSILE,
   POWERUP_TYPES,
+  PROJECTILE_BALLISTICS,
   TANK_RIDE_HEIGHT,
 } from '../constants.js';
+import { computeBallisticMaxRange } from '../../sim/ballistics.js';
 import { GameStatus, TileType } from '../types.js';
 import { PLAYER_TANK_CONFIG } from '../vehicles/tanks.js';
 import {
@@ -262,6 +264,8 @@ export class TankGameEngine {
     this.playerFireCooldown = 0;
     this.playerMaxFireCooldown = 1.25;
     this.playerRecoil = 0;
+    this.playerHitRockX = 0;
+    this.playerHitRockZ = 0;
     this.playerBarrelRecoils = [0, 0];
     this.playerSalvoShot = 0;
     this.playerSalvoResetTimer = 0;
@@ -869,13 +873,24 @@ export class TankGameEngine {
     const isPlayerModel = model === 'player' || model === 'player_radar';
     const rig = isPlayerModel ? this.playerRig : this.modelFactory.createEnemyTank(model);
     if (!rig) return Promise.resolve();
+    let warmRoot = rig.root;
+    if (!isPlayerModel) {
+      // Hard-mode fog of war fades enemies in with transparent materials, a separate shader
+      // variant: compile it on a second rig, or each class's first reveal compiles in battle.
+      const fadeRig = this.modelFactory.createEnemyTank(model);
+      if (fadeRig?.fadeMaterials?.length) {
+        for (const mat of fadeRig.fadeMaterials) mat.transparent = true;
+        warmRoot = new THREE.Group();
+        warmRoot.add(rig.root, fadeRig.root);
+      }
+    }
     const warmup = this.renderer
-      .compileAsync(rig.root, this.camera, this.scene)
+      .compileAsync(warmRoot, this.camera, this.scene)
       .then(() => {
         if (this.isDisposed) return;
         // Upload the rig's textures now so its first on-screen frame does not.
         const textures = new Set();
-        rig.root.traverse((node) => {
+        warmRoot.traverse((node) => {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (const mat of mats) {
             if (!mat) continue;
@@ -888,13 +903,13 @@ export class TankGameEngine {
       })
       .catch(() => {});
     if (!isPlayerModel) {
-      // Keep the warm rig (off-scene) until this class is warmed again: disposing its
+      // Keep the warm rigs (off-scene) until this class is warmed again: disposing their
       // per-rig materials would release the freshly compiled programs (three.js frees a
       // program once no material uses it) and the first real spawn would recompile.
       const keepAlive = (this._tankWarmupRigs ||= new Map());
       const previous = keepAlive.get(model);
-      if (previous && previous !== rig.root) disposeOwned(previous);
-      keepAlive.set(model, rig.root);
+      if (previous && previous !== warmRoot) disposeOwned(previous);
+      keepAlive.set(model, warmRoot);
     }
     // Read by WaveDirector.preloadClasses to hold a wave until its models are warm.
     (this._tankWarmupPromises ||= new Map()).set(model, warmup);
@@ -1121,6 +1136,7 @@ export class TankGameEngine {
       transparent: true,
       opacity: 0.85,
     });
+    this.aimReticleMat = ringMat;
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.y = 0.06;
     this.aimReticle.add(ring);
@@ -1685,6 +1701,28 @@ export class TankGameEngine {
     this.inputCamera.flushPointerAim();
     this.aimReticle.position.set(this.aimWorld.x, 0, this.aimWorld.z);
     this.aimReticle.rotation.y = elapsed * 2.2;
+    if (this.aimReticleMat) {
+      const worldSpeed = (this.playerStats?.bulletSpeed || 8.0) * TILE_SIZE;
+      const maxGroundRange = computeBallisticMaxRange({
+        startY: PROJECTILE_BALLISTICS.START_Y,
+        speed: worldSpeed,
+        gravity: PROJECTILE_BALLISTICS.GRAVITY,
+        maxApexY: PROJECTILE_BALLISTICS.MAX_APEX_Y,
+      }).groundRange;
+      const aimDist = Math.hypot(this.aimWorld.x - this.playerX, this.aimWorld.z - this.playerZ);
+      const outOfRange =
+        this.status === GameStatus.PLAYING &&
+        !this.airSupportTargeting &&
+        maxGroundRange > 0 &&
+        aimDist > maxGroundRange;
+      if (outOfRange) {
+        this.aimReticleMat.color.setHex(0xef4444);
+        this.aimReticleMat.opacity = 0.55 + 0.25 * Math.sin(elapsed * 8);
+      } else {
+        this.aimReticleMat.color.setHex(0xf59e0b);
+        this.aimReticleMat.opacity = 0.85;
+      }
+    }
 
     if (this.explosionLight.intensity > 0) {
       this.explosionLight.intensity = THREE.MathUtils.damp(
@@ -2243,8 +2281,8 @@ export class TankGameEngine {
   }
 
   /** `fromPlayer`: only crates the player breaks yield loot; enemy fire just destroys their contents. */
-  damageTileCell(cell, dmg, hitX, hitZ, fromPlayer = false) {
-    this.terrainDestruction.damageTileCell(cell, dmg, hitX, hitZ, fromPlayer);
+  damageTileCell(cell, dmg, hitX, hitZ, fromPlayer = false, hitDir = null) {
+    this.terrainDestruction.damageTileCell(cell, dmg, hitX, hitZ, fromPlayer, hitDir);
   }
 
   destroyTileCell(cell) {
