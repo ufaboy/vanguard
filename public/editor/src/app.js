@@ -2679,6 +2679,7 @@ class MapEditorApp {
     }
     const hitEntity = this._findEntityAt(cell.row, cell.col);
     if (hitEntity) extras.push(hitEntity.layer.label(hitEntity.item));
+    extras.push(...this._enemyMarksAt(cell.row, cell.col));
     const railPiece = this._findRailPieceAt(cell.row, cell.col);
     if (railPiece) extras.push(`${this._railPieceSpec(railPiece.kind).label} (3×3)`);
 
@@ -2697,6 +2698,21 @@ class MapEditorApp {
     $('info-deco').textContent = decoParts.length ? decoParts.join(', ') : '—';
 
     $('info-extra').textContent = extras.length ? extras.join(', ') : '—';
+  }
+
+  /** Labels for enemy entrances, opening cells and patrol waypoints on a cell. */
+  _enemyMarksAt(row, col) {
+    const enemies = this.state.raw?.enemies;
+    if (!enemies) return [];
+    const at = (cell) => cell.row === row && cell.col === col;
+    const marks = (enemies.entrances || []).filter(at).map((gate) => `Entrance: ${gate.id}`);
+    for (const group of enemies.encounters || []) {
+      (group.patrolRoute || []).forEach((cell, i) => {
+        if (at(cell)) marks.push(`Patrol: ${group.id} #${i + 1}`);
+      });
+      if ((group.initialCells || []).some(at)) marks.push(`Opening: ${group.id}`);
+    }
+    return marks;
   }
 
   _syncInspector() {
@@ -2985,6 +3001,10 @@ class MapEditorApp {
     $('btn-toggle-objects').onclick = (e) => {
       const on = e.target.classList.toggle('active');
       this.viewport.setObjectsVisible(on);
+    };
+    $('btn-toggle-patrols').onclick = (e) => {
+      const on = e.target.classList.toggle('active');
+      this.viewport.setPatrolsVisible(on);
     };
 
     // Metadata & environment bindings

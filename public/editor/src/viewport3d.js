@@ -30,6 +30,9 @@ export function worldToGrid(x, z, size = GRID_SIZE) {
   return { row, col };
 }
 
+// One colour per enemy encounter group, in the order the map lists them.
+const PATROL_COLORS = [0xf43f5e, 0xf59e0b, 0x22d3ee, 0xa3e635, 0xc084fc, 0xfb923c, 0x38bdf8, 0xf472b6];
+
 export class Viewport3D {
   constructor(container, callbacks = {}) {
     this.container = container;
@@ -104,7 +107,10 @@ export class Viewport3D {
     this.shipGroup = new THREE.Group();
     this.landmarkGroup = new THREE.Group();
     this.decoGroup = new THREE.Group();
+    this.patrolGroup = new THREE.Group();
+    this.patrolGroup.visible = false;
     this.scene.add(
+      this.patrolGroup,
       this.surfaceGroup,
       this.railCurveGroup,
       this.objectGroup,
@@ -252,6 +258,10 @@ export class Viewport3D {
     this.turretGroup.visible = visible;
     this.shipGroup.visible = visible;
     this.landmarkGroup.visible = visible;
+  }
+
+  setPatrolsVisible(visible) {
+    this.patrolGroup.visible = visible;
   }
 
   setBrushSize(size) {
@@ -424,6 +434,90 @@ export class Viewport3D {
     this.rebuildBridges();
     this.rebuildRailBridges();
     this.rebuildTurrets();
+    this.rebuildPatrols();
+  }
+
+  /** Draws enemy entrances, opening cells and patrol routes from the map's `enemies` block. */
+  _patrolDashMat(color) {
+    this._patrolDashMats ||= new Map();
+    let m = this._patrolDashMats.get(color);
+    if (!m) {
+      m = new THREE.LineDashedMaterial({ color, dashSize: 0.6, gapSize: 0.45, depthTest: false, transparent: true });
+      this._patrolDashMats.set(color, m);
+    }
+    return m;
+  }
+
+  rebuildPatrols() {
+    for (const child of this.patrolGroup.children) {
+      if (child.isLine) child.geometry.dispose();
+    }
+    this.patrolGroup.clear();
+    const enemies = this.state?.raw?.enemies;
+    if (!enemies) return;
+    const size = this.state.size;
+    const y = 1.4;
+    this._patrolMats ||= new Map();
+    const mat = (color) => {
+      let m = this._patrolMats.get(color);
+      if (!m) {
+        m = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 });
+        this._patrolMats.set(color, m);
+      }
+      return m;
+    };
+    const add = (mesh) => {
+      mesh.renderOrder = 10;
+      this.patrolGroup.add(mesh);
+      return mesh;
+    };
+    this._patrolSegGeo ||= new THREE.CylinderGeometry(0.09, 0.09, 1, 6).rotateX(Math.PI / 2);
+    this._patrolArrowGeo ||= new THREE.ConeGeometry(0.32, 0.7, 8).rotateX(Math.PI / 2);
+    this._patrolPointGeo ||= new THREE.SphereGeometry(0.26, 10, 8);
+    this._patrolOpeningGeo ||= new THREE.OctahedronGeometry(0.42);
+    this._patrolGateGeo ||= new THREE.TorusGeometry(0.75, 0.1, 6, 20).rotateX(Math.PI / 2);
+
+    for (const gate of enemies.entrances || []) {
+      const pos = gridToWorld(gate.row, gate.col, size);
+      add(new THREE.Mesh(this._patrolGateGeo, mat(0xf8fafc))).position.set(pos.x, y, pos.z);
+    }
+
+    const encounters = enemies.encounters || [];
+    encounters.forEach((group, index) => {
+      const color = PATROL_COLORS[index % PATROL_COLORS.length];
+      // Groups that share a lane are nudged apart so every route stays visible.
+      const shift = (index - (encounters.length - 1) / 2) * 0.22;
+      const points = (group.patrolRoute || []).map(({ row, col }) => {
+        const pos = gridToWorld(row, col, size);
+        return new THREE.Vector3(pos.x + shift, y, pos.z + shift);
+      });
+      points.forEach((point, i) => {
+        add(new THREE.Mesh(this._patrolPointGeo, mat(color))).position.copy(point);
+        const next = points[i + 1];
+        if (!next) return;
+        const length = point.distanceTo(next);
+        if (length < 0.01) return;
+        const seg = add(new THREE.Mesh(this._patrolSegGeo, mat(color)));
+        seg.position.copy(point).lerp(next, 0.5);
+        seg.scale.set(1, 1, length);
+        seg.lookAt(next);
+        const arrow = add(new THREE.Mesh(this._patrolArrowGeo, mat(color)));
+        arrow.position.copy(point).lerp(next, 0.6);
+        arrow.lookAt(next);
+      });
+      // Opening tanks start on their cells, then drive to the first patrol waypoint.
+      for (const { row, col } of group.initialCells || []) {
+        const pos = gridToWorld(row, col, size);
+        const start = new THREE.Vector3(pos.x + shift, y, pos.z + shift);
+        add(new THREE.Mesh(this._patrolOpeningGeo, mat(color))).position.copy(start);
+        if (!points.length) continue;
+        const link = add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([start, points[0]]),
+          this._patrolDashMat(color)
+        ));
+        link.computeLineDistances();
+      }
+    });
   }
 
   rebuildBridges() {
