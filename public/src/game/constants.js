@@ -712,3 +712,14 @@ export const CIVILIAN_CAR_EXPLOSION = Object.freeze({
   DAMAGE: Math.max(1, Math.round(SCOUT_MAX_HP * 0.5)),
   HIT_RADIUS: 0.85,
 });
+
+/** Gravitational ballistic arc parameters for direct-fire cannon projectiles. */
+export const PROJECTILE_BALLISTICS = Object.freeze({
+  GRAVITY: 3.6, // World units/sec^2
+  START_Y: 0.52, // Standard direct-fire muzzle height
+  MAX_APEX_Y: 1.75, // Keeps arcs low-angle (~1.0-1.75) so walls/buildings still block shots
+  MIN_ZERO_DIST: 6.0, // Minimum auto-elevation distance (3 cells)
+  DEFAULT_ZERO_DIST: 18.0, // Fallback zeroing distance when no target point is supplied
+  HEAVY_GROUND_SPLASH_RADIUS: 1.6, // World units (0.8 cells) on ground impact for BULLET_POWER.HEAVY
+  HEAVY_GROUND_SPLASH_DAMAGE_MULT: 0.35, // Fraction of shell damage dealt in heavy ground splash
+});

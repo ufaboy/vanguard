@@ -194,7 +194,9 @@ export class DefenseTurretsController {
       t.cfg.penetration || 0,
       BULLET_POWER.HEAVY,
       t.cfg.bulletSpeed || 22,
-      true
+      true,
+      null,
+      { targetX: engine.playerX, targetZ: engine.playerZ }
     );
 
     engine.fx.muzzleFlash(spawnX, 0.75, spawnZ, dirX, dirZ, {

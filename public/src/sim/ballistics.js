@@ -186,3 +186,62 @@ export function resolveArmorHit({
     subsystemTarget,
   };
 }
+
+/**
+ * Computes maximum horizontal range for a direct-fire ballistic shell capped at `maxApexY`.
+ */
+export function computeBallisticMaxRange({
+  startY = 0.52,
+  speed,
+  gravity = 3.6,
+  maxApexY = 1.75,
+}) {
+  if (!(speed > 0) || !(gravity > 0)) {
+    return { vyMax: 0, hullRange: 0, groundRange: 0 };
+  }
+  const rise = Math.max(0, maxApexY - startY);
+  const vyMax = Math.sqrt(2 * gravity * rise);
+  const hullRange = speed * ((2 * vyMax) / gravity);
+  const groundFlightSec =
+    (vyMax + Math.sqrt(vyMax * vyMax + 2 * gravity * Math.max(0, startY))) / gravity;
+  return {
+    vyMax,
+    hullRange,
+    groundRange: speed * groundFlightSec,
+  };
+}
+
+/**
+ * Computes initial vertical velocity `vy` and ground-impact range so a direct-fire shell
+ * crosses `startY` at `targetDist` (clamped between `minZeroDist` and the apex-capped max range).
+ */
+export function computeBallisticLaunch({
+  startY = 0.52,
+  targetDist,
+  speed,
+  gravity = 3.6,
+  maxApexY = 1.75,
+  minZeroDist = 6.0,
+}) {
+  const { vyMax, groundRange: maxGroundRange } = computeBallisticMaxRange({
+    startY,
+    speed,
+    gravity,
+    maxApexY,
+  });
+  if (!(speed > 0) || !(gravity > 0)) {
+    return { vy: 0, gravity, groundFlightSec: 0, groundRange: 0, maxGroundRange: 0 };
+  }
+  const zeroDist = Math.max(minZeroDist, Number.isFinite(targetDist) ? targetDist : minZeroDist);
+  const rawVy = 0.5 * gravity * (zeroDist / speed);
+  const vy = Math.max(0, Math.min(vyMax, rawVy));
+  const groundFlightSec =
+    (vy + Math.sqrt(vy * vy + 2 * gravity * Math.max(0, startY))) / gravity;
+  return {
+    vy,
+    gravity,
+    groundFlightSec,
+    groundRange: speed * groundFlightSec,
+    maxGroundRange,
+  };
+}

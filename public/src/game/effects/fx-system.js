@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TileType } from '../types.js';
 import {
   FxTex,
   RAMP_FIRE,
@@ -859,6 +860,182 @@ export class FxSystem {
     this.segment(x0, y0, z0, x1, y1, z1, rgb(colorHex), width, life, 0.95);
   }
 
+  /** Ground/water impact plume for ballistic cannon shells hitting y <= groundY. */
+  groundImpact(x, y, z, { surface = null, isWater = false, isHeavy = false, dirX = 0, dirZ = 0 } = {}) {
+    const gy = Math.max(0.04, y);
+    if (isWater || surface === TileType.WATER || surface === TileType.DEEP_WATER) {
+      this.shockwave(x, gy + 0.04, z, 0.2, isHeavy ? 2.1 : 1.35, 0xbae6fd, 0.5, 0.72);
+      this.shockwave(x, gy + 0.05, z, 0.12, isHeavy ? 1.25 : 0.85, 0xe0f2fe, 0.34, 0.78);
+      const nw = this.n(isHeavy ? 8 : 5);
+      for (let i = 0; i < nw; i++) {
+        this.point('smoke', {
+          x: x + rand(-0.1, 0.1),
+          y: gy + 0.08,
+          z: z + rand(-0.1, 0.1),
+          vx: rand(-0.6, 0.6),
+          vy: isHeavy ? rand(3.5, 6.8) : rand(2.6, 5.0),
+          vz: rand(-0.6, 0.6),
+          drag: 1.5,
+          gravity: 13,
+          life: rand(0.38, 0.68),
+          size: 0.24,
+          size1: isHeavy ? 0.82 : 0.58,
+          color: [0.85, 0.95, 1.0],
+          alpha: 0.76,
+          tex: FxTex.SMOKE,
+          ramp: RAMP_SMOKE,
+        });
+      }
+      const ndrop = this.n(isHeavy ? 8 : 5);
+      for (let i = 0; i < ndrop; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const h = rand(0.7, isHeavy ? 2.8 : 1.9);
+        this.point('smoke', {
+          x,
+          y: gy + 0.12,
+          z,
+          vx: Math.cos(a) * h,
+          vy: rand(3.0, isHeavy ? 6.2 : 4.5),
+          vz: Math.sin(a) * h,
+          gravity: 15,
+          drag: 0.7,
+          life: rand(0.35, 0.6),
+          size: rand(0.08, 0.14),
+          color: [0.82, 0.94, 1.0],
+          alpha: 0.88,
+          tex: FxTex.CHUNK,
+        });
+      }
+      return;
+    }
+
+    let dust = [0.52, 0.43, 0.31];
+    let chunk = [0.38, 0.31, 0.22];
+    let sparkColor = 0xd6a86c;
+    let isHardSurface = false;
+    if (surface === TileType.SAND) {
+      dust = [0.76, 0.66, 0.48];
+      chunk = [0.68, 0.57, 0.4];
+      sparkColor = 0xe8c382;
+    } else if (surface === TileType.ROAD || surface === TileType.STONE) {
+      dust = [0.54, 0.54, 0.56];
+      chunk = [0.46, 0.46, 0.48];
+      sparkColor = 0xffd080;
+      isHardSurface = true;
+    } else if (surface === TileType.ICE) {
+      dust = [0.78, 0.9, 0.98];
+      chunk = [0.72, 0.88, 1.0];
+      sparkColor = 0xbae6fd;
+    } else if (surface === TileType.SWAMP || surface === TileType.OIL_SLICK) {
+      dust = [0.24, 0.21, 0.17];
+      chunk = [0.18, 0.16, 0.13];
+    }
+
+    const k = isHeavy ? 1.4 : 1;
+    this.point('glow', {
+      x,
+      y: gy + 0.14,
+      z,
+      life: 0.08,
+      size: 1.15 * k,
+      size1: 1.55 * k,
+      tex: FxTex.FLARE,
+      color: [1, 0.94, 0.8],
+    });
+    this.point('glow', {
+      x,
+      y: gy + 0.12,
+      z,
+      life: 0.18,
+      size: 1.5 * k,
+      tex: FxTex.GLOW,
+      color: rgb(isHeavy ? 0xff9a3c : sparkColor),
+      alpha: isHeavy ? 0.62 : 0.42,
+    });
+    this.flash(x, gy + 0.35, z, isHeavy ? 0xff9a3c : 0xffc070, isHeavy ? 2.2 : 0.9);
+
+    if (isHeavy) {
+      const nfire = this.n(3);
+      for (let i = 0; i < nfire; i++) {
+        this.point('glow', {
+          x: x + rand(-0.18, 0.18),
+          y: gy + 0.12,
+          z: z + rand(-0.18, 0.18),
+          vx: rand(-1.0, 1.0),
+          vy: rand(0.9, 2.2),
+          vz: rand(-1.0, 1.0),
+          drag: 3.5,
+          life: rand(0.2, 0.34),
+          size: 0.45,
+          size1: 1.15,
+          tex: FxTex.FIRE,
+          ramp: RAMP_FIRE,
+          rotV: rand(-3, 3),
+        });
+      }
+      this.shockwave(x, gy + 0.05, z, 0.22, 1.75, 0xff9a3c, 0.34, 0.62);
+      this.scorch(x, z, 1.35, 10, 0.52);
+    }
+
+    const hasDir = dirX !== 0 || dirZ !== 0;
+    const fwdAng = hasDir ? Math.atan2(dirZ, dirX) : 0;
+    const nc = this.n(isHeavy ? 8 : 4);
+    for (let i = 0; i < nc; i++) {
+      const a = hasDir && i < nc * 0.5 ? fwdAng + rand(-0.85, 0.85) : Math.random() * Math.PI * 2;
+      const h = rand(1.4, isHeavy ? 5.2 : 3.2);
+      const shade = rand(0.8, 1.15);
+      this.point('smoke', {
+        x,
+        y: gy + 0.1,
+        z,
+        vx: Math.cos(a) * h,
+        vy: rand(2.2, isHeavy ? 5.6 : 3.8),
+        vz: Math.sin(a) * h,
+        gravity: 16,
+        drag: 0.65,
+        bounce: 0.25,
+        floor: gy,
+        life: rand(0.55, 1.05),
+        size: rand(0.09, isHeavy ? 0.19 : 0.14),
+        color: [chunk[0] * shade, chunk[1] * shade, chunk[2] * shade],
+        alpha: 0.95,
+        tex: FxTex.CHUNK,
+        rotV: rand(-10, 10),
+      });
+    }
+
+    const nd = this.n(isHeavy ? 6 : 4);
+    for (let i = 0; i < nd; i++) {
+      const isSkirt = i < nd * 0.5;
+      const a = Math.random() * Math.PI * 2;
+      const h = isSkirt ? rand(1.2, 2.5) * k : rand(0.2, 0.9) * k;
+      this.point('smoke', {
+        x: x + rand(-0.14, 0.14),
+        y: gy + 0.06,
+        z: z + rand(-0.14, 0.14),
+        vx: Math.cos(a) * h,
+        vy: isSkirt ? rand(0.35, 0.9) : rand(1.3, 2.8) * k,
+        vz: Math.sin(a) * h,
+        drag: 2.6,
+        gravity: isSkirt ? 0.5 : 2.1,
+        life: rand(0.45, 0.9),
+        size: 0.32 * k,
+        size1: rand(0.85, 1.3) * k,
+        color: dust,
+        alpha: 0.66,
+        tex: FxTex.SMOKE,
+        ramp: RAMP_SMOKE,
+        fadeIn: 0.03,
+      });
+    }
+
+    const sparkCount = (isHeavy ? 7 : 3) + (isHardSurface ? 4 : 0);
+    this.sparks(x, gy + 0.08, z, isHeavy ? 0xff9a3c : sparkColor, sparkCount, {
+      speed: isHeavy || isHardSurface ? 0.85 : 0.55,
+      up: 0.8,
+    });
+  }
+
   /** Hot sparks fan (generic hit / weld / ram). */
   sparks(x, y, z, colorHex, count = 8, { speed = 1, up = 1 } = {}) {
     const c = rgb(colorHex);
@@ -899,7 +1076,7 @@ export class FxSystem {
   }
 
   /** Penetrating hit on armour: white-hot flash, molten spall, burst of fire and smoke. */
-  armorHit(x, y, z, { scale = 1, colorHex = 0xffa040 } = {}) {
+  armorHit(x, y, z, { scale = 1, colorHex = 0xffa040, dirX = 0, dirZ = 0 } = {}) {
     const s = scale;
     const c = rgb(colorHex);
     this.point('glow', { x, y, z, life: 0.09, size: 1.5 * s, size1: 1.9 * s, tex: FxTex.FLARE, color: [1, 0.97, 0.88] });
@@ -920,9 +1097,11 @@ export class FxSystem {
         rotV: rand(-3, 3),
       });
     }
+    const hasDir = dirX !== 0 || dirZ !== 0;
+    const backAng = hasDir ? Math.atan2(-dirZ, -dirX) : 0;
     const n = this.n(16);
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
+      const a = hasDir && i < n * 0.65 ? backAng + rand(-0.95, 0.95) : Math.random() * Math.PI * 2;
       const h = rand(3, 11) * s;
       this.streak({
         x, y, z,
@@ -936,6 +1115,29 @@ export class FxSystem {
         width: 0.06,
         color: [1, 0.55, 0.15],
       });
+    }
+    const nSpall = this.n(3);
+    for (let i = 0; i < nSpall; i++) {
+      const a = hasDir ? backAng + rand(-1.1, 1.1) : Math.random() * Math.PI * 2;
+      const h = rand(2.2, 5.5) * s;
+      this.point('smoke', {
+        x, y, z,
+        vx: Math.cos(a) * h,
+        vy: rand(2.0, 5.0) * s,
+        vz: Math.sin(a) * h,
+        gravity: 18,
+        drag: 0.6,
+        bounce: 0.3,
+        life: rand(0.55, 0.95),
+        size: rand(0.08, 0.14) * s,
+        color: [0.32, 0.3, 0.28],
+        alpha: 0.95,
+        tex: FxTex.CHUNK,
+        rotV: rand(-10, 10),
+      });
+    }
+    if (s >= 1.0) {
+      this.shockwave(x, Math.max(0.08, y * 0.25), z, 0.2, 1.15 * s, colorHex, 0.22, 0.48);
     }
     const smoke = this.n(4);
     for (let i = 0; i < smoke; i++) {

@@ -299,7 +299,7 @@ export class EnemyCombatController {
         if (aim.canFire && token) {
           const reloadMult = e.titanOverload ? (TITAN.OVERLOAD_RELOAD_MULT ?? 0.65) : 1.0;
           t.fireCooldown = e.stats.fireCooldown * reloadMult + onGunnerFired(t.gunner);
-          engine.enemyCombat.fireEnemyTurretWeapon(e, t, tx, tz);
+          engine.enemyCombat.fireEnemyTurretWeapon(e, t, tx, tz, shot.target);
         }
       }
 
@@ -311,7 +311,7 @@ export class EnemyCombatController {
   }
 
   /** Fires one independent turret (single or twin-barrel) from its world mount `(tx, tz)`. */
-  fireEnemyTurretWeapon(e, t, tx, tz) {
+  fireEnemyTurretWeapon(e, t, tx, tz, target = null) {
     const { engine } = this;
     notifyBrainFired(e.brain);
     t.recoil = 0.22;
@@ -329,6 +329,10 @@ export class EnemyCombatController {
     const worldSpeed = (e.stats.bulletSpeed || 7.2) * TILE_SIZE;
     const isHeavy = e.stats.bulletPower === BULLET_POWER.HEAVY;
     const weaponId = (TANK_CONFIGS[e.enemyClass] || SECTOR_BOSS_CONFIGS[e.enemyClass])?.loadout.gun;
+    const targetOpts = {
+      targetX: target?.x ?? engine.playerX,
+      targetZ: target?.z ?? engine.playerZ,
+    };
 
     if (e.stats.barrels === 2) {
       const offsetWorld = (e.stats.barrelOffset || 0.3) * TILE_SIZE * 0.5;
@@ -345,7 +349,8 @@ export class EnemyCombatController {
           e.stats.bulletPower,
           worldSpeed,
           isHeavy,
-          weaponId
+          weaponId,
+          targetOpts
         );
         engine.fx.muzzleFlash(shot.x, muzzleY, shot.z, dx, dz, {
           scale: flashScale,
@@ -371,7 +376,8 @@ export class EnemyCombatController {
         e.stats.bulletPower,
         worldSpeed,
         isHeavy,
-        weaponId
+        weaponId,
+        targetOpts
       );
       sound.playCannonShot(isHeavy, 1, e);
     }
@@ -458,6 +464,8 @@ export class EnemyCombatController {
       engine.enemyCombat.fireEnemyWeapon(e, {
         homing: e.missileCfg?.homing ?? true,
         useMissile,
+        targetX: shot.target?.x,
+        targetZ: shot.target?.z,
       });
     }
   }
@@ -622,7 +630,16 @@ export class EnemyCombatController {
     return candidates[0];
   }
 
-  fireEnemyWeapon(e, { homing = false, useMissile = e.enemyClass === EnemyClass.MISSILES, targetAlliedAir = null } = {}) {
+  fireEnemyWeapon(
+    e,
+    {
+      homing = false,
+      useMissile = e.enemyClass === EnemyClass.MISSILES,
+      targetAlliedAir = null,
+      targetX = null,
+      targetZ = null,
+    } = {}
+  ) {
     const { engine } = this;
     notifyBrainFired(e.brain);
     e.recoil = 0.2;
@@ -661,6 +678,11 @@ export class EnemyCombatController {
     const worldSpeed = (e.stats.bulletSpeed || 7.2) * TILE_SIZE;
     const isHeavy = e.stats.bulletPower === BULLET_POWER.HEAVY;
 
+    const targetOpts = {
+      targetX: targetX ?? engine.playerX,
+      targetZ: targetZ ?? engine.playerZ,
+    };
+
     if (e.stats.barrels === 2) {
       const offsetWorld = (e.stats.barrelOffset || 0.3) * TILE_SIZE * 0.5;
       [-offsetWorld, offsetWorld].forEach((latOffset) => {
@@ -676,7 +698,8 @@ export class EnemyCombatController {
           e.stats.bulletPower,
           worldSpeed,
           isHeavy,
-          (TANK_CONFIGS[e.enemyClass] || SECTOR_BOSS_CONFIGS[e.enemyClass])?.loadout.gun
+          (TANK_CONFIGS[e.enemyClass] || SECTOR_BOSS_CONFIGS[e.enemyClass])?.loadout.gun,
+          targetOpts
         );
         engine.fx.muzzleFlash(shot.x, muzzleY, shot.z, dx, dz, {
           scale: flashScale(isHeavy),
@@ -716,8 +739,15 @@ export class EnemyCombatController {
         isHeavy,
         gunId,
         isThermo
-          ? { isThermobaric: true, blastCells: e.stats.blastCells || INFERNO.BLAST_CELLS, detonateDist: distToAimTarget }
-          : aaOpts
+          ? {
+              ...targetOpts,
+              isThermobaric: true,
+              blastCells: e.stats.blastCells || INFERNO.BLAST_CELLS,
+              detonateDist: distToAimTarget,
+            }
+          : targetAlliedAir
+          ? aaOpts
+          : targetOpts
       );
       sound.playCannonShot(isHeavy, 1, e);
     }
