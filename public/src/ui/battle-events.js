@@ -303,15 +303,6 @@ export function setupDelegatedEvents(
           renderUI(true);
         }
         break;
-      case 'buy-cannon-ammo': {
-        const res = engine?.buyCannonAmmoInGarage();
-        if (res?.success) {
-          analyticsManager.trackEvent('supply_purchase', { item: 'cannon_ammo' });
-        }
-        if (res?.reason) state.garageFeedback = res.reason;
-        renderUI(true);
-        break;
-      }
       case 'buy-missile':
         if (engine) {
           const result = engine.buyMissileInGarage();

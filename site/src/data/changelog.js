@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.11.0",
+    "version": "6.11.0",
+    "label": "v6.11.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-17",
+    "tag": "BALANCE",
+    "title": "Full Ammo Refills at Base and Balanced Campaign Rewards",
+    "paragraphs": [
+      "Return to base to refill your cannon for free at four shells per second, all the way to full capacity. The garage no longer sells shells. Field pickups and paid supply drops remain available.",
+      "Hard and Brutal campaign missions now pay less per regular tank to account for larger waves. Clearing a sector earns roughly the same total across difficulties. Boss rewards and upgrade prices stay the same."
+    ]
+  },
+  {
     "id": "v6.10.1",
     "version": "6.10.1",
     "label": "v6.10.1",

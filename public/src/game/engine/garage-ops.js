@@ -2,7 +2,6 @@
 
 import {
   APS,
-  CANNON_AMMO,
   MISSILE,
   SMOKE,
   TRACK_UPGRADE_COSTS,
@@ -264,29 +263,6 @@ export class GarageOps {
     );
     e.emitHudUpdate?.();
     return { success: true, reason: t('Upgraded to Tier {nextTier}', { nextTier }) };
-  }
-
-  buyCannonAmmo() {
-    const e = this.engine;
-    if (!e.isGarageOpen) return { success: false, reason: t('Open the garage to purchase ammunition.') };
-    const maxAmmo = e.getPlayerMaxCannonAmmo();
-    if (e.cannonAmmo >= maxAmmo) {
-      return { success: false, reason: t('Ammunition magazine is full ({maxAmmo} shells).', { maxAmmo }) };
-    }
-    const cost = CANNON_AMMO.CREDIT_PRICE_PER_PACK;
-    const { ok, inBattle } = this.spendForPurchase(cost);
-    if (!ok) {
-      return { success: false, reason: t('Insufficient Credits (Need {cost}).', { cost }) };
-    }
-    e.cannonAmmo = Math.min(maxAmmo, e.cannonAmmo + CANNON_AMMO.SHELLS_PER_PACK);
-    if (!inBattle) {
-      e.syncCampaignCredits();
-      e.saveRepo.savePlayerSave(e.playerSave);
-    }
-    sound.playPowerUp();
-    e.setStatusBanner(t('+{SHELLS_PER_PACK} SHELLS PURCHASED! ({cannonAmmo}/{maxAmmo}) (-{cost})', { SHELLS_PER_PACK: CANNON_AMMO.SHELLS_PER_PACK, cannonAmmo: e.cannonAmmo, maxAmmo, cost }), 2.5);
-    e.emitHudUpdate();
-    return { success: true, reason: t('+{SHELLS_PER_PACK} shells purchased ({cannonAmmo}/{maxAmmo}).', { SHELLS_PER_PACK: CANNON_AMMO.SHELLS_PER_PACK, cannonAmmo: e.cannonAmmo, maxAmmo }) };
   }
 
   buyMissile() {
@@ -561,28 +537,6 @@ export class GarageOps {
     const available = inBattle
       ? (e.getAvailableCredits ? e.getAvailableCredits() : (e.playerSave?.credits || 0))
       : (e.playerSave?.credits || 0);
-
-    if (kind === 'cannon') {
-      const maxAmmo = e.getPlayerMaxCannonAmmo();
-      const missing = Math.max(0, maxAmmo - (e.cannonAmmo || 0));
-      if (missing <= 0) return { success: false, reason: t('Ammunition magazine is full ({maxAmmo} shells).', { maxAmmo }) };
-      const packSize = CANNON_AMMO.SHELLS_PER_PACK;
-      const packCost = CANNON_AMMO.CREDIT_PRICE_PER_PACK;
-      const packsNeeded = Math.ceil(missing / packSize);
-      const packsAffordable = Math.floor(available / packCost);
-      const packs = Math.min(packsNeeded, packsAffordable);
-      if (packs <= 0) return { success: false, reason: t('Insufficient Credits (Need {cost}).', { cost: packCost }) };
-      const totalCost = packs * packCost;
-      this.spendForPurchase(totalCost);
-      e.cannonAmmo = Math.min(maxAmmo, (e.cannonAmmo || 0) + packs * packSize);
-      if (!inBattle) {
-        e.syncCampaignCredits?.();
-        e.saveRepo?.savePlayerSave?.(e.playerSave);
-      }
-      sound.playPowerUp();
-      e.emitHudUpdate?.();
-      return { success: true, reason: t('Shells refilled ({cur}/{max}) (-${cost})', { cur: e.cannonAmmo, max: maxAmmo, cost: totalCost }) };
-    }
 
     if (kind === 'aps') {
       if (!e.apsOwned) return { success: false, reason: t('Install the APS module first.') };

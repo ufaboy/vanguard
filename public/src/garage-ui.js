@@ -10,7 +10,6 @@ import {
 import { PLAYER_UPGRADES, getUpgradeTierMeta } from './game/components/index.js';
 import {
   APS,
-  CANNON_AMMO,
   MISSILE,
   RADAR_RANGE_CELLS,
   SMOKE,
@@ -162,8 +161,6 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const apsMax = hud.apsMaxAmmo ?? getMaxApsAmmo(purchasedFrame);
   const missileTotal = hud.missileAmmo || 0;
   const missileMax = hud.missileMaxAmmo ?? getMaxMissileAmmo(purchasedFrame);
-  const cannonTotal = hud.cannonAmmo ?? 15;
-  const cannonMax = hud.cannonMaxAmmo ?? getMaxCannonAmmo(purchasedFrame);
   const apsOwned = Boolean(hud.apsOwned);
   const atgmOwned = Boolean(hud.atgmOwned);
   const reconDroneOwned = Boolean(hud.reconDroneOwned);
@@ -207,14 +204,13 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const hqMaxLevels = visibleHqNodes.length * HQ_TREE_MAX_LEVEL;
 
   const supplyDesc = {
-    cannon: N_('Main cannon AP ammunition'),
     aps: N_('Auto-intercepts incoming shells & missiles'),
     missile: N_('Fires homing rockets at enemy tanks'),
     recon: N_('Scouts terrain and reveals hidden enemies'),
     smoke: N_('Deploys smoke cloud to break enemy aim'),
   };
 
-  const supplyCard = (kind, sourceLabel, count, max, unitPrice, packSize, action, amountLabel) => {
+  const supplyCard = (kind, sourceLabel, count, max, unitPrice, action, amountLabel) => {
     const label = t(sourceLabel);
     const descText = t(supplyDesc[kind]);
     const full = count >= max;
@@ -267,10 +263,9 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
     }
 
     const missing = Math.max(0, max - count);
-    const neededPacks = Math.ceil(missing / packSize);
-    const affordablePacks = Math.floor(credits / unitPrice);
-    const maxPacks = Math.min(neededPacks, affordablePacks);
-    const maxCost = maxPacks * unitPrice;
+    const affordableUnits = Math.floor(credits / unitPrice);
+    const maxUnits = Math.min(missing, affordableUnits);
+    const maxCost = maxUnits * unitPrice;
     const primaryTitle = full
       ? `${label} — ${t('Magazine is full')}`
       : !affordable
@@ -278,7 +273,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       : `${label} — ${t('Buy {amount} for ${cost}', { amount: amountLabel, cost: money(unitPrice) })}`;
     const maxTitle = full
       ? `${label} — ${t('Magazine is full')}`
-      : maxPacks <= 0
+      : maxUnits <= 0
       ? `${label} — ${t('Insufficient credits (${cost})', { cost: money(unitPrice) })}`
       : `${label} — ${t('Fill to max (${cost})', { cost: money(maxCost) })}`;
 
@@ -291,7 +286,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
         data-action="buy-max-supply"
         data-kind="${kind}"
         title="${escape(maxTitle)}"
-        ${full || maxPacks <= 0 ? 'disabled' : ''}
+        ${full || maxUnits <= 0 ? 'disabled' : ''}
       >${t('MAX')}</button>`,
       pct,
       `<button
@@ -402,11 +397,10 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
     <section class="garage-ammo-rack" aria-label="${t('AMMUNITION &amp; CHARGES')}">
       <div class="garage-ammo-rack-label">${t('AMMUNITION &amp; CHARGES')}</div>
       <div class="garage-ammo-grid">
-        ${supplyCard('cannon', N_('Shells'), cannonTotal, cannonMax, CANNON_AMMO.CREDIT_PRICE_PER_PACK, CANNON_AMMO.SHELLS_PER_PACK, 'buy-cannon-ammo', `+${CANNON_AMMO.SHELLS_PER_PACK}`)}
-        ${supplyCard('aps', N_('APS'), apsTotal, apsMax, apsPrice, 1, 'buy-aps-charge', '+1')}
-        ${supplyCard('missile', N_('Missile'), missileTotal, missileMax, MISSILE.CREDIT_PRICE, 1, 'buy-missile', '+1')}
-        ${supplyCard('recon', N_('Recon Drone'), reconDroneOwned ? 1 : 0, 1, reconDronePrice, 1, 'buy-recon-drone', t('BUY'))}
-        ${supplyCard('smoke', N_('Smoke Screen'), smokeTotal, smokeMax, smokePrice, 1, 'buy-smoke-charge', '+1')}
+        ${supplyCard('aps', N_('APS'), apsTotal, apsMax, apsPrice, 'buy-aps-charge', '+1')}
+        ${supplyCard('missile', N_('Missile'), missileTotal, missileMax, MISSILE.CREDIT_PRICE, 'buy-missile', '+1')}
+        ${supplyCard('recon', N_('Recon Drone'), reconDroneOwned ? 1 : 0, 1, reconDronePrice, 'buy-recon-drone', t('BUY'))}
+        ${supplyCard('smoke', N_('Smoke Screen'), smokeTotal, smokeMax, smokePrice, 'buy-smoke-charge', '+1')}
       </div>
     </section>
   `;

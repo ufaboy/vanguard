@@ -5468,7 +5468,7 @@ body[data-page="contracts"] .menu-page {
 
 .garage-ammo-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -5484,7 +5484,6 @@ body[data-page="contracts"] .menu-page {
   overflow: hidden;
 }
 
-.garage-ammo-slot.supply-cannon { --supply-color: #e5ad51; }
 .garage-ammo-slot.supply-aps { --supply-color: #7dd3fc; }
 .garage-ammo-slot.supply-missile { --supply-color: #fb923c; }
 .garage-ammo-slot.supply-recon { --supply-color: #6ee7b7; }

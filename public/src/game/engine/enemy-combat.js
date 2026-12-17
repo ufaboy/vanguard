@@ -1,3 +1,4 @@
+import { getDifficultyConfig } from '../difficulty.js';
 import * as THREE from 'three';
 import { normalizeAngleSigned } from '../../sim/ai.js';
 import { JAMMER_ECM } from '../../sim/jammer.js';
@@ -1066,9 +1067,11 @@ export class EnemyCombatController {
         SECTOR_BOSS_CONFIGS[enemy.enemyClass]?.name ||
         unitClass
       );
-      const bounty =
-        ENEMY_KILL_CREDITS[enemy.enemyClass] ||
-        (enemy.isBoss ? 750 : 75);
+      const baseBounty = ENEMY_KILL_CREDITS[enemy.enemyClass] || (enemy.isBoss ? 750 : 75);
+      // Extra regular enemies on harder campaign missions share the same reward budget.
+      const bounty = engine.profileMode === 'campaign' && !enemy.isBoss
+        ? Math.round(baseBounty / getDifficultyConfig(engine.activeMissionDifficulty).enemyCountMult)
+        : baseBounty;
       if (engine.addBattleCredits) {
         engine.addBattleCredits(bounty);
       } else {

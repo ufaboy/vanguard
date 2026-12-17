@@ -119,10 +119,8 @@ export const CANNON_AMMO = Object.freeze({
   PICKUP_MIN: 3, // Minimum cannon shells replenished from an AMMO power-up
   PICKUP_MAX: 7, // Maximum cannon shells replenished from an AMMO power-up
   PICKUP_AMMO: 5, // Expected average shells used for usefulness checks
-  CREDIT_PRICE_PER_PACK: 150, // Credit cost in Garage per ammunition pack
-  SHELLS_PER_PACK: 5, // Shells added per Garage pack purchase
-  BASE_REARM_CAP: 5, // Free emergency shell cap replenished while parked in the Command Base repair zone
-  BASE_REARM_INTERVAL_SEC: 1.25, // Auto-rearm interval in seconds while parked in the Command Base repair zone
+  AIRDROP_PRICE_PER_SHELL: 30,
+  BASE_REARM_INTERVAL_SEC: 0.25, // Auto-rearm interval in seconds while parked in the Command Base repair zone
 });
 
 export const ENEMY_KILL_CREDITS = Object.freeze({
@@ -630,8 +628,7 @@ export const DEFENSE_TURRET_CONFIGS = Object.freeze({
 const AIR_SUPPORT_AIRDROP_DELIVERY_FEE = 500;
 
 export function computeAirDropCost(shells = 15) {
-  const unitPrice = CANNON_AMMO.CREDIT_PRICE_PER_PACK / CANNON_AMMO.SHELLS_PER_PACK;
-  return Math.max(0, Math.round(shells * unitPrice)) + AIR_SUPPORT_AIRDROP_DELIVERY_FEE;
+  return Math.max(0, Math.round(shells * CANNON_AMMO.AIRDROP_PRICE_PER_SHELL)) + AIR_SUPPORT_AIRDROP_DELIVERY_FEE;
 }
 
 export const AIR_SUPPORT = Object.freeze({

@@ -1278,7 +1278,6 @@ export class TankGameEngine {
   buyAtgmModuleInGarage() { return this.garageOps.buyAtgmModule(); }
   buySmokeModuleInGarage() { return this.garageOps.buySmokeModule(); }
 
-  buyCannonAmmoInGarage() { return this.garageOps.buyCannonAmmo(); }
 
   buyMissileInGarage() { return this.garageOps.buyMissile(); }
 

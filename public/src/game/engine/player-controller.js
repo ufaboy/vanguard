@@ -991,8 +991,7 @@ export class PlayerController {
     }
     const isSurvival = engine.modeRules?.fieldRearm === 'survival';
     const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
-    const baseRearmCap = isSurvival ? maxCannon : Math.min(maxCannon, CANNON_AMMO.BASE_REARM_CAP);
-    if (engine.cannonAmmo < baseRearmCap) return true;
+    if (engine.cannonAmmo < maxCannon) return true;
 
     const maxMissiles = engine.getPlayerMaxMissileAmmo
       ? engine.getPlayerMaxMissileAmmo()
@@ -1084,20 +1083,15 @@ export class PlayerController {
         }
       }
 
-      // Manifest rule `fieldRearm: 'survival'`: the field garage refills fully, faster, with APS.
+      // Manifest rule `fieldRearm: 'survival'`: the field garage also refills APS and speeds up missile rearming.
       const isSurvival = engine.modeRules?.fieldRearm === 'survival';
       const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
-      const baseRearmCap = isSurvival
-        ? maxCannon
-        : Math.min(maxCannon, CANNON_AMMO.BASE_REARM_CAP);
-      const rearmInterval = isSurvival
-        ? CANNON_AMMO.BASE_REARM_INTERVAL_SEC * 0.5
-        : CANNON_AMMO.BASE_REARM_INTERVAL_SEC;
-      if (engine.cannonAmmo < baseRearmCap) {
+      if (engine.cannonAmmo < maxCannon) {
         engine.cannonBaseRearmTimer += dt;
-        if (engine.cannonBaseRearmTimer >= rearmInterval) {
-          engine.cannonBaseRearmTimer = 0;
-          engine.cannonAmmo = Math.min(baseRearmCap, engine.cannonAmmo + 1);
+        const rounds = Math.floor(engine.cannonBaseRearmTimer / CANNON_AMMO.BASE_REARM_INTERVAL_SEC);
+        if (rounds > 0) {
+          engine.cannonBaseRearmTimer -= rounds * CANNON_AMMO.BASE_REARM_INTERVAL_SEC;
+          engine.cannonAmmo = Math.min(maxCannon, engine.cannonAmmo + rounds);
           engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0xf59e0b, 2);
           repairedAny = true;
           engine.emitHudUpdate?.();
