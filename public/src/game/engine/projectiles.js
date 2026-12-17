@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { computeBallisticLaunch, resolveArmorHit } from '../../sim/ballistics.js';
+import { computeBallisticLaunch, determineHitAspect, resolveArmorHit } from '../../sim/ballistics.js';
 import {
   resolveHardModeMissileGuidance,
   resolveNormalModeMissileGuidance,
@@ -281,7 +281,9 @@ export class ProjectilesController {
     const isThermobaric = Boolean(opts.isThermobaric);
     const color = isThermobaric ? 0xff4500 : fromPlayer ? 0xffb030 : isHeavy ? 0xff4a2a : 0xff7a1e;
     const radius = isMissile ? 0.22 : isThermobaric ? 0.28 : isHeavy ? 0.19 : 0.14;
-    const startFlightY = opts.flightY ?? (isMissile ? 0.9 : PROJECTILE_BALLISTICS.START_Y);
+    const spawnGroundY = engine.getGroundHeightAt?.(x, z, { ramp: 0.85 }) ?? 0;
+    const startFlightY =
+      opts.flightY ?? (isMissile ? spawnGroundY + 0.9 : spawnGroundY + PROJECTILE_BALLISTICS.START_Y);
     const isBallistic =
       !isMissile &&
       !opts.isFlame &&
@@ -297,7 +299,7 @@ export class ProjectilesController {
         : PROJECTILE_BALLISTICS.DEFAULT_ZERO_DIST;
     const ballisticLaunch = isBallistic
       ? computeBallisticLaunch({
-          startY: startFlightY,
+          startY: Math.max(0.1, startFlightY - spawnGroundY),
           targetDist: aimDist,
           speed,
           gravity: PROJECTILE_BALLISTICS.GRAVITY,
@@ -342,7 +344,11 @@ export class ProjectilesController {
       bulletPower,
       speed,
       radius,
-      life: isMissile ? 3.4 : ballisticLaunch ? Math.max(2.4, ballisticLaunch.groundFlightSec + 0.5) : 2.4,
+      life: isMissile
+        ? 3.4
+        : ballisticLaunch
+        ? Math.max(2.4, ballisticLaunch.groundFlightSec + (spawnGroundY > 0 ? 1.0 : 0.5))
+        : 2.4,
       traveled: 0,
       isBallistic,
       vy: ballisticLaunch ? ballisticLaunch.vy : 0,
@@ -1783,15 +1789,19 @@ export class ProjectilesController {
 
     const gp = engine.worldToGrid ? engine.worldToGrid(p.x, p.z) : null;
     const cell = gp ? engine.grid?.[gp.row]?.[gp.col] : null;
-    const surface = cell?.surface ?? cell?.type ?? null;
+    const isBridge = cell?.type === TileType.BRIDGE || cell?.type === TileType.RAIL_BRIDGE;
+    const surface = isBridge ? TileType.ROAD : (cell?.surface ?? cell?.type ?? null);
     const isWater =
-      surface === TileType.WATER ||
-      surface === TileType.DEEP_WATER ||
-      cell?.type === TileType.WATER ||
-      cell?.type === TileType.DEEP_WATER;
+      !isBridge &&
+      (surface === TileType.WATER ||
+        surface === TileType.DEEP_WATER ||
+        cell?.type === TileType.WATER ||
+        cell?.type === TileType.DEEP_WATER);
     const isHeavy = p.bulletPower === BULLET_POWER.HEAVY;
 
-    engine.terrainDestruction?.igniteOilAt?.(p.x, p.z, 1.25);
+    if (!isWater) {
+      engine.terrainDestruction?.igniteOilAt?.(p.x, p.z, 1.25);
+    }
     engine.fx?.groundImpact?.(p.x, groundY, p.z, {
       surface,
       isWater,
@@ -1810,15 +1820,24 @@ export class ProjectilesController {
       const splashBaseDmg = (p.damage || 0) * PROJECTILE_BALLISTICS.HEAVY_GROUND_SPLASH_DAMAGE_MULT;
       if (splashBaseDmg > 0) {
         if (p.fromPlayer) {
-          for (const enemy of engine.enemies || []) {
+          for (const enemy of [...(engine.enemies || [])]) {
             if (!enemy || enemy.hp <= DURABILITY.ZERO_HP) continue;
             const hitR = enemy.hitRadius ?? (enemy.isBoss ? TANK_HIT_RADIUS.DEFAULT_BOSS : TANK_HIT_RADIUS.DEFAULT);
             const dist = Math.hypot(enemy.x - p.x, enemy.z - p.z);
             if (dist <= splashRadius + hitR) {
               const falloff = 1 - 0.5 * Math.min(1, dist / (splashRadius + hitR));
-              const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, enemy.stats?.armor ?? 0);
+              const aspect = determineHitAspect(
+                { x: enemy.x, z: enemy.z, hullYaw: enemy.hullAngle },
+                { x: p.x, z: p.z },
+                'hull'
+              );
+              const isTitan = enemy.enemyClass === EnemyClass.BOSS_TITAN;
+              const armorVal = isTitan
+                ? engine.titanAspectArmor(enemy, aspect)
+                : enemy.stats?.armorByAspect?.[aspect] ?? enemy.stats?.armor ?? 0;
+              const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, armorVal);
               if (eff > 0) {
-                engine.damageEnemy(enemy, eff, { aspect: 'front', salvoId: p.salvoId ?? null });
+                engine.damageEnemy(enemy, eff, { aspect, salvoId: p.salvoId ?? null });
               }
             }
           }
@@ -1826,9 +1845,15 @@ export class ProjectilesController {
           const dist = Math.hypot(engine.playerX - p.x, engine.playerZ - p.z);
           if (dist <= splashRadius + TANK_HIT_RADIUS.PLAYER) {
             const falloff = 1 - 0.5 * Math.min(1, dist / (splashRadius + TANK_HIT_RADIUS.PLAYER));
-            const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, engine.playerStats?.armor ?? 0);
+            const aspect = determineHitAspect(
+              { x: engine.playerX, z: engine.playerZ, hullYaw: engine.playerHullAngle },
+              { x: p.x, z: p.z },
+              'hull'
+            );
+            const armorVal = engine.playerStats?.armorByAspect?.[aspect] ?? engine.playerStats?.armor ?? 0;
+            const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, armorVal);
             if (eff > 0) {
-              engine.damagePlayer(eff, { zone: 'hull', aspect: 'front' }, p.weaponId || null);
+              engine.damagePlayer(eff, { zone: 'hull', aspect }, p.weaponId || null);
             }
           }
         }

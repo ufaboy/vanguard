@@ -264,6 +264,8 @@ export class TankGameEngine {
     this.playerFireCooldown = 0;
     this.playerMaxFireCooldown = 1.25;
     this.playerRecoil = 0;
+    this.playerHitRockX = 0;
+    this.playerHitRockZ = 0;
     this.playerBarrelRecoils = [0, 0];
     this.playerSalvoShot = 0;
     this.playerSalvoResetTimer = 0;
