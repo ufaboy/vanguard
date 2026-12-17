@@ -9,6 +9,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":19,"col":17},
   "baseCell": {"row":19,"col":19},
+  "repairStations": [{"row":18,"col":19,"destructible":true}],
   "baseDefense": "authored",
   "environment": {"theme":"capital","tint":"#f59e0b","fogColor":"#0d1322","groundColor":"#2c333f"},
   "design": {

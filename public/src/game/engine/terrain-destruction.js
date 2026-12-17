@@ -1,3 +1,4 @@
+import { blastRepairStations } from './repair-station-hits.js';
 import * as THREE from 'three';
 import { determineHitAspect } from '../../sim/ballistics.js';
 import { applySubsystemDamage } from '../../sim/subsystems.js';
@@ -260,7 +261,6 @@ export class TerrainDestructionController {
     if (!engine.baseAlive || engine.activeMapRules?.baseInvulnerable) return;
     engine.baseAlive = false;
     engine.baseHp = 0;
-    engine.inBaseRepairZone = false;
     const basePos = engine.sectorLoader.getCommandBaseCenter();
     for (const { row, col } of engine.getBaseLayout().cells) {
       const baseCell = engine.grid[row]?.[col];
@@ -278,7 +278,7 @@ export class TerrainDestructionController {
     sound.playExplosion(1.6);
 
     engine.setStatusBanner(
-      t(engine.activeMapRules?.baseLostBanner || 'REPAIR BASE DESTROYED! FIELD REPAIR BAY OFFLINE — CONTINUE THE ASSAULT!'),
+      t(engine.activeMapRules?.baseLostBanner || 'ALLIED HQ DESTROYED!'),
       4.5
     );
     // The scenario decides what losing the base means (defeat on base-defense maps).
@@ -307,7 +307,7 @@ export class TerrainDestructionController {
       return;
     }
     engine.tileBatcher.sync();
-    engine.setStatusBanner(t('ALLIED HQ REBUILT! FIELD REPAIR BAY ONLINE!'), 3);
+    engine.setStatusBanner(t('ALLIED HQ REBUILT!'), 3);
     engine.saveProgress();
   }
 
@@ -653,6 +653,8 @@ export class TerrainDestructionController {
     const blastRadius = 3.8 * TILE_SIZE;
     const pointBlankRadius = 1.2 * TILE_SIZE;
     const maxDamage = 41;
+    const barrelFalloff = (d) => 1 - 0.6 * Math.max(0, (d - pointBlankRadius) / Math.max(0.1, blastRadius - pointBlankRadius));
+    blastRepairStations(engine, x, z, blastRadius, (d) => Math.round(maxDamage * barrelFalloff(d)));
 
     const targets = [...engine.enemies];
     for (let i = targets.length - 1; i >= 0; i--) {
@@ -660,8 +662,7 @@ export class TerrainDestructionController {
       if (!enemy || enemy.hp <= 0) continue;
       const dist = Math.hypot(enemy.x - x, enemy.z - z);
       if (dist <= blastRadius) {
-        const t = Math.max(0, (dist - pointBlankRadius) / Math.max(0.1, blastRadius - pointBlankRadius));
-        const falloff = 1 - t * 0.6;
+        const falloff = barrelFalloff(dist);
         const dmg = Math.round(maxDamage * falloff);
         engine.damageEnemy(enemy, dmg, x, z);
         engine.fx.armorHit(enemy.x, 0.5, enemy.z, { scale: 1.3, colorHex: 0xff4500 });
@@ -671,8 +672,7 @@ export class TerrainDestructionController {
     if (engine.playerHp > DURABILITY.ZERO_HP) {
       const pDist = Math.hypot(engine.playerX - x, engine.playerZ - z);
       if (pDist <= blastRadius) {
-        const t = Math.max(0, (pDist - pointBlankRadius) / Math.max(0.1, blastRadius - pointBlankRadius));
-        const falloff = 1 - t * 0.6;
+        const falloff = barrelFalloff(pDist);
         const sideArmor = engine.explosions?.blastSideArmor?.(
           engine.playerStats || {},
           engine.playerX,
@@ -1395,6 +1395,7 @@ export class TerrainDestructionController {
       dist <= coreRadius
         ? 1.0
         : Math.max(0.5, 1.0 - 0.5 * ((dist - coreRadius) / Math.max(0.01, blastRadius - coreRadius)));
+    blastRepairStations(engine, x, z, blastRadius, (d) => baseDamage * blastFalloff(d));
 
     const enemies = [...(engine.enemies || [])];
     for (let i = enemies.length - 1; i >= 0; i--) {

@@ -80,10 +80,10 @@ export function renderBattlefieldHud({
             <div class="hud-sector-val text-emerald-400">${remainingHostiles}<small>/${totalHostiles}</small></div>
             <div class="hud-sector-bar" aria-hidden="true"><span class="bg-emerald-400" style="width:${hostilesPct.toFixed(1)}%"></span></div>
           </div>
-          ${state.customBattle ? '' : `<div class="hud-sector-stat">
+          <div class="hud-sector-stat">
             <span class="hud-label">${t('CREDITS')}</span>
             <div class="hud-sector-val text-emerald-400">$${creditsFormatted}</div>
-          </div>`}
+          </div>
           ${enemyCitadelHtml}
           ${hud.activeFactories ? `<div class="hud-sector-stat">
             <span class="hud-label">${t('FACTORIES')}</span>
@@ -517,8 +517,7 @@ export function renderBattlefieldHud({
   // 5b. Prominent Garage Entry Prompt
   if (garagePrompt) {
     const showGaragePrompt =
-      !state.customBattle &&
-      Boolean(hud.inBaseRepairZone) &&
+      (hud.inBaseRepairZone || hud.canRebuildStation) &&
       !state.showUpgradeDrawer &&
       (hud.status === GameStatus.PLAYING || hud.status === GameStatus.BOSS_INTRO);
     if (showGaragePrompt) {
@@ -529,7 +528,7 @@ export function renderBattlefieldHud({
           class="pointer-events-auto cursor-pointer flex items-center gap-3 bg-[#0B0F17]/95 hover:bg-teal-950/95 border-2 border-teal-400 px-6 py-3 rounded-md shadow-2xl transition-colors"
         >
           <span class="px-3 py-1 bg-teal-400 text-slate-950 text-xl font-mono font-black rounded leading-none">G</span>
-          <span class="text-base sm:text-lg font-mono font-extrabold uppercase tracking-[0.14em] text-teal-200">${t('PRESS [G] TO OPEN GARAGE')}</span>
+          <span class="text-base sm:text-lg font-mono font-extrabold uppercase tracking-[0.14em] text-teal-200">${hud.canRebuildStation ? t('Rebuild repair station') : t('PRESS [G] TO OPEN GARAGE')}</span>
         </button>
       `;
       if (garagePrompt.__promptKey !== promptHtml) {

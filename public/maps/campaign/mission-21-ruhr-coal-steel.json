@@ -8,6 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":true,"defeatOnBaseLoss":false},
   "boss": {"enemyClass":"BOSS_INFERNO","name":"CERBERUS-T","title":"Thermobaric Siege Leviathan","spawnCell":{"row":3,"col":19}},
   "environment": {"theme":"industrial","tint":"#d89a76","fogColor":"#3b3532","groundColor":"#575552"},

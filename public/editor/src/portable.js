@@ -1,3 +1,4 @@
+import { normalizeRepairStations } from '../../src/game/terrains/station-layout.js';
 import { identifyShips, normalizeShips } from '../../src/game/vehicles/ships.js';
 import { unpackTerrain } from '../../src/game/terrains/terrain-format.js';
 import { WORLD_OBJECT_SPECS } from '../../src/game/terrains/scenery-catalog.js';
@@ -163,6 +164,11 @@ export function portableMap(input) {
       ...terrain, baseCell: map.baseCell, playerSpawnCell: map.playerSpawnCell,
       landmarkCells: terrain.landmarks3d.flatMap(landmarkBlockedCells),
     }));
+  }
+  if (input.repairStations !== undefined) {
+    map.repairStations = normalizeRepairStations(input.repairStations, {
+      ...unpackTerrain(map.terrain, GRID_SIZE), baseCell: map.baseCell,
+    });
   }
   if (input.ships?.length) {
     check(Array.isArray(input.ships) && input.ships.length <= GRID_SIZE ** 2 / 24);

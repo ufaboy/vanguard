@@ -587,6 +587,7 @@ function initApp() {
     }
 
     if (e.code === 'KeyG') {
+      if (e.repeat) return;
       const willOpen = !state.showUpgradeDrawer;
       if (willOpen) {
         if (

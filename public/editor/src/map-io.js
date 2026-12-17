@@ -90,6 +90,9 @@ export function parseMapState(rawJson) {
 
   return {
     raw: structuredClone(rawJson),
+    repairStations: (rawJson.repairStations ?? []).map(({row, col, vertical, destructible = false, hp}) => ({
+      kind: 'repairStation', row, col, rotation: vertical ? 90 : 0, destructible, hp,
+    })),
     size,
     surfaceGrid,
     objectGrid,
@@ -133,6 +136,12 @@ export function parseMapState(rawJson) {
   };
 }
 
+export function stationEntries(state) {
+  return state.repairStations.map(({row, col, rotation, destructible, hp}) => ({
+    row, col, vertical: Boolean(rotation % 180), destructible, ...(hp !== undefined ? { hp } : {}),
+  }));
+}
+
 export function serializeMapState(state) {
   const out = structuredClone(state.raw);
   // A Producer wave edit must not repack the map's terrain or assign IDs to existing ships.
@@ -142,6 +151,8 @@ export function serializeMapState(state) {
       JSON.stringify(state[key]) === JSON.stringify(original[key]));
     if (unchanged) return formatMapJson(applyWaves(out, state.waves));
   }
+  if (state.repairStations.length) out.repairStations = stationEntries(state);
+  else delete out.repairStations;
   out.gridSize = state.size;
   out.name = state.meta.name;
   out.code = state.meta.code;

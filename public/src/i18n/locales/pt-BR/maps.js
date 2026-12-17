@@ -1,5 +1,13 @@
 /** Brazilian Portuguese (pt-BR): map names, subtitles, encounter banners and boss titles from public/maps. */
 export default {
+  "Horizontal": "Horizontal",
+  "Vertical": "Vertical",
+  "Orientation": "Orientação",
+  "Repair Station": "Estação de reparo",
+  "2×1 · Select to edit station": "2×1 · Selecione para editar a estação",
+  "Destructible": "Destrutível",
+  "Station HP": "PV da estação",
+  "Leave two clear cells for each repair station.": "Deixe duas células livres para cada estação de reparo.",
   "The Italian Job": "Um golpe na Itália",
   "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.": "Atraia o Mammoth até o cofre. Reboque o ouro até o cais e extraia pelo menos uma caixa.",
   "Turin": "Turim",

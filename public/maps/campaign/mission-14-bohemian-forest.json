@@ -8,6 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
   "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},
   "environment": {"theme":"forest","tint":"#a8b8c0","fogColor":"#3a4850","groundColor":"#566454"},

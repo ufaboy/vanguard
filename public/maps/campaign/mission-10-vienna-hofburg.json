@@ -8,6 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "environment": {"theme":"capital","tint":"#dda4a1","fogColor":"#3c3538","groundColor":"#646866"},
   "design": {

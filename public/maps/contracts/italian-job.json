@@ -11,6 +11,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":35,"col":6},
   "baseCell": {"row":39,"col":6},
+  "repairStations": [{"row":38,"col":6,"destructible":true}],
   "rules": {"gameMode":"contract","spawnSectorBossOnClear":false,"defeatOnBaseLoss":false,"victoryOnAllEnemiesDestroyed":false},
   "environment": {"theme":"urban","tint":"#edb573","fogColor":"#766250","groundColor":"#937c60"},
   "design": {

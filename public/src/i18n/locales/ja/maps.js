@@ -1,5 +1,13 @@
 /** Japanese (ja): map names, subtitles, encounter banners and boss titles from public/maps. */
 export default {
+  "Horizontal": "横",
+  "Vertical": "縦",
+  "Orientation": "向き",
+  "Repair Station": "修理ステーション",
+  "2×1 · Select to edit station": "2×1 · 選択してステーションを編集",
+  "Destructible": "破壊可能",
+  "Station HP": "ステーションのHP",
+  "Leave two clear cells for each repair station.": "修理ステーションごとに2マスの空きが必要です。",
   "The Italian Job": "イタリアの大仕事",
   "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.": "マンモスを金庫に誘導しよう。金塊を岸壁まで牽引し、1箱以上を確保して脱出する。",
   "Turin": "トリノ",

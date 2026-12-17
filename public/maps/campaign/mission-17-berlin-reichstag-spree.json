@@ -9,6 +9,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":20},
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "enemyBase": {"cell":{"row":4,"col":20},"name":"Consortium Reichstag Command","maxHp":48},
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "environment": {"theme":"capital","tint":"#eadbc0","fogColor":"#1d2825","groundColor":"#676b5e"},

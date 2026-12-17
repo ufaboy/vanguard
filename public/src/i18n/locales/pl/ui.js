@@ -1,5 +1,15 @@
 /** Polish: battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Drive onto a repair station to open the garage.": "Wjedź na stację naprawczą, aby otworzyć garaż.",
+  "Rebuild this repair station for ${cost}? It will be ready in {seconds} seconds.": "Odbudować stację za ${cost}? Będzie gotowa za {seconds} s.",
+  "Out of ammo! Find a repair station or ammo crate.": "Brak amunicji! Znajdź stację naprawczą lub skrzynię z amunicją.",
+  "ALLIED HQ REBUILT!": "ODBUDOWANO SOJUSZNICZY SZTAB!",
+  "Destroy all enemy tanks and the Sector Commander. Losing HQ does not end the mission.": "Zniszcz wszystkie wrogie czołgi i pokonaj dowódcę sektora. Utrata sztabu nie kończy misji.",
+  "ALLIED HQ DESTROYED!": "SOJUSZNICZY SZTAB ZNISZCZONY!",
+  "Recover at least two of three containers and extract at the southern pad.": "Odzyskaj co najmniej dwa z trzech kontenerów i ewakuuj się z południowej platformy.",
+  "Survive endless waves in Paris. Use the repair station to rearm and upgrade your tank.": "Przetrwaj niekończące się fale ataków w Paryżu. Uzupełniaj amunicję i ulepszaj czołg na stacji naprawczej.",
+  "Rebuilds the allied HQ. Repair stations must be rebuilt separately.": "Odbudowuje sojuszniczy sztab. Stacje naprawcze wymagają osobnej odbudowy.",
+  "Rebuild repair station": "Odbuduj stację naprawczą",
   "FACTORIES": "FABRYKI",
   "Iron Factory": "Huta żelaza",
   "3×5 · Select to edit production": "3×5 · Wybierz, aby zmienić produkcję",

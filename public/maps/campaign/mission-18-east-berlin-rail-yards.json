@@ -8,6 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "trains": [{"armored":true,"faction":"enemy","direction":1,"startDist":42}],
   "environment": {"theme":"industrial","tint":"#d4b494","fogColor":"#323438","groundColor":"#54565a"},

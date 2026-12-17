@@ -1368,9 +1368,6 @@ export class ModelFactory extends TextureGenerator {
       water.normal.offset.x = (water.normal.offset.x - dt * 0.03) % 1;
       water.normal.offset.y = (water.normal.offset.y + dt * 0.045) % 1;
     }
-    if (this.repairZoneTex) {
-      this.repairZoneTex.rotation = (this.repairZoneTex.rotation - dt * 0.08) % (Math.PI * 2);
-    }
   }
 
   /**
@@ -1837,58 +1834,9 @@ export class ModelFactory extends TextureGenerator {
     return markOwned(mesh, { geometries: true, materials: false });
   }
 
-  getRepairZoneMaterial() {
-    if (this.repairZoneMat) return this.repairZoneMat;
-    if (typeof document === 'undefined') {
-      this.repairZoneMat = new THREE.MeshBasicMaterial({
-        color: 0x10b981,
-        transparent: true,
-        opacity: 0.25,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      return this.repairZoneMat;
-    }
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-    ctx.lineWidth = 4;
-    ctx.setLineDash([20, 12]);
-    ctx.beginPath();
-    ctx.arc(256, 256, 240, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 250);
-    grad.addColorStop(0, 'rgba(255,255,255,0.0)');
-    grad.addColorStop(0.75, 'rgba(255,255,255,0.08)');
-    grad.addColorStop(1, 'rgba(255,255,255,0.32)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-    const tex = new THREE.CanvasTexture(c);
-    tex.center.set(0.5, 0.5);
-    this.repairZoneTex = tex;
-    this.repairZoneMat = new THREE.MeshBasicMaterial({
-      map: tex,
-      color: 0x10b981,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    return this.repairZoneMat;
-  }
-
   createCommandBaseBlock() {
     const group = new THREE.Group();
     this.hqModels?.apply(group, 'PLAYER_HQ');
-
-    const repairGeo = new THREE.CircleGeometry(7.0, 64);
-    repairGeo.rotateX(-Math.PI / 2);
-    const repairZone = new THREE.Mesh(repairGeo, this.getRepairZoneMaterial());
-    repairZone.position.y = 0.03;
-    repairZone.renderOrder = 1;
-    group.add(markOwned(repairZone, { materials: false }));
     return group;
   }
 
@@ -2243,10 +2191,6 @@ export class ModelFactory extends TextureGenerator {
     disposeBag(this.powerUpSpriteMatCache);
     disposeBag(this.powerUpTexCache);
     disposeBag(this.contractBadgeTexCache);
-    disposeMat(this.repairZoneMat);
-    this.repairZoneMat = null;
-    disposeTex(this.repairZoneTex);
-    this.repairZoneTex = null;
     disposeTex(this.powerUpBeamTex);
     this.powerUpBeamTex = null;
 

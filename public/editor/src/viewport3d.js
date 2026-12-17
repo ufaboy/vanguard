@@ -1,5 +1,6 @@
 /** Three.js 3D Isometric / Top-Down Map Editor Viewport. */
 import * as THREE from 'three';
+import { createStationPreview } from '../../src/game/render/repair-stations.js';
 import { TileType } from '../../src/game/terrains/surfaces.js';
 import { railCurveCells, railTJunctionCells, railTJunctionLeftCells } from '../../src/game/terrains/terrain-format.js';
 import { ModelFactory, computeGravelRoadMask, computeRoadCellMasks, withRailCrossings } from '../../src/game/render/models.js';
@@ -789,6 +790,23 @@ export class Viewport3D {
     const spMesh = new THREE.Mesh(this._spawnGeo, this._spawnMat);
     spMesh.position.set(sp.x, 0.2, sp.z);
     this.markerGroup.add(spMesh);
+
+    if (this.state.repairStations.length && !this._stationPreviewRequest) {
+      this._stationPreviewRequest = createStationPreview(this.renderer).then(model => {
+        this._stationPreview = model;
+        this.rebuildMarkers();
+      });
+    }
+    if (this._stationPreview) {
+      for (const {row, col, rotation} of this.state.repairStations) {
+        const vertical = rotation % 180 !== 0;
+        const pos = gridToWorld(row + (vertical ? 0.5 : 0), col + (vertical ? 0 : 0.5), this.state.size);
+        const model = this._stationPreview.clone();
+        model.position.set(pos.x, 0, pos.z);
+        if (vertical) model.rotation.y = Math.PI / 2;
+        this.markerGroup.add(model);
+      }
+    }
 
     // Allied HQ marker
     const bPos = gridToWorld(this.state.baseCell.row, this.state.baseCell.col, this.state.size);

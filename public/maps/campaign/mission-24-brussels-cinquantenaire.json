@@ -9,6 +9,7 @@
   "gridSize": 40,
   "tileSize": 2,
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "playerSpawnCell": {"row":36,"col":20},
   "enemyBase": {"cell":{"row":3,"col":19},"name":"Cinquantenaire Command Post","maxHp":40},
   "environment": {"theme":"capital","tint":"#f1e6cf","fogColor":"#1f2630","groundColor":"#6c7462"},

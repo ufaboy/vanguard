@@ -1,3 +1,4 @@
+import { blastRepairStations, hitStationArm } from './repair-station-hits.js';
 import * as THREE from 'three';
 import { computeBallisticLaunch, determineHitAspect, resolveArmorHit } from '../../sim/ballistics.js';
 import {
@@ -622,9 +623,10 @@ export class ProjectilesController {
   }
 
   /** Detonates a missile on contact with an obstacle, tank, or at end-of-life. */
-  detonateMissile(p) {
+  detonateMissile(p, separateBlast = false) {
     const { engine } = this;
     if (!p.isMissile) return;
+    if (!separateBlast) blastRepairStations(engine, p.x, p.z, p.blastRadius ?? 1.5, () => p.damage);
     engine.scenarioHost.onMissileBlast(p);
     const [dirX, dirZ] = this.missileDir(p);
     const scale = p.fromPlayer ? 0.85 : 0.75;
@@ -638,7 +640,7 @@ export class ProjectilesController {
   /** Detonates a missile that lost lock or was jammed, applying splash & building damage. */
   detonateLostMissile(p) {
     const { engine } = this;
-    engine.detonateMissile(p);
+    this.detonateMissile(p, true);
     if (typeof engine.detonateExplosionAt === 'function') {
       engine.detonateExplosionAt(
         p.x,
@@ -1440,6 +1442,19 @@ export class ProjectilesController {
         }
       }
 
+      if (!playerMissileAloft && hitStationArm(engine, p, prevX, prevZ)) {
+        if (p.isThermobaric) {
+          engine.detonateThermobaricAt(p.x, p.z, (p.blastCells || INFERNO.BLAST_CELLS) * TILE_SIZE, p.damage, p.fromPlayer);
+        } else if (p.isMissile) {
+          engine.detonateMissile(p);
+        } else {
+          engine.fx?.armorHit?.(p.x, flightY, p.z, { scale: 0.8, dirX: p.vx, dirZ: p.vz });
+          sound.playArmorHit?.(p);
+        }
+        engine.removeProjectile(i);
+        continue;
+      }
+
       if (!playerMissileAloft && engine.crushableProps?.length) {
         let hitCar = null;
         for (let k = 0; k < engine.crushableProps.length; k++) {
@@ -1838,6 +1853,7 @@ export class ProjectilesController {
       const splashRadius = PROJECTILE_BALLISTICS.HEAVY_GROUND_SPLASH_RADIUS;
       const splashBaseDmg = (p.damage || 0) * PROJECTILE_BALLISTICS.HEAVY_GROUND_SPLASH_DAMAGE_MULT;
       if (splashBaseDmg > 0) {
+        blastRepairStations(engine, p.x, p.z, splashRadius, (d) => splashBaseDmg * (1 - 0.5 * d / splashRadius));
         if (p.fromPlayer) {
           for (const enemy of [...(engine.enemies || [])]) {
             if (!enemy || enemy.hp <= DURABILITY.ZERO_HP) continue;

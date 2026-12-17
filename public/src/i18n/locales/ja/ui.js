@@ -1,5 +1,15 @@
 /** Japanese (ja): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Drive onto a repair station to open the garage.": "修理ステーションに乗り入れるとガレージを開けます。",
+  "Rebuild this repair station for ${cost}? It will be ready in {seconds} seconds.": "${cost}で修理ステーションを再建しますか？{seconds}秒後に使用できます。",
+  "Out of ammo! Find a repair station or ammo crate.": "弾薬切れ！修理ステーションか弾薬箱を探してください。",
+  "ALLIED HQ REBUILT!": "味方司令部の再建完了！",
+  "Destroy all enemy tanks and the Sector Commander. Losing HQ does not end the mission.": "敵戦車を全滅させ、地区司令官を倒してください。司令部を失っても任務は続行できます。",
+  "ALLIED HQ DESTROYED!": "味方司令部が破壊されました！",
+  "Recover at least two of three containers and extract at the southern pad.": "コンテナ3個のうち2個以上を回収し、南の離脱地点から脱出してください。",
+  "Survive endless waves in Paris. Use the repair station to rearm and upgrade your tank.": "パリで無限に続く敵の攻撃を生き延びましょう。修理ステーションで弾薬の補給と戦車の強化ができます。",
+  "Rebuilds the allied HQ. Repair stations must be rebuilt separately.": "味方の司令部を再建します。修理ステーションは別途再建する必要があります。",
+  "Rebuild repair station": "修理ステーションを再建",
   "FACTORIES": "工場",
   "Iron Factory": "製鉄所",
   "3×5 · Select to edit production": "3×5 · 選択して生産設定を編集",

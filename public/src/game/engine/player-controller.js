@@ -1,3 +1,4 @@
+import { advanceStationService } from './repair-stations.js';
 import * as THREE from 'three';
 import {
   AIR_SUPPORT,
@@ -978,196 +979,124 @@ export class PlayerController {
     this.tapShotTimer = TOUCH_FIRE.TAP_TIMEOUT_SEC;
   }
 
-  needsBaseMaintenance() {
+  updateBaseMaintenance(dt) {
     const engine = this.engine;
-    if (engine.playerHp < engine.playerMaxHp) return true;
-    for (const sub of Object.values(engine.subsystems || {})) {
-      if (sub && typeof sub.hp === 'number' && sub.hp < sub.maxHp) return true;
-    }
-    for (const panel of Object.values(engine.playerArmorPanels || {})) {
-      if (panel && typeof panel.integrity === 'number' && panel.integrity < (panel.maxIntegrity || 100)) {
-        return true;
-      }
-    }
+    const subsystems = Object.values(engine.subsystems || {});
+    const panels = Object.values(engine.playerArmorPanels || {});
+    const repair = engine.playerHp < engine.playerMaxHp ||
+      subsystems.some(sub => sub && sub.hp < sub.maxHp) ||
+      panels.some(panel => panel && panel.integrity < (panel.maxIntegrity || 100));
     const isSurvival = engine.modeRules?.fieldRearm === 'survival';
     const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
-    if (engine.cannonAmmo < maxCannon) return true;
-
     const maxMissiles = engine.getPlayerMaxMissileAmmo
       ? engine.getPlayerMaxMissileAmmo()
       : getMaxMissileAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
     const missileRearmCap = isSurvival ? maxMissiles : Math.min(maxMissiles, MISSILE.BASE_REARM_CAP);
-    if (engine.atgmOwned && engine.missileAmmo < missileRearmCap) return true;
-
     const maxAps = engine.getPlayerMaxApsAmmo
       ? engine.getPlayerMaxApsAmmo()
       : getMaxApsAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
     const apsRearmCap = isSurvival ? Math.min(maxAps, APS.SURVIVAL_BASE_REARM_CAP) : 0;
     const curAps = (engine.apsAmmo || []).reduce((sum, r) => sum + r, 0);
-    if (isSurvival && engine.apsOwned && curAps < apsRearmCap) return true;
+    const reload = engine.cannonAmmo < maxCannon ||
+      (engine.atgmOwned && engine.missileAmmo < missileRearmCap) ||
+      (engine.apsOwned && curAps < apsRearmCap);
+    dt = advanceStationService(engine, dt, repair, Boolean(reload));
+    if (!dt) return false;
 
-    return false;
-  }
+    let repairedAny = false;
 
-  updateBaseMaintenance(dt) {
-    const engine = this.engine;
-    if (!engine.baseAlive) {
-      engine.inBaseRepairZone = false;
-      engine.hqAutoRepairSparkTimer = 0;
-      this._baseRepairBannerShown = false;
-      return false;
+    if (engine.playerHp < engine.playerMaxHp) {
+      engine.playerHp = Math.min(
+        engine.playerMaxHp,
+        engine.playerHp + BASE_REPAIR.RATE * dt
+      );
+      repairedAny = true;
     }
 
-    const baseWorld = engine.sectorLoader.getCommandBaseCenter();
-    engine.hqAutoRepairSparkTimer = 0;
-    const distCells =
-      Math.hypot(engine.playerX - baseWorld.x, engine.playerZ - baseWorld.z) /
-      TILE_SIZE;
-
-    const sector = SECTORS[engine.currentSectorIndex];
-    const fpBonus = Math.max(0, ((sector?.baseFootprint?.cols || 2) - 2) * 0.5);
-    engine.inBaseRepairZone = distCells <= BASE_REPAIR.RADIUS_CELLS + 1.0 + fpBonus;
-
-    if (engine.inBaseRepairZone) {
-      const needsService = this.needsBaseMaintenance();
-      if (!engine.isGaragePaused && engine.airSupportController?.syncHqRepairDrone) {
-        const droneOnStation = engine.airSupportController.syncHqRepairDrone(needsService);
-        if (!needsService) {
-          this._baseRepairBannerShown = false;
-          return false;
+    const subRate = (BASE_REPAIR.SUBSYSTEM_RATE || 10.0) * dt;
+    if (engine.subsystems) {
+      for (const sub of subsystems) {
+        if (sub && typeof sub.hp === 'number' && sub.hp < sub.maxHp) {
+          sub.hp = Math.min(sub.maxHp, sub.hp + subRate);
+          sub.repairProgress = 0;
+          sub.repairDelayTimer = 0;
+          sub.status =
+            sub.hp >= sub.maxHp * 0.5
+              ? 'normal'
+              : sub.hp > 0
+                ? 'damaged'
+                : 'destroyed';
+          repairedAny = true;
         }
-        if (!droneOnStation) return false;
-      } else if (!needsService) {
-        this._baseRepairBannerShown = false;
-        return false;
       }
+    }
 
-      let repairedAny = false;
+    if (engine.playerArmorPanels) {
+      for (const panel of panels) {
+        const maxInt = panel?.maxIntegrity || 100;
+        if (panel && typeof panel.integrity === 'number' && panel.integrity < maxInt) {
+          panel.integrity = Math.min(maxInt, panel.integrity + 4.5 * dt);
+          if (panel.integrity >= 15) {
+            panel.destroyed = false;
+          }
+          repairedAny = true;
+        }
+      }
+    }
 
-      if (engine.playerHp < engine.playerMaxHp) {
-        engine.playerHp = Math.min(
-          engine.playerMaxHp,
-          engine.playerHp + BASE_REPAIR.RATE * dt
-        );
+    if (engine.cannonAmmo < maxCannon) {
+      engine.cannonBaseRearmTimer += dt;
+      const rounds = Math.floor(engine.cannonBaseRearmTimer / CANNON_AMMO.BASE_REARM_INTERVAL_SEC);
+      if (rounds > 0) {
+        engine.cannonBaseRearmTimer -= rounds * CANNON_AMMO.BASE_REARM_INTERVAL_SEC;
+        engine.cannonAmmo = Math.min(maxCannon, engine.cannonAmmo + rounds);
+        sound.playStationMechanism(engine.serviceStation, 'load');
         repairedAny = true;
+        engine.emitHudUpdate?.();
       }
-
-      const subRate = (BASE_REPAIR.SUBSYSTEM_RATE || 10.0) * dt;
-      if (engine.subsystems) {
-        for (const sub of Object.values(engine.subsystems)) {
-          if (sub && typeof sub.hp === 'number' && sub.hp < sub.maxHp) {
-            sub.hp = Math.min(sub.maxHp, sub.hp + subRate);
-            sub.repairProgress = 0;
-            sub.repairDelayTimer = 0;
-            sub.status =
-              sub.hp >= sub.maxHp * 0.5
-                ? 'normal'
-                : sub.hp > 0
-                  ? 'damaged'
-                  : 'destroyed';
-            repairedAny = true;
-          }
-        }
-      }
-
-      if (engine.playerArmorPanels) {
-        for (const panel of Object.values(engine.playerArmorPanels)) {
-          const maxInt = panel?.maxIntegrity || 100;
-          if (panel && typeof panel.integrity === 'number' && panel.integrity < maxInt) {
-            panel.integrity = Math.min(maxInt, panel.integrity + 4.5 * dt);
-            if (panel.integrity >= 15) {
-              panel.destroyed = false;
-            }
-            repairedAny = true;
-          }
-        }
-      }
-
-      // Manifest rule `fieldRearm: 'survival'`: the field garage also refills APS and speeds up missile rearming.
-      const isSurvival = engine.modeRules?.fieldRearm === 'survival';
-      const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
-      if (engine.cannonAmmo < maxCannon) {
-        engine.cannonBaseRearmTimer += dt;
-        const rounds = Math.floor(engine.cannonBaseRearmTimer / CANNON_AMMO.BASE_REARM_INTERVAL_SEC);
-        if (rounds > 0) {
-          engine.cannonBaseRearmTimer -= rounds * CANNON_AMMO.BASE_REARM_INTERVAL_SEC;
-          engine.cannonAmmo = Math.min(maxCannon, engine.cannonAmmo + rounds);
-          engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0xf59e0b, 2);
-          repairedAny = true;
-          engine.emitHudUpdate?.();
-        }
-      } else {
-        engine.cannonBaseRearmTimer = 0;
-      }
-
-      const maxMissiles = engine.getPlayerMaxMissileAmmo
-        ? engine.getPlayerMaxMissileAmmo()
-        : getMaxMissileAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
-      const missileRearmCap = isSurvival
-        ? maxMissiles
-        : Math.min(maxMissiles, MISSILE.BASE_REARM_CAP);
-      const missileRearmInterval = isSurvival
-        ? MISSILE.BASE_REARM_INTERVAL_SEC * 0.5
-        : MISSILE.BASE_REARM_INTERVAL_SEC;
-      if (engine.atgmOwned && engine.missileAmmo < missileRearmCap) {
-        engine.missileBaseRearmTimer += dt;
-        if (engine.missileBaseRearmTimer >= missileRearmInterval) {
-          engine.missileBaseRearmTimer = 0;
-          engine.missileAmmo = Math.min(missileRearmCap, engine.missileAmmo + 1);
-          if (engine.playerSave && !isSurvival && !engine.contractState) {
-            engine.playerSave.missileAmmo = engine.missileAmmo;
-            engine.saveRepo?.savePlayerSave?.(engine.playerSave, { defer: true });
-          }
-          engine.recomputePlayerStats?.(true);
-          engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0x38bdf8, 2);
-          repairedAny = true;
-          engine.emitHudUpdate?.();
-        }
-      } else {
-        engine.missileBaseRearmTimer = 0;
-      }
-
-      const maxAps = engine.getPlayerMaxApsAmmo
-        ? engine.getPlayerMaxApsAmmo()
-        : getMaxApsAmmo(engine.effectiveUpgrades?.frame || engine.upgrades?.frame || 1);
-      const apsRearmCap = isSurvival ? Math.min(maxAps, APS.SURVIVAL_BASE_REARM_CAP) : 0;
-      const curAps = (engine.apsAmmo || []).reduce((sum, r) => sum + r, 0);
-      if (isSurvival && engine.apsOwned && curAps < apsRearmCap) {
-        engine.apsBaseRearmTimer = (engine.apsBaseRearmTimer || 0) + dt;
-        if (engine.apsBaseRearmTimer >= missileRearmInterval) {
-          engine.apsBaseRearmTimer = 0;
-          if (engine.addApsRounds) {
-            engine.addApsRounds(1);
-          } else {
-            this.addApsRounds(1);
-          }
-          engine.recomputePlayerStats?.(true);
-          engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0x38bdf8, 2);
-          repairedAny = true;
-          engine.emitHudUpdate?.();
-        }
-      } else {
-        engine.apsBaseRearmTimer = 0;
-      }
-
-      if (repairedAny) {
-        if (!this._baseRepairBannerShown && !engine.statusMessage) {
-          this._baseRepairBannerShown = true;
-          engine.setStatusBanner?.(
-            t('ALLIED BASE REPAIR & REARM BAY ACTIVE'),
-            2.2
-          );
-        }
-        engine.baseRepairSparkTimer -= dt;
-        if (engine.baseRepairSparkTimer <= 0) {
-          engine.baseRepairSparkTimer = BASE_REPAIR.SPARK_INTERVAL;
-          engine.spawnSparks?.(engine.playerX, 0.7, engine.playerZ, 0x10b981, 2);
-        }
-      }
-      return repairedAny;
+    } else {
+      engine.cannonBaseRearmTimer = 0;
     }
-    this._baseRepairBannerShown = false;
-    return false;
+
+    const missileRearmInterval = isSurvival
+      ? MISSILE.BASE_REARM_INTERVAL_SEC * 0.5
+      : MISSILE.BASE_REARM_INTERVAL_SEC;
+    if (engine.atgmOwned && engine.missileAmmo < missileRearmCap) {
+      engine.missileBaseRearmTimer += dt;
+      if (engine.missileBaseRearmTimer >= missileRearmInterval) {
+        engine.missileBaseRearmTimer = 0;
+        engine.missileAmmo = Math.min(missileRearmCap, engine.missileAmmo + 1);
+        if (engine.playerSave && !isSurvival && !engine.contractState) {
+          engine.playerSave.missileAmmo = engine.missileAmmo;
+          engine.saveRepo?.savePlayerSave?.(engine.playerSave, { defer: true });
+        }
+        engine.recomputePlayerStats?.(true);
+        sound.playStationMechanism(engine.serviceStation, 'load');
+        repairedAny = true;
+        engine.emitHudUpdate?.();
+      }
+    } else {
+      engine.missileBaseRearmTimer = 0;
+    }
+
+    if (isSurvival && engine.apsOwned && curAps < apsRearmCap) {
+      engine.apsBaseRearmTimer = (engine.apsBaseRearmTimer || 0) + dt;
+      if (engine.apsBaseRearmTimer >= missileRearmInterval) {
+        engine.apsBaseRearmTimer = 0;
+        if (engine.addApsRounds) {
+          engine.addApsRounds(1);
+        } else {
+          this.addApsRounds(1);
+        }
+        engine.recomputePlayerStats?.(true);
+        sound.playStationMechanism(engine.serviceStation, 'load');
+        repairedAny = true;
+        engine.emitHudUpdate?.();
+      }
+    } else {
+      engine.apsBaseRearmTimer = 0;
+    }
+    return repairedAny;
   }
 
   /** True while the player is inside the close-range APS / ATGM disruption radius of a living JAMMER or EMP surge. */
@@ -1288,7 +1217,7 @@ export class PlayerController {
     this.tapShotTimer = 0;
     if (engine.cannonAmmo <= 0) {
       sound.playDryFire();
-      engine.setStatusBanner(t('OUT OF AMMO! REARM AT BASE OR FIND AMMO CRATES'), 2.0);
+      engine.setStatusBanner(t('Out of ammo! Find a repair station or ammo crate.'), 2.0);
       return;
     }
     engine.cannonAmmo--;

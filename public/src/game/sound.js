@@ -691,6 +691,37 @@ export class SoundManager {
     }
   }
 
+  // Short gear whine for the actuators and a pair of damped metal taps for each round.
+  playStationMechanism(pos, action) {
+    const ctx = this.ensureContext();
+    if (!ctx?.createOscillator) return;
+    const level = this.getSpatialVolume(pos);
+    const pulse = (type, offset, from, to, duration, volume) => {
+      const start = ctx.currentTime + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(to, start + duration);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(volume * level, start + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(gain);
+      gain.connect(this.compressor || ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration);
+    };
+    if (action === 'load') {
+      pulse('triangle', 0, 440, 115, 0.08, 0.18);
+      pulse('sine', 0.05, 1830, 1560, 0.09, 0.055);
+      pulse('sine', 0.05, 2910, 2750, 0.06, 0.03);
+    } else {
+      const out = action === 'extend';
+      pulse('sawtooth', 0, out ? 170 : 420, out ? 420 : 170, 0.47, 0.035);
+      pulse('triangle', 0.4, 280, 75, 0.09, 0.12);
+    }
+  }
+
   playEngineerWeld(pos = null) {
     if (this.shouldThrottle('weld', 0.05)) return;
     this.playBuffer('weld', { volume: 0.55, pitchVariation: 0.08, pos });

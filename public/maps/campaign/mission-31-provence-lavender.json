@@ -9,6 +9,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":true,"defeatOnBaseLoss":true},
   "boss": {"enemyClass":"BOSS_MAMMOTH","name":"MAMMOTH MK-V","title":"Rebuilt Siege Dreadnought","spawnCell":{"row":3,"col":20}},
   "helicopterRaid": {"enabled":true,"firstDelaySec":25,"repeatIntervalSec":0,"maxRaids":1},

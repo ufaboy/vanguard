@@ -64,6 +64,7 @@ export const OBJECTS = sortPalette([
   { tile: 'prop:car', char: 'PC', name: 'Prop: Abandoned Car', sub: 'Crushable 3D Prop', color: '#64748b' },
   { tile: 'prop:shrub', char: 'PS', name: 'Prop: Shrub / Lavender', sub: 'Crushable 3D Prop', color: '#4ade80' },
   { tile: 'prop:barricade', char: 'PB', name: 'Prop: Barricade', sub: 'Crushable 3D Prop', color: '#ef4444' },
+  { tile: 'repairStation', char: 'RS', name: t('Repair Station'), sub: t('2×1 · Select to edit station'), color: '#e9ad34' },
   { tile: 'mine', char: 'MN', name: 'Land Mine', sub: 'Hidden mine, click again to remove', color: '#dc2626' },
   { tile: 'mine_sign', char: 'MS', name: 'Mine Warning Sign', sub: 'Rotatable sign, click again to remove', color: '#facc15' },
   { tile: 'turret:CANNON', char: 'TC', name: 'Turret: Cannon Bastion', sub: 'Direct-fire anti-tank turret (Space to rotate)', color: '#ef4444' },

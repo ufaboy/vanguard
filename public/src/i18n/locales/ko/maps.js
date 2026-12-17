@@ -1,5 +1,13 @@
 /** Korean (ko): map titles, sector headers, wave callouts and boss subtitles. */
 export default {
+  "Horizontal": "가로",
+  "Vertical": "세로",
+  "Orientation": "방향",
+  "Repair Station": "수리소",
+  "2×1 · Select to edit station": "2×1 · 선택하여 수리소 편집",
+  "Destructible": "파괴 가능",
+  "Station HP": "수리소 내구도",
+  "Leave two clear cells for each repair station.": "수리소마다 두 칸을 비워 두세요.",
   "The Italian Job": "이탈리아 작전",
   "Lure the Mammoth to the vault. Tow gold to the quay and extract with at least one crate.": "매머드를 금고로 유인하세요. 금괴를 부두로 견인하고 한 상자 이상 확보해 탈출하세요.",
   "Turin": "토리노",

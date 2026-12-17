@@ -64,12 +64,12 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     hasEnemyFortifiedBase: false,
     enemyBaseMaxHp: 0,
     description:
-      N_('Standard tactical sweep: eliminate all enemy tanks in the sector and defeat the Sector Commander. Your base serves strictly as a Field Repair Bay — losing it disables base repairs but does not cause defeat.'),
+      N_('Destroy all enemy tanks and the Sector Commander. Losing HQ does not end the mission.'),
     objectiveBanner: 'OBJECTIVE: ELIMINATE ALL HOSTILE ARMOR IN SECTOR',
     victoryBanner:
       N_('ALL HOSTILE FORCES ELIMINATED! REMAINING BATTLEFIELD LOOT AUTO-COLLECTED!'),
     baseLostBanner:
-      N_('REPAIR BASE DESTROYED! FIELD REPAIR BAY OFFLINE — CONTINUE THE ASSAULT!'),
+      N_('ALLIED HQ DESTROYED!'),
   }),
 
   [MAP_MODES.STRONGHOLD_ASSAULT]: Object.freeze({
@@ -95,7 +95,7 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     victoryBanner:
       N_('ENEMY FORTIFIED STRONGHOLD DESTROYED! SECTOR SECURED & LOOT AUTO-COLLECTED!'),
     baseLostBanner:
-      N_('REPAIR BASE DESTROYED! FIELD REPAIR BAY OFFLINE — CONTINUE THE SIEGE!'),
+      N_('ALLIED HQ DESTROYED!'),
   }),
 
   [MAP_MODES.BASE_DEFENSE]: Object.freeze({
@@ -141,13 +141,13 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     hasEnemyFortifiedBase: false,
     enemyBaseMaxHp: 0,
     description:
-      N_('Logistics raid: recover at least two of three sealed data containers to the southern delivery pad and trigger extraction. Eliminating all hostiles never completes the contract; losing the repair HQ disables repairs and Garage access without causing defeat.'),
+      N_('Recover at least two of three containers and extract at the southern pad.'),
     objectiveBanner:
       'CONTRACT OBJECTIVE: DELIVER 2+ DATA CONTAINERS TO SOUTH PAD & EXTRACT',
     victoryBanner:
       N_('CONTRACT COMPLETE! EXTRACTION CONFIRMED & PAYOUT COMMITTED!'),
     baseLostBanner:
-      N_('REPAIR HQ DESTROYED! FIELD REPAIRS & GARAGE OFFLINE — DELIVERY PAD REMAINS ACTIVE!'),
+      N_('ALLIED HQ DESTROYED!'),
   }),
 
   [MAP_MODES.SURVIVAL]: Object.freeze({
@@ -169,13 +169,13 @@ export const MAP_MODE_CONFIGS = Object.freeze({
     enemyBaseMaxHp: 0,
     baseInvulnerable: true,
     description:
-      N_('Endless holdout in central Paris starting on a stock Tier I tank ($1,500). Armored waves strike every 70s from every side with Sector Bosses starting from Wave 14; the invulnerable field garage in the city centre repairs and rearms you.'),
+      N_('Survive endless waves in Paris. Use the repair station to rearm and upgrade your tank.'),
     objectiveBanner:
       'OBJECTIVE: SURVIVE ENDLESS ARMORED WAVES FROM EVERY SIDE',
     victoryBanner:
       N_('SURVIVAL RECORD LOGGED!'),
     baseLostBanner:
-      N_('FIELD GARAGE DESTROYED! REPAIRS & GARAGE OFFLINE!'),
+      N_('ALLIED HQ DESTROYED!'),
   }),
 });
 

@@ -9,6 +9,7 @@
   "gridSize": 40,
   "tileSize": 2,
   "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"destructible":true}],
   "playerSpawnCell": {"row":36,"col":20},
   "environment": {"theme":"urban","tint":"#e8d9b8","fogColor":"#1c2430","groundColor":"#6e6a62"},
   "design": {
