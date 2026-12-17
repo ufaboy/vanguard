@@ -8,7 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
-  "repairStations": [{"row":38,"col":19,"destructible":true}],
+  "repairStations": [{"row":38,"col":19,"vertical":false,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "environment": {"theme":"forest","tint":"#b2c2b8","fogColor":"#3e4c46","groundColor":"#586652"},
   "design": {
@@ -106,7 +106,7 @@
     "barrel": [[11,25]],
     "brick": [[12,12,1,2],[18,17,2,1],[23,27,1,2],[29,13,1,2],[31,17],[31,20]],
     "water_tower": [[12,22]],
-    "concrete": [[15,12,1,2],[15,25,1,3],[23,12,1,2],[37,18,1,4]],
+    "concrete": [[15,12,1,2],[15,25,1,3],[23,12,1,2],[33,18,1,4]],
     "house1": [[9,26,2,2,0],[11,3,2,2,11],[14,36,2,2,6],[17,3,2,2,7],[20,24,2,3,9],[30,23,2,1,7],[31,3,2,2,10]],
     "house2": [[16,22,1,4,9],[17,22,2,1,9],[17,25,2,1,9]],
     "rail_curve": [[28,15,90]],

@@ -8,7 +8,7 @@
   "tileSize": 2,
   "playerSpawnCell": {"row":36,"col":19},
   "baseCell": {"row":39,"col":19},
-  "repairStations": [{"row":38,"col":19,"destructible":true}],
+  "repairStations": [{"row":38,"col":19,"vertical":false,"destructible":true}],
   "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
   "environment": {"theme":"industrial","tint":"#b8c8d4","fogColor":"#2e353d","groundColor":"#4e5358"},
   "design": {
@@ -107,7 +107,7 @@
     "boxes": [[7,9],[7,31],[17,38],[18,10],[23,6],[29,10],[34,6],[34,32]],
     "water_tower": [[12,17]],
     "barrel": [[14,30,2,1],[19,19],[25,29]],
-    "concrete": [[14,32,1,2],[15,33,2,1],[21,13,1,3],[22,19,1,2],[37,18,1,4]],
+    "concrete": [[14,32,1,2],[15,33,2,1],[21,13,1,3],[22,19,1,2],[34,18,1,4]],
     "hedgehog": [[17,20],[28,10],[33,18]],
     "rail_car": [[26,14,1,2,1],[26,16,1,2,3],[26,18,1,2,1],[26,20,1,2,3]],
     "bridge": [[15,4,4,2,"ns"],[19,34,4,2,"ns"]],
