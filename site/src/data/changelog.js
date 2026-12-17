@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.12.0",
+    "version": "6.12.0",
+    "label": "v6.12.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-17",
+    "tag": "GAMEPLAY",
+    "title": "Repair Stations Replace the HQ Repair Zone",
+    "paragraphs": [
+      "Every map now has a two-cell repair station near HQ. Park on its deck to repair and rearm at the same time, and press <code>G</code> there to open the garage. Service starts after a short deployment, and the tank can move between both cells without interrupting it.",
+      "Stations can be damaged by blasts on the deck, hits to their raised arms and friendly fire. After 30 seconds without damage they slowly recover. A destroyed station stays passable and can be rebuilt for 500 credits in five seconds. HQ destruction and reconstruction work independently.",
+      "The map editor can place repair stations with orientation, durability and destructible settings. The map check now reports coordinates, and map labels got their missing translations."
+    ]
+  },
+  {
     "id": "v6.11.0",
     "version": "6.11.0",
     "label": "v6.11.0",
