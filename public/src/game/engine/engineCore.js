@@ -2268,8 +2268,8 @@ export class TankGameEngine {
   }
 
   /** `fromPlayer`: only crates the player breaks yield loot; enemy fire just destroys their contents. */
-  damageTileCell(cell, dmg, hitX, hitZ, fromPlayer = false) {
-    this.terrainDestruction.damageTileCell(cell, dmg, hitX, hitZ, fromPlayer);
+  damageTileCell(cell, dmg, hitX, hitZ, fromPlayer = false, hitDir = null) {
+    this.terrainDestruction.damageTileCell(cell, dmg, hitX, hitZ, fromPlayer, hitDir);
   }
 
   destroyTileCell(cell) {

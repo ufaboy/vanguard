@@ -1931,7 +1931,15 @@ export class EnemyAiController {
         ? 0.05 + Math.sin(elapsed * 4.0 + e.id) * 0.012
         : TANK_RIDE_HEIGHT);
     e.rig.root.position.set(e.x, enemyHoverY, e.z);
+    e.rig.hull.rotation.order = 'YXZ';
     e.rig.hull.rotation.y = e.hullAngle;
+    const rockDecay = Math.exp(-12 * dt);
+    e.hitRockX = (e.hitRockX || 0) * rockDecay;
+    e.hitRockZ = (e.hitRockZ || 0) * rockDecay;
+    if (Math.abs(e.hitRockX) < 1e-4) e.hitRockX = 0;
+    if (Math.abs(e.hitRockZ) < 1e-4) e.hitRockZ = 0;
+    e.rig.hull.rotation.x = e.hitRockX;
+    e.rig.hull.rotation.z = e.hitRockZ;
     engine.driveGear?.(e.rig, e, e.x, e.z, e.hullAngle);
     engine.syncEnemyTurretVisuals?.(e, dt);
 

@@ -176,6 +176,23 @@ function wallEntryPoint(engine, cell, p) {
   return { x: centre.x + entry.dx, z: centre.z + entry.dz };
 }
 
+/** Applies a short hull-local pitch/roll rock impulse on a penetrating tank hit. */
+function applyHullRockImpulse(target, hullAngle, vx, vz, isHeavy, xKey, zKey) {
+  if (!target) return;
+  const speed = Math.hypot(vx || 0, vz || 0);
+  if (!(speed > 0)) return;
+  const dx = vx / speed;
+  const dz = vz / speed;
+  const cos = Math.cos(hullAngle || 0);
+  const sin = Math.sin(hullAngle || 0);
+  const localX = dx * cos - dz * sin;
+  const localZ = dx * sin + dz * cos;
+  const amp = isHeavy ? 0.085 : 0.05;
+  const clampRock = (v) => Math.max(-0.11, Math.min(0.11, v));
+  target[xKey] = clampRock((target[xKey] || 0) + localZ * amp);
+  target[zKey] = clampRock((target[zKey] || 0) - localX * amp);
+}
+
 const HOMING_SEEKER_HALF_ANGLE = Math.PI * 0.55;
 const PLAYER_ATGM_CLOSE_SEEKER_DIST = 5.5;
 const PLAYER_ATGM_MAX_POST_ACQUIRE_TURN = Math.PI * 1.15;
@@ -1273,9 +1290,13 @@ export class ProjectilesController {
                     p.targetFactory ||
                     p.targetBase
                 )))));
+      if (cell?.type === TileType.FOREST && !p.isFlame && !playerMissileAloft && p._lastForestCell !== cell) {
+        p._lastForestCell = cell;
+        engine.fx?.foliageRustle?.(p.x, Math.max(0.6, flightY), p.z, { dirX: p.vx, dirZ: p.vz });
+      }
       if (cell?.type === TileType.BOXES && !playerMissileAloft) {
         if (p.isMissile) engine.detonateMissile(p);
-        engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer);
+        engine.damageTileCell(cell, 1, p.x, p.z, p.fromPlayer, { vx: p.vx, vz: p.vz });
         engine.removeProjectile(i);
         continue;
       }
@@ -1288,7 +1309,7 @@ export class ProjectilesController {
         } else if (cell.type === TileType.WATER_TOWER) {
           if (p.isMissile) engine.detonateMissile(p);
           const wtDmg = p.isMissile || p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
-          engine.damageTileCell(cell, wtDmg, p.x, p.z, p.fromPlayer);
+          engine.damageTileCell(cell, wtDmg, p.x, p.z, p.fromPlayer, { vx: p.vx, vz: p.vz });
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.CONTAINER || cell.type === TileType.RAIL_CAR || cell.type === TileType.LOCOMOTIVE) {
@@ -1301,7 +1322,7 @@ export class ProjectilesController {
             : cell.type === TileType.CONTAINER && isAutocannon
             ? 0.5
             : 1;
-          engine.damageTileCell(cell, cargoDmg, p.x, p.z, p.fromPlayer);
+          engine.damageTileCell(cell, cargoDmg, p.x, p.z, p.fromPlayer, { vx: p.vx, vz: p.vz });
           engine.removeProjectile(i);
           continue;
         } else if ((cell.surface === TileType.OIL_SLICK || cell.type === TileType.OIL_SLICK) && p.isFlame) {
@@ -1315,7 +1336,7 @@ export class ProjectilesController {
           } else {
             const brickDmg = p.isMissile ? 4 : p.bulletPower === BULLET_POWER.HEAVY ? 2 : 1;
             const entry = wallEntryPoint(engine, cell, p);
-            engine.damageTileCell(cell, brickDmg, entry.x, entry.z);
+            engine.damageTileCell(cell, brickDmg, entry.x, entry.z, false, { vx: p.vx, vz: p.vz });
             engine.removeProjectile(i);
             continue;
           }
@@ -1330,7 +1351,7 @@ export class ProjectilesController {
           // A shell on an indestructible scenario zone only reports the hit; missiles report
           // zone hits from their blast (detonateMissile above).
           const zoneBlocked = !p.isMissile && engine.scenarioHost.onShellHitCell(cell, p);
-          if (!zoneBlocked) engine.damageTileCell(cell, concreteDmg, entry.x, entry.z);
+          if (!zoneBlocked) engine.damageTileCell(cell, concreteDmg, entry.x, entry.z, false, { vx: p.vx, vz: p.vz });
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
@@ -1345,7 +1366,7 @@ export class ProjectilesController {
             ? 12
             : 5;
           const entry = wallEntryPoint(engine, cell, p);
-          engine.damageTileCell(cell, buildingDmg, entry.x, entry.z);
+          engine.damageTileCell(cell, buildingDmg, entry.x, entry.z, false, { vx: p.vx, vz: p.vz });
           engine.removeProjectile(i);
           continue;
         } else if (cell.type === TileType.LANDMARK) {
@@ -1373,7 +1394,7 @@ export class ProjectilesController {
             );
           } else {
             sound.playBrickHit({ x: p.x, z: p.z });
-            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false });
+            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false, dirX: p.vx, dirZ: p.vz });
           }
           engine.removeProjectile(i);
           continue;
@@ -1381,7 +1402,7 @@ export class ProjectilesController {
           if (p.isMissile) engine.detonateMissile(p);
           if (p.fromPlayer) {
             sound.playBrickHit({ x: p.x, z: p.z });
-            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false });
+            engine.fx.masonryHit(p.x, 0.85, p.z, { concrete: true, heavy: false, dirX: p.vx, dirZ: p.vz });
           } else {
             const baseDmg = p.isFlame ? (p.damage || 1.2) * 0.5 : p.damage || 12;
             engine.terrainDestruction.damageCommandBase(baseDmg, p.x, p.z);
@@ -1616,6 +1637,7 @@ export class ProjectilesController {
                 engine.fx.armorHit(p.x, 0.85, p.z, { scale: p.isHeavy ? 1.15 : 0.9, dirX: p.vx, dirZ: p.vz });
                 sound.playArmorHit({ x: p.x, z: p.z });
               }
+              applyHullRockImpulse(enemy, enemy.hullAngle, p.vx, p.vz, p.isHeavy || p.isMissile, 'hitRockX', 'hitRockZ');
             }
             hitEnemy = true;
             break;
@@ -1730,8 +1752,10 @@ export class ProjectilesController {
               engine.fx.flameJet(p.x, 0.8, p.z, p.vx * 0.3, p.vz * 0.3, 1);
             } else if (p.isMissile) {
               engine.detonateMissile(p);
+              applyHullRockImpulse(engine, engine.playerHullAngle, p.vx, p.vz, true, 'playerHitRockX', 'playerHitRockZ');
             } else {
               engine.fx.armorHit(p.x, 0.85, p.z, { scale: p.isHeavy ? 1.1 : 0.85, colorHex: 0xff6a30, dirX: p.vx, dirZ: p.vz });
+              applyHullRockImpulse(engine, engine.playerHullAngle, p.vx, p.vz, p.isHeavy, 'playerHitRockX', 'playerHitRockZ');
             }
           }
 
