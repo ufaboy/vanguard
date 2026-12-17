@@ -320,6 +320,9 @@ export class TerrainDestructionController {
     if (cell.defenseTurret?.alive) return;
     const dirX = hitDir?.vx || 0;
     const dirZ = hitDir?.vz || 0;
+    const isLight = Boolean(hitDir?.light);
+    const hasHeavyFlag = hitDir?.heavy != null;
+    const heavyFrom = (fallback) => (hasHeavyFlag ? Boolean(hitDir.heavy) : fallback);
     // A burnt rolling-stock hulk is permanent cover: hits only spark off it.
     if (cell.railWreck) {
       sound.playObjectHit({ x: hitX, z: hitZ });
@@ -335,7 +338,7 @@ export class TerrainDestructionController {
       if (cell.hp === 0) {
         engine.destroyTileCell(cell);
       } else if (engine.fx?.woodHit) {
-        engine.fx.woodHit(hitX, 0.65, hitZ, { dirX, dirZ });
+        engine.fx.woodHit(hitX, 0.65, hitZ, { heavy: heavyFrom(false), light: isLight, dirX, dirZ });
       } else {
         engine.fx.blockDestroyed(hitX, hitZ, 'boxes');
       }
@@ -349,7 +352,13 @@ export class TerrainDestructionController {
 
     if (cell.type === TileType.HOUSE_1 || cell.type === TileType.HOUSE_2) {
       sound.playBrickHit({ x: hitX, z: hitZ });
-      engine.fx.masonryHit(hitX, 0.78, hitZ, { concrete: cell.type === TileType.HOUSE_2, heavy: dmg >= 5, dirX, dirZ });
+      engine.fx.masonryHit(hitX, 0.78, hitZ, {
+        concrete: cell.type === TileType.HOUSE_2,
+        heavy: heavyFrom(dmg >= 5),
+        light: isLight,
+        dirX,
+        dirZ,
+      });
       if (cell.mesh) {
         engine.modelFactory.updateBuildingBlockDamage(
           cell.mesh,
@@ -360,7 +369,13 @@ export class TerrainDestructionController {
       if (cell.type === TileType.HOUSE_1) this.refreshRoofCaps(cell);
     } else if (cell.type === TileType.CONCRETE) {
       sound.playBrickHit({ x: hitX, z: hitZ });
-      engine.fx.masonryHit(hitX, 0.78, hitZ, { concrete: true, heavy: dmg >= 4, dirX, dirZ });
+      engine.fx.masonryHit(hitX, 0.78, hitZ, {
+        concrete: true,
+        heavy: heavyFrom(dmg >= 4),
+        light: isLight,
+        dirX,
+        dirZ,
+      });
       if (cell.mesh) {
         engine.modelFactory.updateConcreteBlockDamage(
           cell.mesh,
@@ -381,7 +396,13 @@ export class TerrainDestructionController {
       const metalColor =
         cell.type === TileType.CONTAINER ? 0xf59e0b : cell.type === TileType.RAIL_CAR ? 0xf97316 : 0x38bdf8;
       if (engine.fx?.metalHit) {
-        engine.fx.metalHit(hitX, 0.8, hitZ, { colorHex: metalColor, heavy: dmg >= 2, dirX, dirZ });
+        engine.fx.metalHit(hitX, 0.8, hitZ, {
+          colorHex: metalColor,
+          heavy: heavyFrom(dmg >= 2),
+          light: isLight,
+          dirX,
+          dirZ,
+        });
       } else {
         engine.fx.armorHit(hitX, 0.85, hitZ, { scale: 0.95, colorHex: metalColor, dirX, dirZ });
       }
@@ -389,7 +410,13 @@ export class TerrainDestructionController {
       const masonry = cell.type === TileType.BRICK || cell.type === TileType.LANDMARK;
       if (masonry) sound.playBrickHit({ x: hitX, z: hitZ });
       else sound.playObjectHit({ x: hitX, z: hitZ });
-      engine.fx.masonryHit(hitX, 0.7, hitZ, { concrete: false, heavy: dmg >= 2, dirX, dirZ });
+      engine.fx.masonryHit(hitX, 0.7, hitZ, {
+        concrete: false,
+        heavy: heavyFrom(dmg >= 2),
+        light: isLight,
+        dirX,
+        dirZ,
+      });
     }
 
     if (cell.type === TileType.BRICK) {

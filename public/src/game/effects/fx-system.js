@@ -893,8 +893,116 @@ export class FxSystem {
     this.segment(x0, y0, z0, x1, y1, z1, rgb(colorHex), width, life, 0.95);
   }
 
+  /** Caliber-scaled shell detonation core: flash, fireball, hot smoke, light pulse, and heavy shockwave. */
+  _shellBlastCore(x, y, z, { heavy = false, light = false, tint = 0xff8a2a, shockwaveY = null } = {}) {
+    const c = rgb(tint);
+    if (light) {
+      this.point('glow', { x, y, z, life: 0.06, size: 0.7, size1: 0.95, tex: FxTex.FLARE, color: [1, 0.96, 0.85] });
+      this.point('glow', { x, y, z, life: 0.12, size: 0.95, tex: FxTex.GLOW, color: c, alpha: 0.42 });
+      this.point('glow', {
+        x, y, z,
+        life: 0.16,
+        size: 0.28,
+        size1: 0.62,
+        tex: FxTex.FIRE,
+        ramp: RAMP_FIRE,
+        rotV: rand(-3, 3),
+      });
+      this.point('smoke', {
+        x, y: y + 0.05, z,
+        vy: rand(0.4, 0.9),
+        drag: 2.4,
+        gravity: -0.2,
+        life: 0.45,
+        size: 0.25,
+        size1: 0.65,
+        color: [0.24, 0.22, 0.21],
+        alpha: 0.48,
+        tex: FxTex.SMOKE,
+        ramp: RAMP_HOT_SMOKE,
+        fadeIn: 0.03,
+      });
+      this.flash(x, y + 0.3, z, tint, 0.75);
+      return;
+    }
+
+    const flareSize = heavy ? 1.9 : 1.35;
+    const flareSize1 = heavy ? 2.5 : 1.8;
+    this.point('glow', {
+      x, y, z,
+      life: heavy ? 0.11 : 0.09,
+      size: flareSize,
+      size1: flareSize1,
+      tex: FxTex.FLARE,
+      color: [1, 0.97, 0.88],
+    });
+    this.point('glow', {
+      x, y, z,
+      life: heavy ? 0.28 : 0.22,
+      size: heavy ? 3.1 : 2.1,
+      tex: FxTex.GLOW,
+      color: c,
+      alpha: heavy ? 0.8 : 0.68,
+    });
+
+    const nFire = this.n(heavy ? 5 : 3);
+    const fireSpread = heavy ? 1.9 : 1.15;
+    for (let i = 0; i < nFire; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const h = rand(0.3, fireSpread);
+      this.point('glow', {
+        x: x + rand(-0.16, 0.16),
+        y: y + rand(-0.04, 0.12),
+        z: z + rand(-0.16, 0.16),
+        vx: Math.cos(a) * h,
+        vy: rand(0.6, heavy ? 2.5 : 1.6),
+        vz: Math.sin(a) * h,
+        drag: 3.4,
+        gravity: -0.6,
+        life: heavy ? rand(0.26, 0.44) : rand(0.22, 0.36),
+        size: heavy ? 0.65 : 0.45,
+        size1: heavy ? 1.65 : 1.15,
+        tex: FxTex.FIRE,
+        ramp: RAMP_FIRE,
+        heat: heavy ? 1.0 : 0.85,
+        rotV: rand(-3, 3),
+      });
+    }
+
+    const nSmoke = this.n(heavy ? 3 : 2);
+    for (let i = 0; i < nSmoke; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const h = rand(0.2, heavy ? 1.1 : 0.65);
+      this.point('smoke', {
+        x: x + rand(-0.14, 0.14),
+        y: y + 0.08,
+        z: z + rand(-0.14, 0.14),
+        vx: Math.cos(a) * h,
+        vy: rand(0.7, heavy ? 1.8 : 1.3),
+        vz: Math.sin(a) * h,
+        drag: 2.0,
+        gravity: -0.35,
+        delay: 0.03,
+        life: heavy ? rand(0.8, 1.3) : rand(0.65, 1.05),
+        size: heavy ? 0.58 : 0.42,
+        size1: heavy ? 1.65 : 1.15,
+        color: heavy ? [0.18, 0.17, 0.16] : [0.22, 0.2, 0.19],
+        alpha: heavy ? 0.72 : 0.62,
+        tex: FxTex.SMOKE,
+        ramp: RAMP_HOT_SMOKE,
+        fadeIn: 0.04,
+        rotV: rand(-1.2, 1.2),
+      });
+    }
+
+    this.flash(x, y + (heavy ? 0.5 : 0.4), z, tint, heavy ? 3.2 : 2.0);
+    if (heavy) {
+      this.shockwave(x, shockwaveY ?? Math.max(0.06, y * 0.2), z, 0.22, 1.85, 0xff9a3c, 0.32, 0.65);
+    }
+  }
+
   /** Ground/water impact plume for ballistic cannon shells hitting y <= groundY. */
-  groundImpact(x, y, z, { surface = null, isWater = false, isHeavy = false, dirX = 0, dirZ = 0 } = {}) {
+  groundImpact(x, y, z, { surface = null, isWater = false, isHeavy = false, isLight = false, dirX = 0, dirZ = 0 } = {}) {
     const gy = Math.max(0.04, y);
     if (isWater || surface === TileType.WATER || surface === TileType.DEEP_WATER) {
       this.shockwave(x, gy + 0.04, z, 0.2, isHeavy ? 2.1 : 1.35, 0xbae6fd, 0.5, 0.72);
@@ -964,49 +1072,15 @@ export class FxSystem {
       chunk = [0.18, 0.16, 0.13];
     }
 
-    const k = isHeavy ? 1.4 : 1;
-    this.point('glow', {
-      x,
-      y: gy + 0.14,
-      z,
-      life: 0.08,
-      size: 1.15 * k,
-      size1: 1.55 * k,
-      tex: FxTex.FLARE,
-      color: [1, 0.94, 0.8],
+    const k = isHeavy ? 1.4 : isLight ? 0.6 : 1;
+    this._shellBlastCore(x, gy + 0.14, z, {
+      heavy: isHeavy,
+      light: isLight,
+      tint: isHeavy ? 0xff7a22 : 0xff9a3c,
+      shockwaveY: gy + 0.05,
     });
-    this.point('glow', {
-      x,
-      y: gy + 0.12,
-      z,
-      life: 0.18,
-      size: 1.5 * k,
-      tex: FxTex.GLOW,
-      color: rgb(isHeavy ? 0xff9a3c : sparkColor),
-      alpha: isHeavy ? 0.62 : 0.42,
-    });
-    this.flash(x, gy + 0.35, z, isHeavy ? 0xff9a3c : 0xffc070, isHeavy ? 2.2 : 0.9);
 
     if (isHeavy) {
-      const nfire = this.n(3);
-      for (let i = 0; i < nfire; i++) {
-        this.point('glow', {
-          x: x + rand(-0.18, 0.18),
-          y: gy + 0.12,
-          z: z + rand(-0.18, 0.18),
-          vx: rand(-1.0, 1.0),
-          vy: rand(0.9, 2.2),
-          vz: rand(-1.0, 1.0),
-          drag: 3.5,
-          life: rand(0.2, 0.34),
-          size: 0.45,
-          size1: 1.15,
-          tex: FxTex.FIRE,
-          ramp: RAMP_FIRE,
-          rotV: rand(-3, 3),
-        });
-      }
-      this.shockwave(x, gy + 0.05, z, 0.22, 1.75, 0xff9a3c, 0.34, 0.62);
       this.scorch(x, z, 1.35, 10, 0.52);
       this.addEmitter('wisp', x, gy + 0.12, z, 2.2, 0.9);
     }
@@ -1248,11 +1322,12 @@ export class FxSystem {
     });
   }
 
-  /** Masonry hit: directional dust plume, flying chunks, sparks, and lingering wisp on heavy hits. */
-  masonryHit(x, y, z, { concrete = true, heavy = false, dirX = 0, dirZ = 0 } = {}) {
+  /** Masonry hit: caliber-scaled shell detonation, directional dust plume, flying chunks, and sparks. */
+  masonryHit(x, y, z, { concrete = true, heavy = false, light = false, dirX = 0, dirZ = 0 } = {}) {
+    this._shellBlastCore(x, y, z, { heavy, light, tint: heavy ? 0xff7a22 : 0xff9a3c });
     const dust = concrete ? [0.66, 0.64, 0.6] : [0.62, 0.42, 0.32];
     const chunk = concrete ? [0.58, 0.57, 0.55] : [0.66, 0.3, 0.2];
-    const k = heavy ? 1.5 : 1;
+    const k = heavy ? 1.45 : light ? 0.6 : 1;
     const hasDir = dirX !== 0 || dirZ !== 0;
     const backAng = hasDir ? Math.atan2(-dirZ, -dirX) : 0;
     const nd = this.n(6 * k);
@@ -1298,14 +1373,15 @@ export class FxSystem {
         rotV: rand(-10, 10),
       });
     }
-    this.sparks(x, y, z, 0xffc070, heavy ? 6 : 3, { speed: 0.8 });
+    this.sparks(x, y, z, 0xffa84c, heavy ? 10 : light ? 3 : 6, { speed: heavy ? 1.05 : 0.85 });
     if (heavy) {
       this.addEmitter('wisp', x, y, z, 2.0, 0.75);
     }
   }
 
-  /** Wooden crate hit: directional splinters and light sawdust puff. */
-  woodHit(x, y, z, { dirX = 0, dirZ = 0 } = {}) {
+  /** Wooden crate hit: caliber-scaled detonation, directional splinters, and sawdust puff. */
+  woodHit(x, y, z, { heavy = false, light = false, dirX = 0, dirZ = 0 } = {}) {
+    this._shellBlastCore(x, y, z, { heavy, light, tint: 0xff9a3c });
     const hasDir = dirX !== 0 || dirZ !== 0;
     const backAng = hasDir ? Math.atan2(-dirZ, -dirX) : 0;
     const nc = this.n(7);
@@ -1353,13 +1429,12 @@ export class FxSystem {
     }
   }
 
-  /** Metallic structure hit (containers, rail cars, locomotives): welding sparks and paint flecks. */
-  metalHit(x, y, z, { colorHex = 0xf59e0b, heavy = false, dirX = 0, dirZ = 0 } = {}) {
+  /** Metallic structure hit (containers, rail cars, locomotives): shell blast, welding sparks, and paint flecks. */
+  metalHit(x, y, z, { colorHex = 0xf59e0b, heavy = false, light = false, dirX = 0, dirZ = 0 } = {}) {
+    this._shellBlastCore(x, y, z, { heavy, light, tint: colorHex });
     const c = rgb(colorHex);
     const hasDir = dirX !== 0 || dirZ !== 0;
     const backAng = hasDir ? Math.atan2(-dirZ, -dirX) : 0;
-    this.point('glow', { x, y, z, life: 0.08, size: 1.25, size1: 1.55, tex: FxTex.FLARE, color: [1, 0.97, 0.86] });
-    this.point('glow', { x, y, z, life: 0.18, size: 1.6, tex: FxTex.GLOW, color: c, alpha: 0.55 });
     const ns = this.n(heavy ? 12 : 8);
     for (let i = 0; i < ns; i++) {
       const a = hasDir && i < ns * 0.7 ? backAng + rand(-0.95, 0.95) : Math.random() * Math.PI * 2;
