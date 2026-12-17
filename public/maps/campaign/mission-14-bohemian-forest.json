@@ -82,7 +82,7 @@
         "label": "CROSSROADS ASSAULT: Heavy armour, artillery, and jammer support converging on the camp.",
         "enemies": ["ARMOR","STANDARD","HOWITZER","STEALTH","FLAMETHROWER","JAMMER","ARMOR","STRIKER","STANDARD"],
         "entrances": ["west-logging","north-ridge","east-trail"],
-        "patrolRoute": [{"row":19,"col":18},{"row":26,"col":19},{"row":34,"col":19}],
+        "patrolRoute": [{"row":19,"col":18},{"row":26,"col":19},{"row":33,"col":19}],
         "recoverySec": 10
       }
     ],

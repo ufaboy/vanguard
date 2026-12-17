@@ -79,7 +79,7 @@
         "label": "FINAL HUNT: Heavy armor, jammers, and sniper-stealth teams converge across the upland.",
         "enemies": ["ARMOR","STANDARD","STEALTH","STRIKER","JAMMER","HOWITZER","STANDARD","SCOUT","ARMOR"],
         "entrances": ["west-ridge-track","north-upland-road","east-riverbed-pass"],
-        "patrolRoute": [{"row":12,"col":9},{"row":20,"col":9},{"row":32,"col":9},{"row":32,"col":19},{"row":35,"col":19}],
+        "patrolRoute": [{"row":12,"col":9},{"row":20,"col":9},{"row":32,"col":9},{"row":32,"col":19},{"row":34,"col":19}],
         "recoverySec": 8
       }
     ],

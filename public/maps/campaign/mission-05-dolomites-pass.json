@@ -79,7 +79,7 @@
         "recoverySec": 0,
         "entrances": ["north-west-pass","north-fort-west","north-fort-east","north-east-glacier"],
         "initialCells": [{"row":4,"col":6},{"row":4,"col":14},{"row":4,"col":26},{"row":4,"col":31}],
-        "patrolRoute": [{"row":12,"col":11},{"row":21,"col":11},{"row":21,"col":29},{"row":29,"col":29},{"row":30,"col":19}],
+        "patrolRoute": [{"row":12,"col":11},{"row":21,"col":11},{"row":21,"col":29},{"row":29,"col":29},{"row":29,"col":19}],
         "enemies": ["SCOUT","STANDARD","SCOUT","STANDARD","STANDARD","STANDARD"]
       },
       {
@@ -95,7 +95,7 @@
         "label": "CONSORTIUM GARRISON: Main fort defenders deploying down the pass.",
         "recoverySec": 9,
         "entrances": ["north-fort-west","north-fort-east","upper-east-ridge","north-west-pass"],
-        "patrolRoute": [{"row":11,"col":20},{"row":21,"col":29},{"row":29,"col":29},{"row":30,"col":19}],
+        "patrolRoute": [{"row":11,"col":20},{"row":21,"col":29},{"row":29,"col":29},{"row":29,"col":19}],
         "enemies": ["STANDARD","STANDARD","STANDARD","STANDARD","STANDARD","STANDARD","STANDARD"]
       }
     ],
