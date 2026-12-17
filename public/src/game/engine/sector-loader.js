@@ -1,3 +1,5 @@
+import { createRepairStations } from './repair-stations.js';
+import { clearRepairStations, updateRepairStations } from '../render/repair-stations.js';
 import * as THREE from 'three';
 import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
@@ -222,6 +224,7 @@ export class SectorLoaderController {
     }
     engine.groundMesh.material.needsUpdate = true;
 
+    clearRepairStations(engine);
     engine.clearGroup(engine.mapGroup);
     engine.tileBatcher.reset();
     engine.airSupportController?.clear?.();
@@ -284,7 +287,9 @@ export class SectorLoaderController {
       engine.baseMaxHp = Math.max(1, Math.round((sector.baseMaxHp || 1) * baseHpMult));
       engine.baseHp = engine.baseMaxHp;
     }
-    engine.hqAutoRepairSparkTimer = 0;
+    engine.serviceStation = null;
+    engine.inBaseRepairZone = false;
+    engine.repairStations = createRepairStations(this, sector.repairStations);
     engine.baseLandmarkMesh = null;
     if (sectorUsesLandmarks(sector)) {
       engine.modelFactory.landmarkModels?.clearLiveGroups?.();
@@ -1144,6 +1149,7 @@ export class SectorLoaderController {
       engine.helicopterController?.preloadGlbModel?.();
     }
 
+    updateRepairStations(engine, 0);
     engine.wreckController?.preloadGlbModel?.();
     engine.modelFactory?.prewarmCombatAssets?.();
     if (startPlaying) {

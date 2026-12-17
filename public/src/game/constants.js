@@ -75,10 +75,14 @@ export const REPAIR_KIT = Object.freeze({
 });
 
 export const BASE_REPAIR = Object.freeze({
-  RADIUS_CELLS: 2.5, // Effective repair perimeter around the Allied Command Base in grid cells
-  RATE: 3.0, // Hull repair rate in HP per second when parked inside the base radius
-  SUBSYSTEM_RATE: 10.0, // Subsystem durability repair rate (% per second) inside base perimeter
-  SPARK_INTERVAL: 0.14, // Interval between visual repair spark effect pulses in seconds
+  DEFAULT_HP: 6 * CANNONS[TANK_CONFIGS[TANK_TYPES.STANDARD].loadout.gun].damage,
+  DEPLOY_SEC: 0.5,
+  REGEN_DELAY_SEC: 30,
+  REGEN_FRACTION_PER_SEC: 0.02,
+  REBUILD_COST: 500,
+  REBUILD_SEC: 5,
+  RATE: 3.0, // Hull HP per second
+  SUBSYSTEM_RATE: 10.0, // Subsystem durability per second
 });
 
 export const SMOKE = Object.freeze({
@@ -120,7 +124,7 @@ export const CANNON_AMMO = Object.freeze({
   PICKUP_MAX: 7, // Maximum cannon shells replenished from an AMMO power-up
   PICKUP_AMMO: 5, // Expected average shells used for usefulness checks
   AIRDROP_PRICE_PER_SHELL: 30,
-  BASE_REARM_INTERVAL_SEC: 0.25, // Auto-rearm interval in seconds while parked in the Command Base repair zone
+  BASE_REARM_INTERVAL_SEC: 0.25, // Auto-rearm interval in seconds at a repair station
 });
 
 export const ENEMY_KILL_CREDITS = Object.freeze({
@@ -330,8 +334,8 @@ export const MISSILE = Object.freeze({
   MAX_AMMO: 6, // Maximum ATGM reserve missiles carried by player (Frame Tier 5)
   MAX_AMMO_BY_FRAME: Object.freeze([2, 3, 4, 5, 6]), // Max ATGM reserve missiles per Frame tier 1..5
   PICKUP_AMMO: 1, // Missiles replenished per battlefield ATGM power-up pickup
-  BASE_REARM_CAP: 1, // Free emergency ATGM cap replenished while parked in the Command Base repair zone
-  BASE_REARM_INTERVAL_SEC: 6.0, // Auto-rearm interval in seconds while parked in the Command Base repair zone
+  BASE_REARM_CAP: 1, // Free emergency ATGM cap replenished at a repair station
+  BASE_REARM_INTERVAL_SEC: 6.0, // Auto-rearm interval in seconds at a repair station
   RETARGET_RADIUS: 3, // World unit radius to seek alternative target if primary is lost
   SEEK_RADIUS_CELLS: 5, // Seeker acquisition radius in grid cells when re-acquiring a target in Hard Mode
   POOL_SIZE: 6, // Maximum concurrent active missiles in the physics/rendering pool

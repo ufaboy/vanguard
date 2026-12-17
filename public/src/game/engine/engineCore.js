@@ -1,3 +1,5 @@
+import { tickStationRecovery } from './repair-stations.js';
+import { updateRepairStations, clearRepairStations } from '../render/repair-stations.js';
 import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { applyGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { setLiteShading } from '../render/lite-shading.js';
@@ -143,7 +145,7 @@ export class TankGameEngine {
     this.scriptedMode = Boolean(options.scriptedMode);
     // Off for Workshop battles and the showcase: never open career or session storage.
     this.persistence = options.persistence !== false;
-    /** True on a Workshop attempt (profile 'workshop'): stock tank, no economy, medals or garage. */
+    /** True on a Workshop attempt (profile 'workshop'): stock tank, temporary credits and no campaign progression. */
     this.workshopRun = false;
     /** Scenario safety net (showcase): damage never takes the player below this share of max HP; 0 = off. */
     this.playerHpFloorRatio = 0;
@@ -287,7 +289,8 @@ export class TankGameEngine {
     this.reconDroneMission = null;
     this.repairKitCount = 1;
     this.empTimer = 0;
-    this.baseRepairSparkTimer = 0;
+    this.repairStations = [];
+    this.serviceStation = null;
     this.inBaseRepairZone = false;
     this.isGarageOpen = false;
     this.isGaragePaused = false;
@@ -1252,7 +1255,7 @@ export class TankGameEngine {
 
   isSegmentInSmoke(x0, z0, x1, z1) { return this.playerController.isSegmentInSmoke(x0, z0, x1, z1); }
 
-  setGarageOpen(open) { return this.workshopRun && open ? false : this.garageOps.setOpen(open); }
+  setGarageOpen(open) { return this.garageOps.setOpen(open); }
 
   preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
@@ -1430,7 +1433,6 @@ export class TankGameEngine {
 
   /** Adds earned battle credits to temporaryCredits without touching persistent credits until victory. */
   addBattleCredits(amount) {
-    if (this.workshopRun) return 0;
     const delta = Math.max(0, Math.floor(Number(amount) || 0));
     if (!delta) return 0;
     this.temporaryCredits = Math.max(0, Math.floor(this.temporaryCredits ?? 0)) + delta;
@@ -1761,7 +1763,9 @@ export class TankGameEngine {
         this.onBeforeStep?.(dt, elapsed);
         this.componentDamageCooldown = Math.max(0, this.componentDamageCooldown - dt);
         this.updatePlayer(dt, elapsed);
+        tickStationRecovery(this.repairStations, dt);
         this.playerController.updateBaseMaintenance(dt);
+        updateRepairStations(this, dt);
         this.updateApsInterception(dt);
         if (perf) perf.recordUpdatePhase('player', performance.now() - t);
 
@@ -2399,6 +2403,7 @@ export class TankGameEngine {
     this._ambientBirds?.dispose?.();
     this._ambientBirds = null;
     this.saveRepo?.flushPendingSave?.();
+    clearRepairStations(this);
     this.perfMonitor?.dispose();
     // Off-scene objects kept alive only so their shader programs stay compiled.
     if (this.shaderWarmup) {

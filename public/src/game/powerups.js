@@ -68,7 +68,7 @@ export const POWERUP_TYPES = Object.freeze({
     effect: POWERUP_EFFECT.BASE_RESTORE,
     colorHex: 0x14b8a6,
     accentHex: '#14b8a6',
-    description: N_('Rebuilds the destroyed allied HQ at its original location and restores base repair services. Takes priority on the next successful BOX drop while HQ is destroyed, unless a reconstruction kit is already on the field. Does not reverse mission defeat or restore perimeter walls.'),
+    description: N_('Rebuilds the allied HQ. Repair stations must be rebuilt separately.'),
     specs: Object.freeze([
       Object.freeze({ label: N_('CRATE CODE'), value: 'HQ RESTORE' }),
       Object.freeze({ label: N_('EFFECT DURATION'), value: 'Instant / Permanent' }),

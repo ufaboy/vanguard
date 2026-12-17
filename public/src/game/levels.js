@@ -52,6 +52,7 @@ import { normalizeDecoration } from './render/decoration.js';
 import { POWERUP, POWERUP_TYPES, POWERUP_MAX_ON_MAP } from './powerups.js';
 import { PLACEABLE_LANDMARKS, landmarkBlockedCells } from './terrains/landmarks.js';
 import { WORLD_OBJECT_SPECS, worldObjectBlockedCells } from './terrains/world-objects.js';
+import { normalizeRepairStations } from './terrains/station-layout.js';
 import { validFactoryLayout } from './terrains/factory-layout.js';
 import { unpackTerrain } from './terrains/terrain-format.js';
 
@@ -291,6 +292,10 @@ export function normalizeMapDefinition(rawMap, index = 0) {
     fogColor: parseHexColor(envCfg.fogColor ?? rawMap.fogColor, 0x0b1120),
     groundColor: parseHexColor(envCfg.groundColor ?? rawMap.groundColor, 0x162032),
     baseCell: rawMap.baseCell || BASE_CELL,
+    repairStations: normalizeRepairStations(rawMap.repairStations, {
+      surfaceGrid, objectGrid, baseCell: rawMap.baseCell || BASE_CELL, baseFootprint: rawMap.baseFootprint,
+      turrets, structures, landmarks3d, mines, props, mineSigns,
+    }),
     baseFootprint: rawMap.baseFootprint
       ? {
           cols: Number(rawMap.baseFootprint.cols ?? 2),

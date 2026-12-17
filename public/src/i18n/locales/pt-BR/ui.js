@@ -1,5 +1,15 @@
 /** Brazilian Portuguese (pt-BR): battlefield HUD, garage, menus, settings, medals and result screens. */
 export default {
+  "Drive onto a repair station to open the garage.": "Entre em uma estação de reparo para abrir a garagem.",
+  "Rebuild this repair station for ${cost}? It will be ready in {seconds} seconds.": "Reconstruir esta estação por ${cost}? Ficará pronta em {seconds} segundos.",
+  "Out of ammo! Find a repair station or ammo crate.": "Sem munição! Procure uma estação de reparo ou uma caixa de munição.",
+  "ALLIED HQ REBUILT!": "QG ALIADO RECONSTRUÍDO!",
+  "Destroy all enemy tanks and the Sector Commander. Losing HQ does not end the mission.": "Destrua todos os tanques inimigos e o comandante do setor. Perder o QG não encerra a missão.",
+  "ALLIED HQ DESTROYED!": "QG ALIADO DESTRUÍDO!",
+  "Recover at least two of three containers and extract at the southern pad.": "Recupere pelo menos dois dos três contêineres e evacue pela plataforma sul.",
+  "Survive endless waves in Paris. Use the repair station to rearm and upgrade your tank.": "Sobreviva a ondas infinitas em Paris. Use a estação de reparo para rearmar e melhorar seu tanque.",
+  "Rebuilds the allied HQ. Repair stations must be rebuilt separately.": "Reconstrói o QG aliado. As estações de reparo são reconstruídas separadamente.",
+  "Rebuild repair station": "Reconstruir estação de reparo",
   "FACTORIES": "FÁBRICAS",
   "Iron Factory": "Fábrica de ferro",
   "3×5 · Select to edit production": "3×5 · Selecione para editar a produção",

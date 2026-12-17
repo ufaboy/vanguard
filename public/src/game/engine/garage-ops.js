@@ -1,7 +1,9 @@
+import { stationUnderPlayer } from './repair-stations.js';
 /** Garage transactions and component damage/repair. */
 
 import {
   APS,
+  BASE_REPAIR,
   MISSILE,
   SMOKE,
   TRACK_UPGRADE_COSTS,
@@ -49,11 +51,22 @@ export class GarageOps {
     const e = this.engine;
     if (open) {
       if (e.status === GameStatus.PLAYING || e.status === GameStatus.BOSS_INTRO) {
-        if (!e.inBaseRepairZone) {
-          e.setStatusBanner?.(
-            t('GARAGE UNAVAILABLE: RETURN TO ALLIED BASE REPAIR ZONE TO UPGRADE'),
-            2.5
-          );
+        const station = stationUnderPlayer(e);
+        if (!station) {
+          e.setStatusBanner?.(t('Drive onto a repair station to open the garage.'), 2.5);
+          return false;
+        }
+        if (station.hp <= 0) {
+          if (station.rebuildRemaining > 0) return false;
+          const cost = BASE_REPAIR.REBUILD_COST;
+          const seconds = BASE_REPAIR.REBUILD_SEC;
+          if (!window.confirm(t('Rebuild this repair station for ${cost}? It will be ready in {seconds} seconds.', { cost, seconds }))) return false;
+          if (!e.spendBattleCredits(cost)) {
+            e.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost }), 2);
+            return false;
+          }
+          station.rebuildRemaining = seconds;
+          e.emitHudUpdate();
           return false;
         }
         e.isGaragePaused = true;

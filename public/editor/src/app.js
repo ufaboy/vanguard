@@ -1,4 +1,6 @@
 import { t } from '../../src/i18n/index.js';
+import { normalizeRepairStations } from '../../src/game/terrains/station-layout.js';
+import { BASE_REPAIR } from '../../src/game/constants.js';
 import { Workshop } from './workshop.js';
 import { cleanText } from './portable.js';
 import { emptyWaves, producerWaves, wavesFromMap, ENEMY_TYPES, enemyName } from './waves.js';
@@ -28,6 +30,7 @@ import {
   fetchMapCatalog,
   parseMapState,
   saveProjectMap,
+  stationEntries,
   serializeMapState,
 } from './map-io.js';
 import { Viewport3D } from './viewport3d.js';
@@ -37,7 +40,7 @@ const $ = (id) => document.getElementById(id);
 /** Rotated footprint size `{ rows, cols }` of a world object entry (1×1 for unknown kinds). */
 const structureExtent = (item) => {
   if (Object.hasOwn(SHIP_CONFIGS, item.kind)) return shipExtent(item);
-  const spec = WORLD_OBJECT_SPECS[item.kind];
+  const spec = item.kind === 'repairStation' ? { rows: 1, cols: 2 } : WORLD_OBJECT_SPECS[item.kind];
   if (!spec) return { rows: 1, cols: 1 };
   const rotated = ((Math.round((Number(item.rotation) || 0) / 90) % 2) + 2) % 2 === 1;
   return { rows: rotated ? spec.cols : spec.rows, cols: rotated ? spec.rows : spec.cols };
@@ -50,7 +53,7 @@ const matchStructureFootprint = (item, row, col) => {
 
 /** Largest anchor row / col that keeps an entity's whole footprint on a `size`-cell map. */
 const entityMaxAnchor = (layer, item, size) => {
-  if (layer.kind !== 'structure' && layer.kind !== 'ship') return { maxRow: size - 1, maxCol: size - 1 };
+  if (!['structure', 'ship', 'repairStation'].includes(layer.kind)) return { maxRow: size - 1, maxCol: size - 1 };
   const { rows, cols } = structureExtent(item);
   return { maxRow: size - rows, maxCol: size - cols };
 };
@@ -64,6 +67,15 @@ const matchDecalCell = (item, row, col) =>
  * object entities first, then ground decorations.
  */
 const ENTITY_LAYERS = [
+  {
+    kind: 'repairStation',
+    category: 'object',
+    getList: (s) => s.repairStations,
+    rotatable: true,
+    matchCell: matchStructureFootprint,
+    rebuild: (vp) => vp.rebuildMarkers(),
+    label: () => t('Repair Station'),
+  },
   {
     kind: 'ship',
     category: 'object',
@@ -365,6 +377,17 @@ class MapEditorApp {
 
   _commitSnapshot(prevSnapshot) {
     if (!prevSnapshot) return;
+    if (this.state.repairStations.length) {
+      try {
+        normalizeRepairStations(stationEntries(this.state), {
+          ...this.state, baseFootprint: this.state.raw?.baseFootprint,
+        });
+      } catch {
+        this._applyRestoredState(prevSnapshot);
+        this._toast(t('Leave two clear cells for each repair station.'));
+        return false;
+      }
+    }
     if (!validFactoryLayout({
       ...this.state,
       baseFootprint: this.state.raw?.baseFootprint,
@@ -538,6 +561,11 @@ class MapEditorApp {
             removedProp = true;
           }
         }
+        const stationIndex = this.state.repairStations.findIndex(item => matchStructureFootprint(item, r, c));
+        if (stationIndex >= 0) {
+          this.state.repairStations.splice(stationIndex, 1);
+          removedProp = true;
+        }
         for (const list of [this.state.mines, this.state.mineSigns]) {
           for (let i = (list || []).length - 1; i >= 0; i--) {
             if (list[i].row === r && list[i].col === c) {
@@ -676,6 +704,17 @@ class MapEditorApp {
   }
 
   _applyBrushAt(centerCell, mode) {
+    if (mode === 'brush' && this.activeTab === 'objects' && this.selectedObject === 'repairStation') {
+      const {row, col} = centerCell;
+      const stations = this.state.repairStations;
+      const exists = stations.some(item => matchStructureFootprint(item, row, col));
+      if (!exists) {
+        stations.push({ kind: 'repairStation', row, col, rotation: this.placementRotation, destructible: false });
+        this.viewport.rebuildMarkers();
+      }
+      this._selectElementAt(centerCell);
+      return !exists;
+    }
     if (mode === 'brush' && this.activeTab === 'objects' && this.selectedObject?.startsWith?.('ship:')) {
       const kind = this.selectedObject.slice(5);
       const { row, col } = centerCell;
@@ -1142,6 +1181,7 @@ class MapEditorApp {
   /** Palette entries stored as point markers instead of object-grid tiles. */
   _isMarkerObject(tile) {
     return (
+      tile === 'repairStation' ||
       tile === 'baseCell' ||
       tile === 'mine' ||
       tile === 'mine_sign' ||
@@ -1450,7 +1490,7 @@ class MapEditorApp {
     const step = (cur) => (((((cur || 0) + delta) % 360) + 360) % 360);
 
     const factory = this.state.structures.find(item => item.kind === 'iron_factory' && matchStructureFootprint(item, row, col));
-    if (factory) {
+    if (factory || this.state.repairStations.some(item => matchStructureFootprint(item, row, col))) {
       this._selectElementAt(cell);
       this._rotatePickedItem(delta);
       return true;
@@ -1619,7 +1659,7 @@ class MapEditorApp {
 
   _onPointerDragCell(cell) {
     if (this.activeTool === 'brush' && this.activeTab === 'objects' &&
-        (this.selectedObject?.startsWith?.('ship:') || this.selectedObject === 'structure:iron_factory')) return;
+        (this.selectedObject?.startsWith?.('ship:') || ['structure:iron_factory', 'repairStation'].includes(this.selectedObject))) return;
     if (this.activeTool === 'move') return;
     if (
       this.activeTool === 'eraser' ||
@@ -1720,7 +1760,7 @@ class MapEditorApp {
         this.viewport.syncBuildings();
         this.viewport.setMovePreview(preview, cell.row, cell.col, 1, 1);
       }
-    } else if (drag.layer?.kind === 'ship' || drag.layer?.kind === 'structure') {
+    } else if (['ship', 'structure', 'repairStation'].includes(drag.layer?.kind)) {
       const { rows, cols } = structureExtent(drag.item);
       this.viewport.setMovePreview(null, drag.item.row, drag.item.col, rows, cols);
     } else if (this._isRailPieceKind(drag.kind)) {
@@ -1983,6 +2023,11 @@ class MapEditorApp {
   }
 
   _syncBrushFootprint() {
+    if (this.activeTab === 'objects' && this.selectedObject === 'repairStation') {
+      const {rows, cols} = structureExtent({kind: 'repairStation', rotation: this.placementRotation});
+      this.viewport.setBrushFootprint(cols, rows);
+      return;
+    }
     if (this.activeTab === 'objects' && this.selectedObject === 'structure:iron_factory') {
       const { rows, cols } = structureExtent({ kind: 'iron_factory', rotation: this.placementRotation });
       this.viewport.setBrushFootprint(cols, rows);
@@ -2263,7 +2308,7 @@ class MapEditorApp {
       return;
     }
     if (this._commitSnapshot(prev) === false) return;
-    if (p.layer?.kind === 'ship' || p.layer?.kind === 'structure') {
+    if (['ship', 'structure', 'repairStation'].includes(p.layer?.kind)) {
       const { rows, cols } = structureExtent(p.item);
       this.viewport.setSelectionHighlight(p.row, p.col, rows, cols);
     }
@@ -2293,6 +2338,51 @@ class MapEditorApp {
     this._commitSnapshot(prev);
     this._clearPickedItem();
     this._toast('Deleted element');
+  }
+
+  _stationControls(panel, item) {
+    const row = (title, field) => {
+      const label = document.createElement('label');
+      label.className = 'sel-row';
+      label.append(title, field);
+      panel.append(label);
+    };
+    const orientation = document.createElement('select');
+    orientation.add(new Option(t('Horizontal'), 'horizontal'));
+    orientation.add(new Option(t('Vertical'), 'vertical'));
+    orientation.value = item.rotation % 180 ? 'vertical' : 'horizontal';
+    orientation.onchange = () => this._rotatePickedItem();
+    row(t('Orientation'), orientation);
+    const destructible = document.createElement('input');
+    destructible.type = 'checkbox';
+    destructible.checked = item.destructible;
+    destructible.onchange = () => {
+      const prev = this._snapshot();
+      item.destructible = destructible.checked;
+      this._commitSnapshot(prev);
+      this._renderSelectedPanel();
+    };
+    row(t('Destructible'), destructible);
+    if (!item.destructible) return;
+
+    const hp = document.createElement('input');
+    Object.assign(hp, { type: 'number', min: 1, step: 1, max: Number.MAX_SAFE_INTEGER,
+      value: item.hp ?? '', placeholder: String(BASE_REPAIR.DEFAULT_HP) });
+    hp.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Escape') hp.value = item.hp ?? '';
+      if (event.key === 'Escape' || event.key === 'Enter') hp.blur();
+    };
+    hp.onchange = () => {
+      if (!hp.validity.valid) {
+        hp.value = item.hp ?? '';
+        return;
+      }
+      const prev = this._snapshot();
+      item.hp = hp.value ? hp.valueAsNumber : undefined;
+      this._commitSnapshot(prev);
+    };
+    row(t('Station HP'), hp);
   }
 
   _factoryControls(panel, item) {
@@ -2358,6 +2448,7 @@ class MapEditorApp {
     else if (this._isRailPieceKind(p.kind)) title = `${this._railPieceSpec(p.kind).label} 3×3 (${p.row}, ${p.col})`;
     else if (p.kind === 'object') title = `${OBJECT_BY_TILE.get(p.tile)?.name || p.tile} (${p.row}, ${p.col})`;
     titleEl.textContent = title;
+    if (p.layer?.kind === 'repairStation') this._stationControls(controlsEl, p.item);
     if (p.item?.kind === 'iron_factory') this._factoryControls(controlsEl, p.item);
 
     if (p.layer?.kind === 'ship') {
@@ -2391,7 +2482,7 @@ class MapEditorApp {
     }
 
     // Rotation control
-    if ((p.kind === 'entity' && p.layer.rotatable) || p.kind === 'object' || this._isRailPieceKind(p.kind)) {
+    if ((p.kind === 'entity' && p.layer.rotatable && p.layer.kind !== 'repairStation') || p.kind === 'object' || this._isRailPieceKind(p.kind)) {
       const curRot = p.kind === 'object' ? (this.state.objectRotations?.[p.row]?.[p.col] || 0) : (p.item.rotation || 0);
       const rowEl = document.createElement('div');
       rowEl.className = 'sel-row';
@@ -2588,6 +2679,7 @@ class MapEditorApp {
     }
     const hitEntity = this._findEntityAt(cell.row, cell.col);
     if (hitEntity) extras.push(hitEntity.layer.label(hitEntity.item));
+    extras.push(...this._enemyMarksAt(cell.row, cell.col));
     const railPiece = this._findRailPieceAt(cell.row, cell.col);
     if (railPiece) extras.push(`${this._railPieceSpec(railPiece.kind).label} (3×3)`);
 
@@ -2606,6 +2698,21 @@ class MapEditorApp {
     $('info-deco').textContent = decoParts.length ? decoParts.join(', ') : '—';
 
     $('info-extra').textContent = extras.length ? extras.join(', ') : '—';
+  }
+
+  /** Labels for enemy entrances, opening cells and patrol waypoints on a cell. */
+  _enemyMarksAt(row, col) {
+    const enemies = this.state.raw?.enemies;
+    if (!enemies) return [];
+    const at = (cell) => cell.row === row && cell.col === col;
+    const marks = (enemies.entrances || []).filter(at).map((gate) => `Entrance: ${gate.id}`);
+    for (const group of enemies.encounters || []) {
+      (group.patrolRoute || []).forEach((cell, i) => {
+        if (at(cell)) marks.push(`Patrol: ${group.id} #${i + 1}`);
+      });
+      if ((group.initialCells || []).some(at)) marks.push(`Opening: ${group.id}`);
+    }
+    return marks;
   }
 
   _syncInspector() {
@@ -2895,6 +3002,10 @@ class MapEditorApp {
       const on = e.target.classList.toggle('active');
       this.viewport.setObjectsVisible(on);
     };
+    $('btn-toggle-patrols').onclick = (e) => {
+      const on = e.target.classList.toggle('active');
+      this.viewport.setPatrolsVisible(on);
+    };
 
     // Metadata & environment bindings
     const bindMeta = (id, key) => {
@@ -2940,7 +3051,7 @@ class MapEditorApp {
         if (this.moveDrag?.kind === 'entity' && this.moveDrag.layer.rotatable) {
           this.moveDrag.item.rotation = ((this.moveDrag.item.rotation || 0) + 90) % 360;
           this.moveDrag.layer.rebuild(this.viewport);
-          if (['ship', 'structure'].includes(this.moveDrag.layer.kind)) this._setupMoveVisual(this.hoveredCell);
+          if (['ship', 'structure', 'repairStation'].includes(this.moveDrag.layer.kind)) this._setupMoveVisual(this.hoveredCell);
           this._syncLists();
           this._toast(`Rotated ${this.moveDrag.layer.label(this.moveDrag.item)} to ${this.moveDrag.item.rotation}°`);
         } else if (this._isRailPieceKind(this.moveDrag?.kind)) {

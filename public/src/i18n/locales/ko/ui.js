@@ -1,5 +1,15 @@
 /** Korean (ko): HUD, garage, menus, modals, air support, HQ, settings and labels. */
 export default {
+  "Drive onto a repair station to open the garage.": "수리소에 진입하면 차고를 열 수 있습니다.",
+  "Rebuild this repair station for ${cost}? It will be ready in {seconds} seconds.": "${cost}에 수리소를 재건할까요? {seconds}초 후에 사용할 수 있습니다.",
+  "Out of ammo! Find a repair station or ammo crate.": "탄약 소진! 수리소나 탄약 상자를 찾으세요.",
+  "ALLIED HQ REBUILT!": "아군 본부 재건 완료!",
+  "Destroy all enemy tanks and the Sector Commander. Losing HQ does not end the mission.": "적 전차를 모두 파괴하고 구역 사령관을 처치하세요. 본부를 잃어도 임무는 계속됩니다.",
+  "ALLIED HQ DESTROYED!": "아군 본부 파괴됨!",
+  "Recover at least two of three containers and extract at the southern pad.": "컨테이너 3개 중 2개 이상을 회수하고 남쪽 플랫폼에서 탈출하세요.",
+  "Survive endless waves in Paris. Use the repair station to rearm and upgrade your tank.": "파리에서 끝없이 몰려오는 적을 상대로 생존하세요. 수리소에서 탄약을 보급하고 전차를 강화하세요.",
+  "Rebuilds the allied HQ. Repair stations must be rebuilt separately.": "아군 본부를 재건합니다. 수리소는 별도로 재건해야 합니다.",
+  "Rebuild repair station": "수리소 재건",
   "FACTORIES": "공장",
   "Iron Factory": "제철소",
   "3×5 · Select to edit production": "3×5 · 선택하여 생산 설정 변경",

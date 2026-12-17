@@ -1,3 +1,4 @@
+import { exposedStation, stationPivot } from './repair-station-hits.js';
 import { getDifficultyConfig } from '../difficulty.js';
 import * as THREE from 'three';
 import { normalizeAngleSigned } from '../../sim/ai.js';
@@ -80,6 +81,44 @@ export class EnemyCombatController {
     };
   }
 
+  /** Prefer a visible, attackable station only when it is closer than the eligible HQ. */
+  structureShot(e, allowHQ) {
+    const { engine } = this;
+    const indirect = e.enemyClass === EnemyClass.ARTILLERY;
+    let best = null;
+    let nearest = Infinity;
+    if (allowHQ && engine.activeMapRules?.defeatOnBaseLoss && engine.baseAlive) {
+      const base = engine.sectorLoader.getCommandBaseCenter();
+      if (indirect ? this.inArtilleryRange(e, base.x, base.z, ARTILLERY.BASE_MAX_RANGE)
+        : engine.enemyAi.canEngageCommandBase(e.x, e.z)) {
+        best = { kind: 'base', key: 'base', target: base, radius: TILE_SIZE, react: false };
+        nearest = Math.hypot(base.x - e.x, base.z - e.z);
+      }
+    }
+
+    const hydra = e.enemyClass === EnemyClass.BOSS_HYDRA;
+    const rocket = e.enemyClass === EnemyClass.MISSILES && (e.strikerMissileCooldown ?? 0) <= 0;
+    const explosive = indirect || hydra || rocket || e.enemyClass === EnemyClass.BOSS_INFERNO;
+    for (const station of engine.repairStations || []) {
+      if (!exposedStation(station) || (!explosive && !(station.deploy > 0))) continue;
+      const dist = Math.hypot(station.x - e.x, station.z - e.z);
+      if (dist >= nearest || dist > (e.sightRadius ?? ENEMY_VISIBILITY.DEFAULT_SIGHT_RADIUS)) continue;
+      if (indirect && !this.inArtilleryRange(e, station.x, station.z, ARTILLERY.BASE_MAX_RANGE)) continue;
+      if (hydra && (dist < HYDRA.SALVO_MIN_CELLS * TILE_SIZE || dist > HYDRA.SALVO_MAX_CELLS * TILE_SIZE)) continue;
+      if (e.enemyClass === EnemyClass.FLAMETHROWER && dist > FLAME_STREAM.RANGE) continue;
+      if (e.enemyClass === EnemyClass.BOSS_INFERNO && dist > 24) continue;
+      const side = Math.sign(station.vertical ? e.z - station.z : e.x - station.x) || 1;
+      const target = explosive ? { x: station.x, z: station.z } : stationPivot(station, side);
+      if (!engine.hasLineOfSight(e.x, e.z, target.x, target.z)) continue;
+      nearest = dist;
+      best = {
+        kind: 'station', key: ['station', station.row, station.col, explosive ? 0 : side].join(':'),
+        target, radius: explosive ? TILE_SIZE : 0.28, react: false, rocket,
+      };
+    }
+    return best;
+  }
+
   /** Target of one shoot action (sim/behavior/actions.js), or null when its condition fails. */
   enemyShotTarget(e, action, s, turretState = null) {
     const { engine } = this;
@@ -123,20 +162,18 @@ export class EnemyCombatController {
         }
         if (trainTarget) return trainTarget;
         // Indirect fire also works on spotter data or on the remembered position
+        // Some roles have no HQ attack action, but can still engage a nearby station.
+        if (!e.actions.some((a) => a.id === 'shoot_player_base')) {
+          const station = this.structureShot(e, false);
+          if (station) return station;
+        }
         if (!indirect) return null;
         const pos = s.spotted && !engine.inSmoke ? player : s.hasActiveAlert ? { x: s.navTargetX, z: s.navTargetZ } : null;
         if (!pos || !this.inArtilleryRange(e, pos.x, pos.z, ARTILLERY.MAX_RANGE)) return null;
         return { kind: 'player', key: 'player', target: pos, radius: TANK_HIT_RADIUS.PLAYER, react: false };
       }
-      case 'shoot_player_base': {
-        if (!(engine.activeMapRules?.defeatOnBaseLoss && engine.baseAlive)) return null;
-        const base = engine.sectorLoader.getCommandBaseCenter();
-        const inRange = indirect
-          ? this.inArtilleryRange(e, base.x, base.z, ARTILLERY.BASE_MAX_RANGE)
-          : engine.enemyAi.canEngageCommandBase(e.x, e.z);
-        if (!inRange) return null;
-        return { kind: 'base', key: 'base', target: base, radius: TILE_SIZE, react: false };
-      }
+      case 'shoot_player_base':
+        return this.structureShot(e, true);
       case 'shoot_obstacle': {
         const b = e.breachTarget;
         if (!b) return null;
@@ -438,8 +475,8 @@ export class EnemyCombatController {
     if (e.weaponAbility) {
       const ctx = { target: shot.kind, distToPlayer: s.distToPlayer, aimReady: aim.canFire, token };
       if (fireAbilityWeapon(e, engine, ctx)) onGunnerFired(e.gunner);
-    } else if (shot.kind === 'player' && e.enemyClass === EnemyClass.BOSS_HYDRA) {
-      const cells = s.distToPlayer / TILE_SIZE;
+    } else if ((shot.kind === 'player' || shot.kind === 'station') && e.enemyClass === EnemyClass.BOSS_HYDRA) {
+      const cells = Math.hypot(e.x - shot.target.x, e.z - shot.target.z) / TILE_SIZE;
       if (aim.reacted && cells >= HYDRA.SALVO_MIN_CELLS && cells <= HYDRA.SALVO_MAX_CELLS) {
         // A missed salvo keeps the whole rocket triangle clear of the player
         const clearance = (HYDRA.SALVO_TRIANGLE_CELLS + (e.stats.blastCells || 1)) * TILE_SIZE;
@@ -458,12 +495,13 @@ export class EnemyCombatController {
           : 1;
       e.fireCooldown = e.stats.fireCooldown * reloadMult + onGunnerFired(e.gunner);
       let useMissile = false;
-      if (e.enemyClass === EnemyClass.MISSILES && shot.kind === 'player' && (e.strikerMissileCooldown ?? 0) <= 0) {
+      if (e.enemyClass === EnemyClass.MISSILES && (shot.kind === 'player' || shot.rocket) && (e.strikerMissileCooldown ?? 0) <= 0) {
         useMissile = true;
         e.strikerMissileCooldown = ENEMY_MISSILE.STRIKER_COOLDOWN;
       }
       engine.enemyCombat.fireEnemyWeapon(e, {
-        homing: e.missileCfg?.homing ?? true,
+        homing: shot.rocket ? false : (e.missileCfg?.homing ?? true),
+        stationRocket: shot.rocket,
         useMissile,
         targetX: shot.target?.x,
         targetZ: shot.target?.z,
@@ -636,6 +674,7 @@ export class EnemyCombatController {
     {
       homing = false,
       useMissile = e.enemyClass === EnemyClass.MISSILES,
+      stationRocket = false,
       targetAlliedAir = null,
       targetX = null,
       targetZ = null,
@@ -668,7 +707,9 @@ export class EnemyCombatController {
         perpX * lat,
         perpZ * lat
       );
-      engine.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing, false, { targetAlliedAir });
+      // Unguided station shots burst at the intended range, including deliberate misses.
+      const flightDist = stationRocket ? Math.hypot(targetX - start.x, targetZ - start.z) : 0;
+      engine.spawnEnemyHomingMissile(start.x, start.z, dx, dz, homing, false, { targetAlliedAir, flightDist });
       sound.playMissileLaunch(e);
       return;
     }
@@ -713,7 +754,7 @@ export class EnemyCombatController {
       const gunId = (TANK_CONFIGS[e.enemyClass] || SECTOR_BOSS_CONFIGS[e.enemyClass])?.loadout.gun;
       const isThermo = gunId === 'INFERNO_THERMO';
       const distToAimTarget = isThermo
-        ? Math.min(24, Math.max(4.5, Math.hypot(engine.playerX - shot.x, engine.playerZ - shot.z) + 0.6))
+        ? Math.min(24, Math.max(4.5, Math.hypot(targetOpts.targetX - shot.x, targetOpts.targetZ - shot.z) + 0.6))
         : 0;
       engine.fx.muzzleFlash(shot.x, muzzleY, shot.z, dx, dz, {
         scale: isThermo ? 1.75 : flashScale(isHeavy),
@@ -787,6 +828,7 @@ export class EnemyCombatController {
       isHeavy: true,
       isMissile: true,
       isHoming: homing,
+      flightDist: extraOpts.flightDist || 0,
       mammothSalvo,
       targetAlliedAir,
       soundHandle,

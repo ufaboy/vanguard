@@ -1,3 +1,4 @@
+import { blastRepairStations } from './repair-station-hits.js';
 import * as THREE from 'three';
 import { determineHitAspect } from '../../sim/ballistics.js';
 import {
@@ -414,6 +415,7 @@ export class ExplosionsController {
       engine.fx?.explosion?.(x, 0.55, z, { scale: 2.0, tint: 0xff4500 });
     }
 
+    blastRepairStations(engine, x, z, radius, (d) => computeThermobaricDamage(damage, d, radius));
     let baseHitDmg = 0;
     let swampedWater = false;
     let rebuildWater = false;
@@ -589,6 +591,7 @@ export class ExplosionsController {
       scale: THREE.MathUtils.clamp(radius / 2.4, 0.75, 1.6),
     });
 
+    blastRepairStations(engine, x, z, radius, (d) => damage * (d > radius * 0.5 ? ARTILLERY.EDGE_DAMAGE_RATIO : 1));
     let hitCommandBase = false;
     const searchSpan = radius + 0.5;
     const minG = engine.worldToGrid(x - searchSpan, z - searchSpan);

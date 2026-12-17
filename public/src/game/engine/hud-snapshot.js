@@ -227,6 +227,7 @@ export function buildHudSnapshot(engine) {
     radarJammed,
     apsJammed,
     inBaseRepairZone: engine.inBaseRepairZone,
+    canRebuildStation: engine.serviceStation?.hp === 0 && !engine.serviceStation.rebuildRemaining,
     baseAlive: engine.baseAlive,
     baseInvulnerable: Boolean(engine.activeMapRules?.baseInvulnerable),
     baseHp: Math.ceil(engine.baseHp ?? (engine.baseAlive ? 1 : 0)),

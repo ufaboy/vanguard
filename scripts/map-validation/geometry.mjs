@@ -425,15 +425,17 @@ export function validateGeometry(rawMap) {
       return o === TileType.HOUSE_1 || o === TileType.HOUSE_2;
     };
     let coreCount = 0;
+    const coreCells = [];
     for (let r = 1; r < size - 1; r++) {
       for (let c = 1; c < size - 1; c++) {
         if (isHouse(r, c) && isHouse(r - 1, c) && isHouse(r + 1, c) && isHouse(r, c - 1) && isHouse(r, c + 1)) {
           coreCount++;
+          coreCells.push(`(${r},${c})`);
         }
       }
     }
     if (coreCount > 0) {
-      addWarn('building_core', `${coreCount} enclosed interior building cell(s) on non-industrial map`);
+      addWarn('building_core', `${coreCount} enclosed interior building cell(s) on non-industrial map at (row,col): ${coreCells.join(' ')}`);
     }
   }
 
