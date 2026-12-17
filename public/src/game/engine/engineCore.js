@@ -873,13 +873,24 @@ export class TankGameEngine {
     const isPlayerModel = model === 'player' || model === 'player_radar';
     const rig = isPlayerModel ? this.playerRig : this.modelFactory.createEnemyTank(model);
     if (!rig) return Promise.resolve();
+    let warmRoot = rig.root;
+    if (!isPlayerModel) {
+      // Hard-mode fog of war fades enemies in with transparent materials, a separate shader
+      // variant: compile it on a second rig, or each class's first reveal compiles in battle.
+      const fadeRig = this.modelFactory.createEnemyTank(model);
+      if (fadeRig?.fadeMaterials?.length) {
+        for (const mat of fadeRig.fadeMaterials) mat.transparent = true;
+        warmRoot = new THREE.Group();
+        warmRoot.add(rig.root, fadeRig.root);
+      }
+    }
     const warmup = this.renderer
-      .compileAsync(rig.root, this.camera, this.scene)
+      .compileAsync(warmRoot, this.camera, this.scene)
       .then(() => {
         if (this.isDisposed) return;
         // Upload the rig's textures now so its first on-screen frame does not.
         const textures = new Set();
-        rig.root.traverse((node) => {
+        warmRoot.traverse((node) => {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (const mat of mats) {
             if (!mat) continue;
@@ -892,13 +903,13 @@ export class TankGameEngine {
       })
       .catch(() => {});
     if (!isPlayerModel) {
-      // Keep the warm rig (off-scene) until this class is warmed again: disposing its
+      // Keep the warm rigs (off-scene) until this class is warmed again: disposing their
       // per-rig materials would release the freshly compiled programs (three.js frees a
       // program once no material uses it) and the first real spawn would recompile.
       const keepAlive = (this._tankWarmupRigs ||= new Map());
       const previous = keepAlive.get(model);
-      if (previous && previous !== rig.root) disposeOwned(previous);
-      keepAlive.set(model, rig.root);
+      if (previous && previous !== warmRoot) disposeOwned(previous);
+      keepAlive.set(model, warmRoot);
     }
     // Read by WaveDirector.preloadClasses to hold a wave until its models are warm.
     (this._tankWarmupPromises ||= new Map()).set(model, warmup);

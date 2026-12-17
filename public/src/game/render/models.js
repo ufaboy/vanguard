@@ -2479,6 +2479,8 @@ export class ModelFactory extends TextureGenerator {
     mesh.position.set(x, 0.01, z);
     mesh.receiveShadow = true;
     mesh.userData.batchKey = 'pavers';
+    // One draw call per tile: the small PiP feed skips this ground detail (see TacticalPipController).
+    mesh.userData.pipHidden = true;
     return mesh;
   }
 

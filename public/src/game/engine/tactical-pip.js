@@ -8,6 +8,10 @@ import { gap, localPoint } from './ship-movement.js';
 const POST_IMPACT_HOLD_SEC = 1.0;
 const PIP_LOOK_DAMP = MISSILE.PIP_LOOK_DAMP || 24;
 const PIP_POS_DAMP = 14;
+// The feed redraws the scene every Nth frame at a fraction of its on-screen resolution; the
+// frames between show the last copy, upscaled.
+const PIP_REDRAW_INTERVAL = 2;
+const PIP_RESOLUTION_SCALE = 0.5;
 
 /** Returns true only on desktop viewports (pointer: fine + hover + width >= 1024px). */
 export function isDesktopPipViewport() {
@@ -31,9 +35,7 @@ function getBomberPriorityMission(engine) {
     } else if (m.kind === 'AIR_MINE') {
       if (m.isPipTracked && (m.delay ?? 0) <= 0 && m.curY != null && !mine) mine = m;
       else if ((m.delay ?? 0) > 0) hasPendingDrop = true;
-    } else if (m.kind === 'BOMBER_AIRDROP') {
-      hasPendingDrop = true;
-    } else if (m.kind === 'BOMBER_FLYBY' && !flyby) {
+    } else if (m.kind === 'BOMBER_FLYBY' && !m.isAirDrop && !flyby) {
       flyby = m;
     }
   }
@@ -65,21 +67,6 @@ function getBomberPriorityMission(engine) {
       badge: t('BOMBER · RELEASED'),
     };
   }
-  for (const drop of engine.airDrops || []) {
-    if (drop && !drop.landed && (drop.altitude ?? 0) > 0.2) {
-      return {
-        channel: 'bomber',
-        subkind: 'airdrop',
-        priority: 3,
-        key: drop,
-        entity: drop,
-        explosive: false,
-        hideMesh: null,
-        title: t('FPV DISPLAY'),
-        badge: t('AIR DROP · RELEASED'),
-      };
-    }
-  }
   if (flyby && hasPendingDrop) {
     return {
       channel: 'bomber',
@@ -90,7 +77,7 @@ function getBomberPriorityMission(engine) {
       explosive: false,
       hideMesh: null,
       title: t('FPV DISPLAY'),
-      badge: flyby.isAirDrop ? t('AIR DROP · APPROACH') : t('BOMBER · APPROACH'),
+      badge: t('BOMBER · APPROACH'),
     };
   }
   return null;
@@ -120,6 +107,16 @@ export class TacticalPipController {
     this._terminalAnchor = null;
     this._lastBomberVel = null;
     this._sizeVec = new THREE.Vector2();
+    this._copyPos = new THREE.Vector2();
+    this._feedTexture = null;
+    this._blitScene = null;
+    this._blitCamera = null;
+    this._blitMaterial = null;
+    this._frameCounter = 0;
+    this._drawnKey = null;
+    this._hiddenSource = null;
+    this._hiddenCount = -1;
+    this._hiddenObjects = [];
   }
 
   /** Resolves the highest-priority live feed (without hold fallback). */
@@ -240,6 +237,10 @@ export class TacticalPipController {
     this._holdState = null;
     this._terminalAnchor = null;
     this._lastBomberVel = null;
+    this._drawnKey = null;
+    this._hiddenSource = null;
+    this._hiddenCount = -1;
+    this._hiddenObjects = [];
     this.clearTargetMarkers();
   }
 
@@ -401,7 +402,84 @@ export class TacticalPipController {
       this._hudEl.classList.add('hidden');
       this._hudEl.classList.remove('is-jammed');
     }
+    this._drawnKey = null;
     this.clearTargetMarkers();
+  }
+
+  /** Map objects flagged `userData.pipHidden` (cheap-to-skip ground detail), refreshed when the map changes. */
+  getPipHiddenObjects() {
+    const group = this.engine.mapGroup;
+    if (!group) return this._hiddenObjects;
+    if (group !== this._hiddenSource || group.children.length !== this._hiddenCount) {
+      this._hiddenSource = group;
+      this._hiddenCount = group.children.length;
+      this._hiddenObjects = group.children.filter((child) => child.userData?.pipHidden);
+    }
+    return this._hiddenObjects;
+  }
+
+  /** The feed copy texture, recreated when the copied region changes size. */
+  ensureFeedTexture(width, height) {
+    const tex = this._feedTexture;
+    if (tex && tex.image.width === width && tex.image.height === height) return tex;
+    tex?.dispose();
+    // Holds display-ready pixels as copied (a plain RGBA8 texture: WebGL2 cannot copy the
+    // canvas into an sRGB one), shown again unconverted by the blit shader.
+    const next = new THREE.FramebufferTexture(width, height);
+    next.minFilter = THREE.LinearFilter;
+    next.magFilter = THREE.LinearFilter;
+    this._feedTexture = next;
+    this._drawnKey = null;
+    if (this._blitMaterial) this._blitMaterial.uniforms.map.value = next;
+    return next;
+  }
+
+  /** Draws the feed copy over the PiP viewport with a screen-filling quad. */
+  blitFeed(texture) {
+    if (!this._blitScene) {
+      this._blitMaterial = new THREE.ShaderMaterial({
+        uniforms: { map: { value: texture } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = texture2D(map, vUv); }',
+        depthTest: false,
+        depthWrite: false,
+      });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this._blitMaterial);
+      quad.frustumCulled = false;
+      this._blitScene = new THREE.Scene();
+      this._blitScene.add(quad);
+      this._blitCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    }
+    this.engine.renderer.render(this._blitScene, this._blitCamera);
+  }
+
+  /** Renders the scene from the PiP camera into the lower-left part of the viewport. */
+  drawFeedScene(activeFeed, x, y, width, height) {
+    const { engine } = this;
+    const { renderer } = engine;
+    const hideMesh =
+      this._terminalAnchor?.key && this._terminalAnchor.key === activeFeed.key && this._terminalAnchor.showMesh !== false
+        ? null
+        : activeFeed.hideMesh;
+    const hidden = [];
+    if (hideMesh?.visible) hidden.push(hideMesh);
+    for (const obj of this.getPipHiddenObjects()) {
+      if (obj.visible) hidden.push(obj);
+    }
+    for (const obj of hidden) obj.visible = false;
+    // The main view rendered the same scene just before this call, so the shadow maps are
+    // current: skip the second shadow pass.
+    const shadowMap = renderer.shadowMap;
+    const prevShadowAutoUpdate = shadowMap.autoUpdate;
+    shadowMap.autoUpdate = false;
+    try {
+      renderer.setViewport(x, y, width, height);
+      renderer.setScissor(x, y, width, height);
+      renderer.render(engine.scene, engine.pipCamera);
+    } finally {
+      shadowMap.autoUpdate = prevShadowAutoUpdate;
+      for (const obj of hidden) obj.visible = true;
+    }
   }
 
   computeFeedPose(feed, dt = 0) {
@@ -604,22 +682,6 @@ export class TacticalPipController {
           instantPos: false,
           posDamp: 6.0,
           lookDamp: 6.0,
-        };
-      }
-      if (feed.subkind === 'airdrop') {
-        const crateY = e.altitude ?? 10;
-        const tx = e.targetX ?? e.x;
-        const tz = e.targetZ ?? e.z;
-        return {
-          camX: tx - 6.0,
-          camY: Math.max(4.5, crateY + 2.5),
-          camZ: tz - 6.0,
-          lookX: tx,
-          lookY: Math.max(0.5, crateY * 0.6),
-          lookZ: tz,
-          instantPos: false,
-          posDamp: 3.5,
-          lookDamp: 5.0,
         };
       }
       const dx = e.targetX - e.startX;
@@ -930,24 +992,35 @@ export class TacticalPipController {
     engine.pipCamera.aspect = rect.width / rect.height;
     engine.pipCamera.updateProjectionMatrix();
 
-    const hideMesh =
-      this._terminalAnchor?.key && this._terminalAnchor.key === activeFeed.key && this._terminalAnchor.showMesh !== false
-        ? null
-        : activeFeed.hideMesh;
-    const prevVis = hideMesh?.visible;
-    if (hideMesh) hideMesh.visible = false;
+    const { renderer } = engine;
+    const size = renderer.getSize(this._sizeVec);
+    const pixelRatio = renderer.getPixelRatio();
+    const y = size.y - rect.bottom;
+    // The scaled-down feed region in drawing-buffer pixels: its lower-left corner sits on the
+    // viewport's, so the upscaled copy covers it.
+    const copyX = Math.max(0, Math.round(rect.left * pixelRatio));
+    const copyY = Math.max(0, Math.round(y * pixelRatio));
+    const copyW = Math.max(1, Math.round(rect.width * pixelRatio * PIP_RESOLUTION_SCALE));
+    const copyH = Math.max(1, Math.round(rect.height * pixelRatio * PIP_RESOLUTION_SCALE));
+    const texture = this.ensureFeedTexture(copyW, copyH);
+
+    this._frameCounter = (this._frameCounter + 1) % PIP_REDRAW_INTERVAL;
+    const redraw = this._frameCounter === 0 || this._drawnKey !== activeFeed.key;
+
+    renderer.setScissorTest(true);
     try {
-      const size = engine.renderer.getSize(this._sizeVec);
-      const y = size.y - rect.bottom;
-      engine.renderer.setViewport(rect.left, y, rect.width, rect.height);
-      engine.renderer.setScissor(rect.left, y, rect.width, rect.height);
-      engine.renderer.setScissorTest(true);
-      engine.renderer.render(engine.scene, engine.pipCamera);
-      engine.renderer.setScissorTest(false);
-      engine.renderer.setViewport(0, 0, size.x, size.y);
-      this.updateTargetMarkers(activeFeed, rect);
+      if (redraw) {
+        this._drawnKey = activeFeed.key;
+        this.drawFeedScene(activeFeed, copyX / pixelRatio, copyY / pixelRatio, copyW / pixelRatio, copyH / pixelRatio);
+        renderer.copyFramebufferToTexture(texture, this._copyPos.set(copyX, copyY));
+        this.updateTargetMarkers(activeFeed, rect);
+      }
+      renderer.setViewport(rect.left, y, rect.width, rect.height);
+      renderer.setScissor(rect.left, y, rect.width, rect.height);
+      this.blitFeed(texture);
     } finally {
-      if (hideMesh) hideMesh.visible = prevVis;
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, size.x, size.y);
     }
   }
 }

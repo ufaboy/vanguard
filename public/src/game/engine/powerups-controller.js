@@ -17,6 +17,7 @@ import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { isUsefulPowerUp } from '../powerup-drops.js';
 import { disposeOwned } from '../render/dispose.js';
 import { sound } from '../sound.js';
+import { isTilePassable } from '../terrains/layers.js';
 import { TileType } from '../types.js';
 import { t } from '../../i18n/index.js';
 
@@ -226,16 +227,49 @@ export class PowerupsController {
     return null;
   }
 
-  /** Finds a passable landing cell near `anchor` or the Enemy HQ (2–6 cells away, preferring the approach side). */
-  findAirDropCellNearEnemyBase(anchor = null) {
+  /** Finds an open landing cell near the center of the map that is reachable by the player. */
+  findAirDropCellNearMapCenter() {
     const { engine } = this;
-    const ebCell = anchor || engine._enemyBaseCell || engine.activeMapRules?.enemyBaseCell;
-    if (!ebCell || !engine.grid?.length) return null;
+    if (!engine.grid?.length) return null;
 
     const size = engine.grid.length || GRID_SIZE;
     const mid = (size - 1) / 2;
-    let bestInBand = null;
-    let bestBandScore = Infinity;
+    const canHover = Boolean(engine.playerStats?.canHover);
+    const visited = new Uint8Array(size * size);
+    const queue = [];
+    const start = engine.worldToGrid ? engine.worldToGrid(engine.playerX ?? 0, engine.playerZ ?? 0) : null;
+    const pushIfPassable = (r, c) => {
+      if (r < 0 || r >= size || c < 0 || c >= size) return;
+      const idx = r * size + c;
+      if (visited[idx]) return;
+      const cell = engine.grid[r]?.[c];
+      if (!cell || cell.defenseTurret?.alive || !isTilePassable(cell.type, canHover)) return;
+      visited[idx] = 1;
+      queue.push(idx);
+    };
+
+    if (start) {
+      pushIfPassable(start.row, start.col);
+      if (queue.length === 0) {
+        pushIfPassable(start.row - 1, start.col);
+        pushIfPassable(start.row + 1, start.col);
+        pushIfPassable(start.row, start.col - 1);
+        pushIfPassable(start.row, start.col + 1);
+      }
+    }
+
+    for (let head = 0; head < queue.length; head++) {
+      const idx = queue[head];
+      const r = Math.floor(idx / size);
+      const c = idx % size;
+      pushIfPassable(r - 1, c);
+      pushIfPassable(r + 1, c);
+      pushIfPassable(r, c - 1);
+      pushIfPassable(r, c + 1);
+    }
+
+    let bestReachable = null;
+    let bestReachableDist = Infinity;
     let bestFallback = null;
     let bestFallbackDist = Infinity;
 
@@ -243,27 +277,26 @@ export class PowerupsController {
       for (let c = 1; c < size - 1; c++) {
         const cell = engine.grid[r]?.[c];
         if (!cell || !this.isAirDropLandingCell(cell)) continue;
-        const dist = Math.hypot(r - ebCell.row, c - ebCell.col);
-        if (dist < 1.5) continue;
-        if (dist >= 2.0 && dist <= 6.0) {
-          const centerBias = (Math.abs(r - mid) + Math.abs(c - mid)) * 0.08;
-          const score = Math.abs(dist - 3.2) + centerBias;
-          if (score < bestBandScore) {
-            bestBandScore = score;
-            bestInBand = { row: r, col: c };
+        const pos = engine.gridToWorld(r, c);
+        if (!this.isAirDropPosFree(pos.x, pos.z, { includePlayer: true })) continue;
+        const distToCenter = Math.hypot(r - mid, c - mid);
+        if (visited[r * size + c]) {
+          if (distToCenter < bestReachableDist) {
+            bestReachableDist = distToCenter;
+            bestReachable = { row: r, col: c };
           }
-        } else if (dist < bestFallbackDist) {
-          bestFallbackDist = dist;
+        } else if (distToCenter < bestFallbackDist) {
+          bestFallbackDist = distToCenter;
           bestFallback = { row: r, col: c };
         }
       }
     }
-    return bestInBand || bestFallback;
+    return bestReachable || bestFallback;
   }
 
   /**
-   * On maps with an Enemy HQ or Iron Factory, spawns a resupply Air Drop near it once all
-   * enemy tanks are eliminated while the HQ or factory is still standing.
+   * On maps with an Enemy HQ or Iron Factory, spawns a resupply Air Drop near the center of the
+   * map on a player-accessible open cell once all enemy tanks are eliminated while the HQ or factory is still standing.
    */
   checkEnemyBaseClearAirDrop() {
     const { engine } = this;
@@ -280,8 +313,7 @@ export class PowerupsController {
     if (hasEnemyBase && engine.activeMapRules?.spawnSectorBossOnClear && !engine.bossSpawned) return null;
 
     engine.enemyBaseClearAirDropTriggered = true;
-    const anchor = hasEnemyBase ? null : { row: liveFactory.row + 1, col: liveFactory.col + 1 };
-    const spawnCell = this.findAirDropCellNearEnemyBase(anchor);
+    const spawnCell = this.findAirDropCellNearMapCenter();
     return this.spawnAirDrop({
       shells: 50,
       aps: 12,
