@@ -31,7 +31,9 @@
    - **Tune a single tank type through its `base`**, never through a stat-only module. `OPTIONAL_EQUIPMENT` holds only equipment with its own mechanic.
 7. **Clarify Before Building a Tank Model**:
    - Before creating or rebuilding any tank model (Blender or procedural), **always confirm with the user**: which optional modules the tank carries, its intended size relative to other tanks, and any distinctive features it must (or must not) have.
-8. **Release, Deploy & Versioning**: Tag, release, and deploy only on `main` (after a PR merge or a direct commit to `main`), never from a feature branch or uncommitted work; agents never bump the major version. Before bumping versions, editing the changelog, releasing, or deploying, read [docs/release-workflow.md](docs/release-workflow.md) — it covers the changelog/auto-bump gotcha on `main`.
+8. **Release, Deploy & Versioning**: Tag, release, and deploy only on `main` (after a PR merge or a direct commit to `main`), never from a feature branch or uncommitted work; agents never bump the major version.
+   - **MANDATORY before every `git commit` on `main` and before every `gh pr create`**: bump `package.json` (`node scripts/bump-version.mjs`, `--minor` for new functionality) **and** prepend a matching English entry to `site/src/data/changelog.js`, staged together. For PRs, verify with `pnpm run check:release`. The `main` pre-commit hook rejects commits without both; there is no auto-bump.
+   - Read [docs/release-workflow.md](docs/release-workflow.md) before bumping, editing the changelog, committing to `main`, opening a PR, releasing, or deploying.
 9. **Target Platform & Viewport Orientation (Desktop & Landscape Tablets)**:
    - UI, HUD, 40×40 isometric arena, and operations screens target **Desktop displays and Tablets in Landscape orientation** (16:9+ recommended). Mobile phones and portrait orientations are non-target.
 10. **Windows PowerShell & UTF-8 File Safety**:

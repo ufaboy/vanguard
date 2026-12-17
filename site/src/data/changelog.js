@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.10.1",
+    "version": "6.10.1",
+    "label": "v6.10.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-17",
+    "tag": "TOOLING",
+    "title": "Release Checks Enforced on Every Commit to Main",
+    "paragraphs": [
+      "Direct commits to <code>main</code> are now rejected by the pre-commit hook unless they include a version bump and a matching changelog entry; the silent auto-bump was removed, and <code>pnpm run check:release</code> verifies the same rules before opening a PR."
+    ]
+  },
+  {
     "id": "v6.10.0",
     "version": "6.10.0",
     "label": "v6.10.0",
