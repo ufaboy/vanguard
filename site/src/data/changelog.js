@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.10.0",
+    "version": "6.10.0",
+    "label": "v6.10.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-17",
+    "tag": "COMBAT",
+    "title": "Gravitational Shell Ballistics & Caliber-Scaled Impact VFX",
+    "paragraphs": [
+      "Added gravitational ballistic arcs for all direct-fire cannon projectiles (player cannons, enemies, bosses, defense turrets, armored trains, and ships) with automatic zeroing to target distance, low-angle apex capping so cover remains intact, bridge elevation support, out-of-range reticle feedback, and directional heavy-shell ground splash.",
+      "Upgraded impact visuals across surfaces and destructibles with a caliber-scaled detonation core (<code>light</code>, <code>normal</code>, and <code>heavy</code> with <code>RAMP_HOT_SMOKE</code>), water geysers, wood splinters, metal sparks, water-tower spray, forest foliage rustle, deflected ricochet tracers, lingering smoke wisps, and a short hull rock impulse on penetrating tank hits.",
+      "Disabled Tactical PiP tracking for ammo air drops, centered enemy-clear HQ/factory resupply drops on player-reachable open terrain, and cut in-battle shader and PiP render overhead."
+    ]
+  },
+  {
     "id": "v6.9.2",
     "version": "6.9.2",
     "label": "v6.9.2",
