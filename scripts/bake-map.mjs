@@ -50,7 +50,7 @@ function hashString(str) {
  * Assigns deterministic varied color indices (0..3) to paired/clustered RAIL_CAR and CONTAINER cells,
  * avoiding repeating the previous cluster's color so adjacent rolling stock and containers look varied.
  */
-function runTacticalColorsPass(objectGrid, existingStyles, mapSeed) {
+function runTacticalColorsPass(objectGrid, existingStyles, mapSeed, diffCells = []) {
   const size = objectGrid.length;
   const nextStyles = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
   const visited = Array.from({ length: size }, () => new Uint8Array(size));
@@ -75,7 +75,10 @@ function runTacticalColorsPass(objectGrid, existingStyles, mapSeed) {
       prevColor = color;
       for (const [rr, cc] of cells) {
         nextStyles[rr][cc] = color;
-        if (existingStyles[rr][cc] !== color) diffs++;
+        if (existingStyles[rr][cc] !== color) {
+          diffs++;
+          diffCells.push({ row: rr, col: cc, note: `color ${existingStyles[rr][cc]} -> ${color}` });
+        }
       }
     }
   }
@@ -140,7 +143,7 @@ async function collectMapFiles(targets) {
   return files.sort();
 }
 
-function runOilPass(objectGrid, surfaceGrid) {
+function runOilPass(objectGrid, surfaceGrid, cells = []) {
   const size = objectGrid.length;
   let changes = 0;
   let passChanged = true;
@@ -156,13 +159,14 @@ function runOilPass(objectGrid, surfaceGrid) {
         surfaceGrid[r][c] = TileType.OIL_SLICK;
         passChanged = true;
         changes++;
+        cells.push({ row: r, col: c, note: 'barrel next to oil needs OIL_SLICK surface' });
       }
     }
   }
   return changes;
 }
 
-function runLayerCompatPass(objectGrid, surfaceGrid, railBridges = []) {
+function runLayerCompatPass(objectGrid, surfaceGrid, railBridges = [], cells = []) {
   const size = objectGrid.length;
   const railBridgeSet = new Set(railBridges.map((b) => `${b.row},${b.col}`));
   let changes = 0;
@@ -178,6 +182,7 @@ function runLayerCompatPass(objectGrid, surfaceGrid, railBridges = []) {
       }
       const surf = surfaceGrid[r][c];
       if (canPlaceOnSurface(obj, surf)) continue;
+      cells.push({ row: r, col: c, note: `object ${obj} incompatible with surface ${surf}` });
       surfaceGrid[r][c] =
         obj === TileType.BRIDGE
           ? TileType.DEEP_WATER
@@ -223,20 +228,36 @@ async function processMapFile(filePath, passes, checkOnly) {
   let bridges = unpackedBridges;
 
   const summary = [];
+  const details = [];
+  const addDetails = (pass, cells) => {
+    for (const cell of cells) details.push({ pass, ...cell });
+  };
 
   if (passes.has('oil')) {
-    const n = runOilPass(objectGrid, surfaceGrid);
+    const oilCells = [];
+    const n = runOilPass(objectGrid, surfaceGrid, oilCells);
+    addDetails('oil', oilCells);
     if (n > 0) summary.push(`oil(${n})`);
   }
 
   if (passes.has('layer-compat')) {
-    const n = runLayerCompatPass(objectGrid, surfaceGrid, railBridges);
+    const compatCells = [];
+    const n = runLayerCompatPass(objectGrid, surfaceGrid, railBridges, compatCells);
+    addDetails('layer-compat', compatCells);
     if (n > 0) summary.push(`layer-compat(${n})`);
   }
 
   if (passes.has('bridges')) {
     const nextBridges = computeBridgeLayout(objectGrid, surfaceGrid);
     if (JSON.stringify(bridges) !== JSON.stringify(nextBridges)) {
+      const before = new Set(bridges.map((b) => JSON.stringify(b)));
+      const after = new Set(nextBridges.map((b) => JSON.stringify(b)));
+      for (const b of bridges) {
+        if (!after.has(JSON.stringify(b))) details.push({ pass: 'bridges', row: b.row, col: b.col, note: 'stale bridge segment' });
+      }
+      for (const b of nextBridges) {
+        if (!before.has(JSON.stringify(b))) details.push({ pass: 'bridges', row: b.row, col: b.col, note: 'bridge segment will change/appear' });
+      }
       bridges = nextBridges;
       summary.push(`bridges(${nextBridges.length})`);
     }
@@ -248,7 +269,10 @@ async function processMapFile(filePath, passes, checkOnly) {
     let styleDiffs = 0;
     for (const [key, entry] of buildingLayout.entries()) {
       const [r, c] = key.split(',').map(Number);
-      if (buildingStyles[r][c] !== entry.style) styleDiffs++;
+      if (buildingStyles[r][c] !== entry.style) {
+        styleDiffs++;
+        details.push({ pass: 'buildings', row: r, col: c, note: `style ${buildingStyles[r][c]} -> ${entry.style}` });
+      }
     }
     if (styleDiffs > 0) summary.push(`buildings(${styleDiffs})`);
   } else {
@@ -264,7 +288,9 @@ async function processMapFile(filePath, passes, checkOnly) {
   let nextTacticalStyles = tacticalStyles;
   if (passes.has('tactical-colors')) {
     const mapSeed = hashString(String(map.mapId || path.basename(filePath)));
-    const { nextStyles, diffs } = runTacticalColorsPass(objectGrid, tacticalStyles, mapSeed);
+    const tacticalCells = [];
+    const { nextStyles, diffs } = runTacticalColorsPass(objectGrid, tacticalStyles, mapSeed, tacticalCells);
+    addDetails('tactical-colors', tacticalCells);
     nextTacticalStyles = nextStyles;
     for (const item of fixedObjects || []) {
       if (item.kind === 'container' && nextTacticalStyles[item.row]?.[item.col] >= 0) {
@@ -304,7 +330,7 @@ async function processMapFile(filePath, passes, checkOnly) {
   if (!checkOnly) {
     await fs.writeFile(filePath, nextText, 'utf8');
   }
-  return { rel, summary };
+  return { rel, summary, details };
 }
 
 const { checkOnly, passes, targets } = parseArgs(process.argv.slice(2));
@@ -316,6 +342,9 @@ if (checkOnly) {
     console.error(`Maps requiring bake/fixes (${results.length}):`);
     for (const r of results) {
       console.error(`  - ${r.rel}: ${r.summary.join(', ')}`);
+      for (const d of r.details) {
+        console.error(`      [${d.pass}] row ${d.row}, col ${d.col}: ${d.note}`);
+      }
     }
     process.exit(1);
   }

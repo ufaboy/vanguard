@@ -118,7 +118,13 @@ export function validateMapCrossFile(rawMap, localeDicts = null) {
       if (missing.length > 0) missingByLocale.push(`${locale}(${missing.length})`);
     }
     if (missingByLocale.length > 0) {
-      addWarn('i18n_missing', `Missing translations in ${missingByLocale.join(', ')}`);
+      const missingKeys = [...new Set(
+        [...localeDicts.values()].flatMap((dict) => keys.filter((k) => !(k in dict))),
+      )];
+      addWarn(
+        'i18n_missing',
+        `Missing translations in ${missingByLocale.join(', ')}: ${missingKeys.map((k) => JSON.stringify(k)).join('; ')}`,
+      );
     }
   }
 

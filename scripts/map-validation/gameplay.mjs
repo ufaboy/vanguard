@@ -196,17 +196,21 @@ export function validateGameplay(rawMap) {
 
   // 9. Warnings: isolated cells, concrete frame, and tactical heuristics
   let open = 0, isolated = 0, edgeC = 0;
+  const isolatedCells = [];
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       if (info[r][c].passable) {
         open++;
-        if (!reached.has(`${r},${c}`)) isolated++;
+        if (!reached.has(`${r},${c}`)) {
+          isolated++;
+          isolatedCells.push(`(${r},${c})`);
+        }
       }
       if ((r === 0 || r === size - 1 || c === 0 || c === size - 1) && layout[r][c] === 'C') edgeC++;
     }
   }
   if (isolated > 0) {
-    addWarn('tactics_isolated_cells', `${isolated} disconnected stock-track cell(s)`);
+    addWarn('tactics_isolated_cells', `${isolated} disconnected stock-track cell(s) at (row,col): ${isolatedCells.join(' ')}`);
   }
   if (edgeC >= (size * 4 - 4) * 0.35) {
     addWarn('tactics_concrete_frame', `Outer perimeter has ${edgeC} Concrete (C) cells (>= 35%)`);
