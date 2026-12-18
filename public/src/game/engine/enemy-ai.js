@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  ARTILLERY,
   BOSS_APS,
   DURABILITY,
   ENEMY_VISIBILITY,
@@ -11,6 +12,7 @@ import {
 } from '../constants.js';
 import { EnemyClass, TileType } from '../types.js';
 import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
+import { SHIP_RULES } from '../vehicles/ships.js';
 import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { deckClearance } from '../render/models.js';
 import { cellMovement, doesTileBlockLineOfSight } from '../terrains/layers.js';
@@ -111,6 +113,54 @@ export class EnemyAiController {
       }
     }
     return true;
+  }
+
+  canAttackFrom(e, x, z) {
+    if (e.enemyClass !== EnemyClass.ARTILLERY) return this.canEngageCommandBase(x, z);
+    const base = this.engine.sectorLoader.getCommandBaseCenter();
+    return this.engine.enemyCombat.inArtilleryRange({ x, z }, base.x, base.z, ARTILLERY.BASE_MAX_RANGE);
+  }
+
+  // Other live orders reserve their destinations until interrupted or completed.
+  basePositions(e, here, random) {
+    const engine = this.engine;
+    const base = engine.sectorLoader.getCommandBaseCenter();
+    const center = engine.worldToGrid(base.x, base.z);
+    const role = e.brain?.role;
+    const [near, far] = role === 'artillery'
+      ? [ARTILLERY.MIN_RANGE, ARTILLERY.BASE_MAX_RANGE] : ACTION_TUNING.BASE_ATTACK_CELLS;
+    const preferred = ['artillery', 'standoff'].includes(role) ? far :
+      ['spearhead', 'hunter', 'juggernaut'].includes(role) ? near : (near + far) / 2;
+    const occupied = this.getOccupiedCellsExcluding(e);
+    const blocked = this.getBlockedCellsFor(e);
+    const reserved = new Set();
+    for (const ally of engine.enemies) {
+      const order = ally.movePlan;
+      if (ally !== e && ally.hp > 0 && order?.goal && !order.done && order.id === 'move_to_player_base') {
+        reserved.add(order.goal.row * GRID_SIZE + order.goal.col);
+      }
+    }
+    const scores = new Map();
+    let goal = null;
+    let best = Infinity;
+    for (let row = Math.max(0, center.row - far); row <= Math.min(GRID_SIZE - 1, center.row + far); row++) {
+      for (let col = Math.max(0, center.col - far); col <= Math.min(GRID_SIZE - 1, center.col + far); col++) {
+        const key = row * GRID_SIZE + col;
+        if (reserved.has(key) || occupied.has(key) || blocked?.has(key) ||
+            !isPassableCell(engine.grid, row, col, e.stats.canCrossWater)) continue;
+        const p = engine.gridToWorld(row, col);
+        const dist = Math.hypot(p.x - base.x, p.z - base.z) / TILE_SIZE;
+        if (dist < near || dist > far || !this.canAttackFrom(e, p.x, p.z)) continue;
+        const flank = role === 'flanker' ? Math.abs(p.z - base.z) / TILE_SIZE : 0;
+        const score = Math.abs(dist - preferred) + flank + Math.hypot(row - here.row, col - here.col) * 0.15 + random();
+        scores.set(key, score);
+        if (score < best) {
+          best = score;
+          goal = { row, col };
+        }
+      }
+    }
+    return { goal, scores };
   }
 
   /**
@@ -419,12 +469,8 @@ export class EnemyAiController {
       }
       case 'move_to_player_base': {
         const baseCell = SECTORS[engine.currentSectorIndex]?.baseCell || BASE_CELL;
-        const center = { row: baseCell.row, col: baseCell.col + 0.5 };
-        const goal = randomCellAround(engine.grid, center, ACTION_TUNING.BASE_ATTACK_CELLS, random, canCross, (r, c) => {
-          const p = engine.gridToWorld(r, c);
-          return engine.enemyAi.canEngageCommandBase(p.x, p.z);
-        });
-        return { goal, zone: zoneOf(baseCell.row, baseCell.col), holdSec: Infinity };
+        const { goal, scores } = this.basePositions(e, here, random);
+        return { goal, scores, zone: zoneOf(baseCell.row, baseCell.col), holdSec: Infinity };
       }
       case 'defend_enemy_base': {
         const cell = engine.enemyBaseCell();
@@ -509,6 +555,7 @@ export class EnemyAiController {
       id: action.id,
       success,
       goal,
+      scores: success ? intended.scores : null,
       path: [],
       pathIdx: 0,
       timer: lo + random() * (hi - lo),
@@ -573,8 +620,21 @@ export class EnemyAiController {
     const half = (GRID_SIZE * TILE_SIZE) / 2;
     const fx = (e.x + half) / TILE_SIZE;
     const fz = (e.z + half) / TILE_SIZE;
-    const arrived =
-      Math.hypot(fx - (plan.goal.col + 0.5), fz - (plan.goal.row + 0.5)) <= ACTION_TUNING.ARRIVE_CELLS;
+    const attacking = plan.success && plan.id === 'move_to_player_base';
+    const patrol = plan.success && plan.id === 'follow_route';
+    if (attacking) {
+      const p = engine.gridToWorld(plan.goal.row, plan.goal.col);
+      if (!isPassableCell(engine.grid, plan.goal.row, plan.goal.col, e.stats.canCrossWater) ||
+          !this.canAttackFrom(e, p.x, p.z)) {
+        plan.done = true;
+        e.targetDirX = e.targetDirZ = 0;
+        return;
+      }
+    }
+    // A one-cell arrival tolerance can leave the rear of a convoy in the passage.
+    const tolerance = attacking || e.passageTime ? 0.3 : ACTION_TUNING.ARRIVE_CELLS;
+    const arrived = Math.hypot(fx - (plan.goal.col + 0.5), fz - (plan.goal.row + 0.5)) <= tolerance &&
+      (!attacking || this.canAttackFrom(e, e.x, e.z));
     if (arrived) {
       if (plan.id === 'follow_route' && plan.success) {
         e.campaignPatrolIndex = (e.campaignPatrolIndex || 0) + 1;
@@ -586,6 +646,7 @@ export class EnemyAiController {
       e.targetDirZ = 0;
       return;
     }
+    if (this.pathInterrupted(e, plan)) e.aiTimer = 0;
     if (e.aiTimer <= 0 || !plan.path || (plan.path.length > 0 && plan.pathIdx >= plan.path.length)) {
       e.aiTimer = 1.0;
       const from = { row: Math.floor(fz), col: Math.floor(fx) };
@@ -598,16 +659,29 @@ export class EnemyAiController {
         wideClearance: Boolean(e.isBoss),
         bossCrushable: Boolean(e.isBoss),
       };
-      const path =
-        findPath(engine.grid, from, plan.goal, opts) ||
-        (e.armed !== false ? findPath(engine.grid, from, plan.goal, { ...opts, allowBreach: true }) : null);
+      let path = findPath(engine.grid, from, plan.goal, opts);
+      const canBreach = e.armed !== false && e.actions?.some(a => a.id === 'shoot_obstacle');
+      if (!path && (canBreach || patrol || attacking)) {
+        // Rank reachable substitutes only after normal routing and breaching fail.
+        const fallbackScore = (row, col, cost) => {
+          const key = row * GRID_SIZE + col;
+          if (occupiedCells.has(key)) return Infinity;
+          if (attacking) return (plan.scores?.get(key) ?? Infinity) + cost * 0.05;
+          const distance = Math.hypot(row - plan.goal.row, col - plan.goal.col);
+          return distance <= 2 ? distance + cost * 0.001 : Infinity;
+        };
+        path = findPath(engine.grid, from, plan.goal, {
+          ...opts, allowBreach: canBreach, fallbackScore: patrol || attacking ? fallbackScore : null,
+        });
+      }
       if (!path) {
-        if (plan.id === 'follow_route' && plan.success && blockedCells?.has(plan.goal.row * GRID_SIZE + plan.goal.col)) {
-          e.campaignPatrolIndex = (e.campaignPatrolIndex || 0) + 1;
-        }
+        if (patrol) e.campaignPatrolIndex = (e.campaignPatrolIndex || 0) + 1;
         plan.done = true;
+        e.targetDirX = e.targetDirZ = 0;
         return;
       }
+      if (patrol || attacking) plan.goal = path.at(-1) ?? from;
+      plan.scores = null;
       plan.path = path;
       plan.pathIdx = 0;
     }
@@ -618,6 +692,18 @@ export class EnemyAiController {
       plan.pathIdx++;
     }
     engine.enemyAi.steerEnemyToWaypoint(e, plan.path[plan.pathIdx] ?? plan.goal);
+  }
+
+  // Replan on the first tick a waypoint becomes impassable, including a lost bridge.
+  // A wall already present when the path was chosen may be a deliberate breach.
+  pathInterrupted(e, plan) {
+    const next = plan.path?.[plan.pathIdx];
+    if (!next) return false;
+    const type = this.engine.grid[next.row]?.[next.col]?.type;
+    const changed = plan.watchedStep === next && plan.watchedType !== type;
+    plan.watchedStep = next;
+    plan.watchedType = type;
+    return changed && !isPassableCell(this.engine.grid, next.row, next.col, e.stats.canCrossWater);
   }
 
   /** Steer toward a waypoint cell; a destructible wall on it becomes the breach target. */
@@ -672,7 +758,7 @@ export class EnemyAiController {
     const tx = live ? engine.playerX : navTargetX ?? e.x;
     const tz = live ? engine.playerZ : navTargetZ ?? e.z;
     const target = engine.worldToGrid(tx, tz);
-    const replanDue = e.aiTimer <= 0;
+    const replanDue = e.aiTimer <= 0 || this.pathInterrupted(e, brain);
     if (replanDue) e.aiTimer = engine.enemyAi.enemyReplanDelay(e);
 
     const occupiedCells = this.getOccupiedCellsExcluding(e);
@@ -907,8 +993,9 @@ export class EnemyAiController {
   /** Finds a clear escape direction (preferring inward / sidesteps over backing into borders or allies). */
   pickEscapeDirection(e, radius) {
     const engine = this.engine;
-    const rawX = e.targetDirX || Math.sin(e.hullAngle);
-    const rawZ = e.targetDirZ || Math.cos(e.hullAngle);
+    const moving = Math.hypot(e.targetDirX, e.targetDirZ) > 0.05;
+    const rawX = moving ? e.targetDirX : Math.sin(e.hullAngle);
+    const rawZ = moving ? e.targetDirZ : Math.cos(e.hullAngle);
     const len = Math.hypot(rawX, rawZ) || 1;
     const hx = rawX / len;
     const hz = rawZ / len;
@@ -966,6 +1053,51 @@ export class EnemyAiController {
     return (engine.enemiesRemainingToSpawn || 0) <= 0;
   }
 
+  // In a one-cell lane the vehicle already inside has priority. For head-on
+  // encounters inside the lane, the later entrant backs out first.
+  inPassage(e, { row, col }) {
+    const { grid } = this.engine;
+    const open = (r, c) => isPassableCell(grid, r, c, e.stats.canCrossWater);
+    return (!open(row - 1, col) && !open(row + 1, col)) ||
+      (!open(row, col - 1) && !open(row, col + 1));
+  }
+
+  // Claim a straight bottleneck before entering. Use the previous frame's
+  // heading so both drivers see the same priority regardless of update order.
+  reservePassage(e, cell) {
+    const dx = e.targetDirX, dz = e.targetDirZ;
+    if (e.entryTarget || e.yieldTimer > 0 || Math.max(Math.abs(dx), Math.abs(dz)) < 0.7) return;
+    const dr = Math.abs(dz) > Math.abs(dx) ? Math.sign(dz) : 0;
+    const dc = dr ? 0 : Math.sign(dx);
+    let { row, col } = cell;
+    if (!e.passageTime) {
+      row += dr;
+      col += dc;
+    }
+    const startRow = row, startCol = col;
+    while (isPassableCell(this.engine.grid, row, col, e.stats.canCrossWater) &&
+           this.inPassage(e, { row, col })) {
+      const key = row * GRID_SIZE + col;
+      const owner = this.passageOwners.get(key);
+      if (owner && !this.shouldYield(owner, e)) return;
+      row += dr;
+      col += dc;
+    }
+    while (row !== startRow || col !== startCol) {
+      row -= dr;
+      col -= dc;
+      this.passageOwners.set(row * GRID_SIZE + col, e);
+    }
+  }
+
+  shouldYield(e, ally) {
+    const ahead = (ally.x - e.x) * ally.targetDirX + (ally.z - e.z) * ally.targetDirZ;
+    if (ahead > 0 && ally.passageTime) return false;
+    if (!!e.passageTime !== !!ally.passageTime) return !!ally.passageTime;
+    if (e.passageTime && e.passageTime !== ally.passageTime) return e.passageTime < ally.passageTime;
+    return ally.isBoss !== e.isBoss ? ally.isBoss : e.id > ally.id;
+  }
+
   /**
    * When only 1-2 autonomous enemies remain in an exhausted wave and have been
    * unengaged for too long, break passive ambush/patrol and vector them toward the player.
@@ -1010,9 +1142,9 @@ export class EnemyAiController {
 
   /**
    * Finds the nearest unobstructed passable cell around (worldX, worldZ),
-   * preferring open cells with more passable neighbors and (optionally) out of player LOS.
+   * preferring open cells with more passable neighbors.
    */
-  findNearestClearCell(e, worldX, worldZ, radius, { maxRadiusCells = 6, preferOutOfPlayerSight = false } = {}) {
+  findNearestClearCell(e, worldX, worldZ, radius, { maxRadiusCells = 6 } = {}) {
     const engine = this.engine;
     const origin = engine.worldToGrid(worldX, worldZ);
     const canCross = Boolean(e.stats?.canCrossWater);
@@ -1046,10 +1178,7 @@ export class EnemyAiController {
           if (isPassableCell(engine.grid, r, c - 1, canCross)) openNeighbors++;
           if (isPassableCell(engine.grid, r, c + 1, canCross)) openNeighbors++;
 
-          let score = openNeighbors - d * 0.45;
-          if (preferOutOfPlayerSight && !engine.hasLineOfSight(engine.playerX, engine.playerZ, pos.x, pos.z)) {
-            score += 2.0;
-          }
+          const score = openNeighbors - d * 0.45;
           if (score > bestScore) {
             bestScore = score;
             best = { row: r, col: c, x: pos.x, z: pos.z };
@@ -1067,10 +1196,10 @@ export class EnemyAiController {
    */
   updateEnemyStuckWatchdog(e, dt, radius) {
     const engine = this.engine;
-    // An immobilized tank (chassis or engine at durability 0) is not stuck: never nudge it.
+    // Waiting for traffic and immobilization are not navigation failures.
     const wantsToMove =
       (Math.hypot(e.targetDirX, e.targetDirZ) > 0.05 || Boolean(e.breachTarget)) &&
-      !enemyDurabilityModifiers(e).immobilized;
+      !e.waitingForAlly && !enemyDurabilityModifiers(e).immobilized;
     if (!wantsToMove) {
       e.longStuckTimer = Math.max(0, (e.longStuckTimer || 0) - dt * 1.5);
       if (e.longStuckTimer === 0) {
@@ -1113,71 +1242,28 @@ export class EnemyAiController {
 
     e.longStuckTimer = (e.longStuckTimer || 0) + dt;
 
-    if (e.longStuckTimer >= STUCK_STAGE1_SEC && (e._stuckStage || 0) < 1) {
+    if (e.longStuckTimer >= STUCK_STAGE1_SEC && !e._stuckStage) {
       e._stuckStage = 1;
       e.breachTarget = null;
-      e.yieldTimer = 0;
-
-      const curCell = engine.worldToGrid(e.x, e.z);
-      const canCross = Boolean(e.stats?.canCrossWater);
-      if (isPassableCell(engine.grid, curCell.row, curCell.col, canCross)) {
-        const center = engine.gridToWorld(curCell.row, curCell.col);
-        const dx = center.x - e.x;
-        const dz = center.z - e.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.05) {
-          const step = Math.min(0.45, dist);
-          const nx = e.x + (dx / dist) * step;
-          const nz = e.z + (dz / dist) * step;
-          const avoidWrecks = !canTankCrushWreck({
-            mass: e.stats?.totalMass ?? 0,
-            hasDozer: Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE')),
-            isBoss: Boolean(e.isBoss),
-          });
-          if (
-            !engine.checkTankWallCollision?.(nx, nz, radius, canCross) &&
-            !engine.checkTankEnemyCollision?.(e, nx, nz, radius) &&
-            (!avoidWrecks || !engine.wreckController?.blocksCircle?.(nx, nz, radius))
-          ) {
-            e.x = nx;
-            e.z = nz;
-          }
-        }
+      const escape = this.pickEscapeDirection(e, radius);
+      if (escape) {
+        e.yieldDirX = escape.x;
+        e.yieldDirZ = escape.z;
+        e.yieldTimer = 1;
       }
-
-      if (e.movePlan) {
-        e.movePlan.path = [];
-        e.movePlan.pathIdx = 0;
-        if (e.movePlan.id !== 'move_to_player') e.movePlan.done = true;
-      }
-      if (e.brain) {
-        e.brain.path = [];
-        e.brain.pathIdx = 0;
-        e.brain.goal = null;
-      }
+      if (e.movePlan) e.movePlan.done = true;
+      if (e.brain) resetBrain(e.brain);
       e.aiTimer = 0;
     }
 
     if (e.longStuckTimer >= STUCK_STAGE2_SEC) {
-      const preferHidden = !this.isEnemyVisibleToPlayer(e);
-      const clear =
-        this.findNearestClearCell(e, e.x, e.z, radius, {
-          maxRadiusCells: 6,
-          preferOutOfPlayerSight: preferHidden,
-        }) ||
-        this.findNearestClearCell(e, e.x, e.z, radius, {
-          maxRadiusCells: 12,
-          preferOutOfPlayerSight: false,
-        });
-      if (clear) {
-        e.x = clear.x;
-        e.z = clear.z;
-        e.breachTarget = null;
-        e.yieldTimer = 0;
-        e.movePlan = null;
-        if (e.brain) resetBrain(e.brain);
-        e.aiTimer = 0;
+      // Never relocate a live tank through walls or across a destroyed bridge.
+      if (e.movePlan?.id === 'follow_route' && e.movePlan.success) {
+        e.campaignPatrolIndex = (e.campaignPatrolIndex || 0) + 1;
       }
+      e.movePlan = null;
+      if (e.brain) resetBrain(e.brain);
+      e.aiTimer = 0;
       e._stuckAnchorX = e.x;
       e._stuckAnchorZ = e.z;
       e.longStuckTimer = 0;
@@ -1186,13 +1272,17 @@ export class EnemyAiController {
     }
   }
 
-  rebuildFrameEnemyCells() {
+  rebuildFrameEnemyCells(dt) {
     const engine = this.engine;
+    this.passageOwners ??= new Map();
+    this.passageOwners.clear();
     const list = (this._frameEnemyCells ||= []);
     list.length = 0;
     for (const ally of engine.enemies) {
       if (!ally || ally.hp <= 0 || ally._removed) continue;
       const ag = engine.worldToGrid(ally.x, ally.z);
+      ally.passageTime = this.inPassage(ally, ag) ? (ally.passageTime || 0) + dt : 0;
+      this.reservePassage(ally, ag);
       list.push({ enemy: ally, ag, key: ag.row * GRID_SIZE + ag.col });
     }
   }
@@ -1246,7 +1336,12 @@ export class EnemyAiController {
       for (let i = 0; i < list.length; i++) {
         const entry = list[i];
         if (entry.enemy === e || entry.enemy.hp <= 0 || entry.enemy._removed) continue;
+        if (this.passageOwners.get(entry.key) === e && this.shouldYield(entry.enemy, e)) continue;
         set.add(entry.key);
+      }
+      // Reservations are soft A* costs. A convoy can still use the only bridge.
+      for (const [key, owner] of this.passageOwners) {
+        if (owner !== e && owner.targetDirX * e.targetDirX + owner.targetDirZ * e.targetDirZ < 0) set.add(key);
       }
     } else {
       for (const ally of this.engine.enemies) {
@@ -1352,7 +1447,7 @@ export class EnemyAiController {
     const spottedLastFrame = Boolean(engine.playerSpottedByEnemies);
     engine.playerSpottedByEnemies = false;
     engine.updateSquadDirector?.(dt, spottedLastFrame);
-    this.rebuildFrameEnemyCells();
+    this.rebuildFrameEnemyCells(dt);
     this.rebuildFrameWreckCells();
 
     const waveExhausted = this.isCurrentWaveExhausted();
@@ -1372,6 +1467,12 @@ export class EnemyAiController {
         e.phaseShieldMesh.visible = false;
       }
 
+      if (e.deckFire > 0) {
+        const burning = Math.min(dt, e.deckFire);
+        e.deckFire -= burning;
+        engine.damageEnemy(e, burning * SHIP_RULES.fireDamagePerSecond);
+        if (e.hp <= 0 || e._removed) continue;
+      }
       if (e.empTimer > 0) {
         e.empTimer = Math.max(0, e.empTimer - dt);
       }
@@ -1592,15 +1693,7 @@ export class EnemyAiController {
             const clear = this.findNearestClearCell(e, e.entryTarget.x, e.entryTarget.z, entryRadius, {
               maxRadiusCells: 5,
             });
-            if (clear) {
-              e.x = clear.x;
-              e.z = clear.z;
-            } else {
-              const maxBound = halfArena - entryRadius - 0.02;
-              e.x = Math.max(-maxBound, Math.min(maxBound, e.x));
-              e.z = Math.max(-maxBound, Math.min(maxBound, e.z));
-            }
-            e.entryTarget = null;
+            if (clear) e.entryTarget = { x: clear.x, z: clear.z };
             e.entryElapsed = 0;
           }
         }
@@ -1667,6 +1760,17 @@ export class EnemyAiController {
             hedgehogSlowMult
         );
 
+        if (!e.passageTime && !(e.yieldTimer > 0) && !e.indirectAim) {
+          const ahead = engine.worldToGrid(e.x + e.targetDirX * TILE_SIZE, e.z + e.targetDirZ * TILE_SIZE);
+          const owner = this.passageOwners.get(ahead.row * GRID_SIZE + ahead.col);
+          if (owner && owner !== e && owner.targetDirX * e.targetDirX + owner.targetDirZ * e.targetDirZ < 0) {
+            const escape = this.pickEscapeDirection(e, e.hitRadius);
+            e.yieldDirX = escape?.x ?? 0;
+            e.yieldDirZ = escape?.z ?? 0;
+            e.yieldTimer = 0.9;
+            e.aiTimer = 0;
+          }
+        }
         if (e.yieldTimer > 0) {
           e.yieldTimer -= dt;
           if (e.yieldDirX !== undefined && e.yieldDirZ !== undefined) {
@@ -1682,6 +1786,11 @@ export class EnemyAiController {
           e.brainHolding = true;
         }
 
+        // Back out of a narrow lane without turning the hull into oncoming traffic.
+        const reverse = e.yieldTimer > 0 && !e.stats.canHover &&
+          Math.sin(e.hullAngle) * e.targetDirX + Math.cos(e.hullAngle) * e.targetDirZ < -0.7;
+        const driveSign = reverse ? -1 : 1;
+        const desiredHull = Math.atan2(e.targetDirX * driveSign, e.targetDirZ * driveSign);
         const hullTurnRate = durMods.immobilized ? 0 : getEnemyHullTurnRate(e);
         if (e.enemyClass === EnemyClass.BOSS_TITAN && canSeePlayer) {
           const turnRate = e.titanOverload ? TITAN.HULL_TURN_RATE_OVERLOAD : TITAN.HULL_TURN_RATE;
@@ -1692,7 +1801,6 @@ export class EnemyAiController {
           e.hullAngle = engine.lerpAngle(e.hullAngle, dreadnoughtHeading, turnRate * dt);
         } else if (Math.hypot(e.targetDirX, e.targetDirZ) > 0.05) {
           e.hullHoldReactTimer = null;
-          const desiredHull = Math.atan2(e.targetDirX, e.targetDirZ);
           e.hullAngle = stepAngleTowards(e.hullAngle, desiredHull, hullTurnRate * dt);
         } else if (e.brainHolding && canSeePlayer) {
           const desiredHull = Math.atan2(toPlayerX, toPlayerZ);
@@ -1718,9 +1826,8 @@ export class EnemyAiController {
         let moveDirZ = e.targetDirZ;
         const hasMoveTarget = Math.hypot(e.targetDirX, e.targetDirZ) > 0.1;
         if (hasMoveTarget && e.enemyClass !== EnemyClass.BOSS_TITAN && !e.stats?.canHover) {
-          const desiredHull = Math.atan2(e.targetDirX, e.targetDirZ);
           const angleError = Math.abs(normalizeAngleSigned(desiredHull - e.hullAngle));
-          const driveScale = angleError >= Math.PI * 0.45 ? 0 : Math.cos(angleError);
+          const driveScale = angleError >= Math.PI * 0.45 ? 0 : driveSign * Math.cos(angleError);
           moveDirX = Math.sin(e.hullAngle) * driveScale;
           moveDirZ = Math.cos(e.hullAngle) * driveScale;
         }
@@ -1858,8 +1965,8 @@ export class EnemyAiController {
           // 2. Check if jammed with an ally or corner/border:
           if (e.stuckTimer > 0.55 && (e.yieldTimer || 0) <= 0) {
             const aheadDist = radius + 1.2;
-            const aheadX = e.x + (e.targetDirX || Math.sin(e.hullAngle)) * aheadDist;
-            const aheadZ = e.z + (e.targetDirZ || Math.cos(e.hullAngle)) * aheadDist;
+            const aheadX = e.x + e.targetDirX * aheadDist;
+            const aheadZ = e.z + e.targetDirZ * aheadDist;
             let blockingAlly = null;
             let minAllyDist = Infinity;
             for (const ally of engine.enemies) {
@@ -1871,10 +1978,8 @@ export class EnemyAiController {
               }
             }
 
-            const canYield =
-              !blockingAlly ||
-              (!e.isBoss &&
-                (blockingAlly.isBoss || (e.id > blockingAlly.id && (blockingAlly.yieldTimer || 0) <= 0)));
+            e.waitingForAlly = Boolean(blockingAlly);
+            const canYield = !blockingAlly || (!(blockingAlly.yieldTimer > 0) && this.shouldYield(e, blockingAlly));
             const escape = canYield ? engine.pickEscapeDirection(e, radius) : null;
             if (escape) {
               e.yieldTimer = blockingAlly ? 0.9 + (e.id % 3) * 0.2 : 0.6;
@@ -1890,6 +1995,7 @@ export class EnemyAiController {
             e.stuckTimer = 0;
           }
         } else {
+          e.waitingForAlly = false;
           e.stuckTimer = Math.max(0, (e.stuckTimer || 0) - dt * 2);
         }
         this.updateEnemyStuckWatchdog(e, dt, radius);

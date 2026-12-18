@@ -498,7 +498,7 @@ export default {
   "Campaign Walkthrough: The Iron Road": "캠페인 공략: 강철의 길",
   "Complete 40-mission story and tactical walkthrough for": "로마에서 바르셀로나까지 유럽 7개 지역을 가로지르는",
   "The Iron Road": "강철의 길(The Iron Road)",
-  "campaign in BATTLE TANK. Pursue the Iron Consortium from Rome to Barcelona across 7 European regions, plan your VANGUARD upgrades, and counter every Sector Boss.": "38개 미션 스토리 및 전술 완전 공략입니다. 아이언 컨소시엄을 추격하며 VANGUARD 업그레이드 계획을 세우고 모든 섹터 보스를 파훼하세요.",
+  "campaign in BATTLE TANK. Pursue the Iron Consortium from Rome to Barcelona across 7 European regions, plan your VANGUARD upgrades, and counter every Sector Boss.": "40개 미션 스토리 및 전술 완전 공략입니다. 아이언 컨소시엄을 추격하며 VANGUARD 업그레이드 계획을 세우고 모든 섹터 보스를 파훼하세요.",
   "BATTLE TANK The Iron Road 38-mission campaign map from Rome to Barcelona across 7 European regions": "로마에서 바르셀로나까지 유럽 7개 지역 38개 미션을 담은 BATTLE TANK 강철의 길 캠페인 지도",
   "The Iron Road continental pursuit across 7 European regions: Italy, the Alps, Bohemia & Saxony, Germany, the Low Countries, France, and the Pyrenees & Catalonia.": "유럽 7개 지역(이탈리아, 알프스, 보헤미아 & 작센, 독일, 베네룩스 저지대, 프랑스, 피레네 & 카탈루냐)을 가로지르는 강철의 길 대륙 추격전.",
   "Region jump links": "지역 바로가기",

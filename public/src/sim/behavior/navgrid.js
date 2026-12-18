@@ -188,6 +188,8 @@ export function findPath(
     blockedCells = null,
     wideClearance = false,
     bossCrushable = false,
+    // If the exact goal is unreachable, rank alternatives during the same search.
+    fallbackScore = null,
   } = {}
 ) {
   const rows = grid.length;
@@ -195,13 +197,13 @@ export function findPath(
   if (!rows || !cols) return null;
   if (start.row === goal.row && start.col === goal.col) return [];
   const goalKey = goal.row * cols + goal.col;
-  if (blockedCells && blockedCells.has(goalKey)) return null;
+  if (!fallbackScore && blockedCells && blockedCells.has(goalKey)) return null;
   const goalType = tileTypeAt(grid, goal.row, goal.col);
   const goalValid =
     isPassableTile(goalType, canCrossWater) ||
     (bossCrushable && isBossCrushableTile(goalType)) ||
     (allowBreach && isBreachableTile(goalType));
-  if (!goalValid) return null;
+  if (!goalValid && !fallbackScore) return null;
 
   ensureNavBuffers(rows * cols);
   if (++searchGen >= 0xffffffff) {
@@ -214,6 +216,15 @@ export function findPath(
   const startKey = start.row * cols + start.col;
   seenGen[startKey] = gen;
   gScore[startKey] = 0;
+  let fallbackKey = -1;
+  let bestScore = Infinity;
+  const pathTo = (key) => {
+    const path = [];
+    for (let k = key; k !== startKey; k = parentArr[k]) {
+      path.push({ row: (k / cols) | 0, col: k % cols });
+    }
+    return path.reverse();
+  };
   parentArr[startKey] = -1;
 
   let heapSize = 1;
@@ -243,18 +254,19 @@ export function findPath(
     }
 
     if (closedGen[cur] === gen) continue;
-    if (cur === goalKey) {
-      const path = [];
-      for (let k = cur; k !== startKey; k = parentArr[k]) {
-        path.push({ row: (k / cols) | 0, col: k % cols });
-      }
-      return path.reverse();
-    }
+    if (cur === goalKey) return pathTo(cur);
     closedGen[cur] = gen;
     expanded++;
     const r = (cur / cols) | 0;
     const c = cur % cols;
     const base = gScore[cur];
+    if (fallbackScore && isPassableCell(grid, r, c, canCrossWater)) {
+      const score = fallbackScore(r, c, base);
+      if (score < bestScore) {
+        bestScore = score;
+        fallbackKey = cur;
+      }
+    }
     for (let dIdx = 0; dIdx < 4; dIdx++) {
       const dr = DIRS[dIdx][0];
       const dc = DIRS[dIdx][1];
@@ -316,7 +328,7 @@ export function findPath(
       }
     }
   }
-  return null;
+  return fallbackKey < 0 ? null : pathTo(fallbackKey);
 }
 
 /** Direct-fire line of sight between two cells: blocked by BRICK / CONCRETE. */

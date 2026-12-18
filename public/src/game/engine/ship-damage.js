@@ -43,6 +43,11 @@ export class ShipDamage {
         part.enabled = false;
         part.burst = null;
       }
+      for (const item of [...body.cargo]) {
+        if (!item.hp || !item.stats) continue;
+        item.hp = 0;
+        this.fleet.deck.creditLoss(item);
+      }
       this.fleet.event(body,'destroyed');
       this.fleet.event(body,'sinking');
     } else if (body.name) {

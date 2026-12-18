@@ -21,6 +21,7 @@ import {
 import { DRONE_CONFIGS } from './game/vehicles/drones.js';
 import { PLAYER_TANK_CONFIG } from './game/vehicles/tanks.js';
 import { N_, formatNumber, t } from './i18n/index.js';
+import { setAttr, setHtml } from './ui/dom-helpers.js';
 import { STRIKE_SILHOUETTES } from './ui/air-recon-hud.js';
 import { BLUEPRINT_RADAR_ANCHOR, blueprintCannonAnchorX, renderBlueprintTank } from './garage-blueprint.js';
 
@@ -148,7 +149,32 @@ function garageStats(upgrades, hud = {}) {
   }, PLAYER_TANK_CONFIG.base);
 }
 
-export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front', _feedback = '') {
+// Changing prices must not replace the drawer between pointerdown and pointerup.
+export function updateGarage(drawer, hud, upgrades, selected, view) {
+  setHtml(drawer, renderGarage(hud, upgrades, selected, view));
+  const quotes = hud.durabilityRepairQuote;
+  if (!quotes?.length || selected === 'hq') return;
+
+  for (const button of drawer.querySelectorAll('[data-action="repair-component"]')) {
+    const { kind, track } = button.dataset;
+    const quote = kind && quotes.find(q => q.kind === kind && q.key === track);
+    const cost = quote ? quote.cost : quotes.reduce((sum, q) => sum + q.cost, 0);
+    const price = '$' + money(cost);
+    let label = quote ? `${Math.floor(quote.durability)}% · ${price}` : `${t('Repair all')} · ${price}`;
+    if (kind === 'module') label = `${t('Repair')} ${quote.label} ${label}`;
+    if (kind === 'component') {
+      const description = `${t('Repair')} ${label}`;
+      setAttr(button, 'title', description);
+      setAttr(button, 'aria-label', description);
+    }
+    const caption = button.lastElementChild;
+    if (caption.textContent !== label) caption.textContent = label;
+    const disabled = (hud.credits ?? 0) < cost;
+    if (button.disabled !== disabled) button.disabled = disabled;
+  }
+}
+
+function renderGarage(hud, upgrades, selected = 'cannon', view = 'front') {
   const isHqTab = selected === 'hq';
   const isComponentsTab = !isHqTab;
   const track = GARAGE_TRACKS.find(item => item.key === selected) || GARAGE_TRACKS[0];
@@ -327,19 +353,15 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
     const isFaulted = Boolean(quote);
     const itemMaxed = level >= 5;
     const itemCost = trackCosts[level + 1] || 0;
-    const itemRepairCost = quote?.cost || 0;
     const canBuy = !itemMaxed && !isFaulted && credits >= itemCost;
-    const canRepair = isFaulted && credits >= itemRepairCost;
     const sideClass = leftTracks.includes(key) ? 'is-left' : 'is-right';
     const specText = currentNodeSummary(item.key, currentSpec, level);
     const upgradeTitle = canBuy
       ? `${t('UPGRADE')} · $${money(itemCost)}`
       : t('Insufficient credits (${cost})', { cost: money(itemCost) });
 
-    // Durability left and price; the wrench icon keeps the button on one line in every locale.
-    const repairLabel = isFaulted ? `${t('Repair')} ${Math.floor(quote.durability)}% · $${money(itemRepairCost)}` : '';
     const actionHtml = isFaulted
-      ? `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-kind="component" data-track="${item.key}" title="${repairLabel}" aria-label="${repairLabel}" ${canRepair ? '' : 'disabled'}>${REPAIR_ICON}${Math.floor(quote.durability)}% · $${money(itemRepairCost)}</button>`
+      ? `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-kind="component" data-track="${item.key}">${REPAIR_ICON}<span></span></button>`
       : itemMaxed
       ? `<div class="garage-bp-max">✓ ${t('MAX')}</div>`
       : `<button type="button" class="garage-bp-btn is-upgrade ${canBuy ? 'is-ready' : ''}" data-action="upgrade-track" data-track="${item.key}" title="${escape(upgradeTitle)}" ${canBuy ? '' : 'disabled'} aria-label="${t('UPGRADE')} · $${money(itemCost)}"><span class="garage-row-plus" aria-hidden="true">+</span><span>$${money(itemCost)}</span></button>`;
@@ -401,13 +423,12 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
     </nav>
   `;
 
-  const repairTotal = repairQuote.reduce((sum, q) => sum + q.cost, 0);
   const moduleQuotes = repairQuote.filter((q) => q.kind === 'module');
   const repairStripHtml = repairQuote.length
     ? `
     <section class="garage-repair-strip" aria-label="${t('Repairs')}">
-      ${moduleQuotes.map((q) => `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-kind="module" data-track="${q.key}" ${credits >= q.cost ? '' : 'disabled'}>${t('Repair')} ${escape(q.label)} ${Math.floor(q.durability)}% · $${money(q.cost)}</button>`).join('')}
-      <button type="button" class="garage-bp-btn is-repair is-repair-all" data-action="repair-component" ${credits >= repairTotal ? '' : 'disabled'}>${t('Repair all')} · $${money(repairTotal)}</button>
+      ${moduleQuotes.map((q) => `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-kind="module" data-track="${q.key}"><span></span></button>`).join('')}
+      <button type="button" class="garage-bp-btn is-repair is-repair-all" data-action="repair-component"><span></span></button>
     </section>`
     : '';
 

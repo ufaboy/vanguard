@@ -9,7 +9,7 @@ import {
   savePreferences as persistPreferences,
 } from './app/state.js';
 import { ENGINE_PAGES, parseRoute, syncRoute } from './router.js';
-import { renderGarage } from './garage-ui.js';
+import { updateGarage } from './garage-ui.js';
 import { TankGameEngine } from './game/engine/engineCore.js';
 import { pregenerateTextures } from './game/render/texture-gen.js';
 import { SECTORS, isContractMap } from './game/levels.js';
@@ -861,7 +861,7 @@ function renderGarageAndWorkshopDrawer(hud, upgrades) {
   const opening = state.showUpgradeDrawer && drawer.classList.contains('hidden');
   setHidden(drawer, !state.showUpgradeDrawer);
   if (state.showUpgradeDrawer) {
-    setHtml(drawer, renderGarage(hud, upgrades, state.garageTrack, state.garageView, state.garageFeedback));
+    updateGarage(drawer, hud, upgrades, state.garageTrack, state.garageView);
     if (opening) drawer.querySelector('.garage-system.is-selected')?.focus({ preventScroll: true });
   }
 }

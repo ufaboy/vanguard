@@ -71,6 +71,7 @@ export class ScenarioHost {
     this.directSpawns = 0;
     this.escortSpawns = 0;
     this.factorySpawns = 0;
+    this.landingSpawns = 0;
     /** Run statistics for progression (`ctx.stats.set()`), or null. */
     this.stats = null;
     /** [N] call-wave input enabled by the scenario. */

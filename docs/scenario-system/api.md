@@ -184,7 +184,8 @@ Use `ctx.ships` in a live scenario or child scope. Editor entries use the **top-
 - `getCargo(cargoId)` returns a frozen snapshot with world row and column, deck offsets, rotation, faction, HP, effects and wreck status. `shipId` and local offsets become `null` on unloading. Rotation then uses world degrees.
 - `removeCargo(id, cargoId)` frees an attachment or wreck. A destroyed item's wreck otherwise holds its space until it fades. Power-ups are excluded.
 - `unloadCargo(id, cargoId, { row, col, rotation? })` transfers a live attachment to a free, compatible footprint. The default preserves world orientation. Identity, faction, cooldown, effects and HP travel with the object. Invalid placement, replacement or unloading leaves the original item intact.
-- `moveCargo(cargoId, point)` moves an unloaded tank directly toward a free destination. Send intermediate points around obstacles. Mounted vehicles remain fixed. Landed objects stay under scenario control and do not join encounter counts.
+- `moveCargo(cargoId, point)` moves an unloaded tank directly toward a free destination. Send intermediate points around obstacles. Mounted vehicles remain fixed. Unless released, landed objects stay under scenario control and do not join encounter counts.
+- `releaseTank(cargoId, { patrolRoute? } = {})` transfers a surviving hostile tank to normal enemy AI once it clears the ramp. Returns a live enemy handle, or null for invalid cargo, an unfinished landing, an invalid route or a repeated release. Route points snap to grid cells. The tank retains HP, orientation, cooldown and effects and counts as a reinforcement. Track its handle instead of issuing cargo orders.
 - Contract towing continues to use `ctx.cargo`. Older decorative map props and initial turret poses are visual data. The editor places ships and edits IDs. The scenario supplies interactive cargo.
 
 ### Behavior, visibility and outcomes
@@ -253,6 +254,8 @@ Read the closest existing scenario before writing a new one. Each file opens wit
 | `shared/skirmish.js` (Campaign, Workshop) | Map rules and encounters turned into the outcome; a shared module two scenarios use. |
 
 ## Change history
+
+- Approved by the project owner: `ships.releaseTank` for campaign landings. Existing cargo stays under scenario control until explicitly released. Hostile tank losses on deck and during unloading receive normal kill credit, including survivors lost with the ship.
 
 - 2026-12-14 — Approved Iron Factory placement, production handles and destruction event.
   Existing maps without factories return an empty list and keep their previous rules.

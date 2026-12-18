@@ -15,6 +15,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.14.2",
+    "version": "6.14.2",
+    "label": "v6.14.2",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-18",
+    "tag": "GAMEPLAY",
+    "title": "Barge landings, tank navigation and garage clicks",
+    "paragraphs": [
+      "Tanks leaving barges in Linz and Hoek van Holland keep their damage and use their usual combat roles. Destroying tanks aboard a barge now earns kill credit, including when the barge sinks.",
+      "Enemy tanks yield in narrow passages and reroute around blocked patrol points without teleporting. Units ordered to attack HQ choose firing positions based on their role and the current HQ location.",
+      "Garage purchases respond during repairs. The Japanese and Korean walkthroughs now reflect all 40 campaign missions."
+    ]
+  },
+  {
     "id": "v6.14.1",
     "version": "6.14.1",
     "label": "v6.14.1",

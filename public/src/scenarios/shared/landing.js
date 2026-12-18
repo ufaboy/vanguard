@@ -13,7 +13,7 @@ export function startLanding(ctx, plan, complete) {
       x, z: z ?? (i ? 1.6 : -1.6), rotation: shoreHeading - rotation })) {
       throw new Error(`Cannot load ${cargoId}`);
     }
-    return { cargoId, route, next: 0 };
+    return { cargoId, route, enemy: null };
   });
 
   let entered = false;
@@ -36,6 +36,10 @@ export function startLanding(ctx, plan, complete) {
     let alive = 0;
     let aboard = 0;
     for (const troop of troops) {
+      if (troop.enemy) {
+        if (troop.enemy.alive) alive++;
+        continue;
+      }
       const { cargoId, route } = troop;
       const tank = ships.getCargo(cargoId);
       if (!tank?.hp || (tank.shipId && lost)) continue;
@@ -46,11 +50,8 @@ export function startLanding(ctx, plan, complete) {
         aboard++;
         continue;
       }
-      const target = route[troop.next];
-      if (!target) continue;
-      if (Math.hypot(target.row - tank.row, target.col - tank.col) < 1e-6) troop.next++;
-      else if (!troop.next) aboard++;
-      else ships.moveCargo(cargoId, target);
+      troop.enemy = ships.releaseTank(cargoId, { patrolRoute: route.slice(1) });
+      if (!troop.enemy) aboard++;
     }
     if (entered && !lost && !aboard && !departing) departing = ships.exit(id, start);
     if (!alive) {

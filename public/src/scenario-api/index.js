@@ -332,6 +332,7 @@
  * @property {(id: string, cargoId: string, destination: Cell & {rotation?: number}) => boolean} unloadCargo
  * @property {(cargoId: string) => ShipCargoState | null} getCargo
  * @property {(cargoId: string, destination: Cell) => boolean} moveCargo  Unloaded vehicles only.
+ * @property {(cargoId: string, options?: { patrolRoute?: Cell[] }) => EnemyHandle | null} releaseTank  Transfer a landed hostile tank to normal AI once the ramp is clear.
  * @property {(id: string, effect: 'emp' | 'stun' | 'fire' | 'repair' | 'damage', amount: number,
  *   partOrCargoId?: string) => boolean} applyEffect
  *

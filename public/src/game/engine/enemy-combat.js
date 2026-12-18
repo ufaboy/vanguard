@@ -1069,6 +1069,59 @@ export class EnemyCombatController {
     return crushed;
   }
 
+  /** Shared kill accounting for ground enemies and hostile tanks lost before handoff. */
+  creditKill(enemy, hitMeta = null) {
+    const { engine } = this;
+    engine.kills++;
+    const playerGrid = engine.worldToGrid?.(engine.playerX, engine.playerZ);
+    const playerCell = playerGrid ? engine.grid?.[playerGrid.row]?.[playerGrid.col] : null;
+    const playerInForest = playerCell?.type === TileType.FOREST;
+    const playerHpRatio = engine.playerMaxHp > 0 ? engine.playerHp / engine.playerMaxHp : 1;
+    const distToPlayer = Math.hypot((enemy.x ?? 0) - (engine.playerX ?? 0), (enemy.z ?? 0) - (engine.playerZ ?? 0));
+    engine.medalTracker?.recordEnemyKill({
+      enemyClass: enemy.enemyClass,
+      aspect: hitMeta?.aspect || 'front',
+      playerHpRatio,
+      playerInForest,
+      distCells: distToPlayer / TILE_SIZE,
+      isDirectCannon: Boolean(hitMeta?.isDirectCannon),
+      isChainReaction: Boolean(hitMeta?.isChainReaction),
+      salvoId: hitMeta?.salvoId ?? null,
+      isAirSupport: Boolean(hitMeta?.isAirSupport),
+      airStrikeId: hitMeta?.airStrikeId ?? null,
+      minesPlaced: enemy.minesPlaced || 0,
+      kamikazeChargingClose: enemy.enemyClass === EnemyClass.KAMIKAZE && distToPlayer <= TILE_SIZE * 5.5,
+      howitzerBarrages: enemy.howitzerBarrages || 0,
+      stealthCamouflaged: enemy.enemyClass === EnemyClass.STEALTH && Math.hypot(enemy.targetDirX || 0, enemy.targetDirZ || 0) <= 0.05,
+      // The kill counts while the player sits inside the jammer's APS / ATGM disruption bubble.
+      jammerPulsing:
+        enemy.enemyClass === EnemyClass.JAMMER && distToPlayer <= JAMMER_ECM.SYSTEM_RADIUS_CELLS * TILE_SIZE,
+      bossOverloaded: Boolean(enemy.titanOverload),
+    });
+    const unitClass = String(enemy.enemyClass || 'hostile').toUpperCase();
+    const unitName = t(
+      enemy.name ||
+      TANK_CONFIGS[enemy.enemyClass]?.name ||
+      SECTOR_BOSS_CONFIGS[enemy.enemyClass]?.name ||
+      unitClass
+    );
+    const baseBounty = ENEMY_KILL_CREDITS[enemy.enemyClass] || (enemy.isBoss ? 750 : 75);
+    // Extra regular enemies on harder campaign missions share the same reward budget.
+    const bounty = engine.profileMode === 'campaign' && !enemy.isBoss
+      ? Math.round(baseBounty / getDifficultyConfig(engine.activeMissionDifficulty).enemyCountMult)
+      : baseBounty;
+    if (engine.addBattleCredits) {
+      engine.addBattleCredits(bounty);
+    } else {
+      engine.playerSave.credits = (engine.playerSave.credits || 0) + bounty;
+      engine.creditsEarnedThisMission = (engine.creditsEarnedThisMission || 0) + bounty;
+      engine.syncCampaignCredits();
+      engine.saveRepo.savePlayerSave(engine.playerSave);
+    }
+    if (!engine.workshopRun) engine.setStatusBanner(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 1.8);
+    return unitName;
+  }
+
   damageEnemy(enemy, dmg, hitMeta = null) {
     const { engine } = this;
     if (!enemy) return;
@@ -1107,53 +1160,7 @@ export class EnemyCombatController {
       }
       engine.clearInfernoDashBeam(enemy);
       engine.sensorContacts.delete(enemy.id);
-      engine.kills++;
-      const playerGrid = engine.worldToGrid?.(engine.playerX, engine.playerZ);
-      const playerCell = playerGrid ? engine.grid?.[playerGrid.row]?.[playerGrid.col] : null;
-      const playerInForest = playerCell?.type === TileType.FOREST;
-      const playerHpRatio = engine.playerMaxHp > 0 ? engine.playerHp / engine.playerMaxHp : 1;
-      const distToPlayer = Math.hypot((enemy.x ?? 0) - (engine.playerX ?? 0), (enemy.z ?? 0) - (engine.playerZ ?? 0));
-      engine.medalTracker?.recordEnemyKill({
-        enemyClass: enemy.enemyClass,
-        aspect: hitMeta?.aspect || 'front',
-        playerHpRatio,
-        playerInForest,
-        distCells: distToPlayer / TILE_SIZE,
-        isDirectCannon: Boolean(hitMeta?.isDirectCannon),
-        isChainReaction: Boolean(hitMeta?.isChainReaction),
-        salvoId: hitMeta?.salvoId ?? null,
-        isAirSupport: Boolean(hitMeta?.isAirSupport),
-        airStrikeId: hitMeta?.airStrikeId ?? null,
-        minesPlaced: enemy.minesPlaced || 0,
-        kamikazeChargingClose: enemy.enemyClass === EnemyClass.KAMIKAZE && distToPlayer <= TILE_SIZE * 5.5,
-        howitzerBarrages: enemy.howitzerBarrages || 0,
-        stealthCamouflaged: enemy.enemyClass === EnemyClass.STEALTH && Math.hypot(enemy.targetDirX || 0, enemy.targetDirZ || 0) <= 0.05,
-        // The kill counts while the player sits inside the jammer's APS / ATGM disruption bubble.
-        jammerPulsing:
-          enemy.enemyClass === EnemyClass.JAMMER && distToPlayer <= JAMMER_ECM.SYSTEM_RADIUS_CELLS * TILE_SIZE,
-        bossOverloaded: Boolean(enemy.titanOverload),
-      });
-      const unitClass = String(enemy.enemyClass || 'hostile').toUpperCase();
-      const unitName = t(
-        enemy.name ||
-        TANK_CONFIGS[enemy.enemyClass]?.name ||
-        SECTOR_BOSS_CONFIGS[enemy.enemyClass]?.name ||
-        unitClass
-      );
-      const baseBounty = ENEMY_KILL_CREDITS[enemy.enemyClass] || (enemy.isBoss ? 750 : 75);
-      // Extra regular enemies on harder campaign missions share the same reward budget.
-      const bounty = engine.profileMode === 'campaign' && !enemy.isBoss
-        ? Math.round(baseBounty / getDifficultyConfig(engine.activeMissionDifficulty).enemyCountMult)
-        : baseBounty;
-      if (engine.addBattleCredits) {
-        engine.addBattleCredits(bounty);
-      } else {
-        engine.playerSave.credits = (engine.playerSave.credits || 0) + bounty;
-        engine.creditsEarnedThisMission = (engine.creditsEarnedThisMission || 0) + bounty;
-        engine.syncCampaignCredits();
-        engine.saveRepo.savePlayerSave(engine.playerSave);
-      }
-      if (!engine.workshopRun) engine.setStatusBanner(t('+ ${bounty} CREDITS ({unitName})', { bounty, unitName }), 1.8);
+      const unitName = this.creditKill(enemy, hitMeta);
       if (enemy.isBoss) {
         analyticsManager.trackEvent('boss_defeated', {
           boss_id: enemy.enemyClass,

@@ -292,6 +292,7 @@ export function createContext(attempt, scope) {
       unloadCargo: (id, cargoId, cell) => live() && host.ships.deck.unload(id, cargoId, cell),
       getCargo: cargoId => live() ? host.ships.deck.get(cargoId) : null,
       moveCargo: (cargoId, cell) => live() && host.ships.deck.move(cargoId, cell),
+      releaseTank: (cargoId, options) => live() ? host.ships.deck.releaseTank(cargoId, options) : null,
       applyEffect: (id, effect, amount, part) => live() && host.ships.damage.effect(id, effect, amount, part),
     },
 

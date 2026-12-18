@@ -21,6 +21,7 @@ import { N_ } from '../../i18n/index.js';
 import { isActiveAirStrikeMission } from './air-support-controller.js';
 
 export function buildHudSnapshot(engine) {
+  const pendingTanks = engine._shipController?.deck.pendingTanks ?? 0;
   // Replace the authored groups in the scenario total with their difficulty-scaled budget.
   // Standalone enemies such as the carrier and bosses are already included in the total.
   const scheduler = engine.contractState?.scheduler;
@@ -246,7 +247,7 @@ export function buildHudSnapshot(engine) {
     enemyBaseHp: Math.ceil(engine.enemyBaseHp || 0),
     enemyBaseMaxHp: engine.enemyBaseMaxHp || 48,
     enemyBaseName: engine.enemyBaseName || N_('Enemy Fortified Citadel'),
-    enemiesRemaining: engine.waveState
+    enemiesRemaining: pendingTanks + (engine.waveState
       ? engine.enemies.length +
         engine.enemiesRemainingToSpawn +
         (engine.waveState.boss && !engine.bossSpawned ? 1 : 0)
@@ -260,17 +261,17 @@ export function buildHudSnapshot(engine) {
             : !engine.bossSpawned
             ? 1
             : 0
-          : 0),
+          : 0)),
     activeFactories: engine.worldStructures?.reduce((count, st) =>
       st.production && st.hp > 0 ? count + 1 : count, 0) ?? 0,
-    totalEnemiesInSector: engine.waveState
+    totalEnemiesInSector: engine.scenarioHost.landingSpawns + pendingTanks + (engine.waveState
       ? engine.waveState.totalHostiles || 1
       : engine.scenarioHost.factorySpawns + (hostileTotal ?? (engine.initialEnemyCount || sector.enemyCount) +
         (sector.rules.spawnSectorBossOnClear
           ? sector.bossSequence?.length
             ? sector.bossSequence.reduce((s, st) => s + st.length, 0)
             : 1
-          : 0)),
+          : 0))),
     minesActive: engine.mines.length,
     ships: (engine.ships || []).filter(s => s.mesh.visible).map(s => ({
       x: s.x, z: s.z, yaw: s.yaw, faction: s.faction, halfWidth: s.halfWidth, halfLength: s.halfLength,

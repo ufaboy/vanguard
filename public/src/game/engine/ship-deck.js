@@ -48,6 +48,14 @@ export class ShipDeck {
     this.items = new Map();
   }
 
+  get pendingTanks() {
+    let count = 0;
+    for (const o of this.items.values()) {
+      if (o.stats && o.hp && o.faction === 'ENEMY') count++;
+    }
+    return count;
+  }
+
   clear() {
     for (const o of this.items.values()) this.drop(o);
   }
@@ -209,6 +217,42 @@ export class ShipDeck {
     o.mesh.rotation.y = yaw;
   }
 
+  releaseTank(id, { patrolRoute = [] } = {}) {
+    const o = this.items.get(id);
+    if (!o?.stats || !o.hp || o.ship || o.landing || o.faction !== 'ENEMY' ||
+        !Array.isArray(patrolRoute) || !patrolRoute.every(valid)) return null;
+    const { engine } = this.fleet;
+    const enemy = engine.createEnemyAt(o.tankType, o.x, o.z, false);
+    if (!enemy) return null;
+    // Navigation uses integer cell keys even when the ramp lies between cells.
+    enemy.campaignPatrolRoute = patrolRoute.map(({ row, col }) => ({
+      row: Math.min(GRID_SIZE - 1, Math.round(row)),
+      col: Math.min(GRID_SIZE - 1, Math.round(col)),
+    }));
+    enemy.hp = o.hp;
+    enemy.hullHP = enemy.maxHullHP * o.hp / o.maxHp;
+    enemy.hullAngle = enemy.hullYaw = o.yaw;
+    enemy.turretAngle = enemy.turretYaw = o.yaw + o.angle;
+    enemy.fireCooldown = o.cooldown;
+    enemy.empTimer = Math.max(o.effects.emp, o.effects.stun);
+    enemy.deckFire = o.effects.fire;
+    enemy.rig.hull.rotation.y = o.yaw;
+    engine.syncEnemyTurretVisuals(enemy, 0);
+    engine.scenarioHost.landingSpawns++;
+    this.drop(o);
+    return engine.scenarioHost.handle(enemy);
+  }
+
+  creditLoss(o) {
+    if (!o.stats || o.faction !== 'ENEMY' || o.credited) return;
+    o.credited = true;
+    const { engine } = this.fleet;
+    engine.scenarioHost.landingSpawns++;
+    o.enemyClass = o.tankType;
+    engine.enemyCombat.creditKill(o);
+    engine.scenarioHost.enemyKilled(o, () => {});
+  }
+
   move(id,cell) {
     const o = this.items.get(id);
     if (!o?.stats || o.ship || !o.hp || !valid(cell)) return false;
@@ -224,6 +268,7 @@ export class ShipDeck {
   }
 
   wreck(o) {
+    this.creditLoss(o);
     if (!o.ship && o.stats) {
       // Only the visible ground wreck should block movement or be crushed.
       const { engine } = this.fleet;
