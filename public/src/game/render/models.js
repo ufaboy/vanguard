@@ -552,6 +552,13 @@ export class ModelFactory extends TextureGenerator {
       this.groundTex = this.generated('createGroundTexture');
       this.iceTex = this.generated('createIceTextures');
       this.waterTex = this.generated('createWaterTextures');
+      if (!this.isSoftwareGl) {
+        // Share the image and sampler settings, with independent UVs for the clearcoat.
+        const detail = this.waterTex.normal.clone();
+        detail.repeat.setScalar(0.375);
+        detail.rotation = -0.15;
+        this.waterTex.detail = detail;
+      }
       this.shadowTex = this.generated('createShadowTexture');
     } else {
       this.shadowTex = null;
@@ -1363,10 +1370,12 @@ export class ModelFactory extends TextureGenerator {
   updateAnimatedTextures(dt) {
     const water = this.waterTex;
     if (water) {
-      water.color.offset.x = (water.color.offset.x + dt * 0.012) % 1;
-      water.color.offset.y = (water.color.offset.y + dt * 0.02) % 1;
-      water.normal.offset.x = (water.normal.offset.x - dt * 0.03) % 1;
-      water.normal.offset.y = (water.normal.offset.y + dt * 0.045) % 1;
+      water.normal.offset.x = (water.normal.offset.x - dt * 0.004) % 1;
+      water.normal.offset.y = (water.normal.offset.y + dt * 0.011) % 1;
+      if (water.detail) {
+        water.detail.offset.x = (water.detail.offset.x + dt * 0.013) % 1;
+        water.detail.offset.y = (water.detail.offset.y + dt * 0.019) % 1;
+      }
     }
   }
 
@@ -3200,9 +3209,8 @@ export class ModelFactory extends TextureGenerator {
       const ripples = this.isSoftwareGl ? null : this.waterTex.normal;
       this.waterMat = this.createSurfaceMaterial(
         {
-          map: this.waterTex.color,
           normalMap: ripples,
-          normalScale: new THREE.Vector2(0.3, 0.3),
+          normalScale: new THREE.Vector2(0.1, 0.1),
           color: 0xffffff,
           roughness: 0.18,
           metalness: 0.1,
@@ -3210,15 +3218,16 @@ export class ModelFactory extends TextureGenerator {
           polygonOffsetUnits: -1,
         },
         {
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.06,
-          clearcoatNormalMap: ripples,
-          clearcoatNormalScale: new THREE.Vector2(0.35, 0.35),
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.125,
+          clearcoatNormalMap: this.waterTex.detail ?? null,
+          clearcoatNormalScale: new THREE.Vector2(0.11, 0.11),
         }
       );
     }
     return createWaterSurface(grid, waterType, TILE_SIZE, this.waterMat, {
       lowQuality: this.isSoftwareGl || this.physicalWater === false,
+      extendEdges: grid.length === GRID_SIZE && grid[0]?.length === GRID_SIZE,
     });
   }
 
@@ -4651,7 +4660,7 @@ export class ModelFactory extends TextureGenerator {
   }
 
   /** Lightweight thematic 3D silhouettes placed behind the far edges of the arena. */
-  createThemePerimeterProps(theme = 'urban', halfSpan = 40, seed = 1) {
+  createThemePerimeterProps(theme = 'urban', halfSpan = 40, seed = 1, clearance = null) {
     const group = new THREE.Group();
     if (this.isSoftwareGl) return markOwned(group, { materials: false });
 
@@ -4810,14 +4819,18 @@ export class ModelFactory extends TextureGenerator {
     }
 
     farSlots.forEach(({ px, pz, rot }, idx) => {
+      // Draw the same random choices even at skipped slots to preserve scenery on land.
+      const room = clearance?.(px, pz) ?? Infinity;
       if (theme === 'urban' || theme === 'capital') {
         const kind = ALL_URBAN_BUILDING_KINDS[Math.floor(rng() * ALL_URBAN_BUILDING_KINDS.length)];
+        if (room < 3) return;
         const bldg = this.perimeterBuildingCatalog.build(kind);
         bldg.position.set(px, 0, pz);
         bldg.rotation.y = rot;
         group.add(bldg);
       } else if (theme === 'industrial') {
         if (rng() < 0.32) {
+          if (room < 1.55) return;
           const silo = new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 1.55, 1.55, 4.0, 12), m.silo);
           silo.position.set(px, 1.8, pz);
           group.add(silo);
@@ -4826,12 +4839,16 @@ export class ModelFactory extends TextureGenerator {
           group.add(dome);
         } else {
           const kind = CIVIC_INDUSTRIAL_BUILDING_KINDS[Math.floor(rng() * CIVIC_INDUSTRIAL_BUILDING_KINDS.length)];
+          if (room < 3) return;
           const bldg = this.perimeterBuildingCatalog.build(kind);
           bldg.position.set(px, 0, pz);
           bldg.rotation.y = rot;
           group.add(bldg);
         }
       } else if (theme === 'desert') {
+        const scale = 0.75 + rng() * 0.55;
+        const rotation = rng() * Math.PI * 2;
+        if (room < 3.1 * scale) return;
         const mesa = new THREE.Group();
         const baseMesa = new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 2.2, 3.1, 1.6 + (idx % 2) * 0.8, 7), m.sandstone);
         baseMesa.position.y = 0.7;
@@ -4839,15 +4856,17 @@ export class ModelFactory extends TextureGenerator {
         const capMesa = new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 1.2, 1.9, 1.1, 7), m.sandstone);
         capMesa.position.set(0.3, 1.9, -0.2);
         mesa.add(capMesa);
-        mesa.scale.setScalar(0.75 + rng() * 0.55);
-        mesa.rotation.y = rng() * Math.PI * 2;
+        mesa.scale.setScalar(scale);
+        mesa.rotation.y = rotation;
         mesa.position.set(px, 0, pz);
         group.add(mesa);
       } else if (theme === 'coast') {
+        const lit = rng() < 0.4;
+        if (room < 0.42) return;
         const bollard = new THREE.Mesh(this.sharedGeometry('CylinderGeometry', 0.32, 0.42, 0.9, 8), m.silo);
         bollard.position.set(px, 0.35, pz);
         group.add(bollard);
-        if (rng() < 0.4) {
+        if (lit) {
           const light = new THREE.Mesh(this.sharedGeometry('SphereGeometry', 0.24, 8, 8), m.beacon);
           light.position.set(px, 0.95, pz);
           group.add(light);

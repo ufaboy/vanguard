@@ -1,6 +1,42 @@
 /** Deterministic, non-colliding rocky terrain outside the playable square. */
 import * as THREE from 'three';
 import { markOwned } from '../render/dispose.js';
+import { TileType } from './surfaces.js';
+
+// Project each open stretch of water out from the arena. A wet corner also
+// clears the outer quadrant where the two sides meet.
+export function waterEdgeClearance(grid, halfSpan) {
+  const spans = [];
+  const size = grid.length;
+  const step = 2 * halfSpan / size;
+  function scan(horizontal, side, tile) {
+    let start = 0;
+    for (let i = 0; i <= size; i++) {
+      if (i < size && tile(i) === TileType.DEEP_WATER) continue;
+      if (i > start) spans.push({
+        horizontal, side,
+        from: start === 0 ? -Infinity : start * step - halfSpan,
+        to: i === size ? Infinity : i * step - halfSpan,
+      });
+      start = i + 1;
+    }
+  }
+  for (const side of [-1, 1]) {
+    const edge = side < 0 ? 0 : size - 1;
+    scan(true, side, i => grid[edge][i]);
+    scan(false, side, i => grid[i][edge]);
+  }
+  if (!spans.length) return null;
+  return (x, z) => {
+    let distance = Infinity;
+    for (const { horizontal, side, from, to } of spans) {
+      if (side * (horizontal ? z : x) < halfSpan) continue;
+      const along = horizontal ? x : z;
+      distance = Math.min(distance, Math.max(0, from - along, along - to));
+    }
+    return distance;
+  };
+}
 
 const TERRAIN_TEX_BASE = '/images/terrain';
 const textureCache = new Map();
@@ -213,6 +249,37 @@ function applyRidgeTriplanarShader(material) {
   material.needsUpdate = true;
 }
 
+// The perimeter is shared across sectors. Always start from the original relief.
+export function updatePerimeterShore(group, clearance) {
+  const state = group?.userData?.perimeterState;
+  if (!state || (!clearance && !state.hasWater)) return;
+  state.hasWater = Boolean(clearance);
+  const { geometry, heights, colors, groundColor, rubble, matrices, tints, step } = state;
+  const positions = geometry.attributes.position;
+  const color = new THREE.Color();
+  for (let i = 0; i < positions.count; i++) {
+    const distance = clearance?.(positions.getX(i), positions.getZ(i)) ?? Infinity;
+    const rise = THREE.MathUtils.smoothstep(distance, step, step + 6);
+    positions.setY(i, rise === 1 ? heights[i] : -0.04 + (heights[i] + 0.04) * rise);
+    color.fromArray(colors, i * 3).lerp(groundColor, 1 - rise);
+    geometry.attributes.color.setXYZ(i, color.r, color.g, color.b);
+  }
+  positions.needsUpdate = true;
+  geometry.attributes.color.needsUpdate = true;
+  geometry.computeVertexNormals();
+
+  // Compact the surviving instances without changing their original colours.
+  rubble.count = 0;
+  for (let i = 0; i < matrices.length / 16; i++) {
+    const offset = i * 16;
+    if (clearance && clearance(matrices[offset + 12], matrices[offset + 14]) < 1.3) continue;
+    rubble.instanceMatrix.array.set(matrices.subarray(offset, offset + 16), rubble.count * 16);
+    rubble.setColorAt(rubble.count++, color.fromArray(tints, i * 3));
+  }
+  rubble.instanceMatrix.needsUpdate = true;
+  rubble.instanceColor.needsUpdate = true;
+}
+
 /** Applies or updates mountain/floor/rubble textures and shader tier for the perimeter group. */
 export function updateMountainPerimeterQuality(group, { quality = 'high', lowQuality = false, anisotropy = 1 } = {}) {
   const state = group?.userData?.perimeterState;
@@ -295,6 +362,7 @@ export function createMountainPerimeter(halfSpan, { lowQuality = false, quality 
   const steps = isLow ? 80 : 144;
   const step = extent * 2 / steps;
   const positions = [], colors = [], indices = [];
+  const heights = new Float32Array((steps + 1) ** 2);
   const stone = new THREE.Color('#747976'), warm = new THREE.Color('#8c8170');
   const color = new THREE.Color();
   const groundColor = new THREE.Color('#41433f');
@@ -313,6 +381,7 @@ export function createMountainPerimeter(halfSpan, { lowQuality = false, quality 
     const peak = 1.2 + clusters * 11;
     const height = toe * fade * (envelope * peak * (0.45 + ridge * 0.65)
       + (crags - 0.35) * 0.7 * clusters) - 0.04;
+    heights[row * (steps + 1) + col] = height;
     positions.push(x, height, z);
     const strata = Math.sin(height * 6.5 + x * 0.13 + z * 0.19) * 0.065;
     color.copy(stone).lerp(warm, noise(x * 0.12 + 21, z * 0.12));
@@ -372,6 +441,10 @@ export function createMountainPerimeter(halfSpan, { lowQuality = false, quality 
   group.add(rubble);
 
   group.userData.perimeterState = {
+    geometry, step, rubble, heights, groundColor,
+    colors: geometry.attributes.color.array.slice(),
+    matrices: rubble.instanceMatrix.array.slice(),
+    tints: rubble.instanceColor.array.slice(),
     tier,
     requestId: 0,
     floorMat,

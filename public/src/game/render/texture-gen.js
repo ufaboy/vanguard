@@ -294,83 +294,61 @@ export class TextureGenerator {
 
   createWaterTextures() {
     const size = 256;
-    const TAU = Math.PI * 2;
+    const tau = 2 * Math.PI;
     const rand = mulberry32(5050);
-    const waves = Array.from({ length: 9 }, (_, i) => ({
-      kx: Math.floor(rand() * (3 + i)) - Math.floor((1 + i) / 2),
-      ky: 2 + i * 2 + Math.floor(rand() * 3),
-      amp: 1 / (1 + i * 0.9),
-      phase: rand() * TAU,
-    }));
-    const height = (u, v) =>
-      waves.reduce((h, w) => h + w.amp * Math.sin(TAU * (w.kx * u + w.ky * v) + w.phase), 0);
-    const caustic = (u, v, k, p) => {
-      const wu = u + 0.06 * Math.sin(TAU * (2 * v + p)) + 0.04 * Math.sin(TAU * (3 * u - v + p));
-      const wv = v + 0.06 * Math.sin(TAU * (2 * u - p)) + 0.04 * Math.sin(TAU * (u + 3 * v - p));
-      const a = 1 - Math.abs(Math.sin(TAU * (k * wu + p)));
-      const b = 1 - Math.abs(Math.sin(TAU * (k * wv - p)));
-      const c = 1 - Math.abs(Math.sin(TAU * (k * (wu + wv) + p * 2)));
-      return Math.pow(a, 10) + Math.pow(b, 10) + Math.pow(c, 12) * 0.7;
-    };
-
-    const colorCanvas = document.createElement('canvas');
-    const normalCanvas = document.createElement('canvas');
-    colorCanvas.width = colorCanvas.height = normalCanvas.width = normalCanvas.height = size;
-    const cctx = colorCanvas.getContext('2d');
-    const nctx = normalCanvas.getContext('2d');
-    const cImg = cctx.createImageData(size, size);
-    const nImg = nctx.createImageData(size, size);
-    const deep = [8, 44, 78];
-    const shallow = [22, 104, 146];
-    const light = [150, 220, 245];
     const heights = new Float32Array(size * size);
+    // Integer wave vectors keep the normal map seamless. Shorter wind ripples
+    // cross the long swells at different angles and contribute less height.
+    const waves = Array.from({ length: 32 }, (_, i) => {
+      const frequency = 5 + i * 1.4;
+      const angle = (rand() - 0.5) * 0.84 + (i % 5 === 0 ? 0.44 : -0.68);
+      return {
+        x: Math.round(frequency * Math.sin(angle)),
+        y: Math.round(frequency * Math.cos(angle)),
+        phase: rand() * tau,
+        amplitude: 1 / (frequency * Math.sqrt(frequency)),
+      };
+    });
     for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) heights[y * size + x] = height(x / size, y / size);
-    }
-
-    for (let y = 0; y < size; y++) {
+      const v = y * tau / size;
       for (let x = 0; x < size; x++) {
-        const u = x / size;
-        const v = y / size;
-        const i = (y * size + x) * 4;
-        const depth = 0.5 + 0.22 * Math.sin(TAU * (u + 2 * v) + 1.3) + 0.18 * Math.sin(TAU * (3 * u - v) + 0.4);
-        const cs = Math.min(1, caustic(u, v, 3, 0.17) * 0.55 + caustic(u, v, 5, 0.61) * 0.3);
-        for (let ch = 0; ch < 3; ch++) {
-          const base = deep[ch] + (shallow[ch] - deep[ch]) * depth;
-          cImg.data[i + ch] = Math.min(255, base + (light[ch] - base) * cs * 0.45);
+        const u = x * tau / size;
+        const a = u + 0.055 * Math.sin(2 * v + u) + 0.014 * Math.sin(5 * v - 3 * u);
+        const b = v + 0.045 * Math.sin(2 * u - v) + 0.018 * Math.sin(4 * u + 3 * v);
+        const wind = 0.8 + 0.15 * Math.sin(u + 2 * v) + 0.1 * Math.cos(3 * u - v);
+        let height = 0;
+        for (const wave of waves) {
+          height += wave.amplitude * Math.sin(wave.x * a + wave.y * b + wave.phase);
         }
-        cImg.data[i + 3] = 255;
-
-        const h = heights[y * size + x];
-        const dx = (heights[y * size + ((x + 1) % size)] - h) * 3.5;
-        const dy = (heights[((y + 1) % size) * size + x] - h) * 3.5;
-        const len = Math.hypot(dx, dy, 1);
-        nImg.data[i] = 128 + (-dx / len) * 127;
-        nImg.data[i + 1] = 128 + (dy / len) * 127;
-        nImg.data[i + 2] = 128 + (1 / len) * 127;
-        nImg.data[i + 3] = 255;
+        heights[y * size + x] = height * wind;
       }
     }
-    cctx.putImageData(cImg, 0, 0);
-    nctx.putImageData(nImg, 0, 0);
 
-    for (let n = 0; n < 40; n++) {
-      const x = rand() * size;
-      const y = rand() * size;
-      const g = cctx.createRadialGradient(x, y, 0, x, y, 2.5);
-      g.addColorStop(0, 'rgba(235, 250, 255, 0.55)');
-      g.addColorStop(1, 'rgba(235, 250, 255, 0)');
-      cctx.fillStyle = g;
-      cctx.fillRect(x - 3, y - 3, 6, 6);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      const prev = ((y + size - 1) % size) * size;
+      const next = ((y + 1) % size) * size;
+      const row = y * size;
+      for (let x = 0; x < size; x++) {
+        const dx = (heights[row + (x + 1) % size] - heights[row + (x + size - 1) % size]) * 14;
+        const dy = (heights[next + x] - heights[prev + x]) * 14;
+        const scale = 127 / Math.sqrt(1 + dx * dx + dy * dy);
+        const i = (row + x) * 4;
+        image.data[i] = 128 - dx * scale;
+        image.data[i + 1] = 128 + dy * scale;
+        image.data[i + 2] = 128 + scale;
+        image.data[i + 3] = 255;
+      }
     }
-
-    const color = this.configureColorTexture(new THREE.CanvasTexture(colorCanvas));
-    color.wrapS = color.wrapT = THREE.RepeatWrapping;
-    const normal = new THREE.CanvasTexture(normalCanvas);
+    ctx.putImageData(image, 0, 0);
+    const normal = new THREE.CanvasTexture(canvas);
     normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
     normal.anisotropy = this.maxAnisotropy;
-    normal.needsUpdate = true;
-    return { color, normal };
+    normal.repeat.setScalar(0.19);
+    return { normal };
   }
 
   createShadowTexture() {

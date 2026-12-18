@@ -1,0 +1,116 @@
+{
+  "mapId": "linz-danube-steelworks",
+  "id": 0,
+  "name": "Linz: Danube Steelworks",
+  "subtitle": "DANUBE // ORE & COAL TERMINAL",
+  "gameMode": "base_defense",
+  "gridSize": 40,
+  "tileSize": 2,
+  "playerSpawnCell": {"row":37,"col":19},
+  "baseCell": {"row":39,"col":19},
+  "repairStations": [{"row":38,"col":19,"vertical":false,"destructible":true}],
+  "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
+  "environment": {"theme":"industrial","tint":"#c6c3ae","fogColor":"#586773","groundColor":"#656866"},
+  "design": {
+    "enemySide": "north",
+    "tacticalIdentity": "Defend the terminal against the fast western mill road, a covered warehouse approach and the long coal quay flank. Watch for hover tanks crossing the Danube.",
+    "breaches": [
+      {
+        "name": "Ore yard gate",
+        "cells": [{"row":28,"col":12},{"row":29,"col":12}],
+        "start": {"row":28,"col":10},
+        "end": {"row":28,"col":14},
+        "purpose": "Cut east from the stores to the central road."
+      },
+      {
+        "name": "Coal yard gate",
+        "cells": [{"row":30,"col":28},{"row":30,"col":29}],
+        "start": {"row":28,"col":28},
+        "end": {"row":32,"col":28},
+        "purpose": "Cut south past the warehouse to flank the terminal."
+      }
+    ],
+    "reference": {
+      "place": "Linz, Austria, voestalpine works harbour",
+      "kind": "real",
+      "kept": ["Danube ore and coal berths","Gantry cranes and freight siding","Steelworks behind the waterfront"],
+      "simplified": [
+        "The river opens to the northeast to keep northern land access.",
+        "Two quays represent the bulk terminals and one foundry represents the works."
+      ]
+    }
+  },
+  "enemies": {
+    "initialSpawnCount": 4,
+    "maxConcurrent": 8,
+    "spawnIntervalSec": 3.5,
+    "entrances": [{"id":"mill-road","row":0,"col":4},{"id":"ore-gate","row":0,"col":7},{"id":"river-bank","row":0,"col":9}],
+    "encounters": [
+      {
+        "id": "mill-road",
+        "label": "MILL ROAD PROBE",
+        "enemies": ["SCOUT","STANDARD","SCOUT","STANDARD","STANDARD","SCOUT"],
+        "entrances": ["mill-road","ore-gate"],
+        "patrolRoute": [{"row":7,"col":4},{"row":22,"col":4},{"row":32,"col":4},{"row":32,"col":10},{"row":37,"col":10}],
+        "recoverySec": 0,
+        "initialCells": [{"row":1,"col":4},{"row":3,"col":5},{"row":1,"col":7},{"row":2,"col":9}]
+      },
+      {
+        "id": "ore-yard",
+        "label": "LANDING BARGE FROM THE NORTH — ORE QUAY",
+        "enemies": ["ARMOR","STANDARD","SAPPER","STANDARD","ARMOR","SAPPER"],
+        "entrances": ["ore-gate","river-bank"],
+        "patrolRoute": [{"row":4,"col":9},{"row":6,"col":5},{"row":22,"col":5},{"row":22,"col":14},{"row":33,"col":14},{"row":35,"col":19}],
+        "recoverySec": 8
+      },
+      {
+        "id": "coal-quay",
+        "label": "LANDING BARGE FROM THE EAST — COAL QUAY",
+        "enemies": ["HOVER","ARMOR","HOWITZER","HOVER","HOVER","HOWITZER","ARMOR","HOVER"],
+        "entrances": ["river-bank","mill-road"],
+        "patrolRoute": [
+          {"row":4,"col":7},
+          {"row":6,"col":5},
+          {"row":23,"col":5},
+          {"row":23,"col":19},
+          {"row":27,"col":19},
+          {"row":27,"col":25},
+          {"row":32,"col":25},
+          {"row":33,"col":21}
+        ],
+        "recoverySec": 9
+      }
+    ]
+  },
+  "decoration": {
+    "version": 1,
+    "seed": 407109,
+    "theme": "industrial",
+    "paths": [{"id":"haul-road","points":[[0,4],[32,4]],"width":2,"surface":"asphalt","marking":"dashed"}],
+    "exclusions": [{"id":"hq","bounds":[37,18,39,21]}]
+  },
+  "terrain": {
+    "grass": [[0,0,6,4],[0,6,4,6],[2,12,2,1],[4,6,2,1],[4,11,2,1],[12,11,6,1],[13,0,5,4],[13,6,5,1],[13,10,2,1],[14,12,2,1],[16,8,2,2],[34,0,6,7],[35,32,1,3],[35,37,5,3],[37,32,3,5]],
+    "road": [[0,4,24,2],[22,6,2,14],[24,4,9,1],[24,14,9,1],[24,18,1,2],[28,24,1,13],[29,24,4,1],[29,36,8,1],[32,5,1,9],[32,15,1,9],[34,10,5,1],[36,23,1,13],[37,23,2,1],[38,11,1,12]],
+    "stone": [[0,12,2,1],[2,13,2,1],[4,12,2,1],[6,11,6,1],[12,12,2,1],[14,13,2,1],[16,12,2,1]],
+    "deep_water": [[0,13,2,27],[2,14,16,26],[4,13,10,1],[6,12,6,1],[16,13,2,1],[18,22,6,18]],
+    "gravel": [[4,7,3,4],[6,0,7,4],[6,6,7,1],[13,7,3,3],[15,10,3,1],[16,7,2,1],[18,0,16,4],[24,15,8,1],[28,5,4,9],[28,37,7,3],[29,25,1,11],[30,29,5,7],[33,4,1,12],[34,7,6,3],[34,11,1,5],[35,11,3,4],[35,29,1,3],[35,35],[37,15,1,8],[37,24,3,8],[39,10,1,14]],
+    "pavers": [[7,7,6,4],[18,6,4,16],[22,20,4,2],[24,5,4,9],[24,16,8,2],[24,22,2,18],[25,18,7,2],[27,20,1,20],[28,20,4,4],[30,25,6,4],[33,16,3,9],[35,15,2,1],[36,16,1,7]],
+    "rail": [[26,20,1,20]],
+    "forest": [[0,0,3,2],[0,10,2,2],[1,2,3,1],[2,11,2,1],[3,9],[4,0,2,2],[13,0,3,2],[13,10,2,1],[14,2,3,1],[15,11,2,1],[16,8,2,2],[17,0,1,2],[34,0,4,2],[35,6],[35,38,3,2],[36,2,3,2],[37,33,2,2],[38,4,2,2],[38,37,2,2]],
+    "concrete": [[5,7,1,2],[21,17,1,3],[30,6,1,3],[30,10,1,2],[31,1,1,2],[31,20,1,3],[34,20,1,4]],
+    "boxes": [[5,10],[19,19],[29,8],[34,38],[36,5]],
+    "barrel": [[10,1],[21,12],[25,17],[31,38],[36,8]],
+    "hedgehog": [[10,6],[14,6],[31,27],[34,17],[39,32]],
+    "rubble": [[12,3],[28,10],[35,26]],
+    "brick": [[18,1,1,3],[24,12,7,1],[30,27,1,7],[38,27,1,4]],
+    "water_tower": [[20,2]],
+    "rail_car": [[26,28,1,2,0],[26,30,1,1,2]],
+    "house1": [[7,0,2,3,8],[25,7,2,4,1],[28,18,2,4,8],[35,12,2,1,9],[35,15,2,1,9],[36,13,1,2,9]],
+    "house2": [[19,7,1,4,11],[20,7,2,1,11],[20,10,2,1,11],[21,8,1,1,11],[25,0,1,3,11],[26,2,4,1,11],[27,0,1,2,11],[28,0,2,1,11],[32,29,1,5,11],[33,29,2,1,11],[33,33,2,1,11]],
+    "fixed_object": [["locomotive",26,31,"ew"],["container",25,21,"ew",3],["container",25,24,"ew",1],["container",30,16,"ew",1],["container",27,37,"ew",0],["container",20,12,"ew",2],["container",27,22,"ew"],["container",27,24,"ew"],["container",27,26,"ew"],["container",27,28,"ew"],["container",27,30,"ew"],["container",27,32,"ew"],["container",27,34,"ew"]],
+    "structure": [["iron_factory",7,7,0,45,["standard"]],["port_crane",18,14],["port_crane",24,27],["port_crane",24,34],["smokestack",8,10]],
+    "decal": [["label",24,20,1,"ORE QUAY"],["label",27,33,1,"COAL QUAY"]]
+  },
+  "code": ""
+}
