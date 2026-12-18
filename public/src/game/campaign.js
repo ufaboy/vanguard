@@ -113,6 +113,18 @@ export const CAMPAIGN_CHAPTERS = [
       {
         "id": "campaign-09",
         "number": 9,
+        "name": N_("Linz: Danube Steelworks"),
+        "objective": N_("Defend HQ, destroy the enemy factory and eliminate both landing forces"),
+        "briefing": N_("Kaelen is sending armor down the Danube to cut the road to Vienna. Hold the steelworks through three waves. Sink the barges or destroy the tanks they unload."),
+        "layout": N_("The first barge comes from the north during wave two. Watch the eastern quay in wave three. The mill buildings shield the approaches to your HQ."),
+        "difficulty": N_("Moderate"),
+        "status": "available",
+        "enemyRoster": [{"type":"SCOUT","count":3,"phase":"regular"},{"type":"STANDARD","count":5,"phase":"regular"},{"type":"ARMOR","count":4,"phase":"regular"},{"type":"SAPPER","count":2,"phase":"regular"},{"type":"HOVER","count":4,"phase":"regular"},{"type":"HOWITZER","count":2,"phase":"regular"},{"type":"ARMOR","count":3,"phase":"landing"},{"type":"STANDARD","count":1,"phase":"landing"}],
+        "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters and 2 barge landings"}
+      },
+      {
+        "id": "campaign-10",
+        "number": 10,
         "name": N_("Wachau: Danube Valley"),
         "objective": N_("Eliminate all Consortium patrols along the Danube terraces"),
         "briefing": N_("Vienna is Kaelen's Central European sorting yard, and he's stalling us along the Danube while his logistics crews swap the prototypes onto civilian heavy-haulers. The Wachau terraces are teeming with enemy scout squads and ambushes. Sweep the hillside vineyard lanes, clear the riverbanks, and eliminate every patrol in the valley. Don't let them slow our stride into the capital."),
@@ -123,8 +135,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-10",
-        "number": 10,
+        "id": "campaign-11",
+        "number": 11,
         "name": N_("Vienna: Hofburg"),
         "objective": N_("Break the Consortium blockade on the Ringstrasse and Hofburg"),
         "briefing": N_("We caught them mid-pivot! Kaelen abandoned the Danube and is running north into Bohemia. His rearguard is holding the heart of Vienna hostage to buy his haulers clean highway miles into Czechia. Advance across the Ringstraße, breach the barricades on Heldenplatz, and crush their defensive cordon under the palace windows. Break their grip on Vienna—we're following them into the Czech forests!"),
@@ -142,8 +154,8 @@ export const CAMPAIGN_CHAPTERS = [
     "color": "#fcd34d",
     "missions": [
       {
-        "id": "campaign-11",
-        "number": 11,
+        "id": "campaign-12",
+        "number": 12,
         "name": N_("Moravian Karst"),
         "objective": N_("Flush out all Consortium units around the Macocha Abyss"),
         "briefing": N_("Kaelen brought the Aegis-IX hulls here to align their optic suites away from prying satellites. Those caves provide natural radar shielding, but it traps their support teams inside a narrow canyon network. Navigate the ravine roads, breach the cave-mouth bunkers, and neutralize their technical squads. We need their courier logs before they wipe their drives."),
@@ -154,8 +166,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-12",
-        "number": 12,
+        "id": "campaign-13",
+        "number": 13,
         "name": N_("Konopiště Castle"),
         "objective": N_("Breach the castle gates and destroy the Consortium archive HQ"),
         "briefing": N_("That castle holds the entire master plan of the Iron Road. Kaelen's archivists are shredding records that tell us where those prototypes are heading and what he plans to build with them. Force the perimeter gates, storm the deer park, and secure the central keep before their thermite charges ignite. We need that operational blueprint intact!"),
@@ -166,8 +178,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-13",
-        "number": 13,
+        "id": "campaign-14",
+        "number": 14,
         "name": N_("Prague: Charles Bridge"),
         "objective": N_("Clear all Consortium forces from the Charles Bridge crossings"),
         "briefing": N_("Kaelen is using Prague's historic crossings to choke our advance across the river. We cannot bypass the Vltava without losing days. Push along the riverbanks, break through the bridge tower checkpoints, and clear the Consortium armor holding both banks. Reclaim Prague and clear our path into the border mountains."),
@@ -178,8 +190,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":5,"maxConcurrent":5,"notes":"5 encounters"}
       },
       {
-        "id": "campaign-14",
-        "number": 14,
+        "id": "campaign-15",
+        "number": 15,
         "name": N_("Bohemian Forest"),
         "objective": N_("Hold the forest crossroads camp against the dawn ambush"),
         "briefing": N_("Visibility is down to zero and the enemy is on our perimeter! Consortium flankers are using the fog to wipe out our command post before we reach Germany. The swamps will keep their heavier tanks channeled onto the logging roads—anchor your defenses at the crossroads and hold the line. Break their border ambush here, and we descend straight onto the Elbe at Dresden!"),
@@ -190,8 +202,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-15",
-        "number": 15,
+        "id": "campaign-16",
+        "number": 16,
         "name": N_("Dresden & the Elbe"),
         "objective": N_("Clear the Elbe crossings and defeat the Mammoth dreadnought"),
         "briefing": N_("All units, high-value target engagement! Kaelen dropped his first regional titan to bar the river crossing. That is Mammoth—a glimpse of what those stolen hulls will become if we let the syndicate finish them. Don't trade shots with it in the open; pick apart its escort screen, use the river terraces for flanking angles, and pound its drive assemblies into the mud. Destroy Mammoth, secure the Elbe bridges, and take the road to Berlin!"),
@@ -209,8 +221,8 @@ export const CAMPAIGN_CHAPTERS = [
     "color": "#67e8f9",
     "missions": [
       {
-        "id": "campaign-16",
-        "number": 16,
+        "id": "campaign-17",
+        "number": 17,
         "name": N_("Berlin: Brandenburg Gate"),
         "objective": N_("Break the Consortium guard line at the Brandenburg Gate"),
         "briefing": N_("The syndicate is inside Berlin, attempting to bring those prototypes to life. We have to break into the capital before their software uploads finish. Advance down the avenues, flank the barricades beneath the Quadriga, and sweep Consortium armor out of Pariser Platz. Smash their outer screen so we can strike their command post at the river!"),
@@ -221,8 +233,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":5,"maxConcurrent":5,"notes":"4 encounters"}
       },
       {
-        "id": "campaign-17",
-        "number": 17,
+        "id": "campaign-18",
+        "number": 18,
         "name": N_("Berlin: Reichstag & Spree"),
         "objective": N_("Cross the Spree and destroy the Reichstag command post"),
         "briefing": N_("We're tearing out Kaelen's northern brain. Force the Spree bridges, charge the open lawns under covering smoke, and demolish the Consortium command headquarters. We need the coordinates to their backup data cache before their servers purge. Level that stronghold and sever their command chain in Germany!"),
@@ -233,8 +245,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-18",
-        "number": 18,
+        "id": "campaign-19",
+        "number": 19,
         "name": N_("East Berlin Rail Yards"),
         "objective": N_("Breach the Wall-strip depot and destroy the fortified blueprint vault"),
         "briefing": N_("This is a surgical demolition strike. We're not here to trade attrition; we're here to burn their future. Slip through the rail sidings, plant charges on the blueprint vault and its satellite uplinks, and get out before their heavy QRF pins you against the Wall. Burn that vault—make sure these four hulls are the only ones that ever exist!"),
@@ -245,8 +257,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-19",
-        "number": 19,
+        "id": "campaign-20",
+        "number": 20,
         "name": N_("Harz Mountains"),
         "objective": N_("Hunt down all Consortium scouts and ambushers on the Brocken slopes"),
         "briefing": N_("Kaelen is running for the Ruhr industrial basin, and he's using the Harz Mountains as his radar watchtower. We can't advance our main armor until these heights are quiet. Fight through the granite crags, sweep the narrow-gauge tracks, and eliminate every spotter in the timber. Clear the ridge so our column can charge the Rhine!"),
@@ -257,8 +269,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-20",
-        "number": 20,
+        "id": "campaign-21",
+        "number": 21,
         "name": N_("Remagen Bridgehead"),
         "objective": N_("Hold the Remagen Rhine bridgehead against Consortium counterattacks"),
         "briefing": N_("We hold the Rhine crossing, and Kaelen is throwing everything he has left to tear it down! If we lose this bridgehead, our chase dies while we spend a week laying pontoons. Anchor your armor beside the stone bridge towers, protect the piers from demolition charges, and hold the perimeter against their assault waves. Hold Remagen—the Ruhr is right on the other side!"),
@@ -269,8 +281,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-21",
-        "number": 21,
+        "id": "campaign-22",
+        "number": 22,
         "name": N_("Ruhr: Coal & Steel"),
         "objective": N_("Clear the steelworks garrison and destroy Cerberus-T"),
         "briefing": N_("The Aegis-IX prototypes are now fully armored war machines, and they're hauling ass for the North Sea! Kaelen left his personal executioner behind to burn our pursuit to ash. Against Cerberus-T, static cover is instant death. Stay at top speed, navigate the industrial rail maze, and strike it from outside its flame radius. Slay this beast, wreck Kaelen's steel furnace, and advance into the Low Countries!"),
@@ -288,8 +300,8 @@ export const CAMPAIGN_CHAPTERS = [
     "color": "#a5b4fc",
     "missions": [
       {
-        "id": "campaign-22",
-        "number": 22,
+        "id": "campaign-23",
+        "number": 23,
         "name": N_("Amsterdam Canals"),
         "objective": N_("Intercept and destroy all Consortium units in the canal ring"),
         "briefing": N_("Kaelen is running for the coast—his endgame is to load those prototypes onto an ocean freighter and vanish into international waters. His rearguard is using Amsterdam's canal bridges to bottle us up. Push along the quays, secure the bridges, and clear their armored units out of the canal belt. Clear the city fast—we need to hit Rotterdam before the ship sails!"),
@@ -300,8 +312,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-23",
-        "number": 23,
+        "id": "campaign-24",
+        "number": 24,
         "name": N_("Rotterdam Europoort"),
         "objective": N_("Storm the container terminal and destroy the loading command post"),
         "briefing": N_("We beat their freighter to the docks! Those three cargo crates hold the fire-control cores meant for the prototypes. Penetrate the container canyons, seize all three crates under heavy fire, and deliver them to our extraction pad. Steal those modules back—Kaelen won't be loading a damn thing out of Rotterdam today!"),
@@ -312,8 +324,20 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-24",
-        "number": 24,
+        "id": "campaign-25",
+        "number": 25,
+        "name": N_("Hoek van Holland — Fort 1881"),
+        "objective": N_("Destroy the command post at Fort 1881"),
+        "briefing": N_("With the Rotterdam cargo secured, take the fort guarding the North Sea channel. The corvette will try to escape when the fort falls. Intercept it if you can."),
+        "layout": N_("Follow the south quay around the eastern basin or take cover behind the warehouses. Watch for landings on both banks and breach the east gate of the fort."),
+        "difficulty": N_("High"),
+        "status": "available",
+        "enemyRoster": [{"type":"SCOUT","count":2,"phase":"regular"},{"type":"STANDARD","count":4,"phase":"regular"},{"type":"HOVER","count":4,"phase":"regular"},{"type":"ARMOR","count":5,"phase":"regular"},{"type":"SAPPER","count":2,"phase":"regular"},{"type":"HOWITZER","count":4,"phase":"regular"},{"type":"STRIKER","count":3,"phase":"regular"},{"type":"FLAMETHROWER","count":2,"phase":"regular"},{"type":"ARMOR","count":3,"phase":"landing"},{"type":"HOVER","count":1,"phase":"landing"}],
+        "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters and 2 barge landings"}
+      },
+      {
+        "id": "campaign-26",
+        "number": 26,
         "name": N_("Brussels: Cinquantenaire"),
         "objective": N_("Breach the park defenses and destroy the HQ behind the triumphal arch"),
         "briefing": N_("We're cutting Kaelen's financial and logistical lifeline. His syndicate command in Brussels is trying to buy him an exit out of Belgium. Advance up the grand esplanades, punch through the heavy armor dug in along the museum wings, and demolish the Consortium headquarters under the arch. Take Brussels, and international authorities freeze every northern berth he owns."),
@@ -324,8 +348,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":4,"notes":"4 encounters"}
       },
       {
-        "id": "campaign-25",
-        "number": 25,
+        "id": "campaign-27",
+        "number": 27,
         "name": N_("Antwerp Docks"),
         "objective": N_("Hold the Antwerp dock workshop against the Consortium landing"),
         "briefing": N_("This is the final lock on the North Sea! If those gates open, Kaelen's cargo vessel slips in, loads the Aegis-IX hulls, and vanishes. Hold that dockside workshop with everything you have. Use the warehouse alleys to funnel their tanks and repel their landing craft until high tide passes. Slam the North Sea door shut for good!"),
@@ -336,8 +360,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-26",
-        "number": 26,
+        "id": "campaign-28",
+        "number": 28,
         "name": N_("Scheldt Delta Dams"),
         "objective": N_("Break the delta barrier defenses and sink Hydra"),
         "briefing": N_("The North Sea is officially sealed, and Kaelen is running south for France! Hydra is pacing the barrier from deep water, using the open waves to obliterate our pursuit. Advance across the concrete sluices and coastal dunes! Use the massive dam pillars for cover between rocket barrages, draw its fire, and send Hydra to the bottom of the delta. Clear the road to France!"),
@@ -355,8 +379,8 @@ export const CAMPAIGN_CHAPTERS = [
     "color": "#fca5a5",
     "missions": [
       {
-        "id": "campaign-27",
-        "number": 27,
+        "id": "campaign-29",
+        "number": 29,
         "name": N_("Paris: Champs-Élysées"),
         "objective": N_("Destroy the Consortium armored column on the Champs-Élysées"),
         "briefing": N_("Kaelen is running at full throttle for the Mediterranean. He threw an armored division into central Paris to tie us down while his haulers sprint down the Rhône corridor. Advance along the Champs-Élysées, flank their barricades at the Arc de Triomphe, and wipe out their blocking armor. Break their line in the capital—we have to stay on their heels!"),
@@ -367,8 +391,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-28",
-        "number": 28,
+        "id": "campaign-30",
+        "number": 30,
         "name": N_("Versailles"),
         "objective": N_("Hold the Versailles supply depot against the Consortium counteroffensive"),
         "briefing": N_("They tried to pull our teeth while we looked away! If Versailles burns, our logistics collapse and Kaelen walks away. Anchor your defenses among the formal gardens, stone terraces, and palace groves. Break up their armored charges along the royal canal and crush this counterattack. Hold Versailles—our chase down the Rhône depends on it!"),
@@ -379,8 +403,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":5,"notes":"5 encounters"}
       },
       {
-        "id": "campaign-29",
-        "number": 29,
+        "id": "campaign-31",
+        "number": 31,
         "name": N_("Lyon Industrial"),
         "objective": N_("Push through the industrial corridor and destroy the main assembly hall"),
         "briefing": N_("We found where they're loading the guns. If those prototypes reach Spain with full munitions racks, our final fight becomes an impossible slaughter. Infiltrate the chemical corridor, sabotage their munitions refit line, and extract before the refinery detonates. Starve those prototypes of syndicate firepower!"),
@@ -391,8 +415,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-30",
-        "number": 30,
+        "id": "campaign-32",
+        "number": 32,
         "name": N_("Mont Blanc"),
         "objective": N_("Ascend the glacier approaches and destroy the high-col radar fortress"),
         "briefing": N_("We're flying blind until you rip that radar station off the mountain. Kaelen is buying a ghost sprint toward the Spanish border. Scale the glaciated ridges, watch out for bottomless crevasses, and breach their fortress beneath the cable towers. Destroy that radar dome and give us our satellite eyes back!"),
@@ -403,8 +427,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-31",
-        "number": 31,
+        "id": "campaign-33",
+        "number": 33,
         "name": N_("Provence Lavender"),
         "objective": N_("Clear the plateau sniper screen and destroy the rebuilt Mammoth MK-V"),
         "briefing": N_("We've got them cornered against the Mediterranean, and Kaelen dredged the monster up from the dirt! To buy time on the coastal highway, he seeded the lavender plateaus with lethal sniper screens and deployed the rebuilt Mammoth MK-V behind them. Sweep the dry gullies, root out their tank destroyers, and dismantle Mammoth for the final time!"),
@@ -415,8 +439,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-32",
-        "number": 32,
+        "id": "campaign-34",
+        "number": 34,
         "name": N_("Nice: Côte d'Azur"),
         "objective": N_("Clear the coastal garrison and sink the patrolling Corvette"),
         "briefing": N_("We've reached the Riviera, and the Consortium brought naval fire support! An armed patrol Corvette is cruising along the Baie des Anges, shelling the Promenade des Anglais while Kaelen's coastal garrison holds the Old Town. Use the buildings for cover from its bow cannon, dodge its aft artillery salvos, clear the sector, and sink that ship!"),
@@ -434,8 +458,8 @@ export const CAMPAIGN_CHAPTERS = [
     "color": "#f472b6",
     "missions": [
       {
-        "id": "campaign-33",
-        "number": 33,
+        "id": "campaign-35",
+        "number": 35,
         "name": N_("Andorra: Pas de la Casa"),
         "objective": N_("Hold the Pas de la Casa HQ against snowbound assault columns"),
         "briefing": N_("We're standing on the roof of the Pyrenees, and the enemy wants to bury us in the snow. Pas de la Casa is our only paved gateway into Catalonia. Traction is lethal on the ice—anchor your hulls among the village chalets, cover the switchbacks and open ski slopes, and shatter their downhill charges. Hold Andorra, and we drop straight down into Spain!"),
@@ -446,8 +470,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-34",
-        "number": 34,
+        "id": "campaign-36",
+        "number": 36,
         "name": N_("Bardenas Reales Range"),
         "objective": N_("Ambush and destroy the Consortium guard column on the firing range"),
         "briefing": N_("We caught them with their barrels hot! Kaelen is trying to calibrate his newly armed prototypes among the firing range bunkers before rolling into Barcelona. This is our best chance to catch them on open ground. Strike through the clay canyons, ambush their test column among the concrete range targets, and obliterate their trial unit. Deny them their final firing data!"),
@@ -458,8 +482,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-35",
-        "number": 35,
+        "id": "campaign-37",
+        "number": 37,
         "name": N_("Montserrat"),
         "objective": N_("Climb the mountain terraces and capture the Montserrat observation post"),
         "briefing": N_("Barcelona is right over the mountain, and Montserrat is the final watchtower guarding Kaelen's rear. Satellite recon confirms the MV Iron Sovereign has berthed at the commercial docks below. Push your armor up the sheer stone switchbacks, fight through the monastery terraces, and demolish their mountain observation post. Blind their artillery so we can storm the city!"),
@@ -470,8 +494,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-36",
-        "number": 36,
+        "id": "campaign-38",
+        "number": 38,
         "name": N_("Barcelona: Gothic Quarter & Sagrada Família"),
         "objective": N_("Clear all Consortium forces across the Gothic Quarter and Eixample"),
         "briefing": N_("The clock is down to minutes, VANGUARD! The freighter is loading at the quay, and the Consortium is making us bleed for every intersection. Push through the narrow Gothic Quarter alleys, sweep the octagonal boulevards framing the Sagrada Família, and break their armored line. Reclaim Barcelona and charge the waterfront!"),
@@ -482,8 +506,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-37",
-        "number": 37,
+        "id": "campaign-39",
+        "number": 39,
         "name": N_("Barcelona: Montjuic"),
         "objective": N_("Storm Montjuïc Castle and destroy the coastal artillery command"),
         "briefing": N_("We cannot enter the port while those high guns are hot. This is our final covert strike. Storm the Olympic park approaches, breach Montjuïc Castle, and plant demolition charges on every coastal gun battery and fire-control relay on the heights. Silence those guns—give us our window to hit Kaelen's ship before she casts off!"),
@@ -494,8 +518,8 @@ export const CAMPAIGN_CHAPTERS = [
         "deploymentPlan": {"initialCount":4,"maxConcurrent":8,"notes":"3 encounters"}
       },
       {
-        "id": "campaign-38",
-        "number": 38,
+        "id": "campaign-40",
+        "number": 40,
         "name": N_("Barcelona: Port"),
         "objective": N_("Clear the port defenders and defeat the All-Boss Escalation and Titan"),
         "briefing": N_("This is it, VANGUARD—the final battle of Operation Iron Road! From the ruins of Rome through the snows of the Alps, the forges of the Ruhr, and the storms of the Scheldt, every drop of sweat and blood brought us to this pier. The freighter is casting off, and Kaelen is rolling out Titan alongside every remaining war machine he has left. There are no retreat lines, no reinforcements, and no tomorrow if we fail. Tear through their container canyons, shatter their surviving titans, and bury Titan at the bottom of Barcelona harbor! Finish the Iron Road tonight! Roll out!"),

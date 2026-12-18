@@ -1,0 +1,164 @@
+{
+  "mapId": "campaign-25",
+  "id": 25,
+  "name": "Hoek van Holland — Fort 1881",
+  "subtitle": "NORTH SEA // NIEUWE WATERWEG",
+  "gameMode": "stronghold_assault",
+  "gridSize": 40,
+  "tileSize": 2,
+  "ships": [{"kind":"CORVETTE","id":"harbour-guard","row":16,"col":3,"rotation":270}],
+  "playerSpawnCell": {"row":37,"col":4},
+  "baseCell": {"row":39,"col":4},
+  "repairStations": [{"row":38,"col":4,"vertical":false,"destructible":true}],
+  "enemyBase": {"cell":{"row":4,"col":4},"name":"Fort 1881","maxHp":40},
+  "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":false},
+  "environment": {"theme":"coast","tint":"#d5e3e7","fogColor":"#8499a4","groundColor":"#a59e83"},
+  "design": {
+    "enemySide": "north",
+    "tacticalIdentity": "Push out of the south cargo terminal. Follow the exposed quay or use the service yards behind the eastern warehouses, then breach Fort 1881 above the shipping channel.",
+    "breaches": [
+      {
+        "name": "Freight yard",
+        "cells": [{"row":20,"col":38},{"row":20,"col":39}],
+        "start": {"row":22,"col":38},
+        "end": {"row":18,"col":38},
+        "purpose": "Bypass the quay through the freight yard."
+      },
+      {
+        "name": "Fort 1881 east gate",
+        "cells": [{"row":5,"col":6},{"row":6,"col":6}],
+        "start": {"row":5,"col":8},
+        "end": {"row":5,"col":4},
+        "purpose": "Enter the command courtyard directly from the north quay."
+      },
+      {
+        "name": "Terminal gate",
+        "cells": [{"row":35,"col":7},{"row":36,"col":7}],
+        "start": {"row":35,"col":9},
+        "end": {"row":35,"col":5},
+        "purpose": "Reach the cargo cache from the south road."
+      }
+    ],
+    "reference": {
+      "place": "Hoek van Holland, Nieuwe Waterweg, Netherlands",
+      "kind": "real",
+      "kept": [
+        "Fort 1881 on the northern bank among coastal dunes",
+        "Western entrance to the North Sea between navigation lights",
+        "Industrial waterfront opposite the town"
+      ],
+      "simplified": [
+        "The eastern end becomes a turning basin with a dry route around it for tanks.",
+        "The piers and terminal are compressed to keep both landing lanes and the patrol loop open."
+      ]
+    }
+  },
+  "enemies": {
+    "initialSpawnCount": 4,
+    "maxConcurrent": 8,
+    "spawnIntervalSec": 3.5,
+    "entrances": [{"id":"fort-road","row":0,"col":8},{"id":"station-road","row":0,"col":18},{"id":"east-docks","row":0,"col":30}],
+    "encounters": [
+      {
+        "id": "garrison",
+        "label": "PORT GARRISON",
+        "enemies": ["SCOUT","STANDARD","HOVER","STANDARD","SCOUT","STANDARD","HOVER","STANDARD"],
+        "entrances": ["station-road","east-docks"],
+        "patrolRoute": [
+          {"row":5,"col":18},
+          {"row":5,"col":32},
+          {"row":18,"col":32},
+          {"row":18,"col":35},
+          {"row":22,"col":35},
+          {"row":22,"col":32},
+          {"row":27,"col":32},
+          {"row":27,"col":30},
+          {"row":33,"col":30},
+          {"row":33,"col":24},
+          {"row":34,"col":19}
+        ],
+        "recoverySec": 0,
+        "initialCells": [{"row":1,"col":18},{"row":2,"col":29},{"row":4,"col":30},{"row":5,"col":23}]
+      },
+      {
+        "id": "marines",
+        "label": "MARINE REINFORCEMENTS",
+        "enemies": ["HOVER","ARMOR","SAPPER","HOVER","HOWITZER","ARMOR","SAPPER","HOWITZER"],
+        "entrances": ["east-docks","fort-road"],
+        "patrolRoute": [
+          {"row":4,"col":30},
+          {"row":4,"col":38},
+          {"row":15,"col":38},
+          {"row":15,"col":35},
+          {"row":22,"col":35},
+          {"row":22,"col":33},
+          {"row":27,"col":33},
+          {"row":27,"col":38},
+          {"row":35,"col":38},
+          {"row":35,"col":32},
+          {"row":38,"col":32},
+          {"row":38,"col":24}
+        ],
+        "recoverySec": 8
+      },
+      {
+        "id": "citadel",
+        "label": "CITADEL GUARD",
+        "enemies": ["STRIKER","ARMOR","HOWITZER","FLAMETHROWER","ARMOR","STRIKER","ARMOR","HOWITZER","FLAMETHROWER","STRIKER"],
+        "entrances": ["fort-road","station-road"],
+        "patrolRoute": [
+          {"row":6,"col":8},
+          {"row":6,"col":33},
+          {"row":18,"col":33},
+          {"row":18,"col":35},
+          {"row":22,"col":35},
+          {"row":22,"col":33},
+          {"row":28,"col":33},
+          {"row":28,"col":30},
+          {"row":33,"col":30},
+          {"row":33,"col":16},
+          {"row":36,"col":16},
+          {"row":36,"col":19}
+        ],
+        "recoverySec": 9
+      }
+    ]
+  },
+  "decoration": {
+    "version": 1,
+    "seed": 18811872,
+    "theme": "coast",
+    "paths": [
+      {
+        "id": "east-quay",
+        "points": [[6,32],[18,32],[18,35],[22,35],[22,32],[27,32],[27,30],[33,30]],
+        "width": 2,
+        "surface": "asphalt",
+        "marking": "dashed"
+      }
+    ],
+    "exclusions": [{"id":"command","bounds":[2,1,7,6]}]
+  },
+  "terrain": {
+    "sand": [[0,0,2,4],[0,20,1,4],[1,20,2,1],[2,0,5,1],[33,0,1,3],[34,0,2,2],[36,0,2,1]],
+    "grass": [[0,4,2,3],[1,21,2,3],[7,22,2,3],[16,37,3,1],[24,34,1,3],[34,2,4,1],[36,1,2,1],[37,10,3,6],[38,4,2,6],[38,17,2,7],[38,33,2,7],[39,0,1,4],[39,24,1,9]],
+    "pavers": [[0,7,9,1],[0,10,5,8],[0,19,5,1],[0,24,5,5],[0,31,4,9],[2,1,5,6],[3,20,2,4],[4,31,2,2],[5,34,5,4],[5,39,5,1],[7,2,2,5],[7,8,2,14],[7,25,2,7],[7,33,3,1],[11,33,4,5],[11,39,6,1],[16,33,1,4],[18,32,4,4],[18,38,3,2],[19,37,2,1],[21,39,6,1],[22,37,5,1],[23,33,1,4],[24,33,3,1],[25,34,2,3],[26,29,1,3],[27,29,6,1],[28,31,7,7],[28,39,5,1],[32,3,1,26],[33,3,4,6],[34,10,3,6],[34,17,4,7],[34,25,4,6],[34,39,4,1],[35,31,3,1],[36,33,2,6]],
+    "road": [[0,8,7,2],[0,18,7,1],[0,29,7,2],[4,33,1,7],[5,10,2,8],[5,19,2,10],[5,33,2,1],[5,38,13,1],[6,31,1,2],[7,32,11,1],[10,33,1,5],[10,39],[15,33,1,5],[17,33,1,4],[17,39],[18,36,5,1],[21,37,1,2],[22,32,1,4],[22,38,14,1],[23,32,5,1],[27,30,1,2],[27,33,1,5],[27,39],[28,30,6,1],[33,9,1,21],[33,39],[34,9,4,1],[34,16,6,1],[34,24,5,1],[35,32,1,6],[36,32,3,1],[37,3,1,6],[38,0,1,4],[38,25,1,7]],
+    "stone": [[7,0,1,2],[32,0,1,3]],
+    "deep_water": [[8,0,24,2],[9,2,17,30],[26,2,6,27]],
+    "forest": [[0,4,1,2],[1,22,2,1],[2,23],[7,22],[8,23,1,2],[24,36],[36,1,2,1],[38,10,2,2],[38,18,1,2],[38,38,2,2],[39,34,1,2]],
+    "boxes": [[1,6],[2,39],[8,15],[23,39],[34,4],[37,39]],
+    "concrete": [[2,2,1,5],[3,1,4,1],[3,5,1,2],[4,6],[6,2,2,1],[7,3],[7,5,1,2],[7,26,1,3],[8,10,1,3],[13,33,2,1],[17,37,2,1],[22,37,2,1],[24,34,3,1],[25,36,1,2],[26,29,1,3],[29,29,3,1],[32,26,1,2],[33,4,1,4],[34,3,3,1],[34,7],[34,21,1,3]],
+    "brick": [[3,13,1,3],[5,6,2,1],[20,37,1,3],[35,7,2,1],[35,26,3,1]],
+    "barrel": [[3,24],[14,39],[21,34],[28,39],[32,24]],
+    "enemy_base": [[4,4]],
+    "hedgehog": [[4,10],[6,3],[8,31],[26,37],[32,10]],
+    "water_tower": [[37,23]],
+    "house1": [[0,11,3,1,6],[0,32,2,4,1],[1,15,2,1,6],[1,36,2,2,1],[2,12,1,3,6],[7,17,2,2,1],[7,20,2,1,1],[12,35,1,3,11],[13,35,1,2,11],[29,32,2,2,1],[33,35,1,3,11],[34,35,1,1,11],[34,37,1,1,11],[35,12,2,3,1],[36,34,2,1,8],[36,37,2,1,8],[37,35,1,2,8]],
+    "house2": [[0,25,3,1,0],[1,26,1,2,0],[2,19,2,1,11],[3,20,1,2,11],[6,37,3,1,0],[7,35,2,1,0],[8,36,1,1,0],[19,32,1,3,5],[20,32,2,1,5],[21,33,1,1,5],[29,35,1,2,4],[30,35,2,1,4],[31,36,1,2,4],[35,17,2,2,6],[35,28,1,3,6],[36,28,1,1,6],[37,17,1,1,6]],
+    "fixed_object": [["container",27,29,"ns",1],["container",25,33,"ns",3],["container",23,33,"ns",2],["container",11,33,"ns",1],["container",8,33,"ns",0],["container",7,29,"ns",1],["container",34,6,"ns",0],["container",33,8,"ns",2],["container",34,10,"ew",3],["container",34,13,"ew",2],["container",34,26,"ew",3],["container",33,32,"ew",3],["container",32,32,"ew",3],["container",31,32,"ew",0],["container",37,30,"ew",1],["container",37,21,"ew",0]],
+    "structure": [["lighthouse",8,2],["lighthouse",32,3],["field_radar",3,2],["port_crane",32,15],["port_crane",32,20],["smokestack",35,22]],
+    "decal": [["label",4,20,1,"STATION ROAD"],["label",21,37,1,"EAST QUAY"],["label",37,13,1,"SOUTH TERMINAL"],["loading",34,12],["loading",34,20],["loading",28,34],["hazard_zone",32,23],["hazard_zone",3,25],["parking",4,12],["parking",4,26],["shallow_water",8,5],["shallow_water",8,6],["shallow_water",32,19],["shallow_water",28,31],["shallow_water",28,32]],
+    "prop": [["lamp",8,9],["lamp",8,14],["lamp",8,30],["lamp",32,12],["lamp",32,18],["lamp",32,25],["lamp",32,28],["car",4,12],["car",4,26],["shrub",1,3],["shrub",38,35],["barricade",4,7],["barricade",6,5],["shrub",1,2],["shrub",1,20],["shrub",2,20],["shrub",38,34],["fence",37,10],["fence",37,11],["fence",37,12],["lamp",28,37],["lamp",11,37],["lamp",18,34],["lamp",23,35],["lamp",8,25]]
+  }
+}

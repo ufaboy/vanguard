@@ -1,4 +1,4 @@
-import berlinMap from '../public/maps/campaign/mission-16-berlin-brandenburg-gate.json' with { type: 'json' };
+import berlinMap from '../public/maps/campaign/mission-17-berlin-brandenburg-gate.json' with { type: 'json' };
 
 /** Row of the showcase railway: the Stadtbahn line along the north edge of the Tiergarten. */
 export const SHOWCASE_RAIL_ROW = 0;

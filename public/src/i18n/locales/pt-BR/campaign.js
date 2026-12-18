@@ -1,5 +1,11 @@
 /** Brazilian Portuguese (pt-BR): campaign chapters, objectives, briefings, layouts and navigation. */
 export default {
+  "Defend HQ, destroy the enemy factory and eliminate both landing forces": "Defenda o QG, destrua a fábrica inimiga e elimine as duas forças de desembarque",
+  "Kaelen is sending armor down the Danube to cut the road to Vienna. Hold the steelworks through three waves. Sink the barges or destroy the tanks they unload.": "Kaelen envia blindados pelo Danúbio para cortar a estrada para Viena. Resista a três ondas na siderúrgica. Afunde as barcaças ou destrua os tanques que desembarcarem.",
+  "The first barge comes from the north during wave two. Watch the eastern quay in wave three. The mill buildings shield the approaches to your HQ.": "A primeira barcaça vem do norte na segunda onda. Vigie o cais leste na terceira. Os prédios da usina protegem os acessos ao QG.",
+  "Destroy the command post at Fort 1881": "Destrua o posto de comando do Forte 1881",
+  "With the Rotterdam cargo secured, take the fort guarding the North Sea channel. The corvette will try to escape when the fort falls. Intercept it if you can.": "Com a carga de Roterdã a salvo, tome o forte que guarda o canal do Mar do Norte. A corveta tentará escapar quando o forte cair. Intercepte-a se puder.",
+  "Follow the south quay around the eastern basin or take cover behind the warehouses. Watch for landings on both banks and breach the east gate of the fort.": "Siga pelo cais sul e contorne a bacia pelo leste ou proteja-se atrás dos armazéns. Fique de olho nos desembarques nas duas margens e abra uma brecha no portão leste do forte.",
   "Italy": "Itália",
   "Alps": "Alpes",
   "Bohemia & Saxony": "Boêmia e Saxônia",

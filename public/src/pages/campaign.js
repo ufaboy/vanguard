@@ -107,6 +107,10 @@ function escapeHtml(text) {
 }
 
 function getNextPlayableMissionId(completed) {
+  // Keep an existing campaign moving forward. Return to newly added gaps after the finale.
+  const frontier = CAMPAIGN_MISSIONS.findLastIndex(m => completed[m.id]) + 1;
+  const next = CAMPAIGN_MISSIONS[frontier];
+  if (next && isCampaignMissionUnlocked(next.id, completed)) return next.id;
   const nextUncompleted = CAMPAIGN_MISSIONS.find(
     (m) =>
       m.status === 'available' &&
@@ -123,7 +127,10 @@ function getNextPlayableMissionId(completed) {
 
 function getCurrentChapterIndex(completed) {
   const nextId = getNextPlayableMissionId(completed);
-  const idx = CAMPAIGN_CHAPTERS.findIndex((ch) => ch.missions.some((m) => m.id === nextId));
+  // An inserted mission can be unfinished well behind a returning player's front line.
+  const idx = CAMPAIGN_CHAPTERS.findLastIndex((ch) => ch.missions.some((m) =>
+    m.id === nextId || completed[m.id]
+  ));
   return idx >= 0 ? idx : 0;
 }
 

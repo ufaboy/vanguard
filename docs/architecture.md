@@ -51,7 +51,7 @@ The game and every file it needs reside inside `/public` and are served as writt
     ├── models/             # Optimized GLBs: tanks, bosses, turrets, air drop, flight-model ATGMs (missiles.glb; procedural fallback in effects/projectile-visuals.js), terrain/, landmarks/
     ├── maps/               # JSON maps (40x40 surface/object layouts, enemy pools, entrances, bosses)
     │   ├── index.json      # Map registry, game modes and tile/enemy legend
-    │   ├── campaign/       # mission-01-rome-forum-colosseum.json .. mission-38-barcelona-port.json (+ index.json)
+    │   ├── campaign/       # mission-01-rome-forum-colosseum.json .. mission-40-barcelona-port.json (+ index.json)
     │   ├── survival/       # paris-last-stand.json
     │   └── contracts/      # last-cargo.json, vltava-rail-escort.json, italian-job.json, dead-mans-train.json, the-flood.json, black-box.json
     ├── vendor/

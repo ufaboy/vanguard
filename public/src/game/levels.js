@@ -8,36 +8,38 @@ import mission05 from '../../maps/campaign/mission-05-dolomites-pass.json' with 
 import mission06 from '../../maps/campaign/mission-06-fussen-neuschwanstein.json' with { type: 'json' };
 import mission07 from '../../maps/campaign/mission-07-innsbruck-rail-tunnel.json' with { type: 'json' };
 import mission08 from '../../maps/campaign/mission-08-hohensalzburg-fortress.json' with { type: 'json' };
-import mission09 from '../../maps/campaign/mission-09-wachau-danube-valley.json' with { type: 'json' };
-import mission10 from '../../maps/campaign/mission-10-vienna-hofburg.json' with { type: 'json' };
-import mission11 from '../../maps/campaign/mission-11-moravian-karst.json' with { type: 'json' };
-import mission12 from '../../maps/campaign/mission-12-konopiste-castle.json' with { type: 'json' };
-import mission13 from '../../maps/campaign/mission-13-prague-charles-bridge.json' with { type: 'json' };
-import mission14 from '../../maps/campaign/mission-14-bohemian-forest.json' with { type: 'json' };
-import mission15 from '../../maps/campaign/mission-15-dresden-elbe.json' with { type: 'json' };
-import mission16 from '../../maps/campaign/mission-16-berlin-brandenburg-gate.json' with { type: 'json' };
-import mission17 from '../../maps/campaign/mission-17-berlin-reichstag-spree.json' with { type: 'json' };
-import mission18 from '../../maps/campaign/mission-18-east-berlin-rail-yards.json' with { type: 'json' };
-import mission19 from '../../maps/campaign/mission-19-harz-mountains.json' with { type: 'json' };
-import mission20 from '../../maps/campaign/mission-20-remagen-bridgehead.json' with { type: 'json' };
-import mission21 from '../../maps/campaign/mission-21-ruhr-coal-steel.json' with { type: 'json' };
-import mission22 from '../../maps/campaign/mission-22-amsterdam-canals.json' with { type: 'json' };
-import mission23 from '../../maps/campaign/mission-23-rotterdam-europoort.json' with { type: 'json' };
-import mission24 from '../../maps/campaign/mission-24-brussels-cinquantenaire.json' with { type: 'json' };
-import mission25 from '../../maps/campaign/mission-25-antwerp-docks.json' with { type: 'json' };
-import mission26 from '../../maps/campaign/mission-26-scheldt-delta-dams.json' with { type: 'json' };
-import mission27 from '../../maps/campaign/mission-27-paris-champs-elysees.json' with { type: 'json' };
-import mission28 from '../../maps/campaign/mission-28-versailles.json' with { type: 'json' };
-import mission29 from '../../maps/campaign/mission-29-lyon-industrial.json' with { type: 'json' };
-import mission30 from '../../maps/campaign/mission-30-mont-blanc.json' with { type: 'json' };
-import mission31 from '../../maps/campaign/mission-31-provence-lavender.json' with { type: 'json' };
-import mission32 from '../../maps/campaign/mission-32-nice-cote-dazur.json' with { type: 'json' };
-import mission33 from '../../maps/campaign/mission-33-andorra-pas-de-la-casa.json' with { type: 'json' };
-import mission34 from '../../maps/campaign/mission-34-bardenas-reales-range.json' with { type: 'json' };
-import mission35 from '../../maps/campaign/mission-35-montserrat.json' with { type: 'json' };
-import mission36 from '../../maps/campaign/mission-36-barcelona-gothic-sagrada.json' with { type: 'json' };
-import mission37 from '../../maps/campaign/mission-37-barcelona-montjuic.json' with { type: 'json' };
-import mission38 from '../../maps/campaign/mission-38-barcelona-port.json' with { type: 'json' };
+import mission09 from '../../maps/campaign/mission-09-linz-danube-steelworks.json' with { type: 'json' };
+import mission10 from '../../maps/campaign/mission-10-wachau-danube-valley.json' with { type: 'json' };
+import mission11 from '../../maps/campaign/mission-11-vienna-hofburg.json' with { type: 'json' };
+import mission12 from '../../maps/campaign/mission-12-moravian-karst.json' with { type: 'json' };
+import mission13 from '../../maps/campaign/mission-13-konopiste-castle.json' with { type: 'json' };
+import mission14 from '../../maps/campaign/mission-14-prague-charles-bridge.json' with { type: 'json' };
+import mission15 from '../../maps/campaign/mission-15-bohemian-forest.json' with { type: 'json' };
+import mission16 from '../../maps/campaign/mission-16-dresden-elbe.json' with { type: 'json' };
+import mission17 from '../../maps/campaign/mission-17-berlin-brandenburg-gate.json' with { type: 'json' };
+import mission18 from '../../maps/campaign/mission-18-berlin-reichstag-spree.json' with { type: 'json' };
+import mission19 from '../../maps/campaign/mission-19-east-berlin-rail-yards.json' with { type: 'json' };
+import mission20 from '../../maps/campaign/mission-20-harz-mountains.json' with { type: 'json' };
+import mission21 from '../../maps/campaign/mission-21-remagen-bridgehead.json' with { type: 'json' };
+import mission22 from '../../maps/campaign/mission-22-ruhr-coal-steel.json' with { type: 'json' };
+import mission23 from '../../maps/campaign/mission-23-amsterdam-canals.json' with { type: 'json' };
+import mission24 from '../../maps/campaign/mission-24-rotterdam-europoort.json' with { type: 'json' };
+import mission25 from '../../maps/campaign/mission-25-hoek-van-holland-fort-1881.json' with { type: 'json' };
+import mission26 from '../../maps/campaign/mission-26-brussels-cinquantenaire.json' with { type: 'json' };
+import mission27 from '../../maps/campaign/mission-27-antwerp-docks.json' with { type: 'json' };
+import mission28 from '../../maps/campaign/mission-28-scheldt-delta-dams.json' with { type: 'json' };
+import mission29 from '../../maps/campaign/mission-29-paris-champs-elysees.json' with { type: 'json' };
+import mission30 from '../../maps/campaign/mission-30-versailles.json' with { type: 'json' };
+import mission31 from '../../maps/campaign/mission-31-lyon-industrial.json' with { type: 'json' };
+import mission32 from '../../maps/campaign/mission-32-mont-blanc.json' with { type: 'json' };
+import mission33 from '../../maps/campaign/mission-33-provence-lavender.json' with { type: 'json' };
+import mission34 from '../../maps/campaign/mission-34-nice-cote-dazur.json' with { type: 'json' };
+import mission35 from '../../maps/campaign/mission-35-andorra-pas-de-la-casa.json' with { type: 'json' };
+import mission36 from '../../maps/campaign/mission-36-bardenas-reales-range.json' with { type: 'json' };
+import mission37 from '../../maps/campaign/mission-37-montserrat.json' with { type: 'json' };
+import mission38 from '../../maps/campaign/mission-38-barcelona-gothic-sagrada.json' with { type: 'json' };
+import mission39 from '../../maps/campaign/mission-39-barcelona-montjuic.json' with { type: 'json' };
+import mission40 from '../../maps/campaign/mission-40-barcelona-port.json' with { type: 'json' };
 import vltavaRailEscort from '../../maps/contracts/vltava-rail-escort.json' with { type: 'json' };
 import raid0 from '../../maps/contracts/italian-job.json' with { type: 'json' };
 import raid1 from '../../maps/contracts/dead-mans-train.json' with { type: 'json' };
@@ -411,7 +413,7 @@ export function normalizeMapDefinition(rawMap, index = 0) {
   };
 }
 
-export const SECTORS = [mission01, mission02, mission03, mission04, mission05, mission06, mission07, mission08, mission09, mission10, mission11, mission12, mission13, mission14, mission15, mission16, mission17, mission18, mission19, mission20, mission21, mission22, mission23, mission24, mission25, mission26, mission27, mission28, mission29, mission30, mission31, mission32, mission33, mission34, mission35, mission36, mission37, mission38, lastCargo, vltavaRailEscort, raid0, raid1, raid2, raid3, parisLastStand].map(normalizeMapDefinition);
+export const SECTORS = [mission01, mission02, mission03, mission04, mission05, mission06, mission07, mission08, mission09, mission10, mission11, mission12, mission13, mission14, mission15, mission16, mission17, mission18, mission19, mission20, mission21, mission22, mission23, mission24, mission25, mission26, mission27, mission28, mission29, mission30, mission31, mission32, mission33, mission34, mission35, mission36, mission37, mission38, mission39, mission40, lastCargo, vltavaRailEscort, raid0, raid1, raid2, raid3, parisLastStand].map(normalizeMapDefinition);
 
 /**
  * True for every map launched from the Contracts board: the cargo / sabotage raids

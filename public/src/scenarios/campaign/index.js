@@ -5,6 +5,8 @@
  */
 import { defineScenario } from '../../scenario-api/index.js';
 import { runSkirmish } from '../shared/skirmish.js';
+import { runLinz } from './linz.js';
+import { runHoekVanHolland } from './hoek-van-holland.js';
 
 const GARDA_CHANNEL_COL = 2;
 const GARDA_PASS_INTERVAL = 75;
@@ -57,9 +59,11 @@ function startNiceCorvette(ctx) {
 
 export default defineScenario({
   setup(ctx) {
-    const requiredShips = ctx.attempt.mapId === 'campaign-32' ? [NICE_CORVETTE_ID] : [];
+    if (ctx.attempt.mapId === 'campaign-09') return runLinz(ctx);
+    if (ctx.attempt.mapId === 'campaign-25') return runHoekVanHolland(ctx);
+    const requiredShips = ctx.attempt.mapId === 'campaign-34' ? [NICE_CORVETTE_ID] : [];
     runSkirmish(ctx, { factoryWaves: { min: 1, max: 3, fallbackSec: 5 }, requiredShips });
     if (ctx.attempt.mapId === 'campaign-04') startGardaTraffic(ctx);
-    if (ctx.attempt.mapId === 'campaign-32') startNiceCorvette(ctx);
+    if (ctx.attempt.mapId === 'campaign-34') startNiceCorvette(ctx);
   },
 });

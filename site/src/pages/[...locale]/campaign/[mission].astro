@@ -1,5 +1,5 @@
 ---
-// Programmatic SEO page for each of the 38 Campaign missions across all localized routes.
+// Programmatic SEO page for each of the 40 Campaign missions across all localized routes.
 import PageLayout from '../../../layouts/PageLayout.astro';
 import { LOCALES, SITE, localHref, pageHref, pageUrl, useTranslations } from '../../../i18n/index.js';
 import { CAMPAIGN_SEO_MISSIONS } from '../../../data/seo-routes.js';
@@ -83,7 +83,7 @@ const jsonLd = [
 
   <div class="menu-actions" style="margin-top:20px;gap:12px;flex-wrap:wrap;">
     <a class="menu-primary" href={h(`./campaign?mission=${mission.id}`)}>{t("Play Mission {n} →", { n: mission.padded })}</a>
-    <a class="menu-secondary" href={link('campaign/walkthrough')}>{t("All 38 Missions (Walkthrough)")}</a>
+    <a class="menu-secondary" href={link('campaign/walkthrough')}>{t("All 40 Missions (Walkthrough)")}</a>
     <a class="menu-secondary" href={link('campaign')}>{t("Back to Campaign Map")}</a>
   </div>
 

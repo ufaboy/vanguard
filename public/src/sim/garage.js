@@ -5,8 +5,30 @@
 
 import { resolveUpgradedPartStats } from './catalog.js';
 
+const CAMPAIGN_ORDER_VERSION = 2;
+
+// Linz and Hoek van Holland were inserted after Salzburg and Rotterdam.
+// Development saves may already contain the two missions under temporary IDs.
+function migrateCampaignOrder(save) {
+  if (save.campaignOrderVersion >= CAMPAIGN_ORDER_VERSION) return;
+  const remap = id => {
+    if (id === 'campaign-39') return 'campaign-09';
+    if (id === 'campaign-40') return 'campaign-25';
+    if (!/^campaign-\d{2}$/.test(id)) return id;
+    const n = Number(id.slice(-2));
+    if (n < 9 || n > 38) return id;
+    return 'campaign-' + (n + (n < 24 ? 1 : 2));
+  };
+  save.completedMissions = Object.fromEntries(
+    Object.entries(save.completedMissions).map(([id, record]) => [remap(id), record])
+  );
+  save.unlockedMissions = save.unlockedMissions.map(remap);
+  save.campaignOrderVersion = CAMPAIGN_ORDER_VERSION;
+}
+
 export function createInitialPlayerSave() {
   return {
+    campaignOrderVersion: CAMPAIGN_ORDER_VERSION,
     credits: 500,
     unlockedMissions: ['mission_01', 'mission_02', 'mission_03'],
     completedMissions: {},
@@ -157,6 +179,7 @@ export class SaveRepository {
           if (!parsed.completedMissions || typeof parsed.completedMissions !== 'object' || Array.isArray(parsed.completedMissions)) {
             parsed.completedMissions = {};
           }
+          migrateCampaignOrder(parsed);
           if (!parsed.achievements || typeof parsed.achievements !== 'object' || Array.isArray(parsed.achievements)) {
             parsed.achievements = {};
           }

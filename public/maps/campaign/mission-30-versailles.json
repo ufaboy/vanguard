@@ -1,0 +1,148 @@
+{
+  "id": 30,
+  "mapId": "campaign-30",
+  "code": "SECTOR 06 // 40×40",
+  "name": "Versailles",
+  "subtitle": "SECTOR 30 // VERSAILLES: DEFEND THE ORANGERIE DEPOT",
+  "gameMode": "base_defense",
+  "rules": {"spawnSectorBossOnClear":false,"defeatOnBaseLoss":true},
+  "gridSize": 40,
+  "tileSize": 2,
+  "baseCell": {"row":39,"col":34},
+  "repairStations": [{"row":38,"col":34,"destructible":true}],
+  "playerSpawnCell": {"row":35,"col":34},
+  "environment": {"theme":"capital","tint":"#f4e8c6","fogColor":"#1c2a22","groundColor":"#6f7058"},
+  "design": {
+    "enemySide": "north",
+    "tacticalIdentity": "A defence of the forward supply depot in the Potager du Roi, below the Orangerie. The palace stands on the east edge with its garden front to the west, so the map keeps real north: columns come from the Trianon, the Boulevard de la Reine and the Allee de Saint-Cyr. The open east route runs down the palace terrace past the Parterre d'eau, the central route crosses the bosquets and the Grand Perspective (Apollo, Tapis Vert, Latona), and the west route skirts the Grand Canal and comes back along the Route de Saint-Cyr past the Piece d'eau des Suisses. Each wave brings one new enemy kind: a sapper, a flamethrower and a stealth tank in the groves, a jammer, then a kamikaze.",
+    "reference": {
+      "place": "Palace and gardens of Versailles (France)",
+      "kind": "real",
+      "kept": [
+        "Real orientation: palace in the east, gardens and Grand Canal to the west, Trianon to the north, Orangerie and Piece d'eau des Suisses to the south",
+        "Palace garden front facing the Parterre d'eau mirror pools",
+        "Grand Perspective: Latona fountain, Tapis Vert, Apollo fountain, cross-shaped Grand Canal",
+        "Bosquets with the Colonnade and the Ballroom between gravel allees",
+        "Grand Trianon with its open peristyle, Petit Trianon and the Queen's Hamlet lake with the Marlborough tower",
+        "Neptune basin and the north parterre at the end of the Boulevard de la Reine",
+        "Orangerie and the Potager du Roi (King's Kitchen Garden) as the supply depot",
+        "Menagerie at the south end of the canal cross arm, Quartier Saint-Louis along the Route de Saint-Cyr"
+      ],
+      "simplified": [
+        "The park is compressed: the Grand Canal is short and the Trianon stands right at the end of its north arm",
+        "The palace is a single 3x16 block on the map edge; the town east of it is off the map",
+        "Only two bosquets keep their walls; the others are groves between allees"
+      ]
+    },
+    "breaches": [
+      {
+        "name": "Orangerie terrace balustrade",
+        "cells": [{"row":29,"col":33},{"row":29,"col":34},{"row":29,"col":35},{"row":29,"col":36}],
+        "start": {"row":28,"col":36},
+        "end": {"row":30,"col":36},
+        "purpose": "The balustrade closes the garden terrace above the Orangerie; blast it to drive straight from the terrace onto the depot instead of going round through the Parterre du Midi."
+      },
+      {
+        "name": "Kitchen garden wall",
+        "cells": [{"row":34,"col":25},{"row":35,"col":25},{"row":36,"col":25},{"row":37,"col":25}],
+        "start": {"row":35,"col":24},
+        "end": {"row":35,"col":26},
+        "purpose": "The Potager du Roi wall faces the Rue de l'Orangerie; open it to reach the depot through the orchard without using the north gate."
+      },
+      {
+        "name": "Trianon peristyle screen",
+        "cells": [{"row":3,"col":9},{"row":4,"col":9}],
+        "start": {"row":2,"col":9},
+        "end": {"row":5,"col":9},
+        "purpose": "A walled-up peristyle splits the Grand Trianon; breach it to cut from the Trianon gardens to the canal head."
+      }
+    ]
+  },
+  "enemies": {
+    "initialSpawnCount": 4,
+    "maxConcurrent": 5,
+    "spawnIntervalSec": 2.4,
+    "nextWave": {"when":"cleared","delaySec":3},
+    "entrances": [
+      {"id":"allee-de-saint-cyr","row":0,"col":1},
+      {"id":"trianon-drive","row":0,"col":16},
+      {"id":"boulevard-de-la-reine","row":0,"col":32}
+    ],
+    "encounters": [
+      {
+        "id": "park-scouts",
+        "label": "GRAND CANAL: Scouts race through the park toward the depot. Guard the Orangerie.",
+        "enemies": ["SCOUT","SCOUT","SCOUT","SCOUT"],
+        "initialCells": [{"row":1,"col":0},{"row":1,"col":16},{"row":1,"col":33},{"row":4,"col":16}],
+        "entrances": ["allee-de-saint-cyr","trianon-drive","boulevard-de-la-reine"],
+        "patrolRoute": [{"row":8,"col":16},{"row":17,"col":16},{"row":21,"col":25},{"row":27,"col":29},{"row":30,"col":31},{"row":35,"col":33}],
+        "recoverySec": 0
+      },
+      {
+        "id": "orangerie-sapper",
+        "label": "ORANGERIE: A sapper mines the west allees. Clear the mines before the column follows.",
+        "enemies": ["SAPPER","STANDARD","STANDARD","STANDARD"],
+        "entrances": ["allee-de-saint-cyr","trianon-drive"],
+        "patrolRoute": [{"row":8,"col":1},{"row":18,"col":1},{"row":31,"col":6},{"row":31,"col":20},{"row":35,"col":23},{"row":38,"col":28}],
+        "recoverySec": 0
+      },
+      {
+        "id": "bosquet-ambush",
+        "label": "BOSQUETS: A flamethrower and a stealth tank lurk in the groves. Do not drive in blind.",
+        "enemies": ["FLAMETHROWER","STEALTH","STANDARD","STANDARD","STANDARD"],
+        "entrances": ["trianon-drive","boulevard-de-la-reine","allee-de-saint-cyr"],
+        "patrolRoute": [
+          {"row":10,"col":24},
+          {"row":14,"col":20},
+          {"row":19,"col":24},
+          {"row":27,"col":24},
+          {"row":30,"col":27},
+          {"row":34,"col":28},
+          {"row":36,"col":32}
+        ],
+        "recoverySec": 0
+      },
+      {
+        "id": "trianon-jammer",
+        "label": "TRIANON: A jammer screens a column from the Trianon. Your radar and missiles will fail near it.",
+        "enemies": ["JAMMER","SCOUT","STANDARD","STANDARD","STANDARD"],
+        "entrances": ["trianon-drive"],
+        "patrolRoute": [
+          {"row":2,"col":16},
+          {"row":8,"col":24},
+          {"row":14,"col":30},
+          {"row":20,"col":33},
+          {"row":28,"col":36},
+          {"row":33,"col":38},
+          {"row":36,"col":37}
+        ],
+        "recoverySec": 0
+      },
+      {
+        "id": "kamikaze-rush",
+        "label": "ROYAL ALLEE: A kamikaze charges the palace with the last column. Stop it before it reaches the HQ.",
+        "enemies": ["KAMIKAZE","SCOUT","STANDARD","STANDARD"],
+        "entrances": ["boulevard-de-la-reine","allee-de-saint-cyr","trianon-drive"],
+        "patrolRoute": [{"row":14,"col":16},{"row":21,"col":24},{"row":22,"col":29},{"row":30,"col":30},{"row":38,"col":33}],
+        "recoverySec": 0
+      }
+    ]
+  },
+  "terrain": {
+    "grass": [[0,0,31,1],[0,2,5,14],[0,17,3,15],[0,34,2,6],[3,17,4,4],[3,22,1,2],[3,26,1,6],[4,22,10,1],[4,27,10,5],[5,2,3,4],[5,13,2,3],[6,7,2,5],[6,23,8,1],[6,26,8,1],[7,6],[7,24,1,2],[8,2,12,3],[8,17,6,5],[8,25,6,1],[8,34,4,2],[8,37,4,3],[10,5,2,11],[12,5,8,3],[12,11,2,5],[14,11,6,1],[15,12,4,4],[15,17,4,7],[15,25,3,8],[18,25,2,4],[19,12,1,3],[19,21,1,3],[20,2,11,1],[21,21,2,8],[24,3,7,5],[24,11,3,4],[24,21,3,3],[24,25,3,4],[25,15,2,1],[25,17,2,4],[26,31,4,2],[28,11,3,5],[28,17,3,7],[28,25,5,4],[29,8,2,3],[30,16],[30,24],[31,29,2,2],[32,0,8,2],[32,12,1,12],[32,32,1,5],[33,12,1,2],[33,21,1,3],[34,12,6,1],[34,22,6,2],[38,13,2,1],[38,21,2,1],[39,14,1,7],[39,24,1,8]],
+    "road": [[0,1,32,1],[0,16,8,1],[31,0],[31,2,1,23],[32,24,7,1],[38,25,1,7]],
+    "gravel": [[0,32,15,2],[2,34,2,6],[4,34,4,1],[4,39,4,1],[6,35,2,4],[8,5,2,12],[8,24,13,1],[8,36,24,1],[10,16,20,1],[12,34,4,2],[12,37,21,3],[14,12,1,4],[14,17,1,7],[14,25,1,7],[15,33,17,1],[18,29,8,4],[19,15,6,1],[19,17,6,4],[19,34,6,2],[20,21,1,3],[20,25,1,4],[23,21,1,8],[24,24,6,1],[26,29,5,2],[27,11,1,5],[27,17,1,7],[27,25,1,4],[28,34,4,2],[30,31,2,2],[32,31]],
+    "deep_water": [[3,24,4,2],[4,23,2,1],[4,26,2,1],[4,35,2,4],[12,8,17,3],[16,34,3,2],[20,3,4,5],[20,11,4,4],[25,34,3,2],[33,14,6,7],[34,13,4,1],[34,21,4,1]],
+    "pavers": [[33,32,7,8]],
+    "forest": [[0,2,3,1],[0,4,1,7],[0,12,1,3],[0,17,1,3],[0,21,1,3],[0,25,1,6],[1,3,19,1],[1,5,1,3],[1,11],[1,13],[2,4],[2,18,3,1],[2,20],[3,17],[3,19],[4,2],[4,20],[5,4,2,1],[6,2],[6,28,1,4],[7,28,3,3],[8,2,6,1],[8,34,1,2],[8,37,4,3],[9,17,1,7],[9,27],[9,31,2,1],[9,35,3,1],[10,4,10,1],[10,7],[10,13,1,2],[10,18,3,5],[10,25,2,2],[10,30,4,1],[10,34,2,1],[11,5,9,2],[11,12,3,2],[11,17,3,1],[11,23,3,1],[12,7,5,1],[12,11],[12,14,2,1],[12,26,2,1],[12,28,2,1],[12,31,2,1],[13,20,1,3],[13,25],[15,2],[15,11,1,5],[15,17],[15,22,2,2],[15,26,2,3],[15,30,3,1],[16,11,1,4],[16,18,3,4],[16,29],[16,31],[17,12,3,3],[17,22,3,1],[17,28],[18,2],[18,7,2,1],[18,11,2,1],[18,23,2,1],[19,21],[24,3,1,5],[24,11,3,4],[24,27,3,1],[25,7,3,1],[25,15],[25,18,2,1],[25,22,2,2],[25,25,1,2],[26,2],[26,17],[26,20],[26,26],[26,32,2,1],[27,3,3,1],[27,5,2,2],[27,31,3,1],[28,4,2,1],[28,11,1,4],[28,18,1,6],[28,26,1,2],[29,7],[29,14],[29,17,1,3],[29,27,1,2],[29,32],[32,0,1,2],[32,33],[32,35],[33,0],[33,12,6,1],[33,22,6,1],[34,1],[35,27],[35,29],[35,31],[37,0,1,2],[37,27],[37,29],[38,1,2,1],[39,0],[39,7,1,3]],
+    "brick": [[3,9,2,1],[10,27,1,3],[11,27,2,1],[11,29,2,1],[25,19,1,3],[26,19],[26,21],[29,33,1,4],[33,25,1,3],[33,29,1,3],[34,25,4,1]],
+    "boxes": [[5,21],[11,28],[27,4],[36,4]],
+    "water_tower": [[6,27]],
+    "concrete": [[15,34,1,2],[19,34,1,2],[24,34,1,2],[28,34,1,2]],
+    "barrel": [[34,38,1,2]],
+    "house2": [[0,35,2,4,1],[5,18,2,3,3],[31,31,1,7,4],[32,31,1,1,4],[32,37,1,1,4],[33,2,2,5,2],[35,2,2,1,2],[37,9,2,2,3]],
+    "house1": [[1,21,2,3,0],[2,28,2,2,3],[3,5,2,4,9],[3,10,2,4,1],[5,5,2,1,9],[5,13,2,1,1],[7,22,2,2,3],[25,3,2,4,10],[33,8,2,4,6],[37,5,2,3,9]],
+    "landmark": [["VERSAILLES_PALACE",14,37,90],["LATONA_FOUNTAIN",21,30],["APOLLO_FOUNTAIN",21,17]],
+    "decal": [["label",21,6,1.8,"GRAND CANAL"],["label",21,24,1.5,"TAPIS VERT"],["label",9,9,1.4,"GRAND TRIANON"],["label",2,25,1.2,"HAMEAU DE LA REINE"],["label",3,36,1.3,"NEPTUNE"],["label",13,35,1.6,"PALACE OF VERSAILLES"],["label",32,34,1.3,"ORANGERIE"],["label",35,17,1.3,"PIECE DES SUISSES"],["label",36,28,1.2,"POTAGER DU ROI"],["label",32,6,1.1,"SAINT-LOUIS"],["gravel_road",7,15],["gravel_road",7,14],["gravel_road",7,13],["gravel_road",7,12],["gravel_road",6,12],["gravel_road",5,12],["gravel_road",5,11],["gravel_road",5,10],["gravel_road",5,9],["gravel_road",5,8],["gravel_road",5,7],["gravel_road",5,6],["gravel_road",6,6],["gravel_road",7,17],["gravel_road",7,18],["gravel_road",7,19],["gravel_road",7,20],["gravel_road",7,21],["gravel_road",6,21],["gravel_road",5,21],["gravel_road",4,21],["gravel_road",3,21]]
+  }
+}

@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.14.0",
+    "version": "6.14.0",
+    "label": "v6.14.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-18",
+    "tag": "CAMPAIGN",
+    "title": "The Iron Road expands to 40 missions",
+    "paragraphs": [
+      "Defend the Linz steelworks against two barge landings in Mission 09. In Mission 25, storm Fort 1881 at Hoek van Holland and intercept the corvette before it escapes into the North Sea.",
+      "Existing saves carry completed missions and Hard Mode victories over to the new numbering. Water now extends beyond the battlefield with softer ripples and fading wakes behind moving ships."
+    ]
+  },
+  {
     "id": "v6.13.0",
     "version": "6.13.0",
     "label": "v6.13.0",

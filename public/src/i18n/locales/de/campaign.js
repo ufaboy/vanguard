@@ -1,5 +1,11 @@
 /** German (de): campaign chapters, objectives, briefings, layouts and navigation. */
 export default {
+  "Defend HQ, destroy the enemy factory and eliminate both landing forces": "Verteidige das Hauptquartier, zerstöre die feindliche Fabrik und vernichte beide Landungstrupps",
+  "Kaelen is sending armor down the Danube to cut the road to Vienna. Hold the steelworks through three waves. Sink the barges or destroy the tanks they unload.": "Kaelen schickt Panzer die Donau hinunter, um den Weg nach Wien abzuschneiden. Halte drei Wellen im Stahlwerk stand. Versenke die Lastkähne oder zerstöre die angelandeten Panzer.",
+  "The first barge comes from the north during wave two. Watch the eastern quay in wave three. The mill buildings shield the approaches to your HQ.": "In der zweiten Welle kommt der erste Lastkahn von Norden. Behalte in der dritten den Ostkai im Auge. Die Werkshallen schützen die Zufahrten zum Hauptquartier.",
+  "Destroy the command post at Fort 1881": "Zerstöre den Gefechtsstand in Fort 1881",
+  "With the Rotterdam cargo secured, take the fort guarding the North Sea channel. The corvette will try to escape when the fort falls. Intercept it if you can.": "Die Fracht in Rotterdam ist gesichert. Erobere das Fort am Kanal zur Nordsee. Sobald das Fort fällt, versucht die Korvette zu entkommen. Fang sie ab, wenn du kannst.",
+  "Follow the south quay around the eastern basin or take cover behind the warehouses. Watch for landings on both banks and breach the east gate of the fort.": "Fahre am Südkai entlang um das östliche Hafenbecken oder nutze die Lagerhallen als Deckung. Achte an beiden Ufern auf Landungen und durchbrich das Osttor des Forts.",
   "Italy": "Italien",
   "Alps": "Alpen",
   "Bohemia & Saxony": "Böhmen & Sachsen",

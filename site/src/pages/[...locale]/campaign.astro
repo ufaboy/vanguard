@@ -37,9 +37,9 @@ const jsonLd = [
   locale={locale}
   slug="campaign"
   title={"Tank Campaign: Road to the Capital — BATTLE TANK"}
-  description={"Play a 38-mission 3D tank campaign in your browser, no download. Advance sector by sector through seven regions, inspect recon maps, and defeat four Sector Bosses."}
-  ogDescription={"38 tactical 3D tank missions across seven regions on the Road to the Capital. Free in your browser."}
-  twitterDescription={"38 tactical 3D tank missions across seven regions in a free Battle City-style browser game."}
+  description={"Play a 40-mission 3D tank campaign in your browser, no download. Advance sector by sector through seven regions, inspect recon maps, and defeat four Sector Bosses."}
+  ogDescription={"40 tactical 3D tank missions across seven regions on the Road to the Capital. Free in your browser."}
+  twitterDescription={"40 tactical 3D tank missions across seven regions in a free Battle City-style browser game."}
   image={"https://battletank.online/images/campaign/mission-01.webp"}
   jsonLd={jsonLd}
   bodyPage="campaign"
@@ -213,7 +213,7 @@ const jsonLd = [
   <Fragment slot="after">
     <section class="menu-content page-briefing" aria-labelledby="campaign-regions-title">
       <h2 id="campaign-regions-title">{t("Campaign regions")}</h2>
-      <p class="menu-lead">{t("The Iron Road spans 38 missions across seven European regions on 40×40 destructible arenas. Pursue the Iron Consortium convoy from Rome to Barcelona, earn credits for Garage upgrades, and defeat four Sector Bosses.")}</p>
+      <p class="menu-lead">{t("The Iron Road spans 40 missions across seven European regions on 40×40 destructible arenas. Pursue the Iron Consortium convoy from Rome to Barcelona, earn credits for Garage upgrades, and defeat four Sector Bosses.")}</p>
 
       <div class="menu-grid campaign-regions-grid">
         <article class="menu-card">
@@ -224,42 +224,42 @@ const jsonLd = [
           </div>
         </article>
         <article class="menu-card">
-          <strong>{t("2. Alps (Missions 6–10)")}</strong>
-          <p>{t("Neuschwanstein, Innsbruck, Hohensalzburg, Wachau, and Vienna: alpine castles, rail tunnels, and Danube river crossings.")}</p>
+          <strong>{t("2. Alps (Missions 6–11)")}</strong>
+          <p>{t("Neuschwanstein, Innsbruck, Hohensalzburg, Linz, Wachau, and Vienna: alpine castles, rail tunnels, and Danube river crossings.")}</p>
           <div class="campaign-region-links">
             {missionsByChapter('alps').map((m) => <a href={pageHref(m.routeSlug, locale, 'campaign')}>{m.padded}. {t(m.name)}</a>)}
           </div>
         </article>
         <article class="menu-card">
-          <strong>{t("3. Bohemia & Saxony (Missions 11–15)")}</strong>
+          <strong>{t("3. Bohemia & Saxony (Missions 12–16)")}</strong>
           <p>{t("Moravian Karst, Konopiště, Prague, Bohemian Forest, and Dresden: karst ravines and Elbe crossings guarded by Mammoth.")}</p>
           <div class="campaign-region-links">
             {missionsByChapter('bohemia').map((m) => <a href={pageHref(m.routeSlug, locale, 'campaign')}>{m.padded}. {t(m.name)}</a>)}
           </div>
         </article>
         <article class="menu-card">
-          <strong>{t("4. Germany (Missions 16–21)")}</strong>
+          <strong>{t("4. Germany (Missions 17–22)")}</strong>
           <p>{t("Berlin, East Berlin rail yards, Harz Mountains, Remagen, and the Ruhr steelworks defended by Cerberus-T.")}</p>
           <div class="campaign-region-links">
             {missionsByChapter('germany').map((m) => <a href={pageHref(m.routeSlug, locale, 'campaign')}>{m.padded}. {t(m.name)}</a>)}
           </div>
         </article>
         <article class="menu-card">
-          <strong>{t("5. Low Countries (Missions 22–26)")}</strong>
-          <p>{t("Amsterdam, Rotterdam, Brussels, Antwerp, and the Scheldt Delta: canal rings, ports, and storm-surge dams held by Hydra.")}</p>
+          <strong>{t("5. Low Countries (Missions 23–28)")}</strong>
+          <p>{t("Amsterdam, Rotterdam, Hoek van Holland, Brussels, Antwerp, and the Scheldt Delta: canal rings, ports, and storm-surge dams held by Hydra.")}</p>
           <div class="campaign-region-links">
             {missionsByChapter('low-countries').map((m) => <a href={pageHref(m.routeSlug, locale, 'campaign')}>{m.padded}. {t(m.name)}</a>)}
           </div>
         </article>
         <article class="menu-card">
-          <strong>{t("6. France (Missions 27–32)")}</strong>
+          <strong>{t("6. France (Missions 29–34)")}</strong>
           <p>{t("Paris, Versailles, Lyon, Mont Blanc, Provence, and Nice: grand boulevards, glaciers, and a Mammoth rematch on the Riviera.")}</p>
           <div class="campaign-region-links">
             {missionsByChapter('france').map((m) => <a href={pageHref(m.routeSlug, locale, 'campaign')}>{m.padded}. {t(m.name)}</a>)}
           </div>
         </article>
         <article class="menu-card">
-          <strong>{t("7. Pyrenees & Catalonia (Missions 33–38)")}</strong>
+          <strong>{t("7. Pyrenees & Catalonia (Missions 35–40)")}</strong>
           <p>{t("Andorra, Bardenas Reales, Montserrat, and Barcelona: Pyrenean passes leading to the Port All-Boss Escalation and Titan.")}</p>
           <div class="campaign-region-links">
             {missionsByChapter('pyrenees').map((m) => <a href={pageHref(m.routeSlug, locale, 'campaign')}>{m.padded}. {t(m.name)}</a>)}

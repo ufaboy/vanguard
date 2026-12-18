@@ -1161,8 +1161,15 @@ export class SectorLoaderController {
       sound.startEngineLoop();
       // Scenario contracts open with their objective; other maps with the mission header.
       const objective = isContract ? scenario.objective : null;
+      const mission = profile === 'campaign'
+        ? t('MISSION {n}', { n: String(sector.id).padStart(2, '0') })
+        : t(sector.code);
+      // Avoid repeating the mission number in the localized subtitle.
+      const subtitle = profile === 'campaign' && sector.subtitle.startsWith('SECTOR ')
+        ? t(sector.subtitle).split('//').at(-1).trim()
+        : t(sector.subtitle);
       engine.setStatusBanner(
-        objective ? t(objective) : `${t(sector.code)}: ${t(sector.name).toUpperCase()} — ${t(sector.subtitle).toUpperCase()}`,
+        objective ? t(objective) : `${mission}: ${t(sector.name).toUpperCase()} — ${subtitle.toUpperCase()}`,
         objective ? 7 : 3.2
       );
     }
