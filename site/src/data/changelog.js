@@ -15,6 +15,19 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.14.1",
+    "version": "6.14.1",
+    "label": "v6.14.1",
+    "series": "6",
+    "kind": "patch",
+    "date": "2026-12-18",
+    "tag": "CAMPAIGN",
+    "title": "New starting position in Linz",
+    "paragraphs": [
+      "Mission 9 moves the player spawn, HQ and repair station to the southeast corner of the steelworks. The rail line now extends farther west, and the approaches to HQ have new brick walls and crates."
+    ]
+  },
+  {
     "id": "v6.14.0",
     "version": "6.14.0",
     "label": "v6.14.0",
