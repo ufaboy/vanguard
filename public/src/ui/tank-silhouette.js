@@ -1,29 +1,22 @@
 /**
  * Bottom-left tactical tank damage silhouette (top-down paper-doll).
- * Reflects subsystem integrity, armor panel state, and persistent component faults.
+ * Reflects component durability and armor panel state.
  */
-import { t } from '../i18n/index.js';
+import { N_, t } from '../i18n/index.js';
 
-function getTier(ratio, status, hasFault) {
-  if (hasFault) return 'crit';
-  if (status === 'destroyed' || status === 'damaged' || ratio < 0.7) return 'warn';
+/** Component durability (0..100): critical at 20 and below, warning once a tier band is lost. */
+function durabilityTier(value) {
+  const d = Number(value ?? 100);
+  if (d <= 20) return 'crit';
+  if (d <= 80) return 'warn';
   return 'ok';
 }
 
-function subsystemTier(sub, hasFault = false) {
-  if (hasFault) return 'crit';
-  if (!sub) return 'ok';
-  const ratio = sub.hp / Math.max(1, sub.maxHp || 100);
-  return getTier(ratio, sub.status, false);
-}
-
-function panelTier(panel, defaultMax, hasFault = false) {
-  if (hasFault) return 'crit';
+function panelTier(panel, defaultMax) {
   if (!panel) return 'ok';
   if (panel.destroyed) return 'warn';
   const max = panel.maxIntegrity || defaultMax;
-  const ratio = panel.integrity / Math.max(1, max);
-  return getTier(ratio, null, false);
+  return panel.integrity / Math.max(1, max) < 0.7 ? 'warn' : 'ok';
 }
 
 function worstTier(a, b) {
@@ -46,25 +39,21 @@ const LEFT_TRACK_PADS = buildTrackPads(25.5);
 const RIGHT_TRACK_PADS = buildTrackPads(87.5);
 
 export function renderTankSilhouette(hud) {
-  const sub = hud?.subsystems || {};
+  const dur = hud?.durability?.components || {};
   const panels = hud?.playerArmorPanels || {};
-  const faults = hud?.componentDamage || {};
 
-  const leftTrackState = subsystemTier(sub.leftTrack, Boolean(faults.chassis));
-  const rightTrackState = subsystemTier(sub.rightTrack, Boolean(faults.chassis));
-  const engineState = subsystemTier(sub.engine, Boolean(faults.engine));
-  const cannonState = subsystemTier(sub.cannon, Boolean(faults.cannon));
+  const leftTrackState = durabilityTier(dur.chassis);
+  const rightTrackState = leftTrackState;
+  const engineState = durabilityTier(dur.engine);
+  const cannonState = durabilityTier(dur.cannon);
   const turretState = worstTier(
-    worstTier(subsystemTier(sub.turretDrive), subsystemTier(sub.stabilizer)),
+    worstTier(durabilityTier(dur.frame), durabilityTier(dur.radar)),
     panelTier(panels.SOCKET_ARMOR_TURRET, 85)
   );
-  const frontState = panelTier(
-    panels.SOCKET_ARMOR_FRONT,
-    100,
-    Boolean(faults.frame || faults.armor)
-  );
-  const leftHullState = panelTier(panels.SOCKET_ARMOR_LEFT, 70, Boolean(faults.armor));
-  const rightHullState = panelTier(panels.SOCKET_ARMOR_RIGHT, 70, Boolean(faults.armor));
+  const armorState = durabilityTier(dur.armor);
+  const frontState = worstTier(panelTier(panels.SOCKET_ARMOR_FRONT, 100), armorState);
+  const leftHullState = worstTier(panelTier(panels.SOCKET_ARMOR_LEFT, 70), armorState);
+  const rightHullState = worstTier(panelTier(panels.SOCKET_ARMOR_RIGHT, 70), armorState);
 
   return `
     <div class="hud-card hud-silhouette-card" aria-label="${t('Tank Damage Silhouette')}">
@@ -210,3 +199,26 @@ export function renderTankSilhouette(hud) {
   `;
 }
 
+
+/** Installed player modules: short HUD code and full name. */
+const MODULE_BAR_LABELS = Object.freeze({
+  ROCKET_LAUNCHER: { code: N_('ATGM'), name: N_('ATGM Pod') },
+  APS_MODULE: { code: N_('APS'), name: N_('APS') },
+  SMOKE: { code: N_('SMK'), name: N_('Smoke Discharger') },
+  RECON_DRONE: { code: N_('DRN'), name: N_('Recon Drone') },
+});
+
+/** Module durability column next to the silhouette; empty when no module is installed. */
+export function renderModuleBars(hud) {
+  const modules = Object.entries(hud?.durability?.modules || {});
+  if (!modules.length) return '';
+  const rows = modules.map(([id, value]) => {
+    const d = Math.max(0, Math.min(100, Number(value ?? 100)));
+    const label = MODULE_BAR_LABELS[id] || { code: id, name: id };
+    return `<div class="hud-module-bar is-${durabilityTier(d)}" title="${t(label.name)} ${Math.floor(d)}%">` +
+      `<span class="hud-module-code">${t(label.code)}</span>` +
+      `<span class="hud-module-track"><span class="hud-module-fill" style="width:${d}%"></span></span>` +
+      `</div>`;
+  });
+  return `<div class="hud-module-bars" aria-label="${t('Modules')}">${rows.join('')}</div>`;
+}

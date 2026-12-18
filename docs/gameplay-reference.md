@@ -20,9 +20,9 @@
 
 - Dynamic calculation of **Total Mass**, **Engine Power-to-Weight Ratio**, **Move Speed**, **Armor Reduction (%)**, **Armor Penetration (%)**, and **Effective Damage**:
   $$\text{EffectiveArmor} = \text{Armor} \times \left(1 - \frac{\text{Penetration}}{100}\right), \quad \text{FinalDamage} = \text{Damage} \times \left(1 - \frac{\text{EffectiveArmor}}{100}\right)$$
-- **Stat assembly** (`computeTankStats(loadout, base)` is the only place final stats are computed):
+- **Stat assembly** (`computeTankStats(loadout, base, effective)` is the only place final stats are computed; `effective` holds the durability-degraded cannon, chassis, engine and armour, see below):
   1. **HP** = `base.hp` + `hpBonus` of every component and module.
-  2. **Mass** = `base.mass` + component masses + module masses; **speed** follows only total mass and engine power (no chassis / frame speed multipliers).
+  2. **Mass** = `base.mass` + component masses + module masses; **speed** follows total mass and engine power. A damaged chassis only scales speed down by its degraded / installed `speedMultiplier` ratio.
   3. **Armour always works per side**: `base.armor[side]` + armour component (`armorByAspect` or uniform `reductionPct`) + module `armorBonusByAspect`, capped at `DURABILITY.MAX_ARMOR`. Shell hits and blast splash use the hit side; `stats.armor` is the weakest side.
   4. **Damage, penetration, and reload** come from the cannon alone.
   5. **Sight and radio** come from the base; modules may add `sightBonus` / `radioBonus`.
@@ -42,8 +42,19 @@ Catalog definitions live in `public/src/game/components/`:
 
 - **4-Corner Active Protection System (`APS_MODULE`)**: Intercepts Cannon Mk1–Mk3 shells and all missiles for 1 charge each; Cannon Mk4/Mk5, `HOWITZER` and each `BOSS_DUAL` shell cost 2 charges. Requires the full charge cost before interception. Cannot stop `FLAMETHROWER`. Rules live in `public/src/sim/aps.js`.
 - **Turret Homing ATGM Pod (`ROCKET_LAUNCHER`)**: Player-fired guided missiles (`Space` / `Right Click`) with visible warheads on the turret pod.
-- **Emergency Auto-Repair Kit (`REPAIR_KIT_MOD`)**: Automatically restores HP when hull integrity drops below the low-HP threshold (values in `components/modules.js` / `constants.js`).
 - **Enemy Specialized Modules**: `MINE_LAYER`, `WARHEAD`, `JAMMER` (passive ECM from any living carrier, `public/src/sim/jammer.js`: within outer radius it hides half of the player's radar contacts and adds false blips; within inner radius it disables APS interception, blocks ATGM launch and makes in-flight player ATGMs lose lock and fly straight ahead), `BUILDER_KIT`, `DOZER_BLADE` (front mine-dozer blade, no HP bonus), `CLOAK`.
+
+## Component Durability, Damage & Repair (`public/src/sim/component-durability.js`)
+
+Tuning lives in `COMPONENT_DURABILITY` (`constants.js`). The player runs it through `game/engine/player-durability.js`, non-boss enemies through `game/engine/enemy-durability.js`. Bosses have no durability. Durability is not saved between battles.
+
+- **Durability 0–100** on every component (cannon, chassis, frame, engine, armour, radar) and every installed module.
+- **Tier loss**: each full 20% lost drops the effective tier by one, floored at I. The cannon loses damage, penetration, reload and module damage; the chassis its speed multiplier; the engine its power; the armour its per-side armour; the radar its range. Mass, HP bonus, max HP and ammo capacity always use the installed tier. Enemy-exclusive components keep their stats until they fail.
+- **Frame** never drops a tier. Its 20% bands slow turret traverse and widen the spread of shots fired on the move (`FRAME_BANDS`, `MOVING_SPREAD_RAD`); at 0 reload takes twice as long.
+- **At 0**: the cannon cannot fire; a chassis or engine immobilises the tank; armour leaves only `base.armor`; the radar sees no further than sight radius; a module stops working. A hover chassis that fails over deep water sinks the tank. An enemy whose cannon fails retreats to cover through its role brain and still fires an ATGM pod. Enemy abilities with a `module` stop while that module is at 0.
+- **Hits**: each hit damages exactly one item, picked by zone weights (`ZONE_WEIGHTS`; a module weighs 0.4 × the heaviest component in its zone, `MODULE_ZONES`). Non-penetrating shells deal 35% of their module damage, mines always hit the chassis, splash deals 50% to one random item, rams never damage components.
+- **Repair**: at a repair station every item recovers 4% per second in parallel, free. The repair drone restores +20 / 35 / 50% (HQ `REPAIR` level) of hull HP and of every item; an enemy engineer restores +50% to every item of an ally. In the Garage a repair costs the full price × the missing share (component: 300 × tier, module: 30% of its install price), item by item or with **Repair all**. A damaged component cannot be upgraded.
+- **HUD**: the silhouette is coloured by component durability; installed modules show a bar beside it. Enemies show no indicators beyond their damage effects.
 
 ## Enemy Tank Types & Sector Bosses (`public/src/game/vehicles/tanks.js`)
 
@@ -83,7 +94,7 @@ Catalog definitions live in `public/src/game/components/`:
 
 - **5 Tactical Field Power-Ups (`public/src/game/powerups.js`)**: `REPAIR`, `EMP`, `BASE_RESTORE`, `APS`, `MISSILE`.
 - **BOX Supply Rules (`public/src/game/powerup-drops.js`)**: Tanks award credits; fully opened BOX caches roll `BOX_POWERUP_DROP_CHANCE` (`constants.js`). Successful drops draw from the match's shuffled pool without replacement; exhausted pools reshuffle without adjacent repeats. `BASE_RESTORE` has priority while HQ is destroyed and no reconstruction pickup is pending. Legacy map pickup types do not predetermine BOX contents.
-- **Garage Supplies, Repairs & Upgrades (`public/src/garage-ui.js`, `public/src/sim/garage.js`)**: APS charges (`APS.CHARGE_CREDIT_PRICE`), missiles (`MISSILE.CREDIT_PRICE`), and component repairs (`componentRepairCost`) are priced via constants/sim helpers. Core tracks (`CANNON_Mk1..CANNON_Mk5`, `CH1..CH5`, `F1..F5`, `E1..E5`, `A1..A5`) are upgraded in the Garage (`[G]`) on either cell of an operational repair station (or from the menu); entering the Garage in combat pauses simulation. Credits (`$`) are the sole upgrade currency (Alloys and Lv.0–Lv.3 sub-levels were removed).
+- **Garage Supplies, Repairs & Upgrades (`public/src/garage-ui.js`, `public/src/sim/garage.js`)**: APS charges (`APS.CHARGE_CREDIT_PRICE`), missiles (`MISSILE.CREDIT_PRICE`), and component / module repairs (`componentRepairCost`, `moduleRepairCost` in `sim/component-durability.js`) are priced via constants/sim helpers. Core tracks (`CANNON_Mk1..CANNON_Mk5`, `CH1..CH5`, `F1..F5`, `E1..E5`, `A1..A5`) are upgraded in the Garage (`[G]`) on either cell of an operational repair station (or from the menu); entering the Garage in combat pauses simulation. Credits (`$`) are the sole upgrade currency (Alloys and Lv.0–Lv.3 sub-levels were removed).
 - **Repair stations** occupy two adjacent cells. Each map may define zero or more entries in `repairStations` with a top-left `row` and `col`, optional `vertical` and `destructible` flags (both default to false), and optional positive integer `hp`. Place them on clear, driveable tiles. The editor exposes them under Objects. Shipped maps have one destructible station near HQ.
 - **Service** starts after half a second on the same deck. The tank may move between its two cells. Repairs and ammunition feed run in parallel. The field repair drone remains a separate air support option. Workshop battle credits and garage purchases last for the current attempt only.
 - **Station damage** comes from blasts on the deck or direct hits to raised arms, including friendly fire. Default durability equals six standard cannon hits. After 30 seconds without damage, a surviving station recovers 2% of its maximum HP per second. A destroyed station remains passable. Press G there and confirm to spend 500 credits on a five-second autonomous rebuild. HQ destruction and reconstruction are independent of station damage.

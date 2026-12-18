@@ -790,7 +790,7 @@ export class TrainController {
           engine.playerX = pTarget.x;
           engine.playerZ = pTarget.z;
           if (dmg <= 0 || train.faction === TRAIN_FACTIONS.ALLY) return;
-          engine.damagePlayer(dmg, { zone: 'hull', aspect: 'side' }, 'TRAIN_RAM');
+          engine.damagePlayer(dmg, null, 'TRAIN_RAM');
           engine.fx?.armorHit?.(engine.playerX, 0.85, engine.playerZ, { scale: 1.1, colorHex: 0xf97316 });
           sound.playObjectHit?.({ x: unit.x, z: unit.z });
         });

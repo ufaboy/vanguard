@@ -1,6 +1,6 @@
 /** Decide whether a field supply can currently benefit the player. */
 import { POWERUP } from './powerups.js';
-import { APS, MISSILE, CANNON_AMMO, getMaxApsAmmo, getMaxMissileAmmo, getMaxCannonAmmo, getMaxRepairKitCharges } from './constants.js';
+import { APS, MISSILE, CANNON_AMMO, getMaxApsAmmo, getMaxMissileAmmo, getMaxCannonAmmo, AIR_SUPPORT } from './constants.js';
 
 export function isUsefulPowerUp(type, state, pending = []) {
   const count = pending.filter((item) => item.type === type).length;
@@ -20,7 +20,7 @@ export function isUsefulPowerUp(type, state, pending = []) {
       return state.apsAmmo.reduce((sum, n) => sum + n, 0) + count * APS.PICKUP_ROUNDS < maxAps;
     }
     case POWERUP.REPAIR:
-      return count === 0 && (state.playerHp < state.playerMaxHp || (state.repairKitState?.charges ?? 0) < (state.repairKitState?.maxCharges ?? getMaxRepairKitCharges(state.upgrades?.frame || 1)));
+      return count === 0 && (state.playerHp < state.playerMaxHp || (state.repairDroneState?.charges ?? 0) < (state.repairDroneState?.maxCharges ?? AIR_SUPPORT.REPAIR.defaultMaxCharges));
     case POWERUP.BASE_RESTORE:
       return count === 0 && state.baseAlive === false;
     case POWERUP.EMP:

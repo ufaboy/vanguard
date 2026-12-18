@@ -4,7 +4,7 @@ import { renderPowerUpBadgeSvg } from '../game/icons.js';
 import { GameStatus } from '../game/types.js';
 import { formatNumber, t } from '../i18n/index.js';
 import { escapeHtml, setHidden, setHtml } from './dom-helpers.js';
-import { renderTankSilhouette } from './tank-silhouette.js';
+import { renderModuleBars, renderTankSilhouette } from './tank-silhouette.js';
 
 export function renderBattlefieldHud({
   state,
@@ -562,7 +562,7 @@ export function renderBattlefieldHud({
       const cannonAmmo = hud.cannonAmmo ?? 15;
       const cannonMax = hud.cannonMaxAmmo ?? 15;
 
-      const rk = hud.repairKitState;
+      const rk = hud.repairDroneState;
       const rkCharges = rk?.charges ?? 0;
       const rkActive = Boolean(hud.airRepairActive);
       const rkCd = Math.ceil(hud.airRepairCooldown || 0);
@@ -721,23 +721,18 @@ export function renderBattlefieldHud({
         { length: 8 },
         (_, idx) => `<span class="${idx < activeHpSegs ? 'is-on' : ''}"></span>`
       ).join('');
-      const subPart = hud.subsystems
-        ? Object.entries(hud.subsystems)
-            .map(([k, s]) => `${k}:${s?.status || 'normal'}:${(s?.hp ?? 100) < (s?.maxHp || 100) * 0.7 ? 1 : 0}`)
-            .join(',')
-        : '';
-      const faultPart = hud.componentDamage
-        ? Object.entries(hud.componentDamage)
-            .filter(([, v]) => Boolean(v))
-            .map(([k]) => k)
-            .join(',')
-        : '';
+      const durPart = Object.entries(hud.durability?.components || {})
+        .map(([k, d]) => `${k}:${Math.ceil(d / 20)}`)
+        .join(',');
       const panelPart = hud.playerArmorPanels
         ? Object.entries(hud.playerArmorPanels)
             .map(([k, p]) => `${k}:${p?.destroyed ? 2 : (p?.integrity ?? 100) < (p?.maxIntegrity || 100) * 0.7 ? 1 : 0}`)
             .join(',')
         : '';
-      const subKey = `${subPart}|${faultPart}|${panelPart}`;
+      const modPart = Object.entries(hud.durability?.modules || {})
+        .map(([k, d]) => `${k}:${Math.ceil(d / 10)}`)
+        .join(',');
+      const subKey = `${durPart}|${modPart}|${panelPart}`;
       if (silhouetteSlot.__subKey !== subKey) {
         silhouetteSlot.__subKey = subKey;
         setHtml(silhouetteSlot, `
@@ -745,6 +740,7 @@ export function renderBattlefieldHud({
             <div class="hud-hp-segs${isLowHp ? ' is-low' : ''}" aria-hidden="true">${hpSegsHtml}</div>
             ${renderTankSilhouette(hud)}
             <div class="hud-reload-segs${reloadReady ? ' is-ready' : ''}" aria-hidden="true">${reloadSegsHtml}</div>
+            ${renderModuleBars(hud)}
           </div>
         `);
       } else {

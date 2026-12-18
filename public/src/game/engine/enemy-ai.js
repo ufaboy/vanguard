@@ -4,12 +4,10 @@ import {
   DURABILITY,
   ENEMY_VISIBILITY,
   HYDRA,
-  PLAYER_UPGRADES,
   RADAR_RANGE_CELLS,
   TANK_HIT_RADIUS,
   TANK_RIDE_HEIGHT,
   TITAN,
-  UPGRADE,
 } from '../constants.js';
 import { EnemyClass, TileType } from '../types.js';
 import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
@@ -24,7 +22,7 @@ import {
 } from '../effects/tank-damage-fx.js';
 import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER, canTankCrushWreck } from './wreck-controller.js';
 import { HEDGEHOG_CRUSH_SLOW_DURATION, HEDGEHOG_CRUSH_SLOW_MULT } from './enemy-combat.js';
-import { computeSubsystemModifiers } from '../../sim/subsystems.js';
+import { enemyDurabilityModifiers, enemyHasWorkingModule } from './enemy-durability.js';
 import { JAMMER_ECM, hasJammerModule } from '../../sim/jammer.js';
 import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
 import {
@@ -151,7 +149,7 @@ export class EnemyAiController {
     if (engine.isPointRevealedByReconDrone?.(enemy.x, enemy.z)) return true;
     if (this.isPointRevealedByPlayerBase(enemy.x, enemy.z)) return true;
     const dist = Math.hypot(enemy.x - engine.playerX, enemy.z - engine.playerZ);
-    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const radarSpec = engine.getPlayerRadarSpec();
     const maxSightWorld = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) * TILE_SIZE;
     if (dist > maxSightWorld) return false;
     if (!this.hasLineOfSight(engine.playerX, engine.playerZ, enemy.x, enemy.z)) return false;
@@ -164,7 +162,7 @@ export class EnemyAiController {
 
   isPointRevealedByRadar(distToPlayer) {
     const engine = this.engine;
-    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const radarSpec = engine.getPlayerRadarSpec();
     const radarRevealWorld = (radarSpec?.throughObstacleCells || 0) * TILE_SIZE;
     const jammed = Boolean(engine.playerController?.isInsideJammerSystemRadius?.());
     return !jammed && radarRevealWorld > 0 && distToPlayer <= radarRevealWorld;
@@ -212,7 +210,9 @@ export class EnemyAiController {
         spottedByDrone ||
         spottedByHq ||
         revealedByRadar ||
-        (hasVision && (dist < 6.2 || (enemy.stealthRevealTimer ?? 0) > 0));
+        (hasVision && (dist < 6.2 || (enemy.stealthRevealTimer ?? 0) > 0)) ||
+        // A destroyed CLOAK module leaves the tank in plain sight.
+        (hasVision && !enemyHasWorkingModule(enemy, 'CLOAK'));
       return { dist, revealedByRadar, hasVision, spottedByDrone, spottedByHq, stealthRevealed };
     }
     return {
@@ -534,6 +534,12 @@ export class EnemyAiController {
       this.followMovePlan(e, e.contractPlan, dt);
       return;
     }
+    // Cannon at durability 0: the role brain pulls the tank back to cover, whatever its order.
+    if (e.brain && enemyDurabilityModifiers(e).cannonDisabled) {
+      e.movePlan = null;
+      engine.enemyAi.stepEnemyBrain(e, dt, elapsed, situation);
+      return;
+    }
     const action = selectAction(e.actions, ACTION_KIND.MOVE, (a) => engine.enemyAi.isMoveActionAvailable(e, a, situation));
     let plan = e.movePlan;
     if (!action) {
@@ -713,6 +719,7 @@ export class EnemyAiController {
       specialReady: e.specialCooldown <= 0,
       repairTarget,
       bossPhase2: Boolean(e.mammothEnraged || e.hydraEnraged || e.infernoEnraged || e.titanOverload),
+      gunDown: enemyDurabilityModifiers(e).cannonDisabled,
     });
 
     if (e.ai) e.ai.state = out.tactic;
@@ -726,7 +733,7 @@ export class EnemyAiController {
         const probeZ = e.z + Math.cos(zigzagAng) * probeDist;
         const avoidWrecks = !canTankCrushWreck({
           mass: e.stats?.totalMass ?? 0,
-          hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+          hasDozer: Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE')),
           isBoss: Boolean(e.isBoss),
         });
         const probeBlocked =
@@ -929,7 +936,7 @@ export class EnemyAiController {
 
     const avoidWrecks = !canTankCrushWreck({
       mass: e.stats?.totalMass ?? 0,
-      hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+      hasDozer: Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE')),
       isBoss: Boolean(e.isBoss),
     });
     const probeDist = radius + 0.5;
@@ -1016,7 +1023,7 @@ export class EnemyAiController {
     const canCross = Boolean(e.stats?.canCrossWater);
     const avoidWrecks = !canTankCrushWreck({
       mass: e.stats?.totalMass ?? 0,
-      hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+      hasDozer: Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE')),
       isBoss: Boolean(e.isBoss),
     });
     const minPlayerDist = Math.max(radius + 2.5, 5.0);
@@ -1065,7 +1072,10 @@ export class EnemyAiController {
    */
   updateEnemyStuckWatchdog(e, dt, radius) {
     const engine = this.engine;
-    const wantsToMove = Math.hypot(e.targetDirX, e.targetDirZ) > 0.05 || Boolean(e.breachTarget);
+    // An immobilized tank (chassis or engine at durability 0) is not stuck: never nudge it.
+    const wantsToMove =
+      (Math.hypot(e.targetDirX, e.targetDirZ) > 0.05 || Boolean(e.breachTarget)) &&
+      !enemyDurabilityModifiers(e).immobilized;
     if (!wantsToMove) {
       e.longStuckTimer = Math.max(0, (e.longStuckTimer || 0) - dt * 1.5);
       if (e.longStuckTimer === 0) {
@@ -1126,7 +1136,7 @@ export class EnemyAiController {
           const nz = e.z + (dz / dist) * step;
           const avoidWrecks = !canTankCrushWreck({
             mass: e.stats?.totalMass ?? 0,
-            hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+            hasDozer: Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE')),
             isBoss: Boolean(e.isBoss),
           });
           if (
@@ -1224,7 +1234,7 @@ export class EnemyAiController {
     if (
       canTankCrushWreck({
         mass: e.stats?.totalMass ?? 0,
-        hasDozer: Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE')),
+        hasDozer: Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE')),
         isBoss: Boolean(e.isBoss),
       })
     ) {
@@ -1631,10 +1641,10 @@ export class EnemyAiController {
         const hpRatio = e.hp / e.maxHp;
         const lowSpeedMult =
           !e.isBoss && hpRatio <= DURABILITY.LOW_RATIO ? DURABILITY.LOW_SPEED_MULT : 1.0;
-        const subMods = !e.isBoss && e.subsystems ? computeSubsystemModifiers(e.subsystems) : null;
+        const durMods = enemyDurabilityModifiers(e);
         const { row: eRow, col: eCol } = engine.worldToGrid?.(e.x, e.z) ?? { row: 0, col: 0 };
         const eCell = engine.grid?.[eRow]?.[eCol];
-        if (eCell?.type === TileType.RUBBLE && e.loadout?.optionalEquipment?.includes('DOZER_BLADE')) {
+        if (eCell?.type === TileType.RUBBLE && enemyHasWorkingModule(e, 'DOZER_BLADE')) {
           engine.terrainDestruction?.clearRubbleCell?.(eCell);
         }
         const eAllTerrain = Boolean(e.stats.canHover || e.stats.allTerrain);
@@ -1654,7 +1664,7 @@ export class EnemyAiController {
           e.stats.moveSpeed *
             TILE_SIZE *
             lowSpeedMult *
-            (subMods ? subMods.speedMultiplier : 1.0) *
+            (durMods.immobilized ? 0 : 1.0) *
             terrainSpeedMult *
             dashSpeedMult *
             chargeSpeedMult *
@@ -1677,7 +1687,7 @@ export class EnemyAiController {
           e.brainHolding = true;
         }
 
-        const hullTurnRate = getEnemyHullTurnRate(e) * (subMods ? subMods.turnMultiplier : 1.0);
+        const hullTurnRate = durMods.immobilized ? 0 : getEnemyHullTurnRate(e);
         if (e.enemyClass === EnemyClass.BOSS_TITAN && canSeePlayer) {
           const turnRate = e.titanOverload ? TITAN.HULL_TURN_RATE_OVERLOAD : TITAN.HULL_TURN_RATE;
           const bearingToPlayer = Math.atan2(toPlayerX, toPlayerZ);
@@ -1729,7 +1739,7 @@ export class EnemyAiController {
         const isTryingToMove = moveMag > 0.05;
 
         const enemyMass = e.stats?.totalMass ?? 0;
-        const enemyHasDozer = Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
+        const enemyHasDozer = Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE'));
         if (isTryingToMove) {
           engine.enemyCombat?.crushBoxObstacles?.(nextX, e.z, radius, false);
           if (e.hp <= 0 || e._removed) continue;
@@ -1953,7 +1963,8 @@ export class EnemyAiController {
         hullAngle: e.hullAngle,
         tier: enemyDmgTier,
         scale: e.isBoss ? 1.45 : 1.0,
-        subsystems: e.subsystems,
+        engineDamaged: (e.durability?.components.engine ?? 100) < 50,
+        trackDamaged: (e.durability?.components.chassis ?? 100) < 50,
       });
     }
 
@@ -1974,7 +1985,7 @@ export class EnemyAiController {
     if (!moved) return;
     const { row, col } = engine.worldToGrid(e.x, e.z);
     const cell = engine.grid?.[row]?.[col];
-    const hasDozer = Boolean(e.loadout?.optionalEquipment?.includes('DOZER_BLADE'));
+    const hasDozer = Boolean(enemyHasWorkingModule(e, 'DOZER_BLADE'));
     if (cell?.type === TileType.RUBBLE && hasDozer) engine.terrainDestruction?.clearRubbleCell?.(cell);
     const propHit = engine.terrainDestruction?.crushPropsNear?.(e.x, e.z, (e.isBoss ? 1.12 : 0.72) + 0.25, {
       rammerAngle: e.hullAngle,

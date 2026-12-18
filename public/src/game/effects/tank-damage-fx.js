@@ -297,15 +297,9 @@ export function stepTankDamageParticles(
   fx,
   state,
   dt,
-  { x, y = 0, z, hullAngle = 0, tier = 0, scale = 1, subsystems = null }
+  { x, y = 0, z, hullAngle = 0, tier = 0, scale = 1, engineDamaged = false, trackDamaged = false }
 ) {
   if (!fx || !state || dt <= 0) return;
-
-  const engineDamaged = Boolean(subsystems?.engine && subsystems.engine.hp < subsystems.engine.maxHp * 0.5);
-  const trackDamaged = Boolean(
-    (subsystems?.leftTrack && subsystems.leftTrack.hp < subsystems.leftTrack.maxHp * 0.5) ||
-      (subsystems?.rightTrack && subsystems.rightTrack.hp < subsystems.rightTrack.maxHp * 0.5)
-  );
 
   if (tier <= DAMAGE_TIER.INTACT && !engineDamaged && !trackDamaged) {
     state._dmgSmokeAccum = 0;

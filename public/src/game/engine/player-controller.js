@@ -5,13 +5,13 @@ import {
   APS,
   ARTILLERY,
   BASE_REPAIR,
+  COMPONENT_DURABILITY,
   BULLET_POWER,
   CANNON_AMMO,
   DURABILITY,
   MISSILE,
   PLAYER_UPGRADES,
   RADAR_RANGE_CELLS,
-  REPAIR_KIT,
   SMOKE,
   TANK_HIT_RADIUS,
   TILE_SIZE,
@@ -44,10 +44,6 @@ import { JAMMER_ECM, isPointWithinJammerRadius } from '../../sim/jammer.js';
 import { resetBrain } from '../../sim/behavior/index.js';
 import { TERRAIN_SURFACES } from '../../sim/catalog.js';
 import { sampleMissionTerrain } from '../../sim/missions.js';
-import {
-  computeSubsystemModifiers,
-  stepAutomaticTrackRepair,
-} from '../../sim/subsystems.js';
 import {
   normalizeAngleSigned,
   stepAngleTowards,
@@ -99,7 +95,7 @@ export class PlayerController {
     if (!engine.playerRig || !engine.modelFactory) return;
     engine.modelFactory.updatePlayerTankVisuals(
       engine.playerRig,
-      engine.effectiveUpgrades,
+      engine.upgrades,
       Boolean(engine.playerStats?.canHover),
       engine.missileAmmo,
       engine.apsAmmo,
@@ -117,14 +113,16 @@ export class PlayerController {
   recomputePlayerStats(preserveRatio = true) {
     const engine = this.engine;
     const prevMax = engine.playerMaxHp || PLAYER_TANK_CONFIG.base.hp;
-    const gun = PLAYER_UPGRADES[UPGRADE.CANNON][(engine.effectiveUpgrades.cannon || 1) - 1];
-    const baseChassis =
-      PLAYER_UPGRADES[UPGRADE.CHASSIS][(engine.effectiveUpgrades.chassis || 1) - 1];
-    const chassis = baseChassis;
-    const frame = PLAYER_UPGRADES[UPGRADE.FRAME][(engine.effectiveUpgrades.frame || 1) - 1];
-    const engineComp = PLAYER_UPGRADES[UPGRADE.ENGINE][(engine.effectiveUpgrades.engine || 1) - 1];
-    const armor = PLAYER_UPGRADES[UPGRADE.ARMOR][(engine.effectiveUpgrades.armor || 1) - 1];
-    const radar = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades.radar || 1) - 1];
+    engine.playerDurability.syncModules();
+    const installed = engine.upgrades || {};
+    const effective = engine.effectiveUpgrades;
+    const pick = (track, tiers) => PLAYER_UPGRADES[track][(tiers[track] || 1) - 1];
+    const gun = pick(UPGRADE.CANNON, installed);
+    const chassis = pick(UPGRADE.CHASSIS, installed);
+    const frame = pick(UPGRADE.FRAME, installed);
+    const engineComp = pick(UPGRADE.ENGINE, installed);
+    const armor = pick(UPGRADE.ARMOR, installed);
+    const radar = pick(UPGRADE.RADAR, installed);
 
     const optEquip = [];
     if (engine.atgmOwned) {
@@ -145,7 +143,12 @@ export class PlayerController {
       armor,
       radar,
       optionalEquipment: optEquip,
-    }, PLAYER_TANK_CONFIG.base);
+    }, PLAYER_TANK_CONFIG.base, {
+      gun: pick(UPGRADE.CANNON, effective),
+      chassis: pick(UPGRADE.CHASSIS, effective),
+      engine: pick(UPGRADE.ENGINE, effective),
+      armor: engine.playerDurability.modifiers().armorDisabled ? null : pick(UPGRADE.ARMOR, effective),
+    });
 
     engine.playerMaxHp = engine.playerStats.maxHP;
     if (preserveRatio) {
@@ -164,8 +167,8 @@ export class PlayerController {
       engine.playerSalvoResetTimer = 0;
     }
 
-    if (engine.repairKitState) {
-      engine.repairKitState.maxCharges = engine.getPlayerMaxRepairKitCharges();
+    if (engine.repairDroneState) {
+      engine.repairDroneState.maxCharges = engine.getPlayerMaxRepairDroneCharges();
     }
 
     engine.playerController.syncPlayerVisuals(0, engine.clock ? engine.clock.getElapsed() : 0);
@@ -183,7 +186,7 @@ export class PlayerController {
     return getMaxMissileAmmo(this.engine.upgrades?.frame || 1);
   }
 
-  getPlayerMaxRepairKitCharges() {
+  getPlayerMaxRepairDroneCharges() {
     return this.engine.getHqBonuses?.()?.repairMaxCharges ?? AIR_SUPPORT.REPAIR.defaultMaxCharges;
   }
 
@@ -213,10 +216,10 @@ export class PlayerController {
     engine.playerController.syncPlayerVisuals(0, engine.clock ? engine.clock.getElapsed() : 0);
   }
 
-  persistRepairKitCharges() {
+  persistRepairDroneCharges() {
     const engine = this.engine;
     if (!engine.playerSave) return;
-    engine.playerSave.repairKitCharges = engine.repairKitState?.charges ?? 0;
+    engine.playerSave.repairKitCharges = engine.repairDroneState?.charges ?? 0;
     engine.saveRepo?.savePlayerSave?.(engine.playerSave, { defer: engine.status === GameStatus.PLAYING });
   }
 
@@ -233,6 +236,10 @@ export class PlayerController {
     if (slotNumber === 2) {
       if (!engine.smokeOwned) {
         engine.setStatusBanner(t('[2] SMOKE: INSTALL MODULE IN GARAGE'), 2.0);
+        return;
+      }
+      if (!engine.playerDurability.isModuleOperational('SMOKE')) {
+        engine.setStatusBanner(t('{item} DISABLED!', { item: t('Smoke Discharger').toUpperCase() }), 2.0);
         return;
       }
       if (engine.smokeCharges <= 0 || engine.smokeCooldown > 0) {
@@ -367,6 +374,10 @@ export class PlayerController {
       engine.setStatusBanner(t('ATGM POD NOT INSTALLED — BUY IN GARAGE'), 2.0);
       return;
     }
+    if (!engine.playerDurability.isModuleOperational('ROCKET_LAUNCHER')) {
+      engine.setStatusBanner(t('{item} DISABLED!', { item: t('ATGM Pod').toUpperCase() }), 2.0);
+      return;
+    }
     if (engine.missileAmmo <= 0 || engine.missileCooldown > 0) return;
     if (this.isInsideJammerSystemRadius()) {
       // A missile launched inside the ECM bubble would lose lock at the muzzle; keep it.
@@ -479,7 +490,7 @@ export class PlayerController {
     }
     engine.inSmoke = engine.isPointInSmoke(engine.playerX, engine.playerZ);
 
-    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const radarSpec = engine.getPlayerRadarSpec();
     const radarRangeWorld = (radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS) * TILE_SIZE;
     const sp = (engine._sensorParams ||= {
       player: { x: 0, z: 0, turret: null },
@@ -509,7 +520,7 @@ export class PlayerController {
 
   updatePlayer(dt, elapsed) {
     const engine = this.engine;
-    const subMods = computeSubsystemModifiers(engine.subsystems);
+    const durMods = engine.playerDurability.modifiers();
     if (engine.playerFireCooldown > 0) engine.playerFireCooldown -= dt;
     if (engine.playerSalvoResetTimer > 0) {
       engine.playerSalvoResetTimer -= dt;
@@ -553,18 +564,12 @@ export class PlayerController {
     }
     if (engine.smokeCooldown > 0) engine.smokeCooldown = Math.max(0, engine.smokeCooldown - dt);
 
-    stepAutomaticTrackRepair(engine.subsystems, dt);
-
     const canHover = engine.playerStats.canHover;
     const allTerrain = Boolean(engine.playerStats.allTerrain);
 
     const { row, col } = engine.worldToGrid(engine.playerX, engine.playerZ);
     const currentCell = engine.grid[row]?.[col];
-    // A damaged amphibious chassis may leave its current water crossing without becoming trapped.
-    if (engine.componentWaterEgress && !engine.checkTankWallCollision(
-      engine.playerX, engine.playerZ, TANK_HIT_RADIUS.PLAYER, false
-    )) engine.componentWaterEgress = false;
-    const canCrossWater = engine.playerStats.canCrossWater || engine.componentWaterEgress;
+    const canCrossWater = engine.playerStats.canCrossWater;
     const playerHasDozer = Boolean(engine.playerLoadout?.optionalEquipment?.includes('DOZER_BLADE'));
     if (currentCell?.type === TileType.RUBBLE && playerHasDozer) {
       engine.terrainDestruction?.clearRubbleCell?.(currentCell);
@@ -643,7 +648,6 @@ export class PlayerController {
         TILE_SIZE *
         lowHpMult *
         surfMult *
-        subMods.speedMultiplier *
         wreckSlowMult *
         hedgehogSlowMult *
         (contractMods?.speedMultiplier ?? 1)
@@ -658,7 +662,8 @@ export class PlayerController {
       hullAngle: engine.playerHullAngle,
       tier: playerDamageTier,
       scale: 1.0,
-      subsystems: engine.subsystems,
+      engineDamaged: (engine.durability?.components?.engine ?? 100) < 50,
+      trackDamaged: (engine.durability?.components?.chassis ?? 100) < 50,
     });
 
     const surfAccel = engine.currentSurface?.accelMultiplier || 1.0;
@@ -667,7 +672,7 @@ export class PlayerController {
     const accel = (lowTraction ? 4.5 : 22.0) * (allTerrain ? Math.max(1.0, surfAccel) : surfAccel);
     const drag = (lowTraction ? 1.8 : 20.0) * (allTerrain ? Math.max(1.0, surfBrake) : surfBrake);
 
-    if (!subMods.immobilized && !contractMods?.stunned && len > 0) {
+    if (!durMods.immobilized && !contractMods?.stunned && len > 0) {
       const activeAzimuth = Number.isFinite(engine.targetCameraAzimuth)
         ? engine.targetCameraAzimuth
         : engine.cameraAzimuth;
@@ -685,7 +690,6 @@ export class PlayerController {
       const surfTurn = !canHover && !allTerrain ? (engine.currentSurface?.turnMultiplier || 1.0) : 1.0;
       const maxHullTurnStep =
         (((engine.assembledTank?.hull?.turnRate || 160) * Math.PI) / 180) *
-        subMods.turnMultiplier *
         surfTurn *
         (contractMods?.turnMultiplier ?? 1) *
         dt *
@@ -695,12 +699,6 @@ export class PlayerController {
         desiredHullAngle,
         maxHullTurnStep
       );
-
-      if (subMods.asymmetricPull !== 0) {
-        engine.playerHullAngle = normalizeAngleSigned(
-          engine.playerHullAngle + subMods.asymmetricPull * 0.45 * dt
-        );
-      }
 
       engine.playerVx = THREE.MathUtils.damp(
         engine.playerVx,
@@ -900,7 +898,7 @@ export class PlayerController {
       const targetTurretAngle = Math.atan2(dx, dz);
       const maxTurretStep =
         (((engine.assembledTank?.turret?.turnRate || 240) * Math.PI) / 180) *
-        subMods.turretTurnMultiplier *
+        durMods.turretTurnMultiplier *
         dt *
         4.0;
       engine.playerTurretAngle = stepAngleTowards(
@@ -981,10 +979,9 @@ export class PlayerController {
 
   updateBaseMaintenance(dt) {
     const engine = this.engine;
-    const subsystems = Object.values(engine.subsystems || {});
     const panels = Object.values(engine.playerArmorPanels || {});
     const repair = engine.playerHp < engine.playerMaxHp ||
-      subsystems.some(sub => sub && sub.hp < sub.maxHp) ||
+      engine.playerDurability.needsRepair() ||
       panels.some(panel => panel && panel.integrity < (panel.maxIntegrity || 100));
     const isSurvival = engine.modeRules?.fieldRearm === 'survival';
     const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : this.getPlayerMaxCannonAmmo();
@@ -1013,23 +1010,7 @@ export class PlayerController {
       repairedAny = true;
     }
 
-    const subRate = (BASE_REPAIR.SUBSYSTEM_RATE || 10.0) * dt;
-    if (engine.subsystems) {
-      for (const sub of subsystems) {
-        if (sub && typeof sub.hp === 'number' && sub.hp < sub.maxHp) {
-          sub.hp = Math.min(sub.maxHp, sub.hp + subRate);
-          sub.repairProgress = 0;
-          sub.repairDelayTimer = 0;
-          sub.status =
-            sub.hp >= sub.maxHp * 0.5
-              ? 'normal'
-              : sub.hp > 0
-                ? 'damaged'
-                : 'destroyed';
-          repairedAny = true;
-        }
-      }
-    }
+    if (engine.playerDurability.baseRepairTick(dt)) repairedAny = true;
 
     if (engine.playerArmorPanels) {
       for (const panel of panels) {
@@ -1114,6 +1095,7 @@ export class PlayerController {
   updateApsInterception() {
     const engine = this.engine;
     if (!engine.apsOwned || engine.apsRearmTimer > 0 || this.isInsideJammerSystemRadius()) return;
+    if (!engine.playerDurability.isModuleOperational('APS_MODULE')) return;
     const totalAmmo = engine.apsAmmo.reduce((a, b) => a + b, 0);
     if (totalAmmo <= 0) return;
 
@@ -1215,6 +1197,14 @@ export class PlayerController {
     const engine = this.engine;
     if (engine.playerFireCooldown > 0) return;
     this.tapShotTimer = 0;
+    const durMods = engine.playerDurability.modifiers();
+    if (durMods.cannonDisabled) {
+      sound.playDryFire();
+      engine.playerFireCooldown = 0.6;
+      engine.playerMaxFireCooldown = 0.6;
+      engine.setStatusBanner(t('{item} DISABLED!', { item: t('Cannon').toUpperCase() }), 2.0);
+      return;
+    }
     if (engine.cannonAmmo <= 0) {
       sound.playDryFire();
       engine.setStatusBanner(t('Out of ammo! Find a repair station or ammo crate.'), 2.0);
@@ -1225,11 +1215,15 @@ export class PlayerController {
     engine.playerFlashTimer = 0.06;
     engine.shotsFired++;
 
-    const dirX = Math.sin(engine.playerTurretAngle);
-    const dirZ = Math.cos(engine.playerTurretAngle);
-    const perpX = Math.cos(engine.playerTurretAngle);
-    const perpZ = -Math.sin(engine.playerTurretAngle);
-    const cannonIdx = Math.max(0, Math.min(4, (engine.effectiveUpgrades.cannon || 1) - 1));
+    // A damaged frame (lost stabilisation) spreads shots fired on the move.
+    const moving = Math.hypot(engine.playerVx || 0, engine.playerVz || 0) > 0.5;
+    const spread = moving ? (durMods.movingSpread - 1) * COMPONENT_DURABILITY.MOVING_SPREAD_RAD : 0;
+    const shotAngle = engine.playerTurretAngle + (Math.random() - 0.5) * spread;
+    const dirX = Math.sin(shotAngle);
+    const dirZ = Math.cos(shotAngle);
+    const perpX = Math.cos(shotAngle);
+    const perpZ = -Math.sin(shotAngle);
+    const cannonIdx = Math.max(0, Math.min(4, (engine.upgrades?.cannon || 1) - 1));
     const flashOffset = engine.playerRig?.flashOffsets?.[cannonIdx];
     const muzzleDist =
       flashOffset != null ? 0.46 + flashOffset : 1.48 + cannonIdx * 0.14;
@@ -1250,7 +1244,7 @@ export class PlayerController {
       const isSecondShot = barrelIdx === 1;
 
       if (isSecondShot) {
-        const fullCooldown = engine.playerStats.fireCooldown || 0.88;
+        const fullCooldown = (engine.playerStats.fireCooldown || 0.88) * durMods.reloadMultiplier;
         engine.playerFireCooldown = fullCooldown;
         engine.playerMaxFireCooldown = fullCooldown;
         engine.playerSalvoShot = 0;
@@ -1301,7 +1295,7 @@ export class PlayerController {
       if (spawned) spawned.salvoId = engine._currentSalvoId || 1;
       engine.playerController.firePlayerMuzzleFx(shotX, shotZ, dirX, dirZ, isHeavy);
     } else {
-      const fullCooldown = engine.playerStats.fireCooldown || 1.25;
+      const fullCooldown = (engine.playerStats.fireCooldown || 1.25) * durMods.reloadMultiplier;
       engine.playerFireCooldown = fullCooldown;
       engine.playerMaxFireCooldown = fullCooldown;
       engine.playerRecoil = 0.22;
@@ -1328,7 +1322,7 @@ export class PlayerController {
   firePlayerMuzzleFx(x, z, dirX, dirZ, isHeavy) {
     const engine = this.engine;
     const muzzle = engine.physics.getRigMuzzle(engine.playerRig, engine.playerX, engine.playerZ, dirX, dirZ);
-    const cannonTier = engine.effectiveUpgrades.cannon || 1;
+    const cannonTier = engine.upgrades?.cannon || 1;
     engine.fx.muzzleFlash(x, muzzle.y, z, dirX, dirZ, {
       scale: (isHeavy ? 1.15 : 0.9) + cannonTier * 0.05,
       tint: 0xffb347,
@@ -1344,29 +1338,10 @@ export class PlayerController {
     }
     engine.medalTracker?.recordPlayerDamage({ amount: dmg, sourceWeapon });
     if (engine.contractState) engine.cargoServices.onPlayerDamaged(dmg);
-    if (componentHit) engine.tryDamageComponent(dmg, componentHit);
+    if (componentHit) engine.playerDurability.applyHit(componentHit);
     if (sourceWeapon !== 'fire') {
       engine.screenShake = Math.max(engine.screenShake, 0.4);
       sound.playArmorHit({ x: engine.playerX, z: engine.playerZ });
-    }
-
-    const triggerThreshold = engine.playerMaxHp * REPAIR_KIT.TRIGGER_RATIO;
-    if (
-      engine.repairKitCount > 0 &&
-      engine.playerHp > DURABILITY.ZERO_HP &&
-      engine.playerHp <= triggerThreshold
-    ) {
-      engine.repairKitCount--;
-      engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + REPAIR_KIT.RESTORE_AMOUNT);
-      sound.playPowerUp();
-      sound.playEngineerWeld({ x: engine.playerX, z: engine.playerZ });
-      engine.spawnSparks(engine.playerX, 0.9, engine.playerZ, 0x10b981, 14);
-      engine.setStatusBanner(
-        t('EMERGENCY REPAIR KIT TRIGGERED! RESTORED +{RESTORE_AMOUNT} HP', { RESTORE_AMOUNT: REPAIR_KIT.RESTORE_AMOUNT }),
-        3.0
-      );
-      engine.emitHudUpdate();
-      return;
     }
 
     if (engine.playerHp <= DURABILITY.ZERO_HP) {
@@ -1389,7 +1364,7 @@ export class PlayerController {
       engine.fx?.tankDestroyed?.(engine.playerX, engine.playerZ, { boss: false, player: true });
       engine.terrainDestruction?.igniteOilAt?.(engine.playerX, engine.playerZ, 1.8);
       engine.rollbackBattlePurchases?.();
-      engine.restoreAllComponents();
+      engine.resetDurability();
       engine.endScenarioOnPlayerDestroyed();
       engine.settleMissionDefeat();
       engine.setStatusBanner?.(t('CATASTROPHIC AMMO COOK-OFF — TANK DESTROYED!'), 3.2);

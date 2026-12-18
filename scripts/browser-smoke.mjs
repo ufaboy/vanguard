@@ -18,8 +18,6 @@ import { ensureSite } from './site.mjs';
 const MISSION_1 = '?mission=campaign-01';
 const MODES = {
   bricks: { script: 'brick-benchmark.js', output: 'brick-benchmark' },
-  damage: { script: 'component-damage-smoke.js', output: 'component-damage' },
-  'damage-ui': { script: 'component-damage-ui-smoke.js', output: 'component-damage', site: 'battlefield.html', replace: './src/main.js', query: MISSION_1 },
   mountains: { script: 'mountain-smoke.js', output: 'mountain-smoke', shot: false },
   sand: { script: 'sand-smoke.js', output: 'sand-smoke', shot: false },
   water: { script: 'water-smoke.js', output: 'water-smoke' },

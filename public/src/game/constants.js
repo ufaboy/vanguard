@@ -66,14 +66,6 @@ export const DURABILITY = Object.freeze({
   REPAIR_POWERUP: 20, // Flat HP restored when picking up a battlefield Repair power-up
 });
 
-export const REPAIR_KIT = Object.freeze({
-  MAX: 2, // Legacy default emergency repair kit charges
-  MAX_BY_FRAME: Object.freeze([1, 2, 3, 4, 5]), // Max repair kit capacity per Frame tier 1..5
-  RESTORE_AMOUNT: 20, // Hull HP instantly restored when emergency kit triggers
-  TRIGGER_RATIO: 0.33, // HP fraction threshold (33%) that triggers automatic repair kit use
-  COOLDOWN_SEC: 30, // RM-1 Field Repair Kit cooldown in seconds
-});
-
 export const BASE_REPAIR = Object.freeze({
   DEFAULT_HP: 6 * CANNONS[TANK_CONFIGS[TANK_TYPES.STANDARD].loadout.gun].damage,
   DEPLOY_SEC: 0.5,
@@ -82,7 +74,55 @@ export const BASE_REPAIR = Object.freeze({
   REBUILD_COST: 500,
   REBUILD_SEC: 5,
   RATE: 3.0, // Hull HP per second
-  SUBSYSTEM_RATE: 10.0, // Subsystem durability per second
+});
+
+/**
+ * Component & module durability (0..MAX). Every full BAND lost drops a leveled component one tier
+ * (floored at I); at 0 the item stops working. See docs/component-durability-plan.md.
+ */
+export const COMPONENT_DURABILITY = Object.freeze({
+  MAX: 100,
+  BAND: 20,
+  DEFAULT_HIT_DAMAGE: 25, // durability damage of a hit that carries no moduleDamage of its own
+  MINE_DAMAGE: 50, // durability damage a mine or contact warhead deals to the chassis
+  NON_PENETRATION_RATIO: 0.35, // share of moduleDamage a non-penetrating hit still deals
+  SPLASH_RATIO: 0.5, // share of moduleDamage splash deals to one random item
+  MODULE_WEIGHT_RATIO: 0.4, // a module's pick weight vs the heaviest component in its zone
+  BASE_REPAIR_PCT_PER_SEC: 4, // free repair at base, % of MAX per second, all items in parallel
+  ENGINEER_REPAIR_FRACTION: 0.5, // enemy engineer ability restores this share of MAX per item
+  COMPONENT_REPAIR_COST_PER_TIER: 300, // garage full repair price = this x purchased tier
+  MODULE_REPAIR_PRICE_RATIO: 0.3, // garage full repair price = this x module install price
+  // Component pick weights per hit zone ('turret' or the hull aspect).
+  ZONE_WEIGHTS: Object.freeze({
+    turret: Object.freeze({ cannon: 7, chassis: 1, frame: 1, engine: 1, armor: 2, radar: 4 }),
+    front: Object.freeze({ cannon: 1, chassis: 2, frame: 5, engine: 1, armor: 5, radar: 1 }),
+    side: Object.freeze({ cannon: 1, chassis: 5, frame: 2, engine: 1, armor: 5, radar: 1 }),
+    rear: Object.freeze({ cannon: 1, chassis: 2, frame: 2, engine: 7, armor: 2, radar: 1 }),
+  }),
+  // Zone each module is mounted in; only hits on that zone can damage it.
+  MODULE_ZONES: Object.freeze({
+    APS_MODULE: 'turret',
+    ROCKET_LAUNCHER: 'turret',
+    JAMMER: 'turret',
+    RECON_DRONE: 'turret',
+    SMOKE: 'turret',
+    DOZER_BLADE: 'front',
+    WARHEAD: 'front',
+    BUILDER_KIT: 'side',
+    MINE_LAYER: 'rear',
+    CLOAK: 'rear',
+  }),
+  // Player cannon spread (radians, +/- half) while moving, scaled by (movingSpread - 1).
+  MOVING_SPREAD_RAD: 0.12,
+  // Frame effects by durability band, from intact (index 0) to disabled (last, durability 0).
+  FRAME_BANDS: Object.freeze([
+    Object.freeze({ turretTraverse: 1.0, movingSpread: 1.0, reload: 1.0 }),
+    Object.freeze({ turretTraverse: 0.9, movingSpread: 1.15, reload: 1.0 }),
+    Object.freeze({ turretTraverse: 0.8, movingSpread: 1.3, reload: 1.0 }),
+    Object.freeze({ turretTraverse: 0.65, movingSpread: 1.5, reload: 1.0 }),
+    Object.freeze({ turretTraverse: 0.5, movingSpread: 1.75, reload: 1.0 }),
+    Object.freeze({ turretTraverse: 0.25, movingSpread: 2.0, reload: 2.0 }),
+  ]),
 });
 
 export const SMOKE = Object.freeze({
@@ -194,8 +234,11 @@ function aspectArmorOf(item, uniformKey) {
  *   Sight and radio: the base (+ module sightBonus / radioBonus).
  * @param {object} loadout gun|cannon, chassis, frame, engine, armor, optionalEquipment
  * @param {object} [base] tank type base from tanks.js (tankBase); DEFAULT_TANK_BASE when omitted
+ * @param {object|null} [effective] durability-degraded components (gun, chassis, engine, armor);
+ *   they drive only the useful effects (gun stats, power, chassis speed, armour). Mass, HP and
+ *   capacities always come from `loadout`. `armor: null` means the armour component is disabled.
  */
-export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
+export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE, effective = null) {
   const gunKey = loadout.gun || loadout.cannon || 'NONE';
   const gun =
     (typeof gunKey === 'object' ? gunKey : CANNONS[gunKey]) || CANNONS.NONE;
@@ -223,6 +266,14 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
     ? (typeof radarKey === 'object' ? radarKey : RADARS[radarKey]) || null
     : null;
 
+  const resolve = (key, catalog, fallback) =>
+    (typeof key === 'object' ? key : catalog[key]) || fallback;
+  const effGun = effective?.gun ? resolve(effective.gun, CANNONS, gun) : gun;
+  const effChassis = effective?.chassis ? resolve(effective.chassis, CHASSIS, chassis) : chassis;
+  const effEngine = effective?.engine ? resolve(effective.engine, ENGINES, engine) : engine;
+  const armorDisabled = Boolean(effective) && effective.armor === null;
+  const effArmor = effective?.armor ? resolve(effective.armor, ARMORS, armor) : armor;
+
   const optionalEquipment = (loadout.optionalEquipment || [])
     .map((opt) =>
       typeof opt === 'object' ? opt : OPTIONAL_EQUIPMENT[opt] || null
@@ -239,13 +290,16 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
   // 2. Mass = base + components + modules; speed comes from total mass and engine power only.
   const totalMass =
     Math.round(((Number(hull.mass) || 0) + sum(components, 'mass') + sum(optionalEquipment, 'nominalMass')) * 10) / 10;
+  // A degraded chassis scales speed by its lower tier's multiplier relative to the installed one.
+  const chassisDegrade = (Number(effChassis.speedMultiplier) || 1) / (Number(chassis.speedMultiplier) || 1);
   const moveSpeed =
     SPEED_FORMULA.BASE_MULT *
-    Math.sqrt((engine.power || 0) / 100.0) *
-    Math.pow(90.0 / Math.max(1, totalMass), 0.65);
+    Math.sqrt((effEngine.power || 0) / 100.0) *
+    Math.pow(90.0 / Math.max(1, totalMass), 0.65) *
+    Math.min(1, chassisDegrade);
 
   // 3. Armour always works per side: base + armour component + module bonuses, capped.
-  const componentArmor = aspectArmorOf(armor, 'reductionPct');
+  const componentArmor = armorDisabled ? {} : aspectArmorOf(effArmor, 'reductionPct');
   const armorByAspect = Object.freeze(Object.fromEntries(ARMOR_ASPECTS.map((aspect) => [aspect, Math.min(
     DURABILITY.MAX_ARMOR,
     Math.max(0,
@@ -257,7 +311,7 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
   const armorMin = Math.min(...ARMOR_ASPECTS.map((aspect) => armorByAspect[aspect]));
   const directionalArmor = ARMOR_ASPECTS.some((aspect) => armorByAspect[aspect] !== armorByAspect.front);
 
-  const canHover = Boolean(chassis.canHover || frame.canHover);
+  const canHover = Boolean(chassis.canHover);
   // Only tanks with real hover (canHover) can pass over water.
   const canCrossWater = canHover;
   const allTerrain = Boolean(chassis.allTerrain || frame.allTerrain);
@@ -278,13 +332,13 @@ export function computeTankStats(loadout = {}, base = DEFAULT_TANK_BASE) {
     moveSpeed,
     maxHP,
     durability: maxHP,
-    damage: gun.damage,
-    penetration: gun.penetration,
-    bulletSpeed: gun.bulletSpeed,
-    bulletPower: gun.bulletPower,
-    maxBullets: gun.maxBullets,
-    fireCooldown: gun.fireCooldown,
-    interBarrelCooldown: gun.interBarrelCooldown,
+    damage: effGun.damage,
+    penetration: effGun.penetration,
+    bulletSpeed: effGun.bulletSpeed,
+    bulletPower: effGun.bulletPower,
+    maxBullets: effGun.maxBullets,
+    fireCooldown: effGun.fireCooldown,
+    interBarrelCooldown: effGun.interBarrelCooldown,
     barrels: gun.barrels ?? 1,
     barrelOffset: gun.barrelOffset ?? 0,
     weapon: gun.weapon,
@@ -400,11 +454,6 @@ export function getMaxCannonAmmo(frameTier = 1) {
 }
 
 /** Maximum player repair kit charges for the given purchased Frame tier (1..5). */
-export function getMaxRepairKitCharges(frameTier = 1) {
-  const idx = Math.max(0, Math.min(REPAIR_KIT.MAX_BY_FRAME.length - 1, Math.floor(frameTier || 1) - 1));
-  return REPAIR_KIT.MAX_BY_FRAME[idx];
-}
-
 /** Maximum player smoke screen charges for the given purchased Frame tier (1..5). */
 export function getMaxSmokeCharges(frameTier = 1) {
   const idx = Math.max(0, Math.min(SMOKE.MAX_CHARGES_BY_FRAME.length - 1, Math.floor(frameTier || 1) - 1));
@@ -680,7 +729,6 @@ export const AIR_SUPPORT = Object.freeze({
     cost: 2000,
     cooldownSec: 20,
     defaultMaxCharges: 2,
-    healAmount: 20,
     durationSec: 3.5,
   }),
   MINES: Object.freeze({

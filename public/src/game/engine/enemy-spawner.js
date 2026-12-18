@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createEnemyAIState } from '../../sim/ai.js';
-import { createEnemySubsystems } from '../../sim/subsystems.js';
+import { createEnemyDurability } from './enemy-durability.js';
 import {
   createBrain,
   createGunnerState,
@@ -633,7 +633,7 @@ export class EnemySpawnerController {
       maxHp: stats.maxHP,
       hullHP: stats.maxHP * 10,
       maxHullHP: stats.maxHP * 10,
-      subsystems: isBoss ? null : createEnemySubsystems(stats.maxHP),
+      durability: isBoss ? null : createEnemyDurability(cfg?.loadout),
       hull: { ...hullDef },
       turret: { ...turretDef },
       armorPanels: isBoss

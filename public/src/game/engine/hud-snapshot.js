@@ -88,7 +88,7 @@ export function buildHudSnapshot(engine) {
       engine.enemies,
       JAMMER_ECM.SYSTEM_RADIUS_CELLS * TILE_SIZE
     );
-  const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+  const radarSpec = engine.getPlayerRadarSpec();
   const radarRangeCells = radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
   const activeHeli = (engine.enemyHelicopters || []).find(
     (h) => h && h.phase !== 'crashing' && h.phase !== 'depart' && h.hullHitsRemaining > 0
@@ -139,7 +139,11 @@ export function buildHudSnapshot(engine) {
     isGarageOpen: engine.isGarageOpen,
     isGaragePaused: engine.isGaragePaused,
     trackUpgradeCosts: TRACK_UPGRADE_COSTS,
-    componentDamage: { ...engine.componentDamage },
+    durability: {
+      components: { ...engine.durability?.components },
+      modules: { ...engine.durability?.modules },
+    },
+    durabilityRepairQuote: engine.isGarageOpen ? engine.playerDurability.repairQuote() : [],
     effectiveUpgrades: engine.effectiveUpgrades,
     playerHp: Math.round(engine.playerHp * 10) / 10,
     playerMaxHp: engine.playerMaxHp,
@@ -157,9 +161,8 @@ export function buildHudSnapshot(engine) {
       typeof engine.currentSurface === 'string'
         ? engine.currentSurface
         : engine.currentSurface?.label || engine.currentSurface?.id || 'asphalt',
-    subsystems: engine.subsystems,
     playerArmorPanels: engine.playerArmorPanels,
-    repairKitState: engine.repairKitState,
+    repairDroneState: engine.repairDroneState,
     smokeCharges: engine.smokeCharges,
     smokeMaxCharges: engine.getPlayerMaxSmokeCharges(),
     smokeCooldown: engine.smokeCooldown,
@@ -222,7 +225,6 @@ export function buildHudSnapshot(engine) {
     helicopterMaxHp: activeHeli?.hullHitsMax ?? 2,
     helicopterAps: activeHeli?.apsCharges ?? 0,
     helicopterApsMax: activeHeli?.apsMaxCharges ?? 2,
-    repairKitCount: engine.repairKitCount,
     empTimer: engine.empTimer,
     radarJammed,
     apsJammed,

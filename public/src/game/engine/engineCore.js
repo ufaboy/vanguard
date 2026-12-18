@@ -4,7 +4,6 @@ import { BoxPowerUpPool } from '../terrains/boxes-loot.js';
 import { applyGroundSurfaceFinish } from '../terrains/ground-finish.js';
 import { setLiteShading } from '../render/lite-shading.js';
 import { createGroundSplatAtlas, GroundSplatMap } from '../terrains/ground-splat.js';
-import { normalizeComponentDamage, effectiveUpgradeTiers } from '../../sim/component-damage.js';
 import { createBattleMedalTracker } from '../../sim/medals.js';
 /** Core Three.js WebGL game loop, combat physics, and simulation. */
 
@@ -75,7 +74,8 @@ import { FxSystem, createProjectileVisual } from '../effects/index.js';
 import { sound } from '../sound.js';
 import { analyticsManager } from '../../app/analyticsManager.js';
 import { ARMOR_PANEL_CATALOG, TERRAIN_SURFACES } from '../../sim/catalog.js';
-import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
+import { createRepairDroneState } from '../../sim/repair-drone.js';
+import { PlayerDurability } from './player-durability.js';
 import { getSafeStorage, resolveAssembledTank, SaveRepository } from '../../sim/garage.js';
 import { settleScenarioAttempt } from '../../sim/progression.js';
 import { t } from '../../i18n/index.js';
@@ -226,16 +226,14 @@ export class TankGameEngine {
     this.profileMode = 'campaign';
     this.saveRepo = this.campaignSaveRepo;
     this.playerSave = this.saveRepo.loadPlayerSave();
-    this.componentDamage = normalizeComponentDamage();
-    this.componentDamageCooldown = 0;
+    this.durability = null;
     this.wasDefeated = false;
     this.defeatCinematicsTimer = 0;
     this.victoryCinematicsTimer = 0;
     this.victoryCinematics = null;
     this.playerDeathState = null;
     this.assembledTank = resolveAssembledTank();
-    this.subsystems = createTankSubsystems();
-    this.repairKitState = createRepairKitState(0, this.getPlayerMaxRepairKitCharges());
+    this.repairDroneState = createRepairDroneState(0, this.getPlayerMaxRepairDroneCharges());
     this.playerArmorPanels = {
       SOCKET_ARMOR_FRONT: { ...ARMOR_PANEL_CATALOG.sb_40, integrity: 100, destroyed: false },
       SOCKET_ARMOR_LEFT: { ...ARMOR_PANEL_CATALOG.ekran_b25_left, integrity: 70, destroyed: false },
@@ -287,7 +285,6 @@ export class TankGameEngine {
     this.reconDroneCooldown = 0;
     this.reconDroneActiveTimer = 0;
     this.reconDroneMission = null;
-    this.repairKitCount = 1;
     this.empTimer = 0;
     this.repairStations = [];
     this.serviceStation = null;
@@ -312,7 +309,6 @@ export class TankGameEngine {
     this.onIce = false;
 
     this.grid = [];
-    this.componentWaterEgress = false;
 
     this.mapGroup = new THREE.Group();
     this.tileBatcher = new TileBatcher(this.mapGroup);
@@ -1038,7 +1034,7 @@ export class TankGameEngine {
   }
 
   get effectiveUpgrades() {
-    return effectiveUpgradeTiers(this.upgrades, this.componentDamage);
+    return this.playerDurability.effectiveTiers();
   }
 
   recomputePlayerStats(preserveRatio = true) { this.playerController.recomputePlayerStats(preserveRatio); }
@@ -1049,7 +1045,7 @@ export class TankGameEngine {
 
   getPlayerMaxMissileAmmo() { return this.playerController.getPlayerMaxMissileAmmo(); }
 
-  getPlayerMaxRepairKitCharges() { return this.playerController.getPlayerMaxRepairKitCharges(); }
+  getPlayerMaxRepairDroneCharges() { return this.playerController.getPlayerMaxRepairDroneCharges(); }
 
   getPlayerMaxSmokeCharges() { return this.playerController.getPlayerMaxSmokeCharges(); }
 
@@ -1200,6 +1196,10 @@ export class TankGameEngine {
     return (this._playerController ||= new PlayerController(this));
   }
 
+  get playerDurability() {
+    return (this._playerDurability ||= new PlayerDurability(this));
+  }
+
   get enemyAi() {
     return (this._enemyAi ||= new EnemyAiController(this));
   }
@@ -1259,13 +1259,12 @@ export class TankGameEngine {
 
   preloadGarageStage() { this.garageOps.preloadStageModel(); }
 
-  persistComponentDamage() { this.garageOps.persistComponentDamage(); }
+  /** Garage quick repair of one item (kind 'component' | 'module'), or of everything without a key. */
+  repairInGarage(kind, key) { return this.playerDurability.repairInGarage(kind, key); }
 
-  tryDamageComponent(damage, hit) { this.garageOps.tryDamageComponent(damage, hit); }
+  resetDurability() { this.playerDurability.reset(); }
 
-  repairComponentInGarage(track) { return this.garageOps.repairComponent(track); }
-
-  restoreAllComponents() { this.garageOps.restoreAllComponents(); }
+  getPlayerRadarSpec() { return this.playerDurability.radarSpec(); }
 
   upgradeTrackInGarage(track) { return this.garageOps.upgradeTrack(track); }
   getHqTree() {
@@ -1366,7 +1365,7 @@ export class TankGameEngine {
       return false;
     }
     if (this.status === GameStatus.GAME_OVER || this.wasDefeated) {
-      this.restoreAllComponents();
+      this.resetDurability();
       this.wasDefeated = false;
     }
     if (typeof sectorIdx === 'number') {
@@ -1536,6 +1535,10 @@ export class TankGameEngine {
   }
 
   launchReconDrone(x, z) {
+    if (this.reconDroneOwned && !this.playerDurability.isModuleOperational('RECON_DRONE')) {
+      this.setStatusBanner(t('{item} DISABLED!', { item: t('Recon Drone').toUpperCase() }), 2.0);
+      return false;
+    }
     return this.reconDroneController.launch(x, z);
   }
 
@@ -1761,7 +1764,6 @@ export class TankGameEngine {
       if (this.status === GameStatus.PLAYING) {
         let t = perf ? performance.now() : 0;
         this.onBeforeStep?.(dt, elapsed);
-        this.componentDamageCooldown = Math.max(0, this.componentDamageCooldown - dt);
         this.updatePlayer(dt, elapsed);
         tickStationRecovery(this.repairStations, dt);
         this.playerController.updateBaseMaintenance(dt);
@@ -2225,7 +2227,7 @@ export class TankGameEngine {
     this.wasDefeated = true;
     sound.stopEngineLoop();
     this.rollbackBattlePurchases();
-    this.restoreAllComponents();
+    this.resetDurability();
     this.settleMissionDefeat(scenarioResult);
     this.setStatusBanner(t(reason), 4);
     this.emitHudUpdate();
@@ -2261,7 +2263,7 @@ export class TankGameEngine {
       } else {
         this.apsAmmo = [0, 0, 0, 0];
       }
-      this.garageOps.restoreAllComponents();
+      this.resetDurability();
       this.playerHp = this.playerMaxHp;
       this.saveRepo.savePlayerSave(this.playerSave);
       this.saveRepo.recordMissionRun(this.activeMissionRun);

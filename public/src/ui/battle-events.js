@@ -295,9 +295,9 @@ export function setupDelegatedEvents(
       }
       case 'repair-component':
         if (engine) {
-          const result = engine.repairComponentInGarage(btn.dataset.track);
+          const result = engine.repairInGarage(btn.dataset.kind || null, btn.dataset.track || null);
           if (result.success) {
-            analyticsManager.trackEvent('supply_purchase', { item: 'component_repair', track: btn.dataset.track });
+            analyticsManager.trackEvent('supply_purchase', { item: 'component_repair', track: btn.dataset.track || 'all' });
           }
           state.garageFeedback = result.reason;
           renderUI(true);

@@ -301,6 +301,13 @@ function shootAndScoot(brain, cfg) {
   brain.relocateAfter = Math.round(range(brain.random, cfg.relocateAfterShots));
 }
 
+/** Cannon knocked out (durability 0): pull back to cover until it is repaired. */
+function decideGunDown(brain, ctx, cfg) {
+  if (brain.tactic === 'retreat' && brain.tacticTimer > 0) return;
+  const line = ROLE_CONFIGS.line;
+  startTactic(brain, ctx, 'retreat', cfg.retreat ?? line.retreat, cfg.retreatSec ?? line.retreatSec);
+}
+
 const TIMED_TACTICS = new Set(['cover', 'retreat', 'evade', 'flee', 'withdraw', 'reposition', 'backoff']);
 const timedActive = (brain) => TIMED_TACTICS.has(brain.tactic) && brain.tacticTimer > 0;
 const investigating = (brain) => brain.tactic === 'investigate' && brain.goal;
@@ -569,7 +576,7 @@ const DECIDERS = {
  * @param {{x,z}|null} ctx.slotDir   squad bearing slot, unit (col, row) vector from target
  * @param {Array<{row,col}>} ctx.allyGoals
  * Role extras: playerTrail, mines, minesLeft, playerCanCrossWater, alliesEngaged,
- * specialReady, repairTarget {id,row,col}, bossPhase2.
+ * specialReady, repairTarget {id,row,col}, bossPhase2, gunDown (main gun at durability 0: retreat).
  * @returns {{tactic: string, waypoint: {row,col}|null, direct: boolean, wantMine: boolean}}
  */
 export function stepBrain(brain, ctx) {
@@ -588,7 +595,8 @@ export function stepBrain(brain, ctx) {
   // Re-decide on the movement tick, on a hit, or when an untimed move finished
   if (ctx.replanDue || tookHit || brain.tactic === 'idle' || finishedInvestigate) {
     if (finishedInvestigate) brain.goal = null;
-    DECIDERS[brain.role](brain, full, cfg);
+    if (ctx.gunDown) decideGunDown(brain, full, cfg);
+    else DECIDERS[brain.role](brain, full, cfg);
     // Same tactic kept: refresh the path, re-pick the cell if it no longer fits
     if (brain.tactic === before && ctx.replanDue && !brain.direct) {
       const target = queryTarget(full, brain.query);

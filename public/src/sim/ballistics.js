@@ -1,7 +1,8 @@
 /**
  * Directional Armor Ballistics, Impact Angle Ricochets (70 deg),
- * Add-on Armor Panel Absorption, and Internal Subsystem Hit Routing.
+ * Add-on Armor Panel Absorption, and component-durability hit damage.
  */
+import { COMPONENT_DURABILITY } from '../game/constants.js';
 
 export function worldToLocalYaw(point, origin, yaw = 0) {
   const dx = (point.x || 0) - (origin.x || 0);
@@ -101,7 +102,6 @@ export function resolveArmorHit({
       effectiveArmor: 999,
       damageDealt: 0,
       moduleDamage: 0,
-      subsystemTarget: null,
     };
   }
 
@@ -135,7 +135,6 @@ export function resolveArmorHit({
         panelBroke,
         damageDealt: 0,
         moduleDamage: 0,
-        subsystemTarget: null,
       };
     }
     remainingPen -= panelRes * 0.65;
@@ -144,19 +143,6 @@ export function resolveArmorHit({
   const partDef = hitZone === 'turret' ? target.turret : target.hull;
   const baseThickness = partDef?.armor?.[aspect] ?? 80;
   const effectiveArmor = baseThickness / Math.max(0.25, cosTheta);
-
-  let subsystemTarget = null;
-  if (hitZone === 'turret') {
-    subsystemTarget = aspect === 'front' ? 'cannon' : 'turretDrive';
-  } else if (aspect === 'left') {
-    subsystemTarget = 'leftTrack';
-  } else if (aspect === 'right') {
-    subsystemTarget = 'rightTrack';
-  } else if (aspect === 'rear') {
-    subsystemTarget = 'engine';
-  } else {
-    subsystemTarget = 'stabilizer';
-  }
 
   if (remainingPen < effectiveArmor) {
     return {
@@ -167,8 +153,7 @@ export function resolveArmorHit({
       effectiveArmor,
       panelBroke,
       damageDealt: 0,
-      moduleDamage: (projectile.moduleDamage || 20) * 0.35,
-      subsystemTarget,
+      moduleDamage: (projectile.moduleDamage || 20) * COMPONENT_DURABILITY.NON_PENETRATION_RATIO,
     };
   }
 
@@ -183,7 +168,6 @@ export function resolveArmorHit({
     panelBroke,
     damageDealt: finalDamage,
     moduleDamage: projectile.moduleDamage || 25,
-    subsystemTarget,
   };
 }
 

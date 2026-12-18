@@ -4,6 +4,7 @@ import { stationUnderPlayer } from './repair-stations.js';
 import {
   APS,
   BASE_REPAIR,
+  COMPONENT_DURABILITY,
   MISSILE,
   SMOKE,
   TRACK_UPGRADE_COSTS,
@@ -13,16 +14,10 @@ import {
   getMaxSmokeCharges,
 } from '../constants.js';
 import { DRONE_CONFIGS } from '../vehicles/drones.js';
-import { GameStatus, TileType } from '../types.js';
+import { GameStatus } from '../types.js';
 import { GarageStage, preloadGarageStageModel } from '../render/garage-stage.js';
 import { sound } from '../sound.js';
 import { distributeApsRounds } from './player-controller.js';
-import {
-  COMPONENT_TRACKS,
-  COMPONENT_DAMAGE_COOLDOWN,
-  componentRepairCost,
-  rollComponentDamage,
-} from '../../sim/component-damage.js';
 import {
   canUpgradeHqNode,
   getHqBonuses,
@@ -104,7 +99,7 @@ export class GarageOps {
   stepOpenFrame(dt, elapsed) {
     const e = this.engine;
     if (!e.isGarageOpen) return false;
-    e.garageStage?.update?.(dt, e.effectiveUpgrades, e.missileAmmo, e.apsAmmo, elapsed, {
+    e.garageStage?.update?.(dt, e.upgrades, e.missileAmmo, e.apsAmmo, elapsed, {
       atgm: Boolean(e.atgmOwned),
       smoke: Boolean(e.smokeOwned),
       recon: Boolean(e.reconDroneOwned),
@@ -159,32 +154,6 @@ export class GarageOps {
     }
   }
 
-  persistComponentDamage() {}
-
-  tryDamageComponent(damage, hit) {
-    const e = this.engine;
-    const forcedTrack = hit?.forceTrack;
-    const track = forcedTrack
-      ? (COMPONENT_TRACKS.includes(forcedTrack) && (e.upgrades?.[forcedTrack] || 1) > 1 && !e.componentDamage?.[forcedTrack]
-          ? forcedTrack
-          : null)
-      : rollComponentDamage(e.upgrades, e.componentDamage, e.componentDamageCooldown, { ...hit, damage });
-    if (!track) return;
-    const couldCrossWater = e.playerStats?.canCrossWater;
-    e.componentDamage[track] = true;
-    e.componentDamageCooldown = COMPONENT_DAMAGE_COOLDOWN;
-    const hp = e.playerHp;
-    e.recomputePlayerStats(true);
-    e.playerHp = Math.min(hp, e.playerHp);
-    if (couldCrossWater && !e.playerStats.canCrossWater) {
-      const { row, col } = e.worldToGrid(e.playerX, e.playerZ);
-      e.componentWaterEgress = e.grid[row]?.[col]?.type === TileType.DEEP_WATER;
-    }
-    e.persistComponentDamage();
-    e.setStatusBanner(t('{track} DAMAGED: TIER {from} -> {to}. GARAGE REPAIR ${cost}', { track: trackLabel(track), from: e.upgrades[track], to: e.effectiveUpgrades[track], cost: componentRepairCost(e.upgrades[track]) }), 4);
-    e.emitHudUpdate();
-  }
-
   /** Checks affordability and deducts credits immediately in menu, or defers until victory in battle. */
   spendForPurchase(cost) {
     const e = this.engine;
@@ -204,48 +173,13 @@ export class GarageOps {
     return { ok: true, inBattle };
   }
 
-  repairComponent(track) {
-    const e = this.engine;
-    if (!e.isGarageOpen) return { success: false, reason: t('Open the garage to repair components.') };
-    if (!Object.hasOwn(e.componentDamage, track) || !e.componentDamage[track]) {
-      return { success: false, reason: t('This component does not need repair.') };
-    }
-    const repairCost = componentRepairCost(e.upgrades[track]);
-    const { ok, inBattle } = this.spendForPurchase(repairCost);
-    if (!ok) {
-      return { success: false, reason: t('Insufficient credits. Repair costs ${repairCost}.', { repairCost }) };
-    }
-    e.componentDamage[track] = false;
-    e.recomputePlayerStats?.(true);
-    if (!inBattle) {
-      if (e.persistComponentDamage) {
-        e.persistComponentDamage();
-      } else {
-        this.persistComponentDamage();
-      }
-    }
-    e.emitHudUpdate?.();
-    return { success: true, reason: t('{track} restored to Tier {tier}. Paid ${repairCost}.', { track: trackLabel(track), tier: e.upgrades[track], repairCost }) };
-  }
-
-  restoreAllComponents() {
-    const e = this.engine;
-    e.componentDamage = Object.fromEntries(COMPONENT_TRACKS.map((t) => [t, false]));
-    e.componentDamageCooldown = 0;
-    e.componentWaterEgress = false;
-    if (e.persistComponentDamage) {
-      e.persistComponentDamage();
-    } else {
-      this.persistComponentDamage();
-    }
-    e.recomputePlayerStats?.(true);
-    e.emitHudUpdate?.();
-  }
-
   upgradeTrack(track) {
     const e = this.engine;
     if (!e.isGarageOpen || !Object.hasOwn(UPGRADE_MAX_LEVEL, track)) {
       return { success: false, reason: t('Select a system in the garage first.') };
+    }
+    if ((e.durability?.components?.[track] ?? COMPONENT_DURABILITY.MAX) < COMPONENT_DURABILITY.MAX) {
+      return { success: false, reason: t('Repair this component before upgrading it.') };
     }
     const curLvl = e.upgrades[track] || 1;
     const maxLvl = UPGRADE_MAX_LEVEL[track] || 5;
@@ -526,11 +460,11 @@ export class GarageOps {
       e.baseMaxHp = Math.max(1, Math.round(e.baseMaxHp * ratio));
       e.baseHp = Math.min(e.baseMaxHp, (e.baseHp || prevMax) + Math.max(0, e.baseMaxHp - prevMax));
     }
-    if (nodeId === 'REPAIR' && e.repairKitState) {
+    if (nodeId === 'REPAIR' && e.repairDroneState) {
       const nextMax = getHqBonuses(e.hqTree).repairMaxCharges;
-      e.repairKitState.maxCharges = nextMax;
-      e.repairKitState.charges = Math.min(nextMax, (e.repairKitState.charges || 0) + 1);
-      e.playerController?.persistRepairKitCharges?.();
+      e.repairDroneState.maxCharges = nextMax;
+      e.repairDroneState.charges = Math.min(nextMax, (e.repairDroneState.charges || 0) + 1);
+      e.playerController?.persistRepairDroneCharges?.();
     }
 
     const spec = getHqNodeSpec(nodeId);

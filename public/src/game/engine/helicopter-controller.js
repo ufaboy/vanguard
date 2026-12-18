@@ -3,9 +3,7 @@ import { t } from '../../i18n/index.js';
 import { bossApsCanIntercept } from '../../sim/aps.js';
 import {
   BULLET_POWER,
-  PLAYER_UPGRADES,
   RADAR_RANGE_CELLS,
-  UPGRADE,
 } from '../constants.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { disposeOwned, markMaterialOwned, markOwned } from '../render/dispose.js';
@@ -430,7 +428,7 @@ export class HelicopterController {
     const { engine } = this;
     if (!heli || heli.hullHitsRemaining <= 0) return false;
     if (heli.phase === 'crashing' || heli.phase === 'depart') return false;
-    const radarSpec = PLAYER_UPGRADES[UPGRADE.RADAR][(engine.effectiveUpgrades?.radar || 1) - 1];
+    const radarSpec = engine.getPlayerRadarSpec();
     const radarRangeCells = radarSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
     const dist = Math.hypot(heli.x - (engine.playerX ?? 0), heli.z - (engine.playerZ ?? 0));
     if (dist <= radarRangeCells * TILE_SIZE) return true;

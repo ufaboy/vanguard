@@ -3,7 +3,7 @@ import { clearRepairStations, updateRepairStations } from '../render/repair-stat
 import * as THREE from 'three';
 import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
-import { createRepairKitState, createTankSubsystems } from '../../sim/subsystems.js';
+import { createRepairDroneState } from '../../sim/repair-drone.js';
 import {
   HYDRA,
   INFERNO,
@@ -176,7 +176,7 @@ export class SectorLoaderController {
   async loadSector(sectorIdx, startPlaying = true) {
     const { engine } = this;
     if (engine.status === GameStatus.GAME_OVER || engine.wasDefeated) {
-      engine.restoreAllComponents();
+      engine.resetDurability();
       engine.wasDefeated = false;
     }
     engine.currentSectorIndex = Math.max(0, Math.min(SECTORS.length - 1, sectorIdx));
@@ -312,7 +312,6 @@ export class SectorLoaderController {
       engine.activeMapRules.enemyBaseName || 'Enemy Fortified Citadel';
 
     engine.grid = [];
-    engine.componentWaterEgress = false;
     const pairedCells = new Set();
     const pairLinks = [];
     const fixedObjectByAnchor = new Map();
@@ -991,15 +990,12 @@ export class SectorLoaderController {
       engine.setProfileMode(profile, { resetTank: startPlaying });
     }
 
-    engine.componentDamage = Object.fromEntries(Object.keys(engine.componentDamage || { cannon: false, chassis: false, frame: false, engine: false, armor: false }).map((k) => [k, false]));
-    engine.componentDamageCooldown = 0;
-    engine.componentWaterEgress = false;
+    engine.resetDurability();
     engine.recomputePlayerStats(false);
 
     engine.assembledTank = resolveAssembledTank();
-    engine.subsystems = createTankSubsystems();
-    const maxRepairCharges = engine.getPlayerMaxRepairKitCharges();
-    engine.repairKitState = createRepairKitState(maxRepairCharges, maxRepairCharges);
+    const maxRepairCharges = engine.getPlayerMaxRepairDroneCharges();
+    engine.repairDroneState = createRepairDroneState(maxRepairCharges, maxRepairCharges);
     engine.playerArmorPanels = {
       SOCKET_ARMOR_FRONT: {
         ...ARMOR_PANEL_CATALOG.sb_40,
@@ -1087,7 +1083,6 @@ export class SectorLoaderController {
     engine.reconDroneActiveTimer = 0;
     engine.reconDroneOwned = isIsolatedSector ? false : Boolean(engine.reconDroneOwned);
     engine.preBattleReconDroneOwned = engine.reconDroneOwned;
-    engine.repairKitCount = engine.getPlayerMaxRepairKitCharges();
 
     const spawnGroundY = engine.getGroundHeightAt?.(engine.playerX, engine.playerZ, { ramp: 0.85 }) || 0;
     engine.playerRig.root.position.set(engine.playerX, spawnGroundY + TANK_RIDE_HEIGHT, engine.playerZ);

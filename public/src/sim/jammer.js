@@ -1,6 +1,7 @@
 /** Passive JAMMER ECM helpers: 20-cell radar interference and 5-cell APS / ATGM disruption. */
 
 import { EnemyClass } from '../game/vehicles/tanks.js';
+import { isItemOperational } from './component-durability.js';
 
 export const JAMMER_ECM = Object.freeze({
   /** Radar interference radius in grid cells. */
@@ -28,7 +29,10 @@ export function hasJammerModule(tank) {
       tank.hp > 0 &&
       (tank.enemyClass === EnemyClass.JAMMER ||
         tank.enemyClass === 'JAMMER' ||
-        tank.loadout?.optionalEquipment?.includes('JAMMER'))
+        tank.loadout?.optionalEquipment?.includes('JAMMER')) &&
+      // A JAMMER module knocked out to durability 0 stops jamming.
+      (!tank.durability?.modules || !('JAMMER' in tank.durability.modules) ||
+        isItemOperational(tank.durability, 'module', 'JAMMER'))
   );
 }
 

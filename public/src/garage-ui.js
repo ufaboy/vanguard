@@ -1,4 +1,3 @@
-import { effectiveUpgradeTiers, componentRepairCost } from './sim/component-damage.js';
 import {
   HQ_TREE_BRANCHES,
   HQ_TREE_MAX_LEVEL,
@@ -78,6 +77,9 @@ const HQ_NODE_SILHOUETTES = Object.freeze({
     </svg>
   `,
 });
+
+/** Wrench glyph on component repair buttons. */
+const REPAIR_ICON = '<svg class="garage-repair-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>';
 
 const TRACK_ICON_ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 const TRACK_ICONS = Object.freeze({
@@ -173,9 +175,10 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
   const reconDronePrice = DRONE_CONFIGS.RECON_DRONE.creditPrice;
   const smokeModulePrice = SMOKE.MODULE_CREDIT_PRICE || 500;
 
-  const faults = hud.componentDamage || {};
-  const before = garageStats(effectiveUpgradeTiers(upgrades, faults), hud);
-  const after = garageStats(effectiveUpgradeTiers({ ...upgrades, [track.key]: Math.min(5, tier + 1) }, faults), hud);
+  // Upgrade preview compares installed tiers; a damaged component must be repaired first.
+  const nextUpgrades = { ...upgrades, [track.key]: Math.min(5, tier + 1) };
+  const before = garageStats(upgrades, hud);
+  const after = garageStats(nextUpgrades, hud);
   before.apsMaxAmmo = getMaxApsAmmo(purchasedFrame);
   after.apsMaxAmmo = getMaxApsAmmo(Math.min(5, purchasedFrame + 1));
   before.missileMaxAmmo = getMaxMissileAmmo(purchasedFrame);
@@ -187,10 +190,12 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
 
   const bars = level => `<span class="garage-tier-bars" aria-label="${t('Tier {n} of 5', { n: level })}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= level ? 'filled' : ''}"></i>`).join('')}</span>`;
   const hqTree = hud.hqTree || createDefaultHqTree();
-  const effUpgradesBefore = effectiveUpgradeTiers(upgrades, faults);
-  const effUpgradesAfter = effectiveUpgradeTiers({ ...upgrades, [track.key]: Math.min(5, tier + 1) }, faults);
-  const radarBeforeSpec = PLAYER_UPGRADES.radar[(effUpgradesBefore.radar || 1) - 1];
-  const radarAfterSpec = PLAYER_UPGRADES.radar[(effUpgradesAfter.radar || 1) - 1];
+  // Damaged items with their quick-repair price; `faults` marks damaged components on the blueprint.
+  const repairQuote = hud.durabilityRepairQuote || [];
+  const componentQuote = Object.fromEntries(repairQuote.filter((q) => q.kind === 'component').map((q) => [q.key, q]));
+  const faults = Object.fromEntries(Object.keys(componentQuote).map((key) => [key, true]));
+  const radarBeforeSpec = PLAYER_UPGRADES.radar[(upgrades.radar || 1) - 1];
+  const radarAfterSpec = PLAYER_UPGRADES.radar[(nextUpgrades.radar || 1) - 1];
   const radarRangeBefore = radarBeforeSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
   const radarRangeAfter = radarAfterSpec?.radarRangeCells ?? RADAR_RANGE_CELLS;
   const throughCoverBefore = radarBeforeSpec?.throughObstacleCells || 0;
@@ -318,10 +323,11 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
     const level = upgrades[item.key] || 1;
     const tierMeta = getUpgradeTierMeta(level);
     const currentSpec = PLAYER_UPGRADES[item.key][level - 1];
-    const isFaulted = Boolean(faults[item.key]);
+    const quote = componentQuote[item.key];
+    const isFaulted = Boolean(quote);
     const itemMaxed = level >= 5;
     const itemCost = trackCosts[level + 1] || 0;
-    const itemRepairCost = componentRepairCost(level);
+    const itemRepairCost = quote?.cost || 0;
     const canBuy = !itemMaxed && !isFaulted && credits >= itemCost;
     const canRepair = isFaulted && credits >= itemRepairCost;
     const sideClass = leftTracks.includes(key) ? 'is-left' : 'is-right';
@@ -330,8 +336,10 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       ? `${t('UPGRADE')} · $${money(itemCost)}`
       : t('Insufficient credits (${cost})', { cost: money(itemCost) });
 
+    // Durability left and price; the wrench icon keeps the button on one line in every locale.
+    const repairLabel = isFaulted ? `${t('Repair')} ${Math.floor(quote.durability)}% · $${money(itemRepairCost)}` : '';
     const actionHtml = isFaulted
-      ? `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-track="${item.key}" ${canRepair ? '' : 'disabled'}>${t('Repair')} · $${money(itemRepairCost)}</button>`
+      ? `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-kind="component" data-track="${item.key}" title="${repairLabel}" aria-label="${repairLabel}" ${canRepair ? '' : 'disabled'}>${REPAIR_ICON}${Math.floor(quote.durability)}% · $${money(itemRepairCost)}</button>`
       : itemMaxed
       ? `<div class="garage-bp-max">✓ ${t('MAX')}</div>`
       : `<button type="button" class="garage-bp-btn is-upgrade ${canBuy ? 'is-ready' : ''}" data-action="upgrade-track" data-track="${item.key}" title="${escape(upgradeTitle)}" ${canBuy ? '' : 'disabled'} aria-label="${t('UPGRADE')} · $${money(itemCost)}"><span class="garage-row-plus" aria-hidden="true">+</span><span>$${money(itemCost)}</span></button>`;
@@ -392,6 +400,16 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
       </div>
     </nav>
   `;
+
+  const repairTotal = repairQuote.reduce((sum, q) => sum + q.cost, 0);
+  const moduleQuotes = repairQuote.filter((q) => q.kind === 'module');
+  const repairStripHtml = repairQuote.length
+    ? `
+    <section class="garage-repair-strip" aria-label="${t('Repairs')}">
+      ${moduleQuotes.map((q) => `<button type="button" class="garage-bp-btn is-repair" data-action="repair-component" data-kind="module" data-track="${q.key}" ${credits >= q.cost ? '' : 'disabled'}>${t('Repair')} ${escape(q.label)} ${Math.floor(q.durability)}% · $${money(q.cost)}</button>`).join('')}
+      <button type="button" class="garage-bp-btn is-repair is-repair-all" data-action="repair-component" ${credits >= repairTotal ? '' : 'disabled'}>${t('Repair all')} · $${money(repairTotal)}</button>
+    </section>`
+    : '';
 
   const suppliesSectionHtml = `
     <section class="garage-ammo-rack" aria-label="${t('AMMUNITION &amp; CHARGES')}">
@@ -518,7 +536,7 @@ export function renderGarage(hud, upgrades, selected = 'cannon', view = 'front',
         >${t('HQ COMMAND')} <small>${hqTotalLevels}/${hqMaxLevels}</small></button>
       </div>
 
-      ${isHqTab ? hqPanelHtml : `${componentsPanelHtml}${suppliesSectionHtml}`}
+      ${isHqTab ? hqPanelHtml : `${componentsPanelHtml}${repairStripHtml}${suppliesSectionHtml}`}
     </aside>
 
     <section class="garage-visual" aria-label="${t('Player tank in the garage')}">

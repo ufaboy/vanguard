@@ -4293,6 +4293,50 @@ body[data-page="contracts"] .menu-page {
   padding: 6px 8px;
 }
 
+.hud-module-bars {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 40px;
+  align-self: center;
+}
+
+.hud-module-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hud-module-code {
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+  line-height: 1;
+}
+
+.hud-module-track {
+  display: block;
+  height: 5px;
+  background: rgba(24, 29, 28, 0.92);
+  border: 1px solid rgba(62, 68, 71, 0.75);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.hud-module-fill {
+  display: block;
+  height: 100%;
+  background: #4ade80;
+}
+
+.hud-module-bar.is-warn .hud-module-fill { background: #f59e0b; }
+.hud-module-bar.is-warn .hud-module-code { color: #fcd34d; }
+.hud-module-bar.is-crit .hud-module-fill { background: #ef4444; }
+.hud-module-bar.is-crit .hud-module-code { color: #fca5a5; }
+
 .hud-silhouette-card {
   display: flex;
   align-items: center;
@@ -6274,7 +6318,10 @@ body[data-page="contracts"] .menu-page {
   border-color: #f87171;
   background: #7f1d1d;
   color: #fee2e2;
-  font-size: 12.5px;
+  font-size: 11.5px;
+  padding: 0 4px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
 }
 
 .garage-bp-btn.is-repair:hover:not(:disabled) {
@@ -6284,6 +6331,22 @@ body[data-page="contracts"] .menu-page {
 .garage-bp-btn.is-repair:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.garage-repair-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.garage-repair-strip .garage-bp-btn {
+  width: auto;
+  padding: 0 10px;
+}
+
+.garage-repair-strip .is-repair-all {
+  margin-left: auto;
 }
 
 .garage-bp-max {

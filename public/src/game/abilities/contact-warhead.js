@@ -17,7 +17,7 @@ function detonateWarhead(tank, game) {
     KAMIKAZE_BLAST.RADIUS,
     KAMIKAZE_BLAST.DAMAGE,
     false,
-    { forceTrack: 'chassis' },
+    { forceComponent: 'chassis' },
     false,
     KAMIKAZE_BLAST.PENETRATION,
     'WARHEAD',
@@ -29,6 +29,7 @@ function detonateWarhead(tank, game) {
 
 export const contactWarhead = Object.freeze({
   id: 'contactWarhead',
+  module: 'WARHEAD',
   /** No main gun: the engine skips aiming, attack tokens and every shooting branch. */
   unarmed: true,
   contactRange: CONTACT_WARHEAD.TRIGGER_RANGE,

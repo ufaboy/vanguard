@@ -1,7 +1,6 @@
-import { COMPONENT_TRACKS, normalizeComponentDamage } from '../../sim/component-damage.js';
 import { CONTRACT_CONFIG } from '../../sim/contract.js';
 import { createDefaultHqTree, normalizeHqTree } from '../../sim/hq-tree.js';
-import { createRepairKitState } from '../../sim/subsystems.js';
+import { createRepairDroneState } from '../../sim/repair-drone.js';
 import { SURVIVAL_CONFIG, createSurvivalHqTree } from '../../sim/survival.js';
 import { AIR_SUPPORT, getMaxApsAmmo, getMaxCannonAmmo, getMaxMissileAmmo, getMaxSmokeCharges, UPGRADE_MAX_LEVEL } from '../constants.js';
 import { distributeApsRounds } from './player-controller.js';
@@ -57,8 +56,7 @@ export class ProfileSaveController {
         engine.upgrades = { cannon: 1, chassis: 1, frame: 1, engine: 1, armor: 1, radar: 1 };
       }
       const frameTier = engine.upgrades?.frame || 1;
-      engine.componentDamage = normalizeComponentDamage();
-      engine.componentDamageCooldown = 0;
+      engine.durability = null;
       engine.apsOwned = Boolean(parsed?.apsOwned);
       engine.atgmOwned = Boolean(parsed?.atgmOwned);
       engine.reconDroneOwned = Boolean(parsed?.reconDroneOwned);
@@ -82,10 +80,10 @@ export class ProfileSaveController {
         const parsedHq = parsed?.hqTree;
         engine.hqTree = parsedHq ? normalizeHqTree(parsedHq) : createDefaultHqTree();
       }
-      const maxRepair = engine.getPlayerMaxRepairKitCharges
-        ? engine.getPlayerMaxRepairKitCharges()
+      const maxRepair = engine.getPlayerMaxRepairDroneCharges
+        ? engine.getPlayerMaxRepairDroneCharges()
         : AIR_SUPPORT.REPAIR.defaultMaxCharges;
-      engine.repairKitState = createRepairKitState(maxRepair, maxRepair);
+      engine.repairDroneState = createRepairDroneState(maxRepair, maxRepair);
       engine.cannonAmmo = engine.getPlayerMaxCannonAmmo
         ? engine.getPlayerMaxCannonAmmo()
         : getMaxCannonAmmo(frameTier);
@@ -145,9 +143,7 @@ export class ProfileSaveController {
     } else if (engine.profileMode !== 'campaign') {
       engine.hqTree = createDefaultHqTree();
     }
-    engine.componentDamage = Object.fromEntries(COMPONENT_TRACKS.map((t) => [t, false]));
-    engine.componentDamageCooldown = 0;
-    engine.componentWaterEgress = false;
+    engine.durability = null;
     engine.apsOwned = false;
     engine.atgmOwned = false;
     engine.reconDroneOwned = false;
@@ -157,7 +153,7 @@ export class ProfileSaveController {
     engine.missileAmmo = 0;
     engine.cannonAmmo = getMaxCannonAmmo(1);
     const defaultRepairCharges = AIR_SUPPORT.REPAIR.defaultMaxCharges;
-    engine.repairKitState = createRepairKitState(defaultRepairCharges, defaultRepairCharges);
+    engine.repairDroneState = createRepairDroneState(defaultRepairCharges, defaultRepairCharges);
   }
 
   setProfileMode(mode = 'campaign', { resetTank = false } = {}) {
@@ -184,7 +180,6 @@ export class ProfileSaveController {
       this.saveProgress();
     } else {
       this.loadSavedProgress();
-      engine.componentWaterEgress = false;
     }
     engine.recomputePlayerStats?.(false);
     engine.syncTemporaryCredits?.();
