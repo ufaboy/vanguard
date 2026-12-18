@@ -11,7 +11,7 @@ export const DRONE_CONFIGS = Object.freeze({
     approachAltitude: 7.5,
     hoverAltitude: 2.6,
     departClimbSpeed: 6,
-    healAmount: 20,
+    healPct: 20, // % of max restored to the hull and to every component and module
     durationSec: 3.5,
   }),
   RECON_DRONE: Object.freeze({

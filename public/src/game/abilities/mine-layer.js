@@ -34,6 +34,7 @@ function misplacedDrop(game, tank, planned) {
 
 export const mineLayer = Object.freeze({
   id: 'mineLayer',
+  module: 'MINE_LAYER',
 
   init(tank) {
     tank.minesRemaining = OPTIONAL_EQUIPMENT.MINE_LAYER.ammoCount;

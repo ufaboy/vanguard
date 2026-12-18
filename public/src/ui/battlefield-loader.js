@@ -172,7 +172,6 @@ function renderVanguardSpecsHtml(upgrades = {}) {
   const modules = [];
   if ((upgrades.aps || 0) > 0) modules.push('APS');
   if ((upgrades.missile || 0) > 0) modules.push('ATGM');
-  if ((upgrades.repairKit || 0) > 0) modules.push(t('REPAIR'));
 
   return `
     <div class="bf-term-specs-grid">

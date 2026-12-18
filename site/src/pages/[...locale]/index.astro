@@ -70,10 +70,9 @@ const game = {
   name: 'BATTLE TANK',
   alternateName: ['BATTLE TANK 3D', 'Battle Tank Online 3D'],
   url: 'https://battletank.online/',
-  image: 'https://battletank.online/images/og-battle-v3.jpg',
+  image: 'https://battletank.online/images/og-hero.jpg',
   screenshot: [
-    'https://battletank.online/images/home-hero.webp',
-    'https://battletank.online/images/home-battle.webp',
+    'https://battletank.online/images/hero.webp',
     'https://battletank.online/images/campaign/mission-01.webp',
     'https://battletank.online/images/survival-hero.webp',
   ],
@@ -106,6 +105,7 @@ const faqPage = {
 <PageLayout
   locale={locale}
   slug=""
+  image={game.image}
   title="BATTLE TANK — Free Online 3D Tank Game, No Download"
   description="Free online tank game in your browser, no download or sign-up: 3D tactical tank battles inspired by Battle City, with 38 missions and destructible maps."
   twitterDescription="Free 3D isometric tank game inspired by Battle City, in your browser with no download. Upgrade your tank across 5 tiers, smash destructible arenas and defeat 4 Sector Bosses."
@@ -124,7 +124,7 @@ const faqPage = {
       <span class="board-rivet bottom-left" aria-hidden="true"></span>
       <span class="board-rivet bottom-right" aria-hidden="true"></span>
 
-      <img class="armored-hero-art" src={assetHref('images/home-hero.webp', locale)} alt={t('VANGUARD player tank advancing with colossal Sector Bosses in the background')} fetchpriority="high" width="1920" height="1080">
+      <img class="armored-hero-art" src={assetHref('images/hero.webp', locale)} alt={t('VANGUARD player tank advancing with colossal Sector Bosses in the background')} fetchpriority="high" width="2560" height="1440">
 
       <div class="armored-hero-atmosphere" aria-hidden="true"></div>
       <div class="armored-hero-vignette" aria-hidden="true"></div>

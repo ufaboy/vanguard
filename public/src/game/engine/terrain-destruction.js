@@ -1,7 +1,6 @@
 import { blastRepairStations } from './repair-station-hits.js';
 import * as THREE from 'three';
 import { determineHitAspect } from '../../sim/ballistics.js';
-import { applySubsystemDamage } from '../../sim/subsystems.js';
 import {
   CIVILIAN_CAR_EXPLOSION,
   DURABILITY,
@@ -664,7 +663,7 @@ export class TerrainDestructionController {
       if (dist <= blastRadius) {
         const falloff = barrelFalloff(dist);
         const dmg = Math.round(maxDamage * falloff);
-        engine.damageEnemy(enemy, dmg, x, z);
+        engine.damageEnemy(enemy, dmg, { component: { cause: 'splash' } });
         engine.fx.armorHit(enemy.x, 0.5, enemy.z, { scale: 1.3, colorHex: 0xff4500 });
       }
     }
@@ -682,11 +681,8 @@ export class TerrainDestructionController {
           z
         ) ?? engine.playerStats?.armor ?? 0;
         const dmg = computeEffectiveDamage(maxDamage * falloff, 0, sideArmor);
-        const trackDmg = Math.round(75 * falloff);
-        applySubsystemDamage(engine.subsystems, 'leftTrack', trackDmg);
-        applySubsystemDamage(engine.subsystems, 'rightTrack', trackDmg);
         // Barrel blasts bypass APS directly and strike the hull/chassis.
-        engine.damagePlayer(dmg, { zone: 'hull', aspect: 'left' });
+        engine.damagePlayer(dmg, { cause: 'splash' });
         engine.emitHudUpdate?.();
         engine.fx.armorHit(engine.playerX, 0.5, engine.playerZ, { scale: 1.4, colorHex: 0xff2200 });
       }
@@ -1415,7 +1411,7 @@ export class TerrainDestructionController {
           { x, z },
           'hull'
         );
-        engine.damageEnemy?.(enemy, eff, { aspect, hitX: x, hitZ: z });
+        engine.damageEnemy?.(enemy, eff, { aspect, hitX: x, hitZ: z, component: { cause: 'splash' } });
         engine.fx?.armorHit?.(enemy.x, 0.5, enemy.z, { scale: 1.1, colorHex: 0xff5500 });
       }
     }
@@ -1949,13 +1945,13 @@ export class TerrainDestructionController {
       const enemy = enemies[i];
       if (!enemy || enemy.hp <= 0) continue;
       if (isOnFallLine(enemy.x, enemy.z)) {
-        engine.damageEnemy(enemy, 45, { aspect: 'top' });
+        engine.damageEnemy(enemy, 45, { aspect: 'top', component: { cause: 'splash' } });
         engine.fx?.armorHit?.(enemy.x, 0.5, enemy.z, { scale: 1.3, colorHex: 0xffaa44 });
       }
     }
     if (engine.playerHp > DURABILITY.ZERO_HP && isOnFallLine(engine.playerX, engine.playerZ)) {
       const dmg = computeEffectiveDamage(45, 0, engine.playerStats?.armor ?? 0);
-      engine.damagePlayer(dmg, { zone: 'hull', aspect: 'top' });
+      engine.damagePlayer(dmg, { cause: 'splash' });
       engine.emitHudUpdate?.();
       engine.fx?.armorHit?.(engine.playerX, 0.5, engine.playerZ, { scale: 1.3, colorHex: 0xffaa44 });
     }

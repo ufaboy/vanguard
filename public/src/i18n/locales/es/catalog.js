@@ -116,8 +116,6 @@ export default {
   "Standalone radar protection: 1 charge per light shell or missile; 2 per Cannon Mk4/Mk5, HOWITZER or BOSS_DUAL shell. Cannot stop flames.": "Protección por radar independiente: 1 carga por proyectil ligero o misil; 2 por proyectil de Cañón Mk4/Mk5, HOWITZER o BOSS_DUAL. No detiene llamas.",
   "Homing ATGM Pod": "Contenedor de ATGM guiados",
   "Standalone turret-mounted guided anti-tank missile launcher.": "Lanzador independiente de misiles antitanque guiados montado en la torreta.",
-  "Emergency Auto-Repair Kit": "Kit de autorreparación de emergencia",
-  "Standalone nanite field-welding pack that auto-triggers below 33% HP (+20 HP).": "Paquete independiente de soldadura de campo con nanitos que se activa solo por debajo del 33% de PV (+20 PV).",
   "Proximity Mine Dispenser": "Dispensador de minas de proximidad",
   "Standalone rear hull chute deploying up to 3 magnetic proximity landmines.": "Rampa trasera independiente que despliega hasta 3 minas magnéticas de proximidad.",
   "Shaped Demolition Warhead": "Ojiva de demolición de carga hueca",

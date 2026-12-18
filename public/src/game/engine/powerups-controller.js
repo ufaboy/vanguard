@@ -10,7 +10,6 @@ import {
   getMaxApsAmmo,
   getMaxCannonAmmo,
   getMaxMissileAmmo,
-  getMaxRepairKitCharges,
   getMaxSmokeCharges,
 } from '../constants.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
@@ -401,17 +400,17 @@ export class PowerupsController {
     const maxCannon = engine.getPlayerMaxCannonAmmo ? engine.getPlayerMaxCannonAmmo() : getMaxCannonAmmo(engine.upgrades?.frame || 1);
     const maxAps = engine.getPlayerMaxApsAmmo ? engine.getPlayerMaxApsAmmo() : getMaxApsAmmo(engine.upgrades?.frame || 1);
     const maxMissiles = engine.getPlayerMaxMissileAmmo ? engine.getPlayerMaxMissileAmmo() : getMaxMissileAmmo(engine.upgrades?.frame || 1);
-    const maxRepairKits = engine.repairKitState?.maxCharges
-      ?? (engine.getPlayerMaxRepairKitCharges ? engine.getPlayerMaxRepairKitCharges() : getMaxRepairKitCharges(engine.upgrades?.frame || 1));
+    const maxRepairDrones = engine.repairDroneState?.maxCharges
+      ?? engine.getPlayerMaxRepairDroneCharges();
     const maxSmoke = engine.getPlayerMaxSmokeCharges ? engine.getPlayerMaxSmokeCharges() : getMaxSmokeCharges(engine.upgrades?.frame || 1);
     const needsShells = (Number(config.shells) || 0) > 0 && engine.cannonAmmo < maxCannon;
     const curAps = engine.apsAmmo.reduce((sum, r) => sum + r, 0);
     const needsAps = Boolean(engine.apsOwned) && (Number(config.aps) || 0) > 0 && curAps < maxAps;
     const needsMissiles = Boolean(engine.atgmOwned) && (Number(config.missiles) || 0) > 0 && engine.missileAmmo < maxMissiles;
-    const needsRepairKits =
-      (Number(config.repairKits) || 0) > 0 && (engine.repairKitState?.charges ?? 0) < maxRepairKits;
+    const needsRepairDrones =
+      (Number(config.repairKits) || 0) > 0 && (engine.repairDroneState?.charges ?? 0) < maxRepairDrones;
     const needsSmoke = Boolean(engine.smokeOwned) && (Number(config.smoke) || 0) > 0 && (engine.smokeCharges || 0) < maxSmoke;
-    return needsShells || needsAps || needsMissiles || needsRepairKits || needsSmoke;
+    return needsShells || needsAps || needsMissiles || needsRepairDrones || needsSmoke;
   }
 
   applyAirDrop(config) {
@@ -453,18 +452,18 @@ export class PowerupsController {
       parts.push(`${t('SMOKE')} ${engine.smokeCharges}/${maxSmoke}`);
     }
 
-    const addRepairKits = Math.max(0, Math.floor(Number(config.repairKits) || 0));
-    if (addRepairKits > 0 && engine.repairKitState) {
-      const maxRepairKits = engine.repairKitState.maxCharges
-        ?? (engine.getPlayerMaxRepairKitCharges ? engine.getPlayerMaxRepairKitCharges() : getMaxRepairKitCharges(engine.upgrades?.frame || 1));
-      engine.repairKitState.maxCharges = maxRepairKits;
-      engine.repairKitState.charges = Math.min(maxRepairKits, (engine.repairKitState.charges || 0) + addRepairKits);
-      if (engine.playerController?.persistRepairKitCharges) {
-        engine.playerController.persistRepairKitCharges();
+    const addRepairDrones = Math.max(0, Math.floor(Number(config.repairKits) || 0));
+    if (addRepairDrones > 0 && engine.repairDroneState) {
+      const maxRepairDrones = engine.repairDroneState.maxCharges
+        ?? engine.getPlayerMaxRepairDroneCharges();
+      engine.repairDroneState.maxCharges = maxRepairDrones;
+      engine.repairDroneState.charges = Math.min(maxRepairDrones, (engine.repairDroneState.charges || 0) + addRepairDrones);
+      if (engine.playerController?.persistRepairDroneCharges) {
+        engine.playerController.persistRepairDroneCharges();
       } else if (engine.playerSave) {
-        engine.playerSave.repairKitCharges = engine.repairKitState.charges;
+        engine.playerSave.repairKitCharges = engine.repairDroneState.charges;
       }
-      parts.push(`RM-1 ${engine.repairKitState.charges}/${maxRepairKits}`);
+      parts.push(`RM-1 ${engine.repairDroneState.charges}/${maxRepairDrones}`);
     }
 
     if (engine.playerSave && !engine.isBattleActive?.()) {
@@ -527,10 +526,10 @@ export class PowerupsController {
       case POWERUP.REPAIR:
         if (
           engine.playerHp >= engine.playerMaxHp &&
-          engine.repairKitState.charges < engine.repairKitState.maxCharges
+          engine.repairDroneState.charges < engine.repairDroneState.maxCharges
         ) {
-          engine.repairKitState.charges++;
-          engine.playerController?.persistRepairKitCharges?.();
+          engine.repairDroneState.charges++;
+          engine.playerController?.persistRepairDroneCharges?.();
           engine.setStatusBanner?.(
             t('AIR REPAIR DRONE ACQUIRED / PRESS [1] TO DEPLOY'),
             2.6

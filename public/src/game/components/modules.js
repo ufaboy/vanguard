@@ -27,17 +27,6 @@ export const OPTIONAL_EQUIPMENT = Object.freeze({
     nominalMass: 8,
     hpBonus: 0,
   }),
-  REPAIR_KIT_MOD: Object.freeze({
-    id: 'REPAIR_KIT_MOD',
-    name: N_('Emergency Auto-Repair Kit'),
-    description: N_('Standalone nanite field-welding pack that auto-triggers below 33% HP (+20 HP).'),
-    leveled: false,
-    installMass: 2,
-    ammoCount: 1,
-    ammoMass: 0,
-    nominalMass: 2,
-    hpBonus: 0,
-  }),
   MINE_LAYER: Object.freeze({
     id: 'MINE_LAYER',
     name: N_('Proximity Mine Dispenser'),

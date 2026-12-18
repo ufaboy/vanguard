@@ -15,11 +15,12 @@ import {
   shotArmedFor,
   stepGunner,
 } from '../../sim/behavior/index.js';
-import { fireAbilityWeapon } from '../abilities/index.js';
+import { abilityWorks, fireAbilityWeapon } from '../abilities/index.js';
 import { emitFlamePuff } from '../abilities/flame-stream.js';
 import {
   ARTILLERY,
   BULLET_POWER,
+  COMPONENT_DURABILITY,
   DURABILITY,
   ENEMY_KILL_CREDITS,
   ENEMY_MISSILE,
@@ -39,6 +40,7 @@ import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
 import { EnemyClass, TANK_CONFIGS, TileType } from '../types.js';
 import { t } from '../../i18n/index.js';
 import { canTankCrushContainer } from './wreck-controller.js';
+import { applyEnemyDurabilityHit, enemyDurabilityModifiers, enemyHasWorkingModule } from './enemy-durability.js';
 
 export const HEDGEHOG_CRUSH_SLOW_DURATION = 0.5;
 export const HEDGEHOG_CRUSH_SLOW_MULT = 0.5;
@@ -55,7 +57,7 @@ export class EnemyCombatController {
    */
   spendContactEnemy(e) {
     const { engine } = this;
-    if (!e.contactAbility?.onContact(e, engine)) return false;
+    if (!abilityWorks(e, e.contactAbility) || !e.contactAbility.onContact(e, engine)) return false;
     engine.clearInfernoDashBeam(e);
     engine.sensorContacts.delete(e.id);
     if (engine.priorityTargetId === e.id) engine.priorityTargetId = null;
@@ -215,9 +217,12 @@ export class EnemyCombatController {
           cell.type === TileType.HOUSE_2);
       if (!solid) e.breachTarget = null;
     }
-    if (e.armed === false) {
+    const mods = enemyDurabilityModifiers(e);
+    // A cannon knocked out to durability 0 silences the gun; a working ATGM pod still fires.
+    const gunDown = mods.cannonDisabled && !this.hasWorkingLauncher(e);
+    if (e.armed === false || gunDown) {
       e.breachTarget = null;
-      e.turretAngle = engine.lerpAngle(e.turretAngle, e.hullAngle, 4 * dt);
+      e.turretAngle = engine.lerpAngle(e.turretAngle, e.hullAngle, 4 * mods.turretTurnMultiplier * dt);
       return;
     }
     engine.updateBossSecondaryWeapons(e, dt, s);
@@ -243,7 +248,7 @@ export class EnemyCombatController {
       const look = s.hasActiveAlert
         ? Math.atan2(s.navTargetX - e.x, s.navTargetZ - e.z)
         : e.hullAngle;
-      e.turretAngle = engine.lerpAngle(e.turretAngle, look, 4.5 * dt);
+      e.turretAngle = engine.lerpAngle(e.turretAngle, look, 4.5 * mods.turretTurnMultiplier * dt);
       return;
     }
 
@@ -421,6 +426,11 @@ export class EnemyCombatController {
     }
   }
 
+  /** STRIKER-type launcher: the tank fires ATGMs and its ROCKET_LAUNCHER module still works. */
+  hasWorkingLauncher(e) {
+    return e.enemyClass === EnemyClass.MISSILES && enemyHasWorkingModule(e, 'ROCKET_LAUNCHER');
+  }
+
   findAlliedAirTarget(e, maxRange) {
     const targets = this.engine.airSupportController?.getActiveAlliedAirTargets?.() || [];
     let best = null;
@@ -438,13 +448,15 @@ export class EnemyCombatController {
   updateDirectFire(e, dt, shot, aim, s) {
     const { engine } = this;
     // Anti-air counterplay: Striker fires SAMs at Allied Helicopter; Jammer can shoot at low-flying Helicopter
-    if (e.enemyClass === EnemyClass.MISSILES && (e.strikerMissileCooldown ?? 0) <= 0) {
+    const mods = enemyDurabilityModifiers(e);
+    const launcherReady = this.hasWorkingLauncher(e) && (e.strikerMissileCooldown ?? 0) <= 0;
+    if (launcherReady) {
       const airTarget = this.findAlliedAirTarget(e, 24 * TILE_SIZE);
       if (airTarget && e.fireCooldown <= 0) {
         const desiredAngle = Math.atan2(airTarget.x - e.x, airTarget.z - e.z);
-        e.turretAngle = engine.lerpAngle(e.turretAngle, desiredAngle, 5.8 * dt);
+        e.turretAngle = engine.lerpAngle(e.turretAngle, desiredAngle, 5.8 * mods.turretTurnMultiplier * dt);
         e.strikerMissileCooldown = ENEMY_MISSILE.STRIKER_COOLDOWN;
-        e.fireCooldown = e.stats.fireCooldown + onGunnerFired(e.gunner);
+        e.fireCooldown = e.stats.fireCooldown * mods.reloadMultiplier + onGunnerFired(e.gunner);
         engine.enemyCombat.fireEnemyWeapon(e, {
           homing: true,
           useMissile: true,
@@ -453,12 +465,12 @@ export class EnemyCombatController {
         return;
       }
     }
-    if (e.enemyClass === EnemyClass.JAMMER && e.fireCooldown <= 0) {
+    if (e.enemyClass === EnemyClass.JAMMER && !mods.cannonDisabled && e.fireCooldown <= 0) {
       const heliTarget = this.findAlliedAirTarget(e, 14 * TILE_SIZE);
       if (heliTarget && (shot.kind !== 'player' || Math.random() < 0.45)) {
         const desiredAngle = Math.atan2(heliTarget.x - e.x, heliTarget.z - e.z);
-        e.turretAngle = engine.lerpAngle(e.turretAngle, desiredAngle, 5.8 * dt);
-        e.fireCooldown = e.stats.fireCooldown + onGunnerFired(e.gunner);
+        e.turretAngle = engine.lerpAngle(e.turretAngle, desiredAngle, 5.8 * mods.turretTurnMultiplier * dt);
+        e.fireCooldown = e.stats.fireCooldown * mods.reloadMultiplier + onGunnerFired(e.gunner);
         engine.enemyCombat.fireEnemyWeapon(e, {
           homing: false,
           useMissile: false,
@@ -467,14 +479,21 @@ export class EnemyCombatController {
         return;
       }
     }
-    e.turretAngle = engine.lerpAngle(e.turretAngle, aim.desiredTurretAngle, (e.isBoss ? 7 : 5.8) * dt);
+    e.turretAngle = engine.lerpAngle(
+      e.turretAngle,
+      aim.desiredTurretAngle,
+      (e.isBoss ? 7 : 5.8) * mods.turretTurnMultiplier * dt
+    );
     if (e.fireCooldown > 0) return;
     const token = shot.kind !== 'player' || engine.enemyAi.hasAttackToken(e);
     const hit = e.gunner.shot.hit;
 
     if (e.weaponAbility) {
       const ctx = { target: shot.kind, distToPlayer: s.distToPlayer, aimReady: aim.canFire, token };
-      if (fireAbilityWeapon(e, engine, ctx)) onGunnerFired(e.gunner);
+      if (fireAbilityWeapon(e, engine, ctx)) {
+        e.fireCooldown *= mods.reloadMultiplier;
+        onGunnerFired(e.gunner);
+      }
     } else if ((shot.kind === 'player' || shot.kind === 'station') && e.enemyClass === EnemyClass.BOSS_HYDRA) {
       const cells = Math.hypot(e.x - shot.target.x, e.z - shot.target.z) / TILE_SIZE;
       if (aim.reacted && cells >= HYDRA.SALVO_MIN_CELLS && cells <= HYDRA.SALVO_MAX_CELLS) {
@@ -493,12 +512,14 @@ export class EnemyCombatController {
           : e.enemyClass === EnemyClass.BOSS_INFERNO && e.infernoEnraged
           ? INFERNO.PHASE2_RELOAD_MULT
           : 1;
-      e.fireCooldown = e.stats.fireCooldown * reloadMult + onGunnerFired(e.gunner);
       let useMissile = false;
-      if (e.enemyClass === EnemyClass.MISSILES && (shot.kind === 'player' || shot.rocket) && (e.strikerMissileCooldown ?? 0) <= 0) {
+      if (launcherReady && (shot.kind === 'player' || shot.rocket)) {
         useMissile = true;
         e.strikerMissileCooldown = ENEMY_MISSILE.STRIKER_COOLDOWN;
       }
+      // With the cannon at durability 0 only the ATGM pod can fire.
+      if (mods.cannonDisabled && !useMissile) return;
+      e.fireCooldown = e.stats.fireCooldown * reloadMult * mods.reloadMultiplier + onGunnerFired(e.gunner);
       engine.enemyCombat.fireEnemyWeapon(e, {
         homing: shot.rocket ? false : (e.missileCfg?.homing ?? true),
         stationRocket: shot.rocket,
@@ -515,7 +536,7 @@ export class EnemyCombatController {
     e.turretAngle = engine.lerpAngle(
       e.turretAngle,
       Math.atan2(shot.target.x - e.x, shot.target.z - e.z),
-      4.5 * dt
+      4.5 * enemyDurabilityModifiers(e).turretTurnMultiplier * dt
     );
     if (e.entryTarget) {
       e.indirectAim = null;
@@ -535,7 +556,9 @@ export class EnemyCombatController {
     const point = e.gunner.shot?.hit
       ? shot.target
       : indirectMissPoint(shot.target, ARTILLERY.SPLASH_RADIUS * TILE_SIZE, random);
-    e.fireCooldown = ARTILLERY.RELOAD_MIN + random() * (ARTILLERY.RELOAD_MAX - ARTILLERY.RELOAD_MIN);
+    e.fireCooldown =
+      (ARTILLERY.RELOAD_MIN + random() * (ARTILLERY.RELOAD_MAX - ARTILLERY.RELOAD_MIN)) *
+      enemyDurabilityModifiers(e).reloadMultiplier;
     onGunnerFired(e.gunner);
     engine.enemyCombat.triggerEnemyArtilleryBarrage(e, this.clampToArena(point));
   }
@@ -688,8 +711,14 @@ export class EnemyCombatController {
       e.stealthRevealTimer = 1.9;
     }
 
-    const dx = Math.sin(e.turretAngle);
-    const dz = Math.cos(e.turretAngle);
+    // A damaged frame (lost stabilisation) spreads shots fired on the move.
+    const moving = Math.hypot(e.targetDirX || 0, e.targetDirZ || 0) > 0.05;
+    const spread = moving
+      ? (enemyDurabilityModifiers(e).movingSpread - 1) * COMPONENT_DURABILITY.MOVING_SPREAD_RAD
+      : 0;
+    const shotYaw = e.turretAngle + (Math.random() - 0.5) * spread;
+    const dx = Math.sin(shotYaw);
+    const dz = Math.cos(shotYaw);
     const perpX = Math.cos(e.turretAngle);
     const perpZ = -Math.sin(e.turretAngle);
 
@@ -1064,6 +1093,8 @@ export class EnemyCombatController {
 
     enemy.hp = nextHp;
     enemy.hullHP = Math.max(0, enemy.hp * 10);
+    // hitMeta.component: { zone, aspect, cause, forceComponent, amount } — the durability hit.
+    if (hitMeta?.component && enemy.hp > DURABILITY.ZERO_HP) applyEnemyDurabilityHit(engine, enemy, hitMeta.component);
     if (enemy.hp <= DURABILITY.ZERO_HP) {
       const idx = engine.enemies.indexOf(enemy);
       if (idx === -1) return;

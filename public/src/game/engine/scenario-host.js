@@ -129,7 +129,7 @@ export class ScenarioHost {
   }
 
   damagePlayer(amount) {
-    if (amount > 0) this.engine.damagePlayer(amount, { zone: 'hull', aspect: 'front' });
+    if (amount > 0) this.engine.damagePlayer(amount);
   }
 
   movePlayer(point) {

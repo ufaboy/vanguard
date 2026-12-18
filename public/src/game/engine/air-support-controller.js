@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { t } from '../../i18n/index.js';
 import { apsInterceptCost } from '../../sim/aps.js';
-import { determineHitAspect } from '../../sim/ballistics.js';
 import {
   getAirStrikeRequiredRank,
   getRankProgress,
@@ -647,7 +646,7 @@ export class AirSupportController {
     }
   }
 
-  /** Spawns an invulnerable repair drone that restores all damaged subsystems/components and +HP. */
+  /** Spawns an invulnerable repair drone that restores hull HP and component/module durability. */
   callAirRepair() {
     const { engine } = this;
     if (engine.status !== GameStatus.PLAYING) return false;
@@ -671,17 +670,13 @@ export class AirSupportController {
       return false;
     }
 
-    const hasDamagedComponent = Object.values(engine.componentDamage || {}).some(Boolean);
-    const hasDamagedSubsystem = Object.values(engine.subsystems || {}).some(
-      (s) => s && s.hp < s.maxHp
-    );
+    const hasDamagedComponent = engine.playerDurability.needsRepair();
     const hasDamagedPanel = Object.values(engine.playerArmorPanels || {}).some(
       (p) => p && (p.destroyed || p.integrity < (p.maxIntegrity || 100))
     );
     if (
       engine.playerHp >= engine.playerMaxHp &&
       !hasDamagedComponent &&
-      !hasDamagedSubsystem &&
       !hasDamagedPanel
     ) {
       engine.setStatusBanner(t('HULL & MODULES AT 100%'), 2.0);
@@ -691,13 +686,13 @@ export class AirSupportController {
     const cfg = AIR_SUPPORT.REPAIR;
     const droneCfg = DRONE_CONFIGS.REPAIR_DRONE;
     const hq = engine.getHqBonuses?.();
-    const healAmount = hq?.repairHealAmount ?? droneCfg.healAmount;
+    const healPct = hq?.repairHealPct ?? droneCfg.healPct;
     const durationSec = hq?.repairDurationSec ?? droneCfg.durationSec;
 
-    const charges = engine.repairKitState?.charges ?? 0;
+    const charges = engine.repairDroneState?.charges ?? 0;
     if (charges > 0) {
-      engine.repairKitState.charges = charges - 1;
-      engine.playerController?.persistRepairKitCharges?.();
+      engine.repairDroneState.charges = charges - 1;
+      engine.playerController?.persistRepairDroneCharges?.();
     } else {
       if (!this.canAfford(cfg.cost)) {
         engine.setStatusBanner(t('INSUFFICIENT CREDITS (${cost})', { cost: cfg.cost }), 2.0);
@@ -725,9 +720,9 @@ export class AirSupportController {
       phase: 'approach',
       timer: 0,
       duration: durationSec,
-      totalHeal: healAmount,
-      healRemaining: healAmount,
-      subsystemsRepaired: false,
+      healPct,
+      healPctRemaining: healPct,
+      panelsRepaired: false,
       sparkAcc: 0,
       mesh: droneRig,
     });
@@ -1305,9 +1300,9 @@ export class AirSupportController {
       if (dist <= 1.2 || engine.playerHp <= DURABILITY.ZERO_HP) {
         m.phase = 'repairing';
         m.timer = 0;
-        if (!m.subsystemsRepaired && engine.playerHp > DURABILITY.ZERO_HP) {
-          this.repairPlayerSubsystems();
-          m.subsystemsRepaired = true;
+        if (!m.panelsRepaired && engine.playerHp > DURABILITY.ZERO_HP) {
+          this.repairPlayerArmorPanels();
+          m.panelsRepaired = true;
         }
       } else {
         const step = Math.min(dist, speed * dt);
@@ -1326,14 +1321,7 @@ export class AirSupportController {
     if (m.phase === 'repairing') {
       m.timer += dt;
       if (engine.playerHp > DURABILITY.ZERO_HP) {
-        const healStep = Math.min(
-          m.healRemaining,
-          ((m.totalHeal ?? droneCfg.healAmount) / m.duration) * dt
-        );
-        if (healStep > 0) {
-          m.healRemaining -= healStep;
-          engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + healStep);
-        }
+        this.applyDroneRepairPct(m, Math.min(m.healPctRemaining, (m.healPct / m.duration) * dt));
         m.x = engine.playerX;
         m.z = engine.playerZ;
         m.y = droneCfg.hoverAltitude + Math.sin(elapsed * 5) * 0.15;
@@ -1348,9 +1336,8 @@ export class AirSupportController {
         }
       }
       if (m.timer >= m.duration || engine.playerHp <= DURABILITY.ZERO_HP) {
-        if (engine.playerHp > DURABILITY.ZERO_HP && m.healRemaining > 0) {
-          engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + m.healRemaining);
-          m.healRemaining = 0;
+        if (engine.playerHp > DURABILITY.ZERO_HP && m.healPctRemaining > 0) {
+          this.applyDroneRepairPct(m, m.healPctRemaining);
         }
         this.setDroneDepartTarget(m);
         engine.airRepairCooldown = isLocalDevHost() ? 0 : AIR_SUPPORT.REPAIR.cooldownSec;
@@ -1363,30 +1350,21 @@ export class AirSupportController {
     return this.stepRepairDroneDepart(m, dt, droneCfg);
   }
 
-  repairPlayerSubsystems() {
-    const { engine } = this;
-    for (const sub of Object.values(engine.subsystems || {})) {
-      sub.hp = sub.maxHp;
-      sub.status = 'normal';
-      sub.fieldRepairState = 'idle';
-      sub.fieldRepairTimer = 0;
-      sub.fieldRepairProgress = 0;
-    }
-    for (const panel of Object.values(engine.playerArmorPanels || {})) {
+  repairPlayerArmorPanels() {
+    for (const panel of Object.values(this.engine.playerArmorPanels || {})) {
       if (!panel) continue;
       panel.integrity = panel.maxIntegrity || 100;
       panel.destroyed = false;
     }
-    if (engine.restoreAllComponents) {
-      const hp = engine.playerHp;
-      engine.restoreAllComponents();
-      engine.playerHp = hp;
-    } else if (engine.componentDamage) {
-      for (const key of Object.keys(engine.componentDamage)) {
-        engine.componentDamage[key] = false;
-      }
-      engine.emitHudUpdate?.();
-    }
+  }
+
+  /** Restores `pct` % of max to the hull and to every component and module. */
+  applyDroneRepairPct(m, pct) {
+    const { engine } = this;
+    if (!(pct > 0)) return;
+    m.healPctRemaining = Math.max(0, m.healPctRemaining - pct);
+    engine.playerHp = Math.min(engine.playerMaxHp, engine.playerHp + (engine.playerMaxHp * pct) / 100);
+    engine.playerDurability.repairFraction(pct / 100);
   }
 
   updateAirOrdnance(m, dt, elapsed) {
@@ -1534,11 +1512,7 @@ export class AirSupportController {
           z
         ) ?? 0
       );
-      engine.damagePlayer(eff, { zone: 'hull', aspect: determineHitAspect(
-        { x: engine.playerX, z: engine.playerZ, hullYaw: engine.playerHullAngle || 0 },
-        { x, z },
-        'hull'
-      ) });
+      engine.damagePlayer(eff, { cause: 'splash' });
     }
   }
 

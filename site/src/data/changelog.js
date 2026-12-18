@@ -15,6 +15,22 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.13.0",
+    "version": "6.13.0",
+    "label": "v6.13.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-18",
+    "tag": "GAMEPLAY",
+    "title": "Component Durability for Every Tank",
+    "paragraphs": [
+      "Every component and module now has durability from 0 to 100. Each 20% lost drops the component one tier: a damaged cannon hits softer and reloads slower, a damaged engine or chassis slows the tank, damaged armour stops less. A damaged frame slows the turret and spreads shots fired on the move.",
+      "At 0 a part fails: the cannon cannot fire, a dead engine or chassis immobilises the tank, and a module switches off. Each hit damages exactly one part, chosen by where it lands; mines always hit the chassis.",
+      "Repair stations restore all parts for free, the repair drone restores 20 / 35 / 50% of hull and every part by HQ level, and the garage offers paid repairs per item or <em>Repair all</em>. Damaged parts must be repaired before they can be upgraded. The HUD shows module durability next to the tank silhouette.",
+      "Enemy tanks follow the same rules: knock out a cannon and the tank retreats to cover, knock out a jammer or cloak and it stops working. Enemy engineers repair their allies. The hidden emergency auto-repair kit has been removed."
+    ]
+  },
+  {
     "id": "v6.12.1",
     "version": "6.12.1",
     "label": "v6.12.1",

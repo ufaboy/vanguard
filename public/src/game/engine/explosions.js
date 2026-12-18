@@ -236,7 +236,7 @@ export class ExplosionsController {
       blastRadius,
       damage,
       false,
-      null,
+      { forceComponent: 'chassis' },
       true,
       LAND_MINE.PENETRATION,
       null,
@@ -262,6 +262,7 @@ export class ExplosionsController {
           );
           engine.damageEnemy(e, eff, {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, m.x, m.z),
+            component: { forceComponent: 'chassis' },
             isAirSupport: Boolean(m.isAirSupport),
             airStrikeId: m.airStrikeId ?? null,
             isChainReaction,
@@ -541,6 +542,7 @@ export class ExplosionsController {
           );
           engine.damageEnemy(e, eff, {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, x, z),
+            component: { cause: 'splash' },
             isAirSupport: Boolean(airStrikeId),
             airStrikeId,
           });
@@ -562,7 +564,7 @@ export class ExplosionsController {
             z
           )
         );
-        engine.damagePlayer(eff, { zone: 'hull', aspect: 'front' });
+        engine.damagePlayer(eff, { zone: 'hull', aspect: 'front', cause: 'splash' });
       }
     }
   }
@@ -711,6 +713,7 @@ export class ExplosionsController {
           );
           engine.damageEnemy(e, eff, {
             aspect: determineHitAspect(e.x, e.z, e.hullAngle, x, z),
+            component: { cause: 'splash' },
             isAirSupport: Boolean(airStrikeId || sourceWeapon === 'AIR_BOMB' || sourceWeapon === 'AIR_MINE'),
             airStrikeId,
             isChainReaction: sourceWeapon === 'WARHEAD',
@@ -738,7 +741,7 @@ export class ExplosionsController {
             z
           )
         );
-        engine.damagePlayer(eff, componentHit, sourceWeapon);
+        engine.damagePlayer(eff, componentHit || { cause: 'splash' }, sourceWeapon);
       }
     }
   }

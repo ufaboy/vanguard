@@ -7,10 +7,6 @@ import {
 } from '../../sim/atgm.js';
 import { HULL_CATALOG, TURRET_CATALOG } from '../../sim/catalog.js';
 import {
-  applyEnemyDirectionalSubsystemDamage,
-  applySubsystemDamage,
-} from '../../sim/subsystems.js';
-import {
   JAMMER_ECM,
   computeJammedMissileTarget,
   isPointWithinJammerRadius,
@@ -1659,17 +1655,14 @@ export class ProjectilesController {
                 : 1.0;
               engine.medalTracker?.recordEnemyHit();
               const inflictedDmg = legacyScaleDmg * aspectBonus;
-              const subRes = applyEnemyDirectionalSubsystemDamage(enemy, aspectStr, inflictedDmg);
               engine.damageEnemy(enemy, inflictedDmg, {
                 aspect: aspectStr,
+                component: { zone: hitZone, aspect: aspectStr, amount: armorRes?.moduleDamage },
                 salvoId: p.salvoId ?? null,
                 isAirSupport: Boolean(p.isAirSupport),
                 airStrikeId: p.airStrikeId ?? null,
                 isDirectCannon: Boolean(!p.isMissile && !p.isAirSupport && !p.trainFaction),
               });
-              if (enemy.hp > DURABILITY.ZERO_HP && subRes.destroyed) {
-                engine.spawnSparks(p.x, 0.72, p.z, 0xf97316, 12);
-              }
               if (p.isMissile) {
                 engine.detonateMissile(p);
               } else {
@@ -1737,7 +1730,6 @@ export class ProjectilesController {
           const aspectStr = String(armorRes?.aspect || armorRes?.zone || 'front');
           const angleDeg = Number(armorRes?.impactAngleDeg ?? 0);
           const effArmor = Number(armorRes?.effectiveArmor ?? 100);
-          const subTarget = armorRes?.subsystemTarget || armorRes?.subsystemHit || null;
           const modDmg = Number(armorRes?.moduleDamage ?? armorRes?.subsystemDamage ?? 0);
 
           if (
@@ -1752,8 +1744,12 @@ export class ProjectilesController {
             } else {
               engine.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 9);
             }
-            if (subTarget && modDmg > 0) {
-              applySubsystemDamage(engine.subsystems, subTarget, modDmg * 0.45);
+            if (!p.isFlame && modDmg > 0) {
+              engine.playerDurability.applyHit({
+                zone: hitZone,
+                aspect: aspectStr,
+                amount: modDmg, // ballistics already scales non-penetrating hits
+              });
             }
             const msg =
               outcome === 'panel_stopped' || outcome === 'stopped_by_panel'
@@ -1764,19 +1760,6 @@ export class ProjectilesController {
             engine.setStatusBanner(msg, 2.0);
             engine.emitHudUpdate();
           } else {
-            if (subTarget && modDmg > 0) {
-              const subRes = applySubsystemDamage(
-                engine.subsystems,
-                subTarget,
-                modDmg
-              );
-              if (subRes?.destroyed) {
-                engine.setStatusBanner(
-                  t('CRITICAL HIT: {subTarget} DISABLED! AUTO-REPAIR IN 7s OR PRESS [1] REPAIR', { subTarget: t(subTarget.toUpperCase()) }),
-                  2.8
-                );
-              }
-            }
             const effDamage = computeEffectiveDamage(
               p.damage,
               p.penetration,
@@ -1784,7 +1767,7 @@ export class ProjectilesController {
             );
             engine.damagePlayer(
               effDamage,
-              p.isFlame ? null : { zone: hitZone, aspect: aspectStr },
+              p.isFlame ? null : { zone: hitZone, aspect: aspectStr, amount: modDmg > 0 ? modDmg : undefined },
               p.sourceWeapon || null
             );
             if (p.isFlame) {
@@ -1872,7 +1855,7 @@ export class ProjectilesController {
                 : enemy.stats?.armorByAspect?.[aspect] ?? enemy.stats?.armor ?? 0;
               const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, armorVal);
               if (eff > 0) {
-                engine.damageEnemy(enemy, eff, { aspect, salvoId: p.salvoId ?? null });
+                engine.damageEnemy(enemy, eff, { aspect, salvoId: p.salvoId ?? null, component: { cause: 'splash' } });
               }
             }
           }
@@ -1888,7 +1871,7 @@ export class ProjectilesController {
             const armorVal = engine.playerStats?.armorByAspect?.[aspect] ?? engine.playerStats?.armor ?? 0;
             const eff = computeEffectiveDamage(splashBaseDmg * falloff, p.penetration, armorVal);
             if (eff > 0) {
-              engine.damagePlayer(eff, { zone: 'hull', aspect }, p.weaponId || null);
+              engine.damagePlayer(eff, { zone: 'hull', aspect, cause: 'splash' }, p.weaponId || null);
             }
           }
         }

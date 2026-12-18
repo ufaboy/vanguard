@@ -110,8 +110,6 @@ export default {
   "Standalone radar protection: 1 charge per light shell or missile; 2 per Cannon Mk4/Mk5, HOWITZER or BOSS_DUAL shell. Cannot stop flames.": "독립형 레이더 방호 장치: 경포탄·미사일 요격 시 1회 소모, 주포 Mk4/Mk5·HOWITZER·BOSS_DUAL 포탄은 2회 소모. 화염은 막지 못합니다.",
   "Homing ATGM Pod": "유도 ATGM 포드",
   "Standalone turret-mounted guided anti-tank missile launcher.": "포탑 장착형 독립 유도 대전차 미사일 발사기입니다.",
-  "Emergency Auto-Repair Kit": "비상 자동 수리 키트",
-  "Standalone nanite field-welding pack that auto-triggers below 33% HP (+20 HP).": "HP 33% 미만 시 자동 발동하는 독립형 나노 야전 용접 팩입니다 (+20 HP).",
   "Proximity Mine Dispenser": "근접 지뢰 살포기",
   "Standalone rear hull chute deploying up to 3 magnetic proximity landmines.": "최대 3발의 자기 근접 지뢰를 매설하는 독립형 후방 차체 살포 장치입니다.",
   "Shaped Demolition Warhead": "성형 작약 폭파 탄두",

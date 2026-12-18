@@ -224,7 +224,7 @@ export class CargoServices {
       }
     }
     if (Math.hypot(e.playerX - x, e.playerZ - z) <= radius + 0.7) {
-      e.damagePlayer(e.playerMaxHp * CONTRACT_TUNING.TRAP_DAMAGE_RATIO, { zone: 'hull', aspect: 'front' });
+      e.damagePlayer(e.playerMaxHp * CONTRACT_TUNING.TRAP_DAMAGE_RATIO, { cause: 'splash' });
       e.fx.armorHit(e.playerX, 0.6, e.playerZ, { scale: 1.35, colorHex: 0xef4444 });
     }
   }

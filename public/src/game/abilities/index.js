@@ -19,6 +19,8 @@
  *                               special action (`set_mine`, `build_brick`, `repair_ally`) now,
  *                               without a luck roll; returns true when it acted
  *   unarmed: true               the tank has no gun at all (no aiming, no attack token)
+ *   module: 'MINE_LAYER'        the optional module that powers it: the ability stops while
+ *                               that module's durability is 0
  *   contactRange + onContact(tank, game)
  *                               fires when the tank touches the player; returning true
  *                               means the tank is spent and the engine removes it
@@ -30,6 +32,7 @@ import { mineLayer } from './mine-layer.js';
 import { engineerSupport } from './engineer-support.js';
 import { flameStream } from './flame-stream.js';
 import { contactWarhead } from './contact-warhead.js';
+import { enemyHasWorkingModule } from '../engine/enemy-durability.js';
 
 const ABILITIES = Object.freeze({
   [mineLayer.id]: mineLayer,
@@ -63,6 +66,11 @@ export function equipAbilities(tank, ids, game) {
   return tank.abilities;
 }
 
+/** False while the module that powers the ability is disabled (durability 0). */
+export function abilityWorks(tank, ability) {
+  return Boolean(ability) && (!ability.module || enemyHasWorkingModule(tank, ability.module));
+}
+
 /**
  * Runs the tank's special slot: the first ability that acts sets tank.specialCooldown.
  * @returns {string|null} id of the ability that acted
@@ -70,7 +78,7 @@ export function equipAbilities(tank, ids, game) {
 export function updateAbilities(tank, game, ctx) {
   if (!tank.abilities?.length || tank.specialCooldown > 0) return null;
   for (const ability of tank.abilities) {
-    if (!ability.tryUse) continue;
+    if (!ability.tryUse || !abilityWorks(tank, ability)) continue;
     const cooldown = ability.tryUse(tank, game, ctx);
     if (cooldown > 0) {
       tank.specialCooldown = cooldown;
@@ -98,7 +106,7 @@ export function fireAbilityWeapon(tank, game, ctx) {
  */
 export function performAbilitySpecial(tank, game, actionId) {
   for (const ability of tank.abilities ?? []) {
-    if (ability.perform?.(tank, game, actionId)) return true;
+    if (abilityWorks(tank, ability) && ability.perform?.(tank, game, actionId)) return true;
   }
   return false;
 }
