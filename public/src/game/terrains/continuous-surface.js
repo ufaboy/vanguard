@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { markOwned } from '../render/dispose.js';
 
-export function createContinuousSurface(grid, surfaceType, tileSize, material, { lowQuality = false, frozen = false } = {}) {
+export function createContinuousSurface(grid, surfaceType, tileSize, material, {
+  lowQuality = false, frozen = false, extendEdges = false,
+} = {}) {
   const rows = grid.length;
   const cols = grid[0]?.length || 0;
   const group = new THREE.Group();
@@ -23,7 +25,15 @@ export function createContinuousSurface(grid, surfaceType, tileSize, material, {
   }
   if (!cells.length) return group;
 
-  const isSurface = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && surfMask[r * cols + c] === 1;
+  // Repeat the boundary cells for shoreline sampling only. The playable grid stays unchanged.
+  const isSurface = (r, c) => {
+    if (r < 0 || r >= rows || c < 0 || c >= cols) {
+      if (!extendEdges) return false;
+      r = Math.max(0, Math.min(rows - 1, r));
+      c = Math.max(0, Math.min(cols - 1, c));
+    }
+    return surfMask[r * cols + c] === 1;
+  };
   const cellEdges = new Array(rows * cols);
   for (let idx = 0; idx < cells.length; idx++) {
     const cellIdx = cells[idx];
@@ -118,8 +128,9 @@ export function createContinuousSurface(grid, surfaceType, tileSize, material, {
     const rawT = (pd + 0.11) / 0.16;
     const t = rawT <= 0 ? 0 : rawT >= 1 ? 1 : rawT;
     color.copy(shore ? dry : shallow).lerp(shore ? wet : deep, shore ? t : Math.sqrt(depth));
-    const variation = 1 + 0.045 * Math.sin(px * 19 + pz * 13);
-    color.multiplyScalar(variation);
+    // Fade the fine colour noise before the long outer quads so it cannot stretch into stripes.
+    const variation = extendEdges ? THREE.MathUtils.smoothstep(Math.min(px, pz, cols - px, rows - pz), 0, 1) : 1;
+    color.multiplyScalar(1 + variation * 0.045 * Math.sin(px * 19 + pz * 13));
     const y = frozen
       ? (shore ? 0.025 + t * 0.065 : 0.09)
       : (shore ? 0.045 + (1 - t) * 0.025 : 0.055);
@@ -183,18 +194,26 @@ export function createContinuousSurface(grid, surfaceType, tileSize, material, {
     const cell = activeCells[idx];
     const r = (cell / cols) | 0;
     const c = cell % cols;
-    const zEnd = (r + 1) * steps;
-    const xEnd = (c + 1) * steps;
-    for (let gz = r * steps; gz < zEnd; gz++) {
-      const pz0 = gz * invSteps;
-      const pz1 = (gz + 1) * invSteps;
-      for (let gx = c * steps; gx < xEnd; gx++) {
-        const px0 = gx * invSteps;
-        const px1 = (gx + 1) * invSteps;
-        const dA = getSampleD(gx, gz);
-        const dB = getSampleD(gx + 1, gz);
-        const dC = getSampleD(gx + 1, gz + 1);
-        const dD = getSampleD(gx, gz + 1);
+    // One stretched strip per open side and one quad per wet corner. Reuse the
+    // exact boundary samples for clipping, but keep UVs in world space.
+    const zStart = extendEdges && r === 0 ? -1 : r * steps;
+    const xStart = extendEdges && c === 0 ? -1 : c * steps;
+    const zEnd = extendEdges && r === rows - 1 ? gridH : (r + 1) * steps;
+    const xEnd = extendEdges && c === cols - 1 ? gridW : (c + 1) * steps;
+    for (let gz = zStart; gz < zEnd; gz++) {
+      const z0 = Math.max(0, gz);
+      const z1 = Math.min(gridH - 1, gz + 1);
+      const pz0 = gz < 0 ? -rows * 2 : gz * invSteps;
+      const pz1 = gz === gridH - 1 ? rows * 3 : (gz + 1) * invSteps;
+      for (let gx = xStart; gx < xEnd; gx++) {
+        const x0 = Math.max(0, gx);
+        const x1 = Math.min(gridW - 1, gx + 1);
+        const px0 = gx < 0 ? -cols * 2 : gx * invSteps;
+        const px1 = gx === gridW - 1 ? cols * 3 : (gx + 1) * invSteps;
+        const dA = getSampleD(x0, z0);
+        const dB = getSampleD(x1, z0);
+        const dC = getSampleD(x1, z1);
+        const dD = getSampleD(x0, z1);
 
         // Triangle 1: (A, B, C)
         tX[0] = px0; tZ[0] = pz0; tD[0] = dA;
@@ -234,7 +253,6 @@ export function createContinuousSurface(grid, surfaceType, tileSize, material, {
     group.add(mesh);
   };
   const surfaceMaterial = material.clone();
-  if (!frozen) surfaceMaterial.map = null;
   surfaceMaterial.vertexColors = true;
   surfaceMaterial.roughness = frozen ? 0.85 : 0.24;
   surfaceMaterial.metalness = 0;

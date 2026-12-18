@@ -20,12 +20,13 @@ const TRAIN_LOST = N_('ALLIED ARMORED TRAIN DESTROYED! MISSION FAILED!');
 
 /**
  * @param {import('../../scenario-api/index.js').ScenarioContext} ctx
- * @param {{ victoryBanner?: string, factoryWaves?: { min: number, max: number, fallbackSec?: number } | null, requiredShips?: string[] }} [options]
+ * @param {{ victoryBanner?: string, factoryWaves?: { min: number, max: number, fallbackSec?: number } | null, requiredShips?: string[], canWin?: () => boolean }} [options]
+ * @returns {() => void} Recheck victory when a scenario-owned objective changes.
  *   `victoryBanner` replaces every victory banner (`N_()` text); `factoryWaves` routes wave tanks
  *   through live factories instead of running timer-based factory production; `requiredShips` lists
  *   ship IDs that must be destroyed before victory.
  */
-export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null, requiredShips = [] } = {}) {
+export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null, requiredShips = [], canWin } = {}) {
   const rules = ctx.map.rules();
   const factories = factoryWaves ? ctx.factories.list() : runFactories(ctx);
   const ships = new Set(requiredShips);
@@ -36,7 +37,7 @@ export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null, re
     !rules.bossOnClear || (status.bossSpawned && !status.bossAlive && status.bossStagesLeft === 0);
 
   const tryWin = (banner) => {
-    if (trainsLeft > 0 || ships.size > 0) return;
+    if (trainsLeft > 0 || ships.size > 0 || (canWin && !canWin())) return;
     const status = ctx.encounters.status();
     if (!bossDone(status)) return;
     const cleared = status.toSpawn === 0 && status.live === 0 && !factories.some(factory => factory.alive);
@@ -89,4 +90,5 @@ export function runSkirmish(ctx, { victoryBanner = null, factoryWaves = null, re
   });
 
   ctx.encounters.start(factoryWaves ? { factoryWaves } : undefined);
+  return () => tryWin(rules.victoryBanner);
 }

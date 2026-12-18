@@ -30,7 +30,7 @@ import { railCurveCells, railTJunctionCells, railTJunctionLeftCells, resolveBuil
 import { computeGravelRoadMask, computeRoadCellMasks, withRailCrossings } from '../render/models.js';
 import { createAmbientBirds } from '../render/ambient-birds.js';
 import { updateGroundSurfaceFinish } from '../terrains/ground-finish.js';
-import { updateMountainPerimeterQuality } from '../terrains/mountains.js';
+import { updateMountainPerimeterQuality, updatePerimeterShore, waterEdgeClearance } from '../terrains/mountains.js';
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
 import { createUrbanGroundTexture } from '../terrains/urban-ground.js';
 import { EnemyClass, GameStatus, TileType, resolveMapRules } from '../types.js';
@@ -215,7 +215,10 @@ export class SectorLoaderController {
     engine.groundMesh.material.map = engine.urbanGroundTexture || engine.modelFactory.groundTex;
     updateGroundSurfaceFinish(engine.groundMesh.material, { lowQuality });
     engine.groundSplatMap?.setFromSector(sector);
+    const halfSpan = (GRID_SIZE * TILE_SIZE) / 2;
+    const clearance = waterEdgeClearance(sector.surfaceGrid ?? sector.grid, halfSpan);
     if (engine.perimeterMesh) {
+      updatePerimeterShore(engine.perimeterMesh, clearance);
       updateMountainPerimeterQuality(engine.perimeterMesh, {
         quality: engine.isSoftwareGl ? 'low' : engine.quality,
         lowQuality,
@@ -942,8 +945,9 @@ export class SectorLoaderController {
     if (engine.modelFactory.createThemePerimeterProps) {
       const themeProps = engine.modelFactory.createThemePerimeterProps(
         sector.decoration?.theme || sector.theme || 'urban',
-        (GRID_SIZE * TILE_SIZE) / 2,
-        sector.decoration?.seed ?? sector.id ?? 1
+        halfSpan,
+        sector.decoration?.seed ?? sector.id ?? 1,
+        clearance
       );
       engine.mapGroup.add(themeProps);
     }
@@ -1157,8 +1161,15 @@ export class SectorLoaderController {
       sound.startEngineLoop();
       // Scenario contracts open with their objective; other maps with the mission header.
       const objective = isContract ? scenario.objective : null;
+      const mission = profile === 'campaign'
+        ? t('MISSION {n}', { n: String(sector.id).padStart(2, '0') })
+        : t(sector.code);
+      // Avoid repeating the mission number in the localized subtitle.
+      const subtitle = profile === 'campaign' && sector.subtitle.startsWith('SECTOR ')
+        ? t(sector.subtitle).split('//').at(-1).trim()
+        : t(sector.subtitle);
       engine.setStatusBanner(
-        objective ? t(objective) : `${t(sector.code)}: ${t(sector.name).toUpperCase()} — ${t(sector.subtitle).toUpperCase()}`,
+        objective ? t(objective) : `${mission}: ${t(sector.name).toUpperCase()} — ${subtitle.toUpperCase()}`,
         objective ? 7 : 3.2
       );
     }

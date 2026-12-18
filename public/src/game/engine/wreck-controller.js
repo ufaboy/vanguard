@@ -265,15 +265,18 @@ export class WreckController {
     return { blocked, crushed, slow };
   }
 
+  removeWreck(w) {
+    const index = this.wrecks.indexOf(w);
+    if (index < 0) return;
+    this.wrecks.splice(index, 1);
+    w.mesh?.removeFromParent();
+  }
+
   /** Shatters a wreck into debris/sparks and removes it from the map. */
   crushWreck(index) {
     const w = this.wrecks[index];
     if (!w) return;
-    this.wrecks.splice(index, 1);
-
-    if (w.mesh) {
-      w.mesh.parent?.remove(w.mesh);
-    }
+    this.removeWreck(w);
 
     const { engine } = this;
     engine?.fx?.masonryHit?.(w.x, 0.45, w.z, { concrete: false, heavy: w.isBoss });

@@ -1,5 +1,11 @@
 /** Japanese (ja): campaign chapters, objectives, briefings, layouts and navigation. */
 export default {
+  "Defend HQ, destroy the enemy factory and eliminate both landing forces": "司令部を守り、敵の工場を破壊して両方の上陸部隊を殲滅せよ",
+  "Kaelen is sending armor down the Danube to cut the road to Vienna. Hold the steelworks through three waves. Sink the barges or destroy the tanks they unload.": "ケイレンはウィーンへの道を断つため、ドナウ川を下る装甲部隊を送り込んだ。製鉄所で三度の攻撃をしのげ。はしけを沈めるか、上陸した戦車を撃破せよ。",
+  "The first barge comes from the north during wave two. Watch the eastern quay in wave three. The mill buildings shield the approaches to your HQ.": "第2波で最初のはしけが北から来る。第3波では東の埠頭を警戒せよ。製鉄所の建物を盾に司令部への進路を守れ。",
+  "Destroy the command post at Fort 1881": "1881要塞の指揮所を破壊せよ",
+  "With the Rotterdam cargo secured, take the fort guarding the North Sea channel. The corvette will try to escape when the fort falls. Intercept it if you can.": "ロッテルダムの積荷は確保した。北海への航路を守る要塞を攻略せよ。要塞が陥落するとコルベットが逃走を図る。可能なら迎撃せよ。",
+  "Follow the south quay around the eastern basin or take cover behind the warehouses. Watch for landings on both banks and breach the east gate of the fort.": "南埠頭に沿って港の東側を回るか、倉庫の陰を進め。両岸への上陸を警戒し、要塞の東門を突破せよ。",
   "Moderate": "中程度",
   "Elevated": "警戒",
   "Very high": "非常に高い",

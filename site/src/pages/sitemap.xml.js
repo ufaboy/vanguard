@@ -1,6 +1,6 @@
 /**
  * Build-time sitemap.xml generator for BATTLE TANK.
- * Emits all localized static pages, all 38 campaign mission pages, all 4 Sector Boss pages,
+ * Emits all localized static pages, all campaign mission pages, all 4 Sector Boss pages,
  * and the English-only changelog, with hreflang alternates and git-derived <lastmod> dates.
  */
 import fs from 'node:fs';
@@ -86,7 +86,7 @@ export function GET() {
     }
   }
 
-  // 2. 38 Campaign mission pages × 8 locales
+  // 2. Campaign mission pages × 8 locales
   for (const mission of CAMPAIGN_SEO_MISSIONS) {
     const alternates = renderAlternateLinks(mission.routeSlug);
     for (const locale of LOCALES) {

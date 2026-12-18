@@ -150,10 +150,10 @@ export default {
   "9. Changes and Contact": "9. 약관 변경 및 문의",
   "We may update these terms when the game or the law changes; the effective date above shows the latest version. Continued use after an update means you accept the new terms. Questions can be sent through the": "게임이나 법률의 변경에 따라 본 약관이 개정될 수 있으며, 상단의 시행일이 최신 버전을 나타냅니다. 개정 후 계속 이용하시면 새 약관에 동의한 것으로 간주됩니다. 문의 사항은",
   "The rules for playing BATTLE TANK, a free 3D isometric tank game in the browser: acceptable use, local saves, advertising, trademarks and liability.": "브라우저 무료 3D 아이소메트릭 탱크 게임 BATTLE TANK 이용 규칙: 허용되는 사용, 로컬 저장, 광고, 상표권 및 책임 제한.",
-  "38-MISSION CAMPAIGN": "38개 미션 캠페인",
+  "40-MISSION CAMPAIGN": "40개 미션 캠페인",
   "Battle across 7 distinct regions — from Rome and the Alps to Berlin and Barcelona — completing extermination, stronghold assault, and HQ base-defense missions.": "로마와 알프스부터 베를린과 바르셀로나까지 7개 지역에서 섬멸, 거점 강습, 사령부 HQ 방어 미션을 완수하세요.",
-  "Learn about BATTLE TANK: a free 3D online browser tank game with no download, 40x40 destructible arenas, 5-track modular upgrades, 38 campaign missions, and 4 sector bosses.": "BATTLE TANK 소개: 다운로드 없는 무료 3D 온라인 웹 탱크 게임. 40x40 파괴 가능한 전장, 5계통 모듈형 업그레이드, 38개 캠페인 미션, 4명의 섹터 보스를 만나보세요.",
-  "BATTLE TANK is a free 3D isometric online tank game inspired by classic Battle City (Tank 1990). Play directly in your browser with no download or sign-up across destructible 40×40 arenas, 38 campaign missions, and endless survival.": "BATTLE TANK는 고전 배틀 시티(Tank 1990)에서 영감을 받은 무료 3D 아이소메트릭 온라인 전차 게임입니다. 다운로드나 회원가입 없이 브라우저에서 바로 40×40 파괴 가능한 전장, 38개 캠페인 미션, 무한 서바이벌을 즐길 수 있습니다.",
+  "Learn about BATTLE TANK: a free 3D online browser tank game with no download, 40x40 destructible arenas, 5-track modular upgrades, 40 campaign missions, and 4 sector bosses.": "BATTLE TANK 소개: 다운로드 없는 무료 3D 온라인 웹 탱크 게임. 40x40 파괴 가능한 전장, 5계통 모듈형 업그레이드, 40개 캠페인 미션, 4명의 섹터 보스를 만나보세요.",
+  "BATTLE TANK is a free 3D isometric online tank game inspired by classic Battle City (Tank 1990). Play directly in your browser with no download or sign-up across destructible 40×40 arenas, 40 campaign missions, and endless survival.": "BATTLE TANK는 고전 배틀 시티(Tank 1990)에서 영감을 받은 무료 3D 아이소메트릭 온라인 전차 게임입니다. 다운로드나 회원가입 없이 브라우저에서 바로 40×40 파괴 가능한 전장, 40개 캠페인 미션, 무한 서바이벌을 즐길 수 있습니다.",
   // Last Cargo: Hamburg tow raid
   "Take on focused tactical operations such as Last Cargo and Vltava Rail Escort with unique map rules, tight corridors, and specialized enemy rosters.": "고유한 맵 규칙, 좁은 통로, 특화된 적 부대가 배치된 라스트 카고, 블타바 철도 호위 같은 고밀도 전술 작전에 투입되세요.",
 };

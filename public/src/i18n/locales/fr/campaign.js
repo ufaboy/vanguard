@@ -1,5 +1,11 @@
 /** French (fr): campaign chapters, objectives, briefings, layouts and navigation. */
 export default {
+  "Defend HQ, destroy the enemy factory and eliminate both landing forces": "Défendez le QG, détruisez l’usine ennemie et éliminez les deux forces de débarquement",
+  "Kaelen is sending armor down the Danube to cut the road to Vienna. Hold the steelworks through three waves. Sink the barges or destroy the tanks they unload.": "Kaelen envoie des blindés sur le Danube pour couper la route de Vienne. Repoussez trois vagues à l’aciérie. Coulez les barges ou détruisez les chars débarqués.",
+  "The first barge comes from the north during wave two. Watch the eastern quay in wave three. The mill buildings shield the approaches to your HQ.": "La première barge arrive du nord à la deuxième vague. Surveillez le quai est à la troisième. Les bâtiments de l’aciérie protègent les accès au QG.",
+  "Destroy the command post at Fort 1881": "Détruisez le poste de commandement du fort 1881",
+  "With the Rotterdam cargo secured, take the fort guarding the North Sea channel. The corvette will try to escape when the fort falls. Intercept it if you can.": "La cargaison de Rotterdam est en sécurité. Prenez le fort qui garde le chenal vers la mer du Nord. La corvette tentera de fuir à la chute du fort. Interceptez-la si possible.",
+  "Follow the south quay around the eastern basin or take cover behind the warehouses. Watch for landings on both banks and breach the east gate of the fort.": "Longez le quai sud pour contourner le bassin par l’est ou abritez-vous derrière les entrepôts. Surveillez les débarquements sur les deux rives et enfoncez la porte est du fort.",
   "Moderate": "Modérée",
   "Elevated": "Élevée",
   "Very high": "Très élevée",

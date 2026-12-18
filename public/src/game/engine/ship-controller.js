@@ -5,6 +5,7 @@ import { ShipMovement, localPoint, gap, overlaps, isBridge, eachCell, navigable,
 import { ShipDeck } from './ship-deck.js';
 import { ShipCombat } from './ship-combat.js';
 import { ShipDamage } from './ship-damage.js';
+import { ShipWakes } from '../render/ship-wakes.js';
 
 const degrees = Math.PI / 180;
 const factions = ['NEUTRAL', 'ALLY', 'ENEMY'];
@@ -26,6 +27,8 @@ export class ShipController {
   }
 
   reset() {
+    this.wakes?.dispose();
+    this.wakes = null;
     for (const ship of this.engine.ships ?? []) {
       this.engine.modelFactory.shipModels.clipBridge(ship.mesh,null);
       ship.mesh.removeFromParent();
@@ -229,7 +232,7 @@ export class ShipController {
   }
 
   update(dt, sinkingOnly = false) {
-    if (!this.engine.ships.length && !this.deck.landed.length) return;
+    if (!this.engine.ships.length && !this.deck.items.size && !this.wakes?.mesh.visible) return;
     for (const ship of [...this.engine.ships]) {
       if (sinkingOnly && ship.hp) continue;
       if (ship.hp > 0) this.damage.tick(ship,dt);
@@ -256,8 +259,12 @@ export class ShipController {
       }
       if (!this.engine.ships.includes(ship)) continue;
       this.sync(ship);
+      if (!this.wakes && ship.speed && !this.engine.modelFactory.shipModels.headless) {
+        this.wakes = new ShipWakes(this.engine);
+      }
       if (ship.hp > 0 && ship.inside) this.combat.update(ship,dt);
     }
+    this.wakes?.update(dt, sinkingOnly ? [] : this.engine.ships);
     if (!sinkingOnly) this.deck.update(dt);
   }
 }

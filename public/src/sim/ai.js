@@ -5,6 +5,11 @@
 
 import { intersectSegmentAABB, worldToLocalYaw } from './ballistics.js';
 
+export function getEnemyHullTurnRate(e) {
+  const moveSpeed = e.stats?.moveSpeed ?? 2.07;
+  return Math.max(1.155, Math.min(6.05, 1.43 * Math.pow(moveSpeed / 1.77, 2.2)));
+}
+
 export function normalizeAngleSigned(angle) {
   let a = angle;
   while (a > Math.PI) a -= Math.PI * 2;

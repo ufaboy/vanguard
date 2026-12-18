@@ -1,5 +1,11 @@
 /** Korean (ko): campaign chapters, objectives, briefings, layouts and navigation. */
 export default {
+  "Defend HQ, destroy the enemy factory and eliminate both landing forces": "본부를 방어하고 적 공장을 파괴한 뒤 두 상륙 부대를 섬멸하라",
+  "Kaelen is sending armor down the Danube to cut the road to Vienna. Hold the steelworks through three waves. Sink the barges or destroy the tanks they unload.": "케일런이 빈으로 가는 길을 차단하려고 다뉴브강을 따라 기갑 부대를 보내고 있다. 제철소에서 세 차례의 공격을 막아라. 바지선을 침몰시키거나 상륙한 전차를 파괴하라.",
+  "The first barge comes from the north during wave two. Watch the eastern quay in wave three. The mill buildings shield the approaches to your HQ.": "두 번째 공세에 첫 바지선이 북쪽에서 온다. 세 번째 공세에는 동쪽 부두를 경계하라. 제철소 건물이 본부 진입로를 보호해 준다.",
+  "Destroy the command post at Fort 1881": "1881 요새의 지휘소를 파괴하라",
+  "With the Rotterdam cargo secured, take the fort guarding the North Sea channel. The corvette will try to escape when the fort falls. Intercept it if you can.": "로테르담의 화물을 확보했다. 북해로 통하는 수로를 지키는 요새를 점령하라. 요새가 함락되면 초계함이 탈출을 시도한다. 가능하면 요격하라.",
+  "Follow the south quay around the eastern basin or take cover behind the warehouses. Watch for landings on both banks and breach the east gate of the fort.": "남쪽 부두를 따라 항구 동쪽으로 우회하거나 창고 뒤에 엄폐하라. 양쪽 강둑의 상륙 부대를 경계하고 요새 동문을 돌파하라.",
   "Moderate": "보통",
   "Elevated": "높음",
   "Very high": "매우 높음",

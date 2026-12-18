@@ -1,5 +1,5 @@
 /**
- * Single source of truth for programmatic SEO routes (38 campaign missions + 4 Sector Bosses)
+ * Single source of truth for programmatic SEO routes (campaign missions and Sector Bosses)
  * and the full list of localized site slugs used by Astro i18n, hreflang, and sitemap generation.
  */
 import fs from 'node:fs';

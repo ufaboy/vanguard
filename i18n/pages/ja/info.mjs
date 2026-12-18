@@ -150,10 +150,10 @@ export default {
   "9. Changes and Contact": "9. 規約の変更およびお問い合わせ",
   "We may update these terms when the game or the law changes; the effective date above shows the latest version. Continued use after an update means you accept the new terms. Questions can be sent through the": "ゲーム内容や法令の変更に伴い本規約を改定することがあります。上記の発効日が最新版を示します。改定後も利用を継続された場合、新規約に同意したものとみなされます。ご質問は",
   "The rules for playing BATTLE TANK, a free 3D isometric tank game in the browser: acceptable use, local saves, advertising, trademarks and liability.": "ブラウザで遊べる無料3Dアイソメトリック戦車ゲームBATTLE TANKの利用ルール：適正利用、ローカル保存、広告、商標、免責事項。",
-  "38-MISSION CAMPAIGN": "全38ミッションのキャンペーン",
+  "40-MISSION CAMPAIGN": "全40ミッションのキャンペーン",
   "Battle across 7 distinct regions — from Rome and the Alps to Berlin and Barcelona — completing extermination, stronghold assault, and HQ base-defense missions.": "ローマやアルプスからベルリン、バルセロナまで7つの地域を転戦し、殲滅戦、拠点強襲、HQ基地防衛などのミッションを攻略します。",
-  "Learn about BATTLE TANK: a free 3D online browser tank game with no download, 40x40 destructible arenas, 5-track modular upgrades, 38 campaign missions, and 4 sector bosses.": "BATTLE TANKについて：ダウンロード不要の無料3Dオンラインブラウザ戦車ゲーム。破壊可能な40x40アリーナ、5系統のモジュラー強化、38のキャンペーンミッション、4体のセクターボスを搭載。",
-  "BATTLE TANK is a free 3D isometric online tank game inspired by classic Battle City (Tank 1990). Play directly in your browser with no download or sign-up across destructible 40×40 arenas, 38 campaign missions, and endless survival.": "BATTLE TANKは名作『バトルシティー』（Tank 1990）に着想を得た無料の3Dアイソメトリック・オンライン戦車ゲームです。ダウンロードも登録も不要で、破壊可能な40×40アリーナ、38のキャンペーンミッション、エンドレスサバイバルをブラウザ上でそのままプレイできます。",
+  "Learn about BATTLE TANK: a free 3D online browser tank game with no download, 40x40 destructible arenas, 5-track modular upgrades, 40 campaign missions, and 4 sector bosses.": "BATTLE TANKについて：ダウンロード不要の無料3Dオンラインブラウザ戦車ゲーム。破壊可能な40x40アリーナ、5系統のモジュラー強化、40のキャンペーンミッション、4体のセクターボスを搭載。",
+  "BATTLE TANK is a free 3D isometric online tank game inspired by classic Battle City (Tank 1990). Play directly in your browser with no download or sign-up across destructible 40×40 arenas, 40 campaign missions, and endless survival.": "BATTLE TANKは名作『バトルシティー』（Tank 1990）に着想を得た無料の3Dアイソメトリック・オンライン戦車ゲームです。ダウンロードも登録も不要で、破壊可能な40×40アリーナ、40のキャンペーンミッション、エンドレスサバイバルをブラウザ上でそのままプレイできます。",
   // Last Cargo: Hamburg tow raid
   "Take on focused tactical operations such as Last Cargo and Vltava Rail Escort with unique map rules, tight corridors, and specialized enemy rosters.": "独自のマップルール、狭い回廊、特化型の敵編成を備えたラスト・カーゴやヴルタヴァ鉄道護衛などの戦術作戦に挑みましょう。",
 };

@@ -72,7 +72,7 @@ export const CONTRACT_OPERATIONS = Object.freeze([
     location: N_('Prague'),
     tag: N_('Bridge escort'),
     title: N_('Vltava Rail Escort'),
-    image: 'images/campaign/mission-13.webp',
+    image: 'images/campaign/mission-14.webp',
     accent: '#d6e7a0',
     objective: N_("Guard the IRON EXPRESS armored train as it fights its way across Prague's river bridges."),
     briefing: N_("Ambush teams are converging on the Vltava crossings to stop the IRON EXPRESS dead in its tracks. Clear the northern yards, hold the bridgeheads against flanking hovercraft and artillery, and punch the train through to safety."),
