@@ -5,9 +5,12 @@ import { DECK_TYPES, SHIP_RULES, validShipId } from '../vehicles/ships.js';
 import { isTilePassable } from '../terrains/layers.js';
 import { CONTAINER_COLORS } from '../terrains/tactical-models.js';
 import { disposeOwned } from '../render/dispose.js';
-import { gap, overlaps, localPoint, eachCell } from './ship-movement.js';
+import { gap, overlaps, eachCell } from './ship-movement.js';
+import { getEnemyHullTurnRate, stepAngleTowards } from '../../sim/ai.js';
 
 const deg = Math.PI / 180;
+const RAMP_SPEED_FACTOR = .55;
+const ACCELERATION_SECONDS = .45;
 const valid = p => p && Number.isFinite(p.row) && Number.isFinite(p.col) &&
   Math.min(p.row,p.col) >= 0 && Math.max(p.row,p.col) < GRID_SIZE &&
   (p.rotation === undefined || Number.isFinite(p.rotation));
@@ -54,9 +57,14 @@ export class ShipDeck {
   }
 
   drop(o) {
+    this.items.delete(o.id);
+    if (o.groundWreck) this.fleet.engine.wreckController.removeWreck(o.groundWreck);
+    else this.detach(o);
+  }
+
+  detach(o) {
     const list = o.ship?.cargo ?? this.landed;
     list.splice(list.indexOf(o),1);
-    this.items.delete(o.id);
     this.fleet.engine.modelFactory.shipModels.clipBridge(o.mesh,null);
     o.mesh.removeFromParent();
     disposeOwned(o.mesh);
@@ -132,7 +140,7 @@ export class ShipDeck {
     return !eachCell(pose,(r,c) => !engine.grid[r]?.[c] ||
         !isTilePassable(engine.grid[r][c].type,o.stats?.canCrossWater)) &&
       !engine.ships.some(s => s !== ignoreShip && overlaps(s,pose)) &&
-      !this.landed.some(b => b !== o && overlaps(b,pose)) &&
+      !this.landed.some(b => b !== o && (overlaps(b,pose) || (b.landing && overlaps(b.landing,pose)))) &&
       gap(pose,engine.playerX,engine.playerZ) >= TANK_HIT_RADIUS.PLAYER &&
       !engine.enemies.some(e => e.hp > 0 && gap(pose,e.x,e.z) < (e.hitRadius ?? TANK_HIT_RADIUS.DEFAULT)) &&
       !engine.defenseTurrets?.some(t => t.alive && gap(pose,t.x,t.z) < t.radius);
@@ -149,13 +157,54 @@ export class ShipDeck {
     o.ship = null;
     this.landed.push(o);
     engine.entityGroup.add(o.mesh);
-    this.position(o,pose);
+    if (o.stats) {
+      // Keep the hitbox and hull together while the tank rolls off the deck.
+      const { x, z, yaw, halfWidth, halfLength } = pose;
+      o.landing = { x, z, yaw, halfWidth, halfLength, deckY: o.y,
+        rampLength: Math.min(2*CELL,Math.hypot(x-o.x,z-o.z)) };
+      this.position(o,o,o.y);
+      engine.physics.driveGear(o.rig,o,o.x,o.z,o.yaw);
+    } else this.position(o,pose);
     return true;
   }
 
-  position(o,{ x,z,yaw }) {
+  drive(o,dt) {
     const { engine } = this.fleet;
-    Object.assign(o,{ x,z,yaw, y: engine.getGroundHeightAt(x,z) });
+    const ramp = o.landing;
+    const target = ramp ?? o.target;
+    const dx = target.x-o.x, dz = target.z-o.z;
+    const distance = Math.hypot(dx,dz);
+    const heading = distance ? Math.atan2(dx,dz) : target.yaw;
+    const yaw = stepAngleTowards(o.yaw,heading,getEnemyHullTurnRate(o)*dt);
+    const limit = o.stats.moveSpeed*CELL*(ramp ? RAMP_SPEED_FACTOR : 1);
+    const acceleration = limit/ACCELERATION_SECONDS;
+    const speed = yaw === heading ? Math.min(limit,(o.driveSpeed ?? 0)+acceleration*dt,
+      Math.sqrt(2*acceleration*distance)) : 0;
+    const step = Math.min(distance,speed*dt);
+    const x = step === distance ? target.x : o.x+dx*step/distance;
+    const z = step === distance ? target.z : o.z+dz*step/distance;
+    // The deck and ramp span impassable water. Check the reserved exit instead.
+    if (step && !this.free(o,ramp ?? { ...o,x,z,yaw })) {
+      o.driveSpeed = 0;
+      return;
+    }
+    o.driveSpeed = step === distance ? 0 : speed;
+    let height;
+    if (ramp) {
+      const ground = engine.getGroundHeightAt(target.x,target.z);
+      const fraction = ramp.rampLength ? Math.min(1,(distance-step)/ramp.rampLength) : 0;
+      height = ground+(ramp.deckY-ground)*fraction;
+    }
+    this.position(o,{ x,z,yaw },height);
+    engine.physics.driveGear(o.rig,o,x,z,yaw);
+    if (step === distance) {
+      if (!ramp) o.target = null;
+      else if (yaw === ramp.yaw) o.landing = null;
+    }
+  }
+
+  position(o,{ x,z,yaw },height = this.fleet.engine.getGroundHeightAt(x,z)) {
+    Object.assign(o,{ x,z,yaw, y: height });
     o.mesh.position.set(x,o.y,z);
     o.mesh.rotation.y = yaw;
   }
@@ -175,6 +224,18 @@ export class ShipDeck {
   }
 
   wreck(o) {
+    if (!o.ship && o.stats) {
+      // Only the visible ground wreck should block movement or be crushed.
+      const { engine } = this.fleet;
+      const { x, z, yaw, tankType } = o;
+      engine.fx.tankDestroyed(x,z,{ boss: false });
+      this.detach(o);
+      o.groundWreck = engine.wreckController.spawnTankWreck({ x, z, yaw, enemyClass: tankType });
+      o.remaining = SHIP_RULES.wreckLifetime;
+      o.rig = null;
+      if (!o.groundWreck) this.items.delete(o.id);
+      return;
+    }
     this.fleet.engine.modelFactory.shipModels.clipBridge(o.mesh,null);
     const wreck = this.fleet.engine.wreckController.createWreckMesh();
     o.remaining = SHIP_RULES.wreckLifetime;
@@ -191,7 +252,15 @@ export class ShipDeck {
     const { engine, damage, combat } = this.fleet;
     for (const o of this.items.values()) {
       if (o.ship && (!o.ship.hp || !o.ship.inside)) continue;
-      if (o.hp) damage.tick(o,dt);
+      if (o.hp) {
+        damage.tick(o,dt);
+        if (!o.hp) continue;
+      }
+      if (o.groundWreck) {
+        o.remaining -= dt;
+        if (o.remaining <= 0 || !o.groundWreck.mesh.parent) this.drop(o);
+        continue;
+      }
       if (!o.hp) {
         o.smoke -= dt;
         if (o.smoke <= 0 && (o.ship?.mesh ?? o.mesh).visible) {
@@ -206,16 +275,10 @@ export class ShipDeck {
       if (!o.ship) {
         o.mesh.visible = !engine.hardMode || engine.enemyAi.hasPlayerLineOfSight(o) ||
           engine.enemyAi.isWorldPointRevealedByRadar(o.x,o.z);
-        if (o.target && !combat.disabled(o)) {
-          const dx = o.target.x-o.x, dz = o.target.z-o.z, distance = Math.hypot(dx,dz);
-          const yaw = Math.atan2(dx,dz);
-          const step = Math.min(distance,o.stats.moveSpeed*CELL*dt,.25);
-          const pose = { ...o, ...localPoint({ ...o,yaw },0,step),yaw };
-          if (this.free(o,pose)) {
-            this.position(o,pose);
-            engine.physics.driveGear(o.rig,o,o.x,o.z,o.yaw);
-            if (step >= distance) o.target = null;
-          }
+        if (o.landing || o.target) {
+          if (combat.disabled(o)) o.driveSpeed = 0;
+          else this.drive(o,dt);
+          if (o.landing) continue;
         }
       }
       if (o.rig && !combat.disabled(o) && !(o.ship && combat.disabled(o.ship))) combat.attack(o,dt);

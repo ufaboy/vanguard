@@ -232,7 +232,7 @@ export class ShipController {
   }
 
   update(dt, sinkingOnly = false) {
-    if (!this.engine.ships.length && !this.deck.landed.length && !this.wakes?.mesh.visible) return;
+    if (!this.engine.ships.length && !this.deck.items.size && !this.wakes?.mesh.visible) return;
     for (const ship of [...this.engine.ships]) {
       if (sinkingOnly && ship.hp) continue;
       if (ship.hp > 0) this.damage.tick(ship,dt);

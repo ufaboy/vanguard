@@ -24,7 +24,7 @@ import { WRECK_SLOW_DURATION, WRECK_SLOW_MULTIPLIER, canTankCrushWreck } from '.
 import { HEDGEHOG_CRUSH_SLOW_DURATION, HEDGEHOG_CRUSH_SLOW_MULT } from './enemy-combat.js';
 import { enemyDurabilityModifiers, enemyHasWorkingModule } from './enemy-durability.js';
 import { JAMMER_ECM, hasJammerModule } from '../../sim/jammer.js';
-import { normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
+import { getEnemyHullTurnRate, normalizeAngleSigned, stepAngleTowards } from '../../sim/ai.js';
 import {
   ACTION_KIND,
   ACTION_TUNING,
@@ -59,11 +59,6 @@ const ENTRY_STUCK_MAX_SEC = 6.0;
 const LAST_UNIT_MAX_COUNT = 2;
 const LAST_UNIT_IDLE_SEC = 9.0;
 const LAST_UNIT_HUNT_REFRESH_SEC = 4.0;
-
-function getEnemyHullTurnRate(e) {
-  const moveSpeed = e.stats?.moveSpeed ?? 2.07;
-  return Math.max(1.155, Math.min(6.05, 1.43 * Math.pow(moveSpeed / 1.77, 2.2)));
-}
 
 export class EnemyAiController {
   constructor(engine) {

@@ -10,15 +10,15 @@ const LANDINGS = [
   {
     wave: 1, id: 'ore-barge', start: cell(-6, 16), rotation: 180, berth: cell(12.8, 16),
     tanks: [
-      { type: 'armor', route: [cell(18.5, 15), cell(33, 15), cell(33, 19), cell(34.5, 19)] },
-      { type: 'standard', route: [cell(18.5, 17), cell(19.5, 17), cell(19.5, 15), cell(22, 15), cell(22, 14), cell(33, 14), cell(33, 18), cell(35, 18)] },
+      { type: 'armor', x: 0.6, route: [cell(18.5, 15), cell(33, 15), cell(33, 19), cell(34.5, 19)] },
+      { type: 'standard', x: -0.6, route: [cell(18.5, 17), cell(19.5, 17), cell(19.5, 15), cell(22, 15), cell(22, 14), cell(33, 14), cell(33, 18), cell(35, 18)] },
     ],
   },
   {
     wave: 2, id: 'coal-barge', start: cell(21.8, 45), rotation: 90, berth: cell(21.8, 29.5),
     tanks: [
-      { type: 'armor', route: [cell(24.5, 26), cell(28.5, 26), cell(28.5, 25), cell(33, 25), cell(33, 21)] },
-      { type: 'armor', route: [cell(24.5, 33), cell(28.5, 33), cell(28.5, 35), cell(36, 35), cell(36, 23)] },
+      { type: 'armor', z: -2.8, route: [cell(24.5, 26), cell(28.5, 26), cell(28.5, 25), cell(33, 25), cell(33, 21)] },
+      { type: 'armor', z: 2.8, route: [cell(24.5, 33), cell(28.5, 33), cell(28.5, 35), cell(36, 35), cell(36, 23)] },
     ],
   },
 ];

@@ -9,11 +9,12 @@ const SOUTH = {
   id: 'south-barge', rotation: 270, start: cell(29.8, -6), berth: cell(29.8, 12),
   warning: N_('Landing barge approaching the south quay!'),
   tanks: [
-    { type: 'armor', route: [cell(32.5, 12), cell(33, 12), cell(33, 30), cell(28, 30)] },
-    { type: 'hover', route: [cell(32.5, 13), cell(32.5, 12), cell(33, 12), cell(33, 16), cell(36, 16)] },
+    { type: 'armor', z: 0.9, route: [cell(32.5, 12), cell(33, 12), cell(33, 30), cell(28, 30)] },
+    { type: 'hover', z: -0.6, route: [cell(32.5, 12), cell(33, 12), cell(33, 16), cell(36, 16)] },
   ],
 };
 const NORTH = {
+  shoreHeading: 180,
   id: 'north-barge', rotation: 270, start: cell(10.8, -6), berth: cell(10.8, 8),
   warning: N_('Landing barge approaching Fort 1881!'),
   tanks: [

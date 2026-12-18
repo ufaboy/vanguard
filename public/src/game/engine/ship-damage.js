@@ -98,6 +98,8 @@ export class ShipDamage {
       for (const o of s.cargo) apply(o);
       apply(s);
     }
-    for (const o of this.fleet.deck.landed) apply(o);
+    // A lethal hit removes the tank from the landing list immediately.
+    const landed = this.fleet.deck.landed;
+    for (let i = landed.length - 1; i >= 0; i--) apply(landed[i]);
   }
 }
