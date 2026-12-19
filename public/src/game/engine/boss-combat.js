@@ -5,14 +5,12 @@ import { bossApsCanIntercept } from '../../sim/aps.js';
 import {
   BOSS_APS,
   DURABILITY,
-  HYDRA,
   INFERNO,
-  MAMMOTH,
   TANK_HIT_RADIUS,
   TITAN,
   computeEffectiveDamage,
 } from '../constants.js';
-import { EnemyClass, TileType } from '../types.js';
+import { TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { disposeOwned, markOwned } from '../render/dispose.js';
 import { localPoint } from './ship-movement.js';
@@ -184,21 +182,7 @@ export class BossCombat {
 
   /** Next un-triggered HP-gate for a boss, ordered from highest HP ratio to lowest. */
   nextPhaseGate(e) {
-    if (!e?.isBoss) return null;
-    if (e.enemyClass === EnemyClass.BOSS_MAMMOTH && !e.mammothEnraged) {
-      return { ratio: MAMMOTH.PHASE2_HP_RATIO, id: 'mammoth_phase2' };
-    }
-    if (e.enemyClass === EnemyClass.BOSS_HYDRA && !e.hydraEnraged) {
-      return { ratio: HYDRA.PHASE2_HP_RATIO, id: 'hydra_phase2' };
-    }
-    if (e.enemyClass === EnemyClass.BOSS_INFERNO && !e.infernoEnraged) {
-      return { ratio: INFERNO.PHASE2_HP_RATIO, id: 'inferno_phase2' };
-    }
-    if (e.enemyClass === EnemyClass.BOSS_TITAN) {
-      if (!e.titanEscortCalled) return { ratio: TITAN.ESCORT_HP_RATIO, id: 'titan_escort' };
-      if (!e.titanOverload) return { ratio: TITAN.OVERLOAD_HP_RATIO, id: 'titan_overload' };
-    }
-    return null;
+    return e?.bossConfig?.phases.find(phase => !e[phase.flag]) ?? null;
   }
 
   ensurePhaseShieldMesh(e) {
@@ -233,58 +217,22 @@ export class BossCombat {
     mesh.material.opacity = (0.22 + Math.sin(elapsed * 14) * 0.08) * fade;
   }
 
-  triggerPhaseTransition(e, phaseId) {
+  triggerPhaseTransition(e, phase) {
     const engine = this.engine;
-    e.phaseShieldTimer = BOSS_APS.PHASE_SHIELD_SEC;
+    e.phaseShieldTimer = e.bossConfig.aps.PHASE_SHIELD_SEC;
     this.ensurePhaseShieldMesh(e);
     sound.playBossAlarm();
     engine.fx?.shockwave?.(e.x, 0.2, e.z, 0.6, 5.5, 0x38bdf8, 0.5);
 
-    if (phaseId === 'mammoth_phase2') {
-      e.mammothEnraged = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.55);
-      engine.callBossEscort(e, MAMMOTH.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: CITADEL OVERDRIVE & PHASE SHIELD - ESCORT INBOUND', { name: t(e.name).toUpperCase() }),
-        3.2
-      );
-    } else if (phaseId === 'hydra_phase2') {
-      e.hydraEnraged = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.55);
-      engine.callBossEscort(e, HYDRA.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: LAUNCHER HEADS OVERCLOCKED & SHIELD UP - ESCORT INBOUND', { name: t(e.name).toUpperCase() }),
-        3.2
-      );
-    } else if (phaseId === 'inferno_phase2') {
-      e.infernoEnraged = true;
-      e.minesRemaining = Math.max(e.minesRemaining || 0, 3);
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.65);
-      engine.callBossEscort(e, INFERNO.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: THERMOBARIC OVERDRIVE & PHASE SHIELD - INCENDIARY ESCORT INBOUND', { name: t(e.name).toUpperCase() }),
-        3.4
-      );
-    } else if (phaseId === 'titan_escort') {
-      e.titanEscortCalled = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.5);
-      engine.callBossEscort(e, TITAN.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: PHASE SHIELD ACTIVE - ESCORT REINFORCEMENTS INBOUND', { name: t(e.name).toUpperCase() }),
-        3.2
-      );
-    } else if (phaseId === 'titan_overload') {
-      e.titanOverload = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.65);
-      engine.setStatusBanner?.(
-        t('{name}: REACTOR OVERLOAD & PHASE SHIELD - REAR RADIATORS EXPOSED', { name: t(e.name).toUpperCase() }),
-        3.4
-      );
-    }
+    e[phase.flag] = true;
+    if (phase.minMines) e.minesRemaining = Math.max(e.minesRemaining || 0, phase.minMines);
+    engine.screenShake = Math.max(engine.screenShake || 0, phase.shake);
+    if (phase.escort) this.callEscort(phase.escort);
+    engine.setStatusBanner?.(t(phase.banner, { name: t(e.name).toUpperCase() }), phase.duration);
   }
 
   /** Spawns a boss escort group from the northern border. */
-  callEscort(_e, escortClasses = TITAN.ESCORT_CLASSES) {
+  callEscort(escortClasses) {
     const engine = this.engine;
     if (!engine.grid?.length) return;
     escortClasses.forEach((escortClass) => {
@@ -325,7 +273,8 @@ export class BossCombat {
 
   interceptAt(e, projectile, x, z, tankName) {
     const engine = this.engine;
-    const detectRadius = BOSS_APS.DETECT_RADIUS * TILE_SIZE;
+    const aps = e.bossConfig?.aps ?? BOSS_APS;
+    const detectRadius = aps.DETECT_RADIUS * TILE_SIZE;
     const toBossX = x - projectile.x;
     const toBossZ = z - projectile.z;
     const dist = Math.hypot(toBossX, toBossZ);
@@ -334,8 +283,8 @@ export class BossCombat {
     if (engine.hasLineOfSight && !engine.hasLineOfSight(projectile.x, projectile.z, x, z)) return false;
 
     e.apsCharges -= 1;
-    e.apsRearmTimer = BOSS_APS.REARM_SEC;
-    if ((e.apsRechargeTimer || 0) <= 0) e.apsRechargeTimer = BOSS_APS.RECHARGE_SEC;
+    e.apsRearmTimer = aps.REARM_SEC;
+    if ((e.apsRechargeTimer || 0) <= 0) e.apsRechargeTimer = aps.RECHARGE_SEC;
     sound.playApsIntercept({ x: projectile.x, z: projectile.z });
     const len = dist || 1;
     engine.fx?.apsIntercept?.(

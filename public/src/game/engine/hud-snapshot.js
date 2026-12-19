@@ -36,7 +36,8 @@ export function buildHudSnapshot(engine) {
   // Boss escorts are extra reinforcements, counted only once they arrive.
   const hostileTotal = plannedTotal == null ? null : plannedTotal + engine.scenarioHost.escortSpawns;
   const sector = SECTORS[engine.currentSectorIndex];
-  const boss = engine.enemies.find((e) => e.isBoss);
+  const panelTanks = engine.enemies.filter(e => e.showBossPanel);
+  const boss = panelTanks[0];
 
   const cannonSpec =
     PLAYER_UPGRADES[UPGRADE.CANNON][(engine.effectiveUpgrades.cannon || 1) - 1];
@@ -280,11 +281,8 @@ export function buildHudSnapshot(engine) {
     })),
     bossActive: Boolean(boss),
     bossName:
-      engine.enemies.filter((u) => u.isBoss).length > 1
-        ? engine.enemies
-            .filter((u) => u.isBoss)
-            .map((u) => u.name)
-            .join(' & ')
+      panelTanks.length > 1
+        ? panelTanks.map(u => u.name).join(' & ')
         : boss?.name ||
           engine.waveState?.boss?.name ||
           sector.bossName,

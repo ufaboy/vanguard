@@ -167,6 +167,7 @@
  *   the first time any of its cells takes damage.
  * @property {object} enemies
  * @property {(type: string, cell: Cell, options?: { boss?: boolean }) => EnemyHandle | null} enemies.spawn
+ *   `boss` only shows the HUD panel. The tank class determines combat abilities and EnemyHandle.boss.
  *   `type` is an enemy class key (`'BOSS_MAMMOTH'`, `'SCOUT'`, …).
  * @property {(fn: (enemy: EnemyHandle) => void) => void} enemies.each  Walks live enemies.
  * @property {() => void} enemies.spawnBoss  Brings in the map's sector boss (or its boss sequence)

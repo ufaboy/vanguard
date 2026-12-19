@@ -1139,7 +1139,7 @@ export class EnemyCombatController {
       if (nextHp <= gateHp) {
         enemy.hp = Math.min(enemy.hp, gateHp);
         enemy.hullHP = Math.max(0, enemy.hp * 10);
-        engine.bossCombat.triggerPhaseTransition(enemy, gate.id);
+        engine.bossCombat.triggerPhaseTransition(enemy, gate);
         return;
       }
     }

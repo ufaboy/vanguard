@@ -520,76 +520,7 @@ export const BOSS_APPROACH = Object.freeze({
   WARNING_SEC: 9, // Countdown between a boss being triggered and it entering the map
 });
 
-export const BOSS_APS = Object.freeze({
-  MAX_CHARGES: 3, // Onboard boss APS charges that intercept incoming player ATGMs
-  RECHARGE_SEC: 8.0, // Seconds to regenerate one spent boss APS charge
-  REARM_SEC: 0.45, // Delay in seconds between consecutive boss APS interceptions
-  DETECT_RADIUS: 2.8, // Threat detection radius in grid cells
-  PHASE_SHIELD_SEC: 2.0, // Invulnerable phase-transition shield duration in seconds
-});
-
-export const MAMMOTH = Object.freeze({
-  PHASE2_HP_RATIO: 0.5, // HP threshold (50%) triggering citadel overdrive, shield, and escort
-  PHASE2_RELOAD_MULT: 0.8, // 20% faster main gun, barrage, and ATGM reload in Phase 2
-  BARRAGE_COOLDOWN: 4.2, // Seconds between telegraph-free artillery barrages
-  MISSILE_COOLDOWN: 7.5, // Seconds between homing ATGM salvos from its ROCKET_LAUNCHER pod
-  MISSILE_RANGE_CELLS: 14, // Max engagement range in cells for Mammoth ATGM salvo
-  MISSILE_SALVO: 2, // Twin ATGM salvo
-  MISSILE_SPREAD_RAD: 0.22, // Angular fan spread in radians
-  ESCORT_CLASSES: Object.freeze([EnemyClass.STANDARD, EnemyClass.SAPPER]),
-});
-
-export const TITAN = Object.freeze({
-  HOLD_DISTANCE_CELLS: 4, // Preferred stand-off engagement range in grid cells
-  HULL_TURN_RATE: 2.0, // Standard hull rotation speed in radians per second
-  HULL_TURN_RATE_OVERLOAD: 3.5, // Increased hull rotation agility during Phase 2 overload
-  OVERLOAD_RELOAD_MULT: 0.65, // Faster dual-turret reload multiplier during Phase 2 overload
-  ARMOR_REAR_OVERLOAD: 0, // Exposed rear armor (0%) during overload, enabling flanking kills
-  ESCORT_HP_RATIO: 0.6, // HP threshold (60%) triggering standard + armor reinforcement escort
-  OVERLOAD_HP_RATIO: 0.3, // HP threshold (30%) initiating critical reactor overload state
-  ESCORT_CLASSES: Object.freeze([EnemyClass.STANDARD, EnemyClass.ARMOR]),
-});
-
-export const HYDRA = Object.freeze({
-  PREFERRED_MIN_CELLS: 10, // Optimal minimum stand-off combat distance in grid cells
-  PREFERRED_MAX_CELLS: 14, // Optimal maximum combat distance in grid cells
-  SALVO_MIN_CELLS: 6, // Minimum range in cells to authorize rocket artillery salvo
-  SALVO_MAX_CELLS: 14, // Maximum range in cells for rocket artillery barrage
-  SALVO_TRIANGLE_CELLS: 1.6, // Spread triangle radius in cells for the 3-rocket cluster
-  SALVO_FLIGHT_TIMES: Object.freeze([1.2, 1.4, 1.6]), // Staggered rocket arc arrival times
-  MISSILE_RANGE_CELLS: 6, // Proximity threshold in cells to trigger close-defense ATGM salvo
-  MISSILE_SALVO: 3, // Number of homing missiles fired in a defensive salvo
-  MISSILE_SPREAD_RAD: 0.28, // Angular fan spread in radians for missile launch
-  MISSILE_COOLDOWN: 6.0, // Cooldown in seconds between defensive ATGM salvos
-  FLAME_RANGE: 12.0, // Close-range napalm defense reach in world units (6 grid cells)
-  FLAME_SPEED: 13.0, // Forward velocity of close-defense flame puffs
-  FLAME_LIFE: 0.92, // Lifetime in seconds (~12m reach to cover the <6 cell MLRS blind spot)
-  FLAME_DAMAGE: 4.0, // Damage per close-defense flame puff
-  PHASE2_HP_RATIO: 0.5, // HP threshold (50%) activating aggressive Phase 2 behavior & escort
-  PHASE2_RELOAD_MULT: 0.75, // 25% faster rocket barrage reload in Phase 2
-  ESCORT_CLASSES: Object.freeze([EnemyClass.HOVER, EnemyClass.SCOUT]),
-});
-
-export const INFERNO = Object.freeze({
-  BLAST_CELLS: 3.5, // Thermobaric shell detonation radius in grid cells (7.0 world units)
-  EDGE_DAMAGE_RATIO: 0.45, // Outer rim blast damage multiplier
-  PHASE2_HP_RATIO: 0.5, // HP threshold (50%) triggering phase shield, overdrive, and incendiary escort
-  PHASE2_RELOAD_MULT: 0.75, // 25% faster thermobaric mortar & ATGM reload in Phase 2
-  DASH_COOLDOWN: 8.5, // Seconds between overdrive ram charges in Phase 1
-  PHASE2_DASH_COOLDOWN: 5.8, // Seconds between overdrive ram charges in Phase 2
-  DASH_WINDUP_SEC: 0.85, // Telegraph lock-on duration before ramming
-  DASH_DURATION_SEC: 1.05, // Active overdrive sprint duration in seconds
-  DASH_SPEED_MULT: 3.4, // Speed multiplier during overdrive ram
-  DASH_RAM_DAMAGE: 26, // Kinetic ram damage inflicted on player hull impact
-  DASH_MIN_CELLS: 2.5, // Minimum distance in cells to initiate an overdrive ram
-  DASH_MAX_CELLS: 11.5, // Maximum distance in cells to initiate an overdrive ram
-  MISSILE_COOLDOWN: 7.0, // Seconds between homing ATGM salvos from turret pods
-  MISSILE_RANGE_CELLS: 14, // Max engagement range in cells for Inferno ATGM salvo
-  MISSILE_SALVO: 2, // Phase 1 ATGM salvo count
-  PHASE2_MISSILE_SALVO: 3, // Phase 2 ATGM salvo count
-  MISSILE_SPREAD_RAD: 0.24, // Angular fan spread in radians
-  ESCORT_CLASSES: Object.freeze([EnemyClass.FLAMETHROWER, EnemyClass.KAMIKAZE]),
-});
+export { BOSS_APS, MAMMOTH, TITAN, HYDRA, INFERNO } from './vehicles/tanks.js';
 
 export const ARTILLERY = Object.freeze({
   MIN_RANGE: 4, // Minimum artillery engagement distance in cells (blind spot)

@@ -7,6 +7,7 @@ import { disposeOwned, markMaterialOwned, markOwned } from './dispose.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
 import { useMissileGlb } from '../effects/projectile-visuals.js';
 import { EnemyClass } from '../types.js';
+import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { TextureGenerator, mulberry32 } from './texture-gen.js';
 import { breachYaw, nextBreach } from '../terrains/breach-models.js';
@@ -1388,11 +1389,7 @@ export class ModelFactory extends TextureGenerator {
     const turret = new THREE.Group();
     const barrelPivot = new THREE.Group();
 
-    const isBoss =
-      enemyClass === EnemyClass.BOSS_MAMMOTH ||
-      enemyClass === EnemyClass.BOSS_HYDRA ||
-      enemyClass === EnemyClass.BOSS_INFERNO ||
-      enemyClass === EnemyClass.BOSS_TITAN;
+    const isBoss = Object.hasOwn(SECTOR_BOSS_CONFIGS, enemyClass);
 
     const scale = isBoss
       ? 1.48

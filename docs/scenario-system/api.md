@@ -338,7 +338,7 @@ All eight built-in scenarios are registered (Campaign, Survival, six contracts) 
    - **Hit event:** `'zone:hit'` `{ zone, row, col, fromPlayer, weaponId, salvo }` fires when a shell hits a zone cell, or a missile blast lands within 2.5 of the zone's cells.
    - **Damage event:** `'zone:damaged'` `{ zone, row, col, fromPlayer }` fires the first time any zone cell takes damage or is destroyed.
    - **Handle commands:** `zone.showDamage(fraction)` (cracked visuals) and `zone.destroy()` (removes the indestructible flag and destroys the cells). Tags end with the attempt.
-4. **Enemy handles:** `ctx.enemies.spawn(type, cell, { boss })` and the `'enemy:spawned'` `{ enemy, group }` event give a handle.
+4. **Enemy handles:** `ctx.enemies.spawn(type, cell, { boss })` and the `'enemy:spawned'` `{ enemy, group }` event give a handle. The optional spawn flag `{ boss: true }` shows the tank's HUD panel. The class determines `enemy.boss`, APS, phases and reinforcements independently. Sector and wave boss entries request the panel automatically.
    - Live reads: `alive`, `x`, `z`, `hp`, `maxHp`, `boss`, `enraged`, `type`.
    - `ctx.enemies.each(fn)` walks live enemies without building arrays.
    - Handles are cached per enemy and never reach engine objects.
