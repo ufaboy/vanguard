@@ -52,8 +52,6 @@ function startGardaTraffic(ctx) {
 function startNiceCorvette(ctx) {
   ctx.ships.setFaction(NICE_CORVETTE_ID, 'ENEMY');
   ctx.ships.setBoss(NICE_CORVETTE_ID, true);
-  ctx.ships.setTurretEnabled(NICE_CORVETTE_ID, 'bow', true);
-  ctx.ships.setTurretEnabled(NICE_CORVETTE_ID, 'aft', true);
   ctx.ships.patrol(NICE_CORVETTE_ID, NICE_CORVETTE_ROUTE);
 }
 

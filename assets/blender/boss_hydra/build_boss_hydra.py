@@ -1,6 +1,6 @@
 """BATTLE TANK - BOSS_HYDRA "HYDRA MLRS-9" sector 02 rocket-artillery cruiser, Blender build script.
 
-Loadout (public/src/game/vehicles/tanks.js, SECTOR_BOSS_CONFIGS): HYDRA_MLRS · CH_HYDRA · F_HYDRA · E_OMEGA · A_HYDRA + [ROCKET_LAUNCHER]
+Loadout (public/src/game/vehicles/bosses.js, SECTOR_BOSS_CONFIGS): HYDRA_MLRS · CH_HYDRA · F_HYDRA · E_OMEGA · A_HYDRA + [ROCKET_LAUNCHER]
   HYDRA_MLRS       three 9-tube (3x3) launcher heads: one on the rotating turret (pitch group),
                    two fixed on raised pylons on the hull flanks
   CH_HYDRA         amphibious hover-crawler: rubber cushion skirt, lift-fan intakes, stern jets

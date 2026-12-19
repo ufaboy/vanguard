@@ -16,7 +16,6 @@ import { factoryExit } from '../terrains/factory-layout.js';
 import {
   ARTILLERY,
   BOSS_APPROACH,
-  BOSS_APS,
   TANK_HIT_RADIUS,
   computeTankStats,
   TANK_RIDE_HEIGHT,
@@ -25,7 +24,7 @@ import { createEncounterState, remainingEncounterEnemies, updateEncounters } fro
 import { scaleEncounterGroups } from '../difficulty.js';
 import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
-import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../vehicles/bosses.js';
 import {
   EnemyClass,
   GameStatus,
@@ -121,7 +120,6 @@ export class EnemySpawnerController {
     targetCell,
     {
       enemyClass = null,
-      isBoss = false,
       canCrossWater = null,
       outsideMargin = null,
       minPlayerDist = 10,
@@ -129,6 +127,7 @@ export class EnemySpawnerController {
     } = {}
   ) {
     const { engine } = this;
+    const isBoss = Object.hasOwn(SECTOR_BOSS_CONFIGS, enemyClass);
     const radius = isBoss ? 1.12 : 0.72;
     const margin = outsideMargin ?? (isBoss ? 3.6 : 2.8);
     const halfArena = (GRID_SIZE * TILE_SIZE) / 2;
@@ -323,7 +322,6 @@ export class EnemySpawnerController {
     const fallbackBossPos = { x: bossPos.x + TILE_SIZE * 0.5, z: bossPos.z };
     const spawn = engine.resolveBorderSpawn(bossCell, {
       enemyClass: bossClass,
-      isBoss: true,
       canCrossWater: true,
       outsideMargin: 3.6,
     });
@@ -501,24 +499,11 @@ export class EnemySpawnerController {
   }
 
   getEnemyLoadoutStats(enemyClass) {
-    if (
-      enemyClass === EnemyClass.BOSS_MAMMOTH ||
-      enemyClass === EnemyClass.BOSS_HYDRA ||
-      enemyClass === EnemyClass.BOSS_INFERNO ||
-      enemyClass === EnemyClass.BOSS_TITAN
-    ) {
-      const bossCfg = SECTOR_BOSS_CONFIGS[enemyClass];
-      return computeTankStats(bossCfg.loadout, bossCfg.base);
-    }
-    const cfg = TANK_CONFIGS[enemyClass];
-    if (cfg && cfg.loadout) {
-      return computeTankStats(cfg.loadout, cfg.base);
-    }
-    const fallback = TANK_CONFIGS[TANK_TYPES.STANDARD];
-    return computeTankStats(fallback.loadout, fallback.base);
+    const cfg = SECTOR_BOSS_CONFIGS[enemyClass] ?? TANK_CONFIGS[enemyClass] ?? TANK_CONFIGS[TANK_TYPES.STANDARD];
+    return computeTankStats(cfg.loadout, cfg.base);
   }
 
-  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null, { behavior = 'default' } = {}) {
+  createEnemyAt(enemyClass, x, z, showBossPanel = false, entryTarget = null, { behavior = 'default' } = {}) {
     const { engine } = this;
     const behaviorMode = resolveBehaviorMode(behavior);
     const rig = engine.modelFactory.createEnemyTank(enemyClass);
@@ -528,12 +513,9 @@ export class EnemySpawnerController {
     if (rig.hpBarFill) rig.hpBarFill.visible = engine.aiDebugMode;
     engine.entityGroup.add(rig.root);
 
-    const cfg =
-      TANK_CONFIGS[enemyClass] ||
-      SECTOR_BOSS_CONFIGS[enemyClass] ||
-      (isBoss
-        ? SECTOR_BOSS_CONFIGS[EnemyClass.BOSS_MAMMOTH]
-        : TANK_CONFIGS[TANK_TYPES.STANDARD]);
+    const bossConfig = SECTOR_BOSS_CONFIGS[enemyClass];
+    const isBoss = Boolean(bossConfig);
+    const cfg = bossConfig ?? TANK_CONFIGS[enemyClass] ?? TANK_CONFIGS[TANK_TYPES.STANDARD];
     const stats = engine.getEnemyLoadoutStats(enemyClass);
     const { sightRadius, radioAlertRadius } = stats;
     const enemyId = engine.nextEnemyId;
@@ -609,6 +591,8 @@ export class EnemySpawnerController {
       enemyClass,
       loadout: cfg?.loadout || null,
       isBoss,
+      bossConfig,
+      showBossPanel,
       hitRadius:
         TANK_HIT_RADIUS[enemyClass] ?? (isBoss ? TANK_HIT_RADIUS.DEFAULT_BOSS : TANK_HIT_RADIUS.DEFAULT),
       gunElevation: 0,
@@ -682,10 +666,10 @@ export class EnemySpawnerController {
       titanOverload: false,
       phaseShieldTimer: 0,
       phaseShieldMesh: null,
-      apsCharges: isBoss ? BOSS_APS.MAX_CHARGES : 0,
-      apsMaxCharges: isBoss ? BOSS_APS.MAX_CHARGES : 0,
+      apsCharges: bossConfig?.aps.MAX_CHARGES ?? 0,
+      apsMaxCharges: bossConfig?.aps.MAX_CHARGES ?? 0,
       apsRearmTimer: 0,
-      apsRechargeTimer: BOSS_APS.RECHARGE_SEC,
+      apsRechargeTimer: bossConfig?.aps.RECHARGE_SEC ?? 0,
       rig,
     });
     const created = engine.enemies[engine.enemies.length - 1];

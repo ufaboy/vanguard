@@ -5,10 +5,6 @@ import { ARMOR_PANEL_CATALOG } from '../../sim/catalog.js';
 import { resolveAssembledTank } from '../../sim/garage.js';
 import { createRepairDroneState } from '../../sim/repair-drone.js';
 import {
-  HYDRA,
-  INFERNO,
-  MAMMOTH,
-  TITAN,
   TANK_RIDE_HEIGHT,
   BRIDGE_DECK_SURFACE_Y,
 } from '../constants.js';
@@ -34,14 +30,8 @@ import { updateMountainPerimeterQuality, updatePerimeterShore, waterEdgeClearanc
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
 import { createUrbanGroundTexture } from '../terrains/urban-ground.js';
 import { EnemyClass, GameStatus, TileType, resolveMapRules } from '../types.js';
+import { withBossEscorts } from '../vehicles/bosses.js';
 import { t } from '../../i18n/index.js';
-
-const BOSS_ESCORT_CLASSES = Object.freeze({
-  [EnemyClass.BOSS_MAMMOTH]: MAMMOTH.ESCORT_CLASSES,
-  [EnemyClass.BOSS_HYDRA]: HYDRA.ESCORT_CLASSES,
-  [EnemyClass.BOSS_INFERNO]: INFERNO.ESCORT_CLASSES,
-  [EnemyClass.BOSS_TITAN]: TITAN.ESCORT_CLASSES,
-});
 
 /** Loads sector maps, initializes grid/player/mode state, and handles grid-world coordinate helpers. */
 /**
@@ -60,14 +50,9 @@ export function getSectorEnemyClasses(sector, scenario = null) {
       ...(sector.bossClass ? [sector.bossClass] : []),
       ...(sector.bossSequence ? sector.bossSequence.flat().map((b) => b.enemyClass) : []),
     ];
-    for (const bossClass of bosses) {
-      classes.add(bossClass);
-      for (const escort of BOSS_ESCORT_CLASSES[bossClass] || []) {
-        classes.add(escort);
-      }
-    }
+    for (const bossClass of bosses) classes.add(bossClass);
   }
-  return [...classes];
+  return withBossEscorts(classes);
 }
 
 /** True when a sector uses 3D landmarks (Élysée HQ, Paris monuments, bridges, or mine signs). */

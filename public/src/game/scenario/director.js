@@ -86,14 +86,14 @@ export class ScenarioDirector {
     hullAngle = 0,
     turretAngle = hullAngle,
     hp = null,
-    isBoss = false,
+    showBossPanel = false,
     behavior = 'actor',
     worldSpeed = null,
     fireDelay = 1.0,
   } = {}) {
     const { engine } = this;
     const pos = this.cellToWorld(row, col);
-    const tank = engine.createEnemyAt(enemyClass, pos.x, pos.z, isBoss, null, { behavior });
+    const tank = engine.createEnemyAt(enemyClass, pos.x, pos.z, showBossPanel, null, { behavior });
     if (!tank) return null;
     tank.scenario = { fireTimer: fireDelay, routeIdx: 0, worldSpeed };
     tank.hullAngle = hullAngle;
@@ -101,10 +101,6 @@ export class ScenarioDirector {
     if (hp !== null) {
       tank.hp = hp;
       tank.maxHp = hp;
-    }
-    if (isBoss) {
-      engine.bossActive = true;
-      engine.bossUnit = tank;
     }
     this.actors[key] = tank;
     return tank;

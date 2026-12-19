@@ -8,7 +8,7 @@ import {
   UPGRADE,
 } from '../constants.js';
 import { SECTORS, GRID_SIZE, TILE_SIZE } from '../levels.js';
-import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../vehicles/bosses.js';
 import { getObservedEnemyCondition } from '../../sim/ai.js';
 import { buildContractHudSnapshot } from '../../sim/contract.js';
 import {
@@ -36,7 +36,8 @@ export function buildHudSnapshot(engine) {
   // Boss escorts are extra reinforcements, counted only once they arrive.
   const hostileTotal = plannedTotal == null ? null : plannedTotal + engine.scenarioHost.escortSpawns;
   const sector = SECTORS[engine.currentSectorIndex];
-  const boss = engine.enemies.find((e) => e.isBoss);
+  const panelTanks = engine.enemies.filter(e => e.showBossPanel);
+  const boss = panelTanks[0];
 
   const cannonSpec =
     PLAYER_UPGRADES[UPGRADE.CANNON][(engine.effectiveUpgrades.cannon || 1) - 1];
@@ -276,15 +277,12 @@ export function buildHudSnapshot(engine) {
     ships: (engine.ships || []).filter(s => s.mesh.visible).map(s => ({
       x: s.x, z: s.z, yaw: s.yaw, faction: s.faction, halfWidth: s.halfWidth, halfLength: s.halfLength,
       boss: s.boss && s.hp > 0 ? engine.shipController.get(s.id) : null,
-      displayName: s.displayName,
+      displayName: s.displayName, apsCharges: s.apsCharges, apsMaxCharges: s.apsMaxCharges, phase: s.phase ?? 0,
     })),
     bossActive: Boolean(boss),
     bossName:
-      engine.enemies.filter((u) => u.isBoss).length > 1
-        ? engine.enemies
-            .filter((u) => u.isBoss)
-            .map((u) => u.name)
-            .join(' & ')
+      panelTanks.length > 1
+        ? panelTanks.map(u => u.name).join(' & ')
         : boss?.name ||
           engine.waveState?.boss?.name ||
           sector.bossName,

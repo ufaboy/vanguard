@@ -52,7 +52,6 @@ import {
 } from './victory-cinematics.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  TITAN,
   CANNON_AMMO,
   MISSILE,
   POWERUP_TYPES,
@@ -1236,8 +1235,8 @@ export class TankGameEngine {
   }
 
   /** Spawns an enemy and returns it; `options.behavior` picks its behavior mode (default AI). */
-  createEnemyAt(enemyClass, x, z, isBoss, entryTarget = null, options = {}) {
-    return this.enemySpawner.createEnemyAt(enemyClass, x, z, isBoss, entryTarget, options);
+  createEnemyAt(enemyClass, x, z, showBossPanel, entryTarget = null, options = {}) {
+    return this.enemySpawner.createEnemyAt(enemyClass, x, z, showBossPanel, entryTarget, options);
   }
 
   /** Switches an enemy between its own AI and scenario control (sim/behavior/modes.js). */
@@ -2019,8 +2018,6 @@ export class TankGameEngine {
   clearInfernoDashBeam(e) { this.bossCombat.clearInfernoDashBeam(e); }
 
   updateInfernoDash(e, dt, info) { return this.bossCombat.updateInfernoDash(e, dt, info); }
-
-  callBossEscort(e, escortClasses = TITAN.ESCORT_CLASSES) { this.bossCombat.callEscort(e, escortClasses); }
 
   tryBossApsIntercept(projectile) { return this.bossCombat.tryApsIntercept(projectile); }
 

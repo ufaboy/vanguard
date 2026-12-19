@@ -1,6 +1,6 @@
 """BATTLE TANK - BOSS_TITAN "SUPREME DREADNOUGHT" sector 03 twin-turret boss, Blender build script.
 
-Loadout (public/src/game/vehicles/tanks.js, SECTOR_BOSS_CONFIGS): BOSS_DUAL (×2 Turrets) · CH_COLOSSUS · F_BASTION · E_SINGULARITY · A_AEGIS
+Loadout (public/src/game/vehicles/bosses.js, SECTOR_BOSS_CONFIGS): BOSS_DUAL (×2 Turrets) · CH_COLOSSUS · F_BASTION · E_SINGULARITY · A_AEGIS
   BOSS_DUAL      two independent rotating heavy turrets (Front & Rear), each with twin high-caliber cannons (4 barrels total)
   CH_COLOSSUS    super-heavy tandem quad-track dreadnought crawler (two track units per side)
   F_BASTION      massive dreadnought hull with central command citadel superstructure amidships

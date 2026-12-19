@@ -5,16 +5,15 @@ import { bossApsCanIntercept } from '../../sim/aps.js';
 import {
   BOSS_APS,
   DURABILITY,
-  HYDRA,
   INFERNO,
-  MAMMOTH,
   TANK_HIT_RADIUS,
   TITAN,
   computeEffectiveDamage,
 } from '../constants.js';
-import { EnemyClass, TileType } from '../types.js';
+import { TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { disposeOwned, markOwned } from '../render/dispose.js';
+import { localPoint } from './ship-movement.js';
 import { sound } from '../sound.js';
 import { t } from '../../i18n/index.js';
 
@@ -183,21 +182,7 @@ export class BossCombat {
 
   /** Next un-triggered HP-gate for a boss, ordered from highest HP ratio to lowest. */
   nextPhaseGate(e) {
-    if (!e?.isBoss) return null;
-    if (e.enemyClass === EnemyClass.BOSS_MAMMOTH && !e.mammothEnraged) {
-      return { ratio: MAMMOTH.PHASE2_HP_RATIO, id: 'mammoth_phase2' };
-    }
-    if (e.enemyClass === EnemyClass.BOSS_HYDRA && !e.hydraEnraged) {
-      return { ratio: HYDRA.PHASE2_HP_RATIO, id: 'hydra_phase2' };
-    }
-    if (e.enemyClass === EnemyClass.BOSS_INFERNO && !e.infernoEnraged) {
-      return { ratio: INFERNO.PHASE2_HP_RATIO, id: 'inferno_phase2' };
-    }
-    if (e.enemyClass === EnemyClass.BOSS_TITAN) {
-      if (!e.titanEscortCalled) return { ratio: TITAN.ESCORT_HP_RATIO, id: 'titan_escort' };
-      if (!e.titanOverload) return { ratio: TITAN.OVERLOAD_HP_RATIO, id: 'titan_overload' };
-    }
-    return null;
+    return e?.bossConfig?.phases.find(phase => !e[phase.flag]) ?? null;
   }
 
   ensurePhaseShieldMesh(e) {
@@ -232,58 +217,22 @@ export class BossCombat {
     mesh.material.opacity = (0.22 + Math.sin(elapsed * 14) * 0.08) * fade;
   }
 
-  triggerPhaseTransition(e, phaseId) {
+  triggerPhaseTransition(e, phase) {
     const engine = this.engine;
-    e.phaseShieldTimer = BOSS_APS.PHASE_SHIELD_SEC;
+    e.phaseShieldTimer = e.bossConfig.aps.PHASE_SHIELD_SEC;
     this.ensurePhaseShieldMesh(e);
     sound.playBossAlarm();
     engine.fx?.shockwave?.(e.x, 0.2, e.z, 0.6, 5.5, 0x38bdf8, 0.5);
 
-    if (phaseId === 'mammoth_phase2') {
-      e.mammothEnraged = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.55);
-      engine.callBossEscort(e, MAMMOTH.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: CITADEL OVERDRIVE & PHASE SHIELD - ESCORT INBOUND', { name: t(e.name).toUpperCase() }),
-        3.2
-      );
-    } else if (phaseId === 'hydra_phase2') {
-      e.hydraEnraged = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.55);
-      engine.callBossEscort(e, HYDRA.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: LAUNCHER HEADS OVERCLOCKED & SHIELD UP - ESCORT INBOUND', { name: t(e.name).toUpperCase() }),
-        3.2
-      );
-    } else if (phaseId === 'inferno_phase2') {
-      e.infernoEnraged = true;
-      e.minesRemaining = Math.max(e.minesRemaining || 0, 3);
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.65);
-      engine.callBossEscort(e, INFERNO.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: THERMOBARIC OVERDRIVE & PHASE SHIELD - INCENDIARY ESCORT INBOUND', { name: t(e.name).toUpperCase() }),
-        3.4
-      );
-    } else if (phaseId === 'titan_escort') {
-      e.titanEscortCalled = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.5);
-      engine.callBossEscort(e, TITAN.ESCORT_CLASSES);
-      engine.setStatusBanner?.(
-        t('{name}: PHASE SHIELD ACTIVE - ESCORT REINFORCEMENTS INBOUND', { name: t(e.name).toUpperCase() }),
-        3.2
-      );
-    } else if (phaseId === 'titan_overload') {
-      e.titanOverload = true;
-      engine.screenShake = Math.max(engine.screenShake || 0, 0.65);
-      engine.setStatusBanner?.(
-        t('{name}: REACTOR OVERLOAD & PHASE SHIELD - REAR RADIATORS EXPOSED', { name: t(e.name).toUpperCase() }),
-        3.4
-      );
-    }
+    e[phase.flag] = true;
+    if (phase.minMines) e.minesRemaining = Math.max(e.minesRemaining || 0, phase.minMines);
+    engine.screenShake = Math.max(engine.screenShake || 0, phase.shake);
+    if (phase.escort) this.callEscort(phase.escort);
+    engine.setStatusBanner?.(t(phase.banner, { name: t(e.name).toUpperCase() }), phase.duration);
   }
 
   /** Spawns a boss escort group from the northern border. */
-  callEscort(_e, escortClasses = TITAN.ESCORT_CLASSES) {
+  callEscort(escortClasses) {
     const engine = this.engine;
     if (!engine.grid?.length) return;
     escortClasses.forEach((escortClass) => {
@@ -302,37 +251,56 @@ export class BossCombat {
   tryApsIntercept(projectile) {
     const engine = this.engine;
     if (!bossApsCanIntercept(projectile)) return false;
-    const detectRadius = BOSS_APS.DETECT_RADIUS * TILE_SIZE;
+
     for (const e of engine.enemies) {
       if (!e.isBoss || e.hp <= DURABILITY.ZERO_HP) continue;
       if ((e.empTimer || 0) > 0 || (e.apsCharges || 0) <= 0 || (e.apsRearmTimer || 0) > 0 || (e.phaseShieldTimer || 0) > 0) continue;
-      const toBossX = e.x - projectile.x;
-      const toBossZ = e.z - projectile.z;
-      const dist = Math.hypot(toBossX, toBossZ);
-      if (dist > detectRadius) continue;
-      if (toBossX * projectile.vx + toBossZ * projectile.vz <= 0) continue;
-      if (engine.hasLineOfSight && !engine.hasLineOfSight(projectile.x, projectile.z, e.x, e.z)) continue;
-
-      e.apsCharges -= 1;
-      e.apsRearmTimer = BOSS_APS.REARM_SEC;
-      if ((e.apsRechargeTimer || 0) <= 0) e.apsRechargeTimer = BOSS_APS.RECHARGE_SEC;
-      sound.playApsIntercept({ x: projectile.x, z: projectile.z });
-      const len = dist || 1;
-      engine.fx?.apsIntercept?.(
-        e.x - (toBossX / len) * 0.95,
-        1.15,
-        e.z - (toBossZ / len) * 0.95,
-        projectile.x,
-        1.35,
-        projectile.z
-      );
-      engine.setStatusBanner?.(
-        t('{name}: APS INTERCEPTED ATGM ({apsCharges}/{apsMaxCharges})', { name: t(e.name).toUpperCase(), apsCharges: e.apsCharges, apsMaxCharges: e.apsMaxCharges }),
-        1.4
-      );
-      return true;
+      if (this.interceptAt(e, projectile, e.x, e.z, e.name)) return true;
+    }
+    for (const ship of engine.ships ?? []) {
+      if (!ship.spec.aps || !ship.inside || !ship.hp || ship.faction !== 'ENEMY' ||
+          !ship.apsCharges || ship.apsRearmTimer > 0 || engine.shipController.combat.disabled(ship)) continue;
+      // Detect along the whole hull, including approaches from the bow and stern.
+      const dx = projectile.x - ship.x, dz = projectile.z - ship.z;
+      const c = Math.cos(ship.yaw), s = Math.sin(ship.yaw);
+      const point = localPoint(ship,
+        THREE.MathUtils.clamp(dx*c - dz*s, -ship.halfWidth, ship.halfWidth),
+        THREE.MathUtils.clamp(dx*s + dz*c, -ship.halfLength, ship.halfLength));
+      if (this.interceptAt(ship, projectile, point.x, point.z, null)) return true;
     }
     return false;
+  }
+
+  interceptAt(e, projectile, x, z, tankName) {
+    const engine = this.engine;
+    const aps = e.bossConfig?.aps ?? BOSS_APS;
+    const detectRadius = aps.DETECT_RADIUS * TILE_SIZE;
+    const toBossX = x - projectile.x;
+    const toBossZ = z - projectile.z;
+    const dist = Math.hypot(toBossX, toBossZ);
+    if (dist > detectRadius) return false;
+    if (toBossX * projectile.vx + toBossZ * projectile.vz <= 0) return false;
+    if (engine.hasLineOfSight && !engine.hasLineOfSight(projectile.x, projectile.z, x, z)) return false;
+
+    e.apsCharges -= 1;
+    e.apsRearmTimer = aps.REARM_SEC;
+    if ((e.apsRechargeTimer || 0) <= 0) e.apsRechargeTimer = aps.RECHARGE_SEC;
+    sound.playApsIntercept({ x: projectile.x, z: projectile.z });
+    const len = dist || 1;
+    engine.fx?.apsIntercept?.(
+      x - (toBossX / len) * 0.95,
+      1.15,
+      z - (toBossZ / len) * 0.95,
+      projectile.x,
+      1.35,
+      projectile.z
+    );
+    const name = tankName ? t(tankName) : e.displayName || t('Corvette');
+    engine.setStatusBanner?.(
+      t('{name}: APS INTERCEPTED ATGM ({apsCharges}/{apsMaxCharges})', { name: name.toUpperCase(), apsCharges: e.apsCharges, apsMaxCharges: e.apsMaxCharges }),
+      1.4
+    );
+    return true;
   }
 }
 

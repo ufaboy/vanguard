@@ -19,10 +19,10 @@ function formatArmor(stats) {
 }
 import {
   PLAYER_TANK_CONFIG,
-  SECTOR_BOSS_CONFIGS,
   TANK_CONFIGS,
   TANK_TYPES,
 } from '../public/src/game/vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../public/src/game/vehicles/bosses.js';
 import { TRAIN_UNIT_CONFIGS, TRAIN_UNIT_TYPES } from '../public/src/game/vehicles/trains.js';
 import { SHIP_CONFIGS } from '../public/src/game/vehicles/ships.js';
 import { AIRCRAFT_CONFIGS } from '../public/src/game/vehicles/aircraft.js';

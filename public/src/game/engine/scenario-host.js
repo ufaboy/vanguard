@@ -373,10 +373,10 @@ export class ScenarioHost {
     return h;
   }
 
-  spawnEnemy(type, cell, { boss = false } = {}) {
+  spawnEnemy(type, cell, { boss: showBossPanel = false } = {}) {
     if (!(type in EnemyClass)) throw new TypeError(`enemies.spawn(): unknown type "${type}"`);
     const p = this.engine.gridToWorld(cell.row, cell.col);
-    const enemy = this.engine.createEnemyAt(EnemyClass[type], p.x, p.z, Boolean(boss));
+    const enemy = this.engine.createEnemyAt(EnemyClass[type], p.x, p.z, Boolean(showBossPanel));
     if (enemy) this.directSpawns++;
     return enemy ? this.handle(enemy) : null;
   }

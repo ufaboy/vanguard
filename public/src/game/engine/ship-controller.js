@@ -1,5 +1,5 @@
 import { GRID_SIZE, TILE_SIZE as CELL } from '../levels.js';
-import { TANK_HIT_RADIUS } from '../constants.js';
+import { BOSS_APS, TANK_HIT_RADIUS } from '../constants.js';
 import { SHIP_CONFIGS, identifyShips, validShipId } from '../vehicles/ships.js';
 import { ShipMovement, localPoint, gap, overlaps, isBridge, eachCell, navigable, onMap } from './ship-movement.js';
 import { ShipDeck } from './ship-deck.js';
@@ -96,6 +96,12 @@ export class ShipController {
       halfLength: spec.lengthCells*CELL/2, halfWidth: spec.widthCells*CELL/2,
       yaw: angle*degrees, speed: 0, state: 'IDLE', motion: null, trail: [], turrets: {}, cargo: [],
     };
+    if (spec.aps) {
+      ship.apsCharges = ship.apsMaxCharges = BOSS_APS.MAX_CHARGES;
+      ship.apsRechargeTimer = BOSS_APS.RECHARGE_SEC;
+      ship.apsRearmTimer = 0;
+    }
+    if (spec.phases) ship.phase = 0;
     ship.inside = onMap(ship);
     ship.entering = !ship.inside;
     if (!initial && (!navigable(this,ship,ship,ship.entering) ||
@@ -108,7 +114,7 @@ export class ShipController {
     ship.deck = ship.mesh.getObjectByName('CargoDeck');
     for (const [name,part] of Object.entries(spec.turrets ?? {})) {
       ship.turrets[name] = {
-        ...health(part), name, spec: part, enabled: false, cooldown: 0, radius: part.radius,
+        ...health(part), name, spec: part, enabled: true, cooldown: 0, radius: part.radius,
         angle: name === 'aft' ? turretYaw*degrees : 0,
         offset: (spec.center-part.x)*CELL*spec.lengthCells/spec.metres,
       };
@@ -180,7 +186,7 @@ export class ShipController {
     const ship = this.active(id);
     if (!ship) return false;
     if (key === 'faction' && factions.includes(value)) {
-      if (ship.faction !== value && ship.turrets.aft) ship.turrets.aft.burst = null;
+      if (ship.faction !== value) for (const part of Object.values(ship.turrets)) part.burst = null;
       ship.faction = value;
       for (const obj of ship.cargo) if (!obj.override) obj.faction = value;
     } else if (key === 'visible' && typeof value === 'boolean') {

@@ -12,10 +12,12 @@ import {
   FRAMES,
   OPTIONAL_EQUIPMENT,
 } from '../public/src/game/components/index.js';
-import { SECTOR_BOSS_CONFIGS, TANK_CONFIGS } from '../public/src/game/vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../public/src/game/vehicles/bosses.js';
+import { TANK_CONFIGS } from '../public/src/game/vehicles/tanks.js';
 import { equipAbilities } from '../public/src/game/abilities/index.js';
 
 const COMPONENTS_FILE = 'public/src/game/components/';
+const BOSSES_FILE = 'public/src/game/vehicles/bosses.js';
 const TANKS_FILE = 'public/src/game/vehicles/tanks.js';
 
 const REQUIRED_TIERS = [
@@ -51,16 +53,17 @@ export async function checkCatalogInvariants() {
 
   const allTanks = { ...TANK_CONFIGS, ...SECTOR_BOSS_CONFIGS };
   for (const [id, cfg] of Object.entries(allTanks)) {
+    const file = Object.hasOwn(SECTOR_BOSS_CONFIGS, id) ? BOSSES_FILE : TANKS_FILE;
     if (!cfg?.base || !Number.isFinite(cfg.base.hp) || !Number.isFinite(cfg.base.mass)) {
       problems.push({
-        file: TANKS_FILE,
+        file,
         message: `Tank "${id}" is missing a valid \`base\` (hp, mass).`,
       });
     } else {
       for (const side of ['front', 'left', 'right', 'rear']) {
         if (!Number.isFinite(cfg.base.armor?.[side])) {
           problems.push({
-            file: TANKS_FILE,
+            file,
             message: `Tank "${id}" is missing numeric \`base.armor.${side}\`.`,
           });
         }
@@ -69,7 +72,7 @@ export async function checkCatalogInvariants() {
 
     if (!cfg?.behavior) {
       problems.push({
-        file: TANKS_FILE,
+        file,
         message: `Tank "${id}" is missing \`behavior\`.`,
       });
     }
@@ -86,7 +89,7 @@ export async function checkCatalogInvariants() {
         const val = cfg.loadout[slot];
         if (val && !catalog[val]) {
           problems.push({
-            file: TANKS_FILE,
+            file,
             message: `Tank "${id}" references unknown ${slot} "${val}".`,
           });
         }
@@ -94,7 +97,7 @@ export async function checkCatalogInvariants() {
       for (const modId of cfg.loadout.modules || []) {
         if (!OPTIONAL_EQUIPMENT[modId]) {
           problems.push({
-            file: TANKS_FILE,
+            file,
             message: `Tank "${id}" references unknown optional module "${modId}".`,
           });
         }
@@ -106,7 +109,7 @@ export async function checkCatalogInvariants() {
         equipAbilities({}, cfg.abilities);
       } catch (err) {
         problems.push({
-          file: TANKS_FILE,
+          file,
           message: `Tank "${id}" failed equipAbilities: ${err.message}`,
         });
       }

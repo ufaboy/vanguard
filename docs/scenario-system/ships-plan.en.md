@@ -61,7 +61,7 @@ Use one coordinate system for all scenario cargo. Local `x` and `z` are fraction
 ### Corvette behavior
 
 - Separate the bow turret into a rotating model part during asset export. Preserve the existing independent aft pivot. Both turrets rotate independently of the hull and each other.
-- Each turret has autonomous game AI and a separate scenario-controlled enable switch. Both start passive. Disable a destroyed turret and show its damaged model. Losing both turrets leaves a mobile hull.
+- Each turret starts enabled and fires autonomously when its faction has a valid target. Neutral ships never fire. Scenarios can disable each turret independently. Disable a destroyed turret and show its damaged model. Losing both turrets leaves a mobile hull.
 - The bow turret uses the existing ARMOR-style single-attack behavior. The aft turret uses a sequence of marked area attacks. Show warnings before impacts so the player can evade. Keep timing and other gameplay tuning configurable.
 - Give the hull, both turrets and attached objects independent hit regions and HP pools. A direct hit affects the component hit. Area damage may affect multiple components once each. Damage to a turret or cargo does not automatically transfer to the hull.
 

@@ -97,8 +97,6 @@ export class ShowcaseDirector extends ScenarioDirector {
     engine.setHardMode(this.hardMode);
     engine.loadSector(this.sectorIndex, true);
     engine.status = GameStatus.PLAYING;
-    engine.bossActive = false;
-    engine.bossUnit = null;
     engine.cameraPreset = 'ISOMETRIC';
 
     const scene = this.scenes[this.sceneIndex];
@@ -472,7 +470,7 @@ export class ShowcaseDirector extends ScenarioDirector {
         this.spawnActor('boss', EnemyClass.BOSS_MAMMOTH, 25.5, 28, {
           hullAngle: -Math.PI / 2,
           hp: 180,
-          isBoss: true,
+          showBossPanel: true,
           fireDelay: 1.0,
         });
         engine.setStatusBanner('FINAL HIGHLIGHT // BOSS: MAMMOTH MK-V', 3.0);

@@ -13,8 +13,8 @@ import {
   scaleRegularEnemyList,
   scaleSpawnInterval,
 } from '../difficulty.js';
-import { HYDRA, INFERNO, MAMMOTH, TITAN } from '../constants.js';
 import { EnemyClass } from '../vehicles/tanks.js';
+import { withBossEscorts } from '../vehicles/bosses.js';
 import { t } from '../../i18n/index.js';
 
 /** A due wave waits at most this long for its tank models before it starts anyway. */
@@ -24,22 +24,9 @@ const OPENING_BATCH = 3;
 /** The boss enters once at most this many escorts are left to spawn. */
 const BOSS_ENTRY_REMAINING = 2;
 const EDGES = new Set(['north', 'east', 'south', 'west']);
-/** Escorts a boss may call mid-fight; preloaded with its wave. */
-const BOSS_ESCORT_CLASSES = Object.freeze({
-  [EnemyClass.BOSS_MAMMOTH]: MAMMOTH.ESCORT_CLASSES,
-  [EnemyClass.BOSS_HYDRA]: HYDRA.ESCORT_CLASSES,
-  [EnemyClass.BOSS_INFERNO]: INFERNO.ESCORT_CLASSES,
-  [EnemyClass.BOSS_TITAN]: TITAN.ESCORT_CLASSES,
-});
-
 /** Every enemy class a wave can put on the field: roster, boss and the boss's escorts. */
 function waveClasses(wave) {
-  const classes = new Set(wave.roster);
-  if (wave.boss) {
-    classes.add(wave.boss.cls);
-    for (const escort of BOSS_ESCORT_CLASSES[wave.boss.cls] || []) classes.add(escort);
-  }
-  return [...classes];
+  return withBossEscorts(wave.boss ? [...wave.roster, wave.boss.cls] : wave.roster);
 }
 
 function enemyClassOf(type, where) {
@@ -91,8 +78,7 @@ export class WaveDirector {
   /** `ctx.waves.preload(types)`: roster and boss types; a boss brings its escorts. */
   preload(types) {
     const classes = types.map((type) => enemyClassOf(type, 'waves.preload()'));
-    const bosses = classes.filter((cls) => BOSS_ESCORT_CLASSES[cls]);
-    return this.preloadClasses([...classes, ...bosses.flatMap((cls) => BOSS_ESCORT_CLASSES[cls])]);
+    return this.preloadClasses(withBossEscorts(classes));
   }
 
   /**
