@@ -15,6 +15,20 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    "id": "v6.15.0",
+    "version": "6.15.0",
+    "label": "v6.15.0",
+    "series": "6",
+    "kind": "feature",
+    "date": "2026-12-19",
+    "tag": "COMBAT",
+    "title": "Corvettes fire three-round bursts and six-shell barrages",
+    "paragraphs": [
+      "Corvettes in Hoek van Holland and Nice open fire with both turrets, intercept incoming missiles and reload faster as their hull takes damage. The boss panel shows the current phase and remaining APS charges.",
+      "Tank bosses and corvettes keep their defensive systems and combat phases even when a scenario hides the boss panel."
+    ]
+  },
+  {
     "id": "v6.14.2",
     "version": "6.14.2",
     "label": "v6.14.2",
