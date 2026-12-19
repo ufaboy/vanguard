@@ -6,18 +6,26 @@ export const SHIP_CONFIGS = Object.freeze({
     hp: 100, armor: 0, sinkTime: 4, speed: 0.85, acceleration: 0.32, braking: 0.55, turnRate: 0.32,
     deck: { x: 3, height: 3.13, width: 18, length: 50.5 } }),
   CORVETTE: Object.freeze({ lengthCells: 12, widthCells: 2, metres: 84, center: 1,
-    hp: 500, armorFrom: 'standard', sinkTime: 7, speed: 1.45, acceleration: 0.55, braking: 0.85, turnRate: 0.43,
+    hp: 850, armorFrom: 'standard', sinkTime: 7, speed: 1.45, acceleration: 0.55, braking: 0.85, turnRate: 0.43,
+    aps: true,
+    phases: [
+      { hpRatio: 0.7, reload: 0.9 },
+      { hpRatio: 0.4, reload: 0.8 },
+      { hpRatio: 0.15, reload: 0.7 },
+    ],
     turrets: {
-      bow: { node: 'BowYaw', x: 23, hp: 100, armor: 8, radius: 0.85, range: 30, turnRate: 1.1 },
-      aft: { node: 'SalvoYaw', x: -15.4, hp: 80, armor: 8, radius: 0.88, range: 36, turnRate: 1.4,
-        count: 3, interval: 0.45, warning: 2, cooldown: 9, blast: 3, damage: 24 },
+      bow: { node: 'BowYaw', x: 23, hp: 160, armor: 8, radius: 0.85, range: 30, turnRate: 1.1,
+        count: 3, interval: 0.25, cooldown: 3, speedMultiplier: 1.25, spread: 0.025 },
+      aft: { node: 'SalvoYaw', x: -15.4, hp: 140, armor: 8, radius: 0.88, range: 36, turnRate: 1.4,
+        pattern: [[0,-0.5], [-1,-0.5], [1,-0.5], [0,0.5], [-1,0.5], [1,0.5]],
+        interval: 0.18, warning: 1.5, cooldown: 6, blast: 3, spacing: 1.35, damage: 24 },
     },
   }),
 });
 
 export const SHIP_RULES = Object.freeze({
   convoyGapCells: 1.5, fireDamagePerSecond: 3, wreckLifetime: 8,
-  deckTurnRate: 1.8, deckSightRadius: 22, aftSpread: .7,
+  deckTurnRate: 1.8, deckSightRadius: 22,
 });
 
 export const DECK_TYPES = Object.freeze({

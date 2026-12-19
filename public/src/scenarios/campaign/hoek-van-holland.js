@@ -47,7 +47,6 @@ export function runHoekVanHolland(ctx) {
 
   ships.setFaction(GUARD, 'ENEMY');
   ships.setBoss(GUARD, true);
-  ships.setTurretEnabled(GUARD, 'bow', true);
   ships.patrol(GUARD, HARBOUR);
 
   // A fast advance and the wave clock share one monotonic phase.
@@ -57,9 +56,7 @@ export function runHoekVanHolland(ctx) {
       const plan = phase === 1 ? SOUTH : NORTH;
       startLanding(ctx.scope(), plan);
       ctx.hud.banner(plan.warning, 5);
-      if (sunk) continue;
-      if (plan === SOUTH) ships.setTurretEnabled(GUARD, 'aft', true);
-      else ships.patrol(GUARD, FORT_PATROL);
+      if (!sunk && plan === NORTH) ships.patrol(GUARD, FORT_PATROL);
     }
   }
   assault.events.on('encounters:wave', ({ index }) => advance(Math.min(index, 2)));

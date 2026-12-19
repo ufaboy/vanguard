@@ -289,7 +289,7 @@ export function renderBattlefieldHud({
 
   // 3. Boss Condition Banner
   if (bossBanner) {
-    const fleet = (hud.ships || []).filter(s => s.boss).map(({ boss, displayName }) => {
+    const fleet = (hud.ships || []).filter(s => s.boss).map(({ boss, displayName, apsCharges, apsMaxCharges, phase }) => {
       const status = part => part.hp ? (part.enabled ? '● ' : '○ ') + Math.ceil(part.hp) : '×';
       return `<div class="text-xs font-mono font-bold">
         <div class="flex justify-between gap-2 text-red-400">
@@ -301,6 +301,7 @@ export function renderBattlefieldHud({
         </div>
         <div class="flex justify-between text-slate-300">
           <span>${t('Bow')} ${status(boss.turrets.bow)}</span>
+          <span class="text-cyan-300">${['I','II','III','IV'][phase]} · ${t('APS')} ${apsCharges}/${apsMaxCharges}</span>
           <span>${t('Stern')} ${status(boss.turrets.aft)}</span>
         </div>
       </div>`;

@@ -276,7 +276,7 @@ export function buildHudSnapshot(engine) {
     ships: (engine.ships || []).filter(s => s.mesh.visible).map(s => ({
       x: s.x, z: s.z, yaw: s.yaw, faction: s.faction, halfWidth: s.halfWidth, halfLength: s.halfLength,
       boss: s.boss && s.hp > 0 ? engine.shipController.get(s.id) : null,
-      displayName: s.displayName,
+      displayName: s.displayName, apsCharges: s.apsCharges, apsMaxCharges: s.apsMaxCharges, phase: s.phase ?? 0,
     })),
     bossActive: Boolean(boss),
     bossName:

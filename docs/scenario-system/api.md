@@ -191,9 +191,9 @@ Use `ctx.ships` in a live scenario or child scope. Editor entries use the **top-
 ### Behavior, visibility and outcomes
 
 - `setFaction(id, faction)` accepts `NEUTRAL`, `ALLY` or `ENEMY`. Attached items inherit changes unless given an explicit faction. Neutral units do not attack.
-- `setTurretEnabled(id, 'bow' | 'aft', enabled)` controls each corvette turret independently. Both start disabled. A destroyed turret cannot be reactivated. A marked attack already in flight still resolves.
+- `setTurretEnabled(id, 'bow' | 'aft', enabled)` overrides each corvette turret independently. Both start enabled and fire automatically once the ship has a non-neutral faction and a valid target. A destroyed turret cannot be reactivated. A marked attack already in flight still resolves.
 - `setVisible(id, true)` reveals the entire vessel. Pass `false` to restore normal detection. A ship has one radar silhouette including its cargo.
-- `setBoss(id, enabled, name?)` displays a visible corvette's hull and turret HP. A filled circle means enabled, an open circle means disabled and a cross means destroyed. The scenario decides victory.
+- `setBoss(id, enabled, name?)` only controls the HUD panel and its display name. The panel shows a visible corvette's hull and turret HP, combat phase and APS charges. A filled circle means enabled, an open circle means disabled and a cross means destroyed. Every corvette has APS and damage-based combat phases even when the panel is hidden. The scenario decides victory.
 - `applyEffect(id, effect, amount, partOrCargoId?)` targets the hull by default. Use `emp`, `stun` or `fire` with a positive duration in seconds, `repair` with HP or `damage` with raw damage before armor. Ships ignore slow and knockback. Repairs cannot revive destroyed components.
 
 Subscribe with `ctx.events.on(type, handler)`. Every payload includes `{ id, kind }`. Map ships are announced once after the synchronous part of `setup`, so register listeners before the first await. Runtime spawns emit immediately. Handlers only receive events while their scope and attempt are active.
@@ -218,8 +218,6 @@ ships.addCargo('barge-1', { id: 'escort', kind: 'TANK', x: 0, z: -1.5 });
 ships.addCargo('barge-1', { id: 'crate', kind: 'CONTAINER', x: 0, z: 1.5, rotation: 90 });
 ships.setFaction('corvette-1', 'ENEMY');
 ships.setBoss('corvette-1', true);
-ships.setTurretEnabled('corvette-1', 'bow', true);
-ships.setTurretEnabled('corvette-1', 'aft', true);
 events.on('ship:leaderLost', ({ id, leaderId }) => {
   if (id === 'corvette-1' && leaderId === 'barge-1') ships.moveTo(id, { row: 16, col: 18 });
 });

@@ -15,6 +15,7 @@ import {
 import { EnemyClass, TileType } from '../types.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { disposeOwned, markOwned } from '../render/dispose.js';
+import { localPoint } from './ship-movement.js';
 import { sound } from '../sound.js';
 import { t } from '../../i18n/index.js';
 
@@ -302,37 +303,55 @@ export class BossCombat {
   tryApsIntercept(projectile) {
     const engine = this.engine;
     if (!bossApsCanIntercept(projectile)) return false;
-    const detectRadius = BOSS_APS.DETECT_RADIUS * TILE_SIZE;
+
     for (const e of engine.enemies) {
       if (!e.isBoss || e.hp <= DURABILITY.ZERO_HP) continue;
       if ((e.empTimer || 0) > 0 || (e.apsCharges || 0) <= 0 || (e.apsRearmTimer || 0) > 0 || (e.phaseShieldTimer || 0) > 0) continue;
-      const toBossX = e.x - projectile.x;
-      const toBossZ = e.z - projectile.z;
-      const dist = Math.hypot(toBossX, toBossZ);
-      if (dist > detectRadius) continue;
-      if (toBossX * projectile.vx + toBossZ * projectile.vz <= 0) continue;
-      if (engine.hasLineOfSight && !engine.hasLineOfSight(projectile.x, projectile.z, e.x, e.z)) continue;
-
-      e.apsCharges -= 1;
-      e.apsRearmTimer = BOSS_APS.REARM_SEC;
-      if ((e.apsRechargeTimer || 0) <= 0) e.apsRechargeTimer = BOSS_APS.RECHARGE_SEC;
-      sound.playApsIntercept({ x: projectile.x, z: projectile.z });
-      const len = dist || 1;
-      engine.fx?.apsIntercept?.(
-        e.x - (toBossX / len) * 0.95,
-        1.15,
-        e.z - (toBossZ / len) * 0.95,
-        projectile.x,
-        1.35,
-        projectile.z
-      );
-      engine.setStatusBanner?.(
-        t('{name}: APS INTERCEPTED ATGM ({apsCharges}/{apsMaxCharges})', { name: t(e.name).toUpperCase(), apsCharges: e.apsCharges, apsMaxCharges: e.apsMaxCharges }),
-        1.4
-      );
-      return true;
+      if (this.interceptAt(e, projectile, e.x, e.z, e.name)) return true;
+    }
+    for (const ship of engine.ships ?? []) {
+      if (!ship.spec.aps || !ship.inside || !ship.hp || ship.faction !== 'ENEMY' ||
+          !ship.apsCharges || ship.apsRearmTimer > 0 || engine.shipController.combat.disabled(ship)) continue;
+      // Detect along the whole hull, including approaches from the bow and stern.
+      const dx = projectile.x - ship.x, dz = projectile.z - ship.z;
+      const c = Math.cos(ship.yaw), s = Math.sin(ship.yaw);
+      const point = localPoint(ship,
+        THREE.MathUtils.clamp(dx*c - dz*s, -ship.halfWidth, ship.halfWidth),
+        THREE.MathUtils.clamp(dx*s + dz*c, -ship.halfLength, ship.halfLength));
+      if (this.interceptAt(ship, projectile, point.x, point.z, null)) return true;
     }
     return false;
+  }
+
+  interceptAt(e, projectile, x, z, tankName) {
+    const engine = this.engine;
+    const detectRadius = BOSS_APS.DETECT_RADIUS * TILE_SIZE;
+    const toBossX = x - projectile.x;
+    const toBossZ = z - projectile.z;
+    const dist = Math.hypot(toBossX, toBossZ);
+    if (dist > detectRadius) return false;
+    if (toBossX * projectile.vx + toBossZ * projectile.vz <= 0) return false;
+    if (engine.hasLineOfSight && !engine.hasLineOfSight(projectile.x, projectile.z, x, z)) return false;
+
+    e.apsCharges -= 1;
+    e.apsRearmTimer = BOSS_APS.REARM_SEC;
+    if ((e.apsRechargeTimer || 0) <= 0) e.apsRechargeTimer = BOSS_APS.RECHARGE_SEC;
+    sound.playApsIntercept({ x: projectile.x, z: projectile.z });
+    const len = dist || 1;
+    engine.fx?.apsIntercept?.(
+      x - (toBossX / len) * 0.95,
+      1.15,
+      z - (toBossZ / len) * 0.95,
+      projectile.x,
+      1.35,
+      projectile.z
+    );
+    const name = tankName ? t(tankName) : e.displayName || t('Corvette');
+    engine.setStatusBanner?.(
+      t('{name}: APS INTERCEPTED ATGM ({apsCharges}/{apsMaxCharges})', { name: name.toUpperCase(), apsCharges: e.apsCharges, apsMaxCharges: e.apsMaxCharges }),
+      1.4
+    );
+    return true;
   }
 }
 
