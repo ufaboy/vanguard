@@ -520,7 +520,7 @@ export const BOSS_APPROACH = Object.freeze({
   WARNING_SEC: 9, // Countdown between a boss being triggered and it entering the map
 });
 
-export { BOSS_APS, MAMMOTH, TITAN, HYDRA, INFERNO } from './vehicles/tanks.js';
+export { BOSS_APS, MAMMOTH, TITAN, HYDRA, INFERNO } from './vehicles/bosses.js';
 
 export const ARTILLERY = Object.freeze({
   MIN_RANGE: 4, // Minimum artillery engagement distance in cells (blind spot)

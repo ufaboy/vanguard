@@ -1,6 +1,6 @@
 """BATTLE TANK - BOSS_MAMMOTH "MAMMOTH MK-V" sector 01 dreadnought, Blender build script.
 
-Loadout (public/src/game/vehicles/tanks.js, SECTOR_BOSS_CONFIGS): BOSS_DUAL · CH_TITAN · F_TITAN · E_OMEGA · A_OMEGA + [ROCKET_LAUNCHER]
+Loadout (public/src/game/vehicles/bosses.js, SECTOR_BOSS_CONFIGS): BOSS_DUAL · CH_TITAN · F_TITAN · E_OMEGA · A_OMEGA + [ROCKET_LAUNCHER]
   BOSS_DUAL        twin 155mm siege cannons in a wide armoured mantlet
   CH_TITAN         quad-crawler: four independent track units (two per side)
   F_TITAN          citadel frame with an integral welded spiked prow (part of the hull, not a module)

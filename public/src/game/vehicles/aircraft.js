@@ -1,3 +1,5 @@
+import { ATTACK_HELICOPTER } from './bosses.js';
+
 /** Aircraft Configurations (Strategic Bomber and AC-130 Spooky Gunship). */
 
 /** Canonical base configuration shared by all gunship helicopters (flight, defense, weapons, crash). */
@@ -80,23 +82,7 @@ export const AIRCRAFT_CONFIGS = Object.freeze({
   }),
   ATTACK_HELICOPTER: Object.freeze({
     ...HELICOPTER_BASE,
-    id: 'ATTACK_HELICOPTER', // Enemy attack helicopter miniboss config ID (Tier 2 stats, enemy behavior)
-    enragedSpeed: 11.5, // Faster reposition speed after taking a hull hit (world units/sec)
-    preferredMinCells: 6.5, // Minimum standoff distance from player tank (grid cells)
-    preferredMaxCells: 10.5, // Maximum standoff distance from player tank (grid cells)
-    maxRaidSec: 65.0, // Hard time limit for the entire raid before forced departure (sec)
-    telegraphSec: 1.1, // Warning telegraph duration before firing a rocket salvo (sec)
-    telegraphTrackSec: 0.55, // Initial portion of telegraph that tracks player movement (sec)
-    rocketLeadFactor: 0.65, // Velocity lead factor used for rocket telegraph aiming
-    repositionSec: 3.5, // Timeout when flying to a new standoff point (sec)
-    postSalvoSec: 0.35, // Brief hover pause after a rocket salvo before repositioning (sec)
-    apsCharges: 1, // Tier 2 ATGM-intercepting flare charges per raid
-    rocketSalvos: 3, // Tier 2 rocket salvo count per raid
-    autocannonAmmo: 30, // Tier 2 chin-gun rounds carried per raid
-    autocannonRangeCells: 14, // Maximum engagement range for chin-gun bursts (grid cells)
-    autocannonLeadFactor: 0.75, // Velocity lead factor for enemy chin-gun aiming
-    rewardCredits: 450, // Credits awarded for shooting down the enemy gunship
-    rewardScore: 1200, // Score points awarded for shooting down the enemy gunship
+    ...ATTACK_HELICOPTER,
   }),
   ALLIED_HELICOPTER: Object.freeze({
     ...HELICOPTER_BASE,

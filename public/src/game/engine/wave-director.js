@@ -13,7 +13,8 @@ import {
   scaleRegularEnemyList,
   scaleSpawnInterval,
 } from '../difficulty.js';
-import { EnemyClass, withBossEscorts } from '../vehicles/tanks.js';
+import { EnemyClass } from '../vehicles/tanks.js';
+import { withBossEscorts } from '../vehicles/bosses.js';
 import { t } from '../../i18n/index.js';
 
 /** A due wave waits at most this long for its tank models before it starts anyway. */

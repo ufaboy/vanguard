@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMPAIGN_CHAPTERS, CAMPAIGN_MISSIONS } from '../../../public/src/game/campaign.js';
-import { EnemyClass, SECTOR_BOSS_CONFIGS, getEnemyDisplayInfo } from '../../../public/src/game/vehicles/tanks.js';
+import { EnemyClass, SECTOR_BOSS_CONFIGS, getEnemyDisplayInfo } from '../../../public/src/game/types.js';
 import {
   ARMORS,
   CANNONS,

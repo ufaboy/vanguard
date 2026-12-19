@@ -30,7 +30,7 @@ import { updateMountainPerimeterQuality, updatePerimeterShore, waterEdgeClearanc
 import { isSurfaceType, setCellObject } from '../terrains/layers.js';
 import { createUrbanGroundTexture } from '../terrains/urban-ground.js';
 import { EnemyClass, GameStatus, TileType, resolveMapRules } from '../types.js';
-import { withBossEscorts } from '../vehicles/tanks.js';
+import { withBossEscorts } from '../vehicles/bosses.js';
 import { t } from '../../i18n/index.js';
 
 /** Loads sector maps, initializes grid/player/mode state, and handles grid-world coordinate helpers. */

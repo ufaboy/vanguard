@@ -5,7 +5,7 @@ import { mountDifficultySelectors } from '../ui/difficulty-selector.js';
 import { renderChallengeBannerIfPresent } from '../ui/challenge-banner.js';
 import { loadPlayerSave } from '../app/state.js';
 import { CAMPAIGN_CHAPTERS, CAMPAIGN_MISSIONS, isCampaignMissionUnlocked } from '../game/campaign.js';
-import { getEnemyDisplayInfo } from '../game/vehicles/tanks.js';
+import { getEnemyDisplayInfo } from '../game/types.js';
 import {
   getCampaignMissionAssets,
   getCoreAssets,

@@ -10,7 +10,7 @@ import {
   TITAN,
 } from '../constants.js';
 import { EnemyClass, TileType } from '../types.js';
-import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../vehicles/bosses.js';
 import { SHIP_RULES } from '../vehicles/ships.js';
 import { BASE_CELL, GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { deckClearance } from '../render/models.js';
@@ -842,7 +842,7 @@ export class EnemyAiController {
     return true;
   }
 
-  /** Boss role brains take their distance bands from the boss tuning in vehicles/tanks.js. */
+  /** Boss role brains take their distance bands from the boss tuning in vehicles/bosses.js. */
   bossBrainOverrides(enemyClass) {
     if (enemyClass === EnemyClass.BOSS_HYDRA) {
       const sightCells = (SECTOR_BOSS_CONFIGS[enemyClass]?.base.sightRadius ?? 28) / TILE_SIZE;

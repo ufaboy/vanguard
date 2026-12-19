@@ -24,7 +24,7 @@ import { createEncounterState, remainingEncounterEnemies, updateEncounters } fro
 import { scaleEncounterGroups } from '../difficulty.js';
 import { GRID_SIZE, SECTORS, TILE_SIZE } from '../levels.js';
 import { sound } from '../sound.js';
-import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../vehicles/bosses.js';
 import {
   EnemyClass,
   GameStatus,

@@ -11,9 +11,9 @@ import {
   EnemyClass,
   PLAYER_TANK_CONFIG,
   TANK_CONFIGS,
-  SECTOR_BOSS_CONFIGS,
   SPECIAL_ENEMY_CATALOG,
 } from './vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from './vehicles/bosses.js';
 
 import {
   MAP_MODES,
@@ -57,3 +57,17 @@ export {
   checkMapVictory,
   checkMapDefeat,
 };
+
+/**
+ * Resolves an enemy class/boss type key to its localized-ready display name
+ * and its anchor id on the Enemy Tanks & Boss Fights guide page.
+ */
+export function getEnemyDisplayInfo(type) {
+  const raw = String(type || '');
+  const key = EnemyClass[raw.toUpperCase()] || raw;
+  const cfg = TANK_CONFIGS[key] || TANK_CONFIGS[raw.toLowerCase()] || SECTOR_BOSS_CONFIGS[key];
+  return {
+    name: cfg?.name || raw,
+    anchor: raw.toLowerCase().replace(/_/g, '-'),
+  };
+}

@@ -7,7 +7,7 @@ import { disposeOwned, markMaterialOwned, markOwned } from './dispose.js';
 import { getSharedGltfLoader, resolvePublicUrl } from './gltf-loader.js';
 import { useMissileGlb } from '../effects/projectile-visuals.js';
 import { EnemyClass } from '../types.js';
-import { SECTOR_BOSS_CONFIGS } from '../vehicles/tanks.js';
+import { SECTOR_BOSS_CONFIGS } from '../vehicles/bosses.js';
 import { GRID_SIZE, TILE_SIZE } from '../levels.js';
 import { TextureGenerator, mulberry32 } from './texture-gen.js';
 import { breachYaw, nextBreach } from '../terrains/breach-models.js';

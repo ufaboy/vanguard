@@ -75,7 +75,7 @@ The game and every file it needs reside inside `/public` and are served as writt
             ├── components/     # Catalog modules: cannons, chassis, frames, engines, armors, modules, types, upgrades
             ├── terrains/       # Surfaces catalog (surfaces.js), cell layers (layers.js), water / ice / sand, brick / concrete / breach models, buildings, landmarks, forest fire, BOX loot, enemy stronghold, mountains
             ├── abilities/      # Enemy special abilities plugged in from tank configs (index.js registry, mine-layer.js, engineer-support.js, flame-stream.js, contact-warhead.js)
-            ├── vehicles/       # Catalogs for all vehicles: tanks.js (enemy types & Sector Bosses), aircraft.js, drones.js, trains.js
+            ├── vehicles/       # Catalogs for all vehicles: tanks.js, bosses.js, ships.js, aircraft.js, drones.js, trains.js
             ├── powerups.js     # Catalog of all Power-Ups; powerup-drops.js handles BOX drop pools
             ├── campaign.js     # Campaign regions, missions and briefings; campaign-navigation.js
             ├── encounters.js   # Encounter / wave definitions

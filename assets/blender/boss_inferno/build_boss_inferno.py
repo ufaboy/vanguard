@@ -1,6 +1,6 @@
 """BATTLE TANK - BOSS_INFERNO "CERBERUS-T" thermobaric siege leviathan, Blender build script.
 
-Loadout (public/src/game/vehicles/tanks.js, SECTOR_BOSS_CONFIGS): INFERNO_THERMO · CH_INFERNO · F_INFERNO · E_INFERNO · A_INFERNO + [DOZER_BLADE, MINE_LAYER, ROCKET_LAUNCHER]
+Loadout (public/src/game/vehicles/bosses.js, SECTOR_BOSS_CONFIGS): INFERNO_THERMO · CH_INFERNO · F_INFERNO · E_INFERNO · A_INFERNO + [DOZER_BLADE, MINE_LAYER, ROCKET_LAUNCHER]
   INFERNO_THERMO   massive short-barreled 240mm thermobaric siege mortar with thermal shroud & vented muzzle brake
   CH_INFERNO       heavy all-terrain quad-crawler suspension (4 track units, 2 per side)
   F_INFERNO        super-heavy reinforced siege frame (1.65x STANDARD, Titan-class footprint)

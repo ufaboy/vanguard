@@ -115,6 +115,7 @@ export function GET() {
       const lastmod = lastCommitDate([
         'site/src/pages/[...locale]/enemies/[boss].astro',
         'public/src/game/vehicles/tanks.js',
+        'public/src/game/vehicles/bosses.js',
         ...localeDictFiles(locale),
       ]);
       entries.push(
